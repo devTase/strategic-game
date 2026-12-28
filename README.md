@@ -13,7 +13,7 @@ You need Java 21 or later and Maven, and a terminal of 80x24 or more.
 On Windows:
 
 ```bash
-mvn -DskipTests package
+mvn -DskipTests clean package
 java -jar target/neon-rebellion.jar
 ```
 
