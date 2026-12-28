@@ -1,0 +1,173 @@
+package org.hsh.games.aoe.engine;
+
+import java.util.List;
+
+/**
+ * What one player can see and do. The console and the bots get only this object, never the
+ * {@link World}. So a bot cannot see more than a person: it needs a spy to know a rival's army.
+ */
+public final class PlayerView {
+    /** Public facts about another player. */
+    public record Rival(int id, String name, boolean human, TechPhase phase, int score, int districts,
+                        String cell, boolean ally, int shieldTicks) {
+    }
+
+    /** An army that comes for this player. The size is unknown. */
+    public record Threat(String attacker, String place, int ticks) {
+    }
+
+    /** One district with the defence that this player meets there. */
+    public record Place(District district, String owner, boolean mine, boolean ally, int defence) {
+    }
+
+    private final World world;
+    private final int id;
+
+    PlayerView(World world, int id) {
+        this.world = world;
+        this.id = id;
+    }
+
+    public Result execute(Command command) {
+        return world.execute(id, command);
+    }
+
+    // --- Me ---
+
+    public Faction me() {
+        return world.faction(id);
+    }
+
+    public int score() {
+        return world.score(me());
+    }
+
+    public int districtCount() {
+        return world.districtsOf(id);
+    }
+
+    public int defence() {
+        return (int) world.defenceOf(me());
+    }
+
+    /** Income from buildings and districts, minus the energy that the base uses. */
+    public double netPerTick(ResourceType type) {
+        double income = Economy.incomePerTick(world, me(), type);
+        return type == ResourceType.ENERGY ? income - Rules.upkeepPerTick(me()) : income;
+    }
+
+    /** Average result of the standing orders of the crew. */
+    public double gatherPerTick(ResourceType type) {
+        long crew = me().operatives().stream().filter(o -> o.standingOrder() == type).count();
+        return crew * (type.minYield + type.maxYield) / 2.0 * Rules.gatherFactor(me()) / type.gatherTicks;
+    }
+
+    public List<Raid> myRaids() {
+        return world.raids.stream().filter(r -> r.attacker() == id).toList();
+    }
+
+    public List<Threat> threats() {
+        return world.raids.stream().filter(r -> !r.isReturning() && isAgainstMe(r))
+                .map(r -> new Threat(world.faction(r.attacker()).name(),
+                        r.targetFaction() == id ? "your base" : world.districts.get(r.targetDistrict()).name(),
+                        r.remaining())).toList();
+    }
+
+    private boolean isAgainstMe(Raid raid) {
+        return raid.targetFaction() == id
+                || raid.targetDistrict() >= 0 && world.districts.get(raid.targetDistrict()).owner() == id;
+    }
+
+    // --- The others ---
+
+    /** All players in order of score, this player included. */
+    public List<Rival> ranking() {
+        return world.ranking().stream().map(this::describe).toList();
+    }
+
+    public List<Rival> rivals() {
+        return ranking().stream().filter(r -> r.id() != id).toList();
+    }
+
+    public String nameOf(int factionId) {
+        return world.faction(factionId).name();
+    }
+
+    private Rival describe(Faction f) {
+        Cell cell = world.cellOf(f.id());
+        return new Rival(f.id(), f.name(), f.isHuman(), f.phase(), world.score(f), world.districtsOf(f.id()),
+                cell == null ? "" : cell.name(), world.areAllies(id, f.id()) && f.id() != id,
+                Math.max(0, f.shieldUntil() - world.tick()));
+    }
+
+    /** The last spy report about a rival, or null if there is none or it is too old. */
+    public Intel intelOn(int factionId) {
+        Intel intel = me().intelOn(factionId);
+        return intel == null || world.tick() - intel.tick() > Rules.INTEL_TICKS ? null : intel;
+    }
+
+    public List<Integer> scoreHistory(int factionId) {
+        return world.scoreHistory(factionId);
+    }
+
+    // --- The city ---
+
+    public int tick() {
+        return world.tick();
+    }
+
+    public int endTick() {
+        return world.endTick();
+    }
+
+    public Victory victory() {
+        return world.victory();
+    }
+
+    public List<Place> places() {
+        return world.districts.stream().map(d -> new Place(d,
+                d.owner() == District.NEUTRAL ? "" : world.faction(d.owner()).name(),
+                d.owner() == id, d.owner() != District.NEUTRAL && d.owner() != id && world.areAllies(id, d.owner()),
+                (int) world.defenceOf(d, id))).toList();
+    }
+
+    /** Name of the player that is close to a domination victory, or null. */
+    public String dominator() {
+        return world.dominator() == District.NEUTRAL ? null : world.faction(world.dominator()).name();
+    }
+
+    public int dominationTicksLeft() {
+        return world.dominationTicksLeft();
+    }
+
+    public Market market() {
+        return world.market;
+    }
+
+    /** The event that is active now, or null. */
+    public WorldEvent event() {
+        return world.events.active();
+    }
+
+    public int eventTicksLeft() {
+        return Math.max(0, world.events.endsAt() - world.tick());
+    }
+
+    /** My cell, or null. */
+    public Cell cell() {
+        return world.cellOf(id);
+    }
+
+    public int cellRoom() {
+        return Diplomacy.maxMembers(world);
+    }
+
+    /** Name of the cell that invites me, or null. */
+    public String invitation() {
+        return world.cells.stream().filter(c -> c.id() == me().inviteCellId()).map(Cell::name).findFirst().orElse(null);
+    }
+
+    public List<LogEntry> news() {
+        return world.newsFor(id);
+    }
+}

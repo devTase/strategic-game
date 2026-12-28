@@ -1,209 +1,57 @@
-# ☠️ Neon Rebellion - Cyberpunk Saga
+# Neon Rebellion
 
-Embark on a quest through the layers of the neon-lit underworld. Developed in Java, this game places you in charge of resources, cyber operatives, and high-tech facilities, leading a rebellion against the heartless corporate overlords dominating the world. Traverse through futuristic landscapes in quests that echo the struggle of the revolutionaries.
+A cyberpunk strategy game for the console. You lead a crew against 2 to 5 rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
 
-## 🎮 Game Features
+## Play
 
-### Era System
-Advance through 9 cyberpunk tech phases:
-- ⚡ **Uprising** - Basic coordination and survival
-- 📡 **Augmented Streets** - Surveillance and initial enhancements
-- 🧠 **Neural Nexus** - Advanced AI and neural interfaces
-- 🚁 **Drone Dominion** - Mastery over drone warfare
-- ⚛️ **Quantum Dawn** - Quantum computing breakthroughs
-- 🤖 **Singularity Prep** - Preparing for the singularity
-- 💠 **Post-Singularity** - Life after machine intelligence
-- 🌌 **Hyper-Mesh** - Interconnected neural webs
-- 🌐 **Exo-Reality** - A fully cybernetic world
-
-### Resource Management
-**Basic Resources:**
-- 💾 Energy Cells, 🌊 Water Streams, 🍪 Data Streams, ⚙️ Tech Components
-- 🤖 Cyber Operatives (determines the number of missions)
-
-**Advanced Resources:**
-- 🛠️ Neural Circuits, 🧬 Nanomaterials, 🎮 Quantum Energy, 💳 Crypto Tokens
-### Building System
-**Production Facilities:**
-- 🏢 Command Center - Generates cyber operatives
-- 🏠 Ops Base - Processes water streams
-- 💾 Resource Depot - Stores tech components
-- 🧬 Processing Plant - Processes data streams
-- 🎛️ Tech Foundry - Develops nanomaterials
-- 🔮 Neural Nexus - Enhances AI capabilities
-
-**Military Facilities:**
-- 🏴‍☠️ Training Facility - Instructs cyber operatives
-- 🎯 Weapons Range - Equips combat drones
-- 🚁 Drone Hangar - Deploys aerial units
-
-**Special Facilities:**
-- 📈 Trade Hub - Facilitates resource trading
-- ⚒️ Cyber Forge - Manufactures advanced hardware
-- 🖥️ Research Lab - Innovates future tech
-- 🚀 Launch Pad - Launches deep-net probes
-### Cyber Operative Management
-- **Multi-threaded System** - Each operative operates independently
-- **Dynamic Missions** - Resource hacking or facility construction
-- **Automatic Consumption** - Operatives consume resources to survive
-- **Occupation Management** - Free vs busy operative handling
-
-### 🎁 Daily Crypto Rewards System
-**Inspired by mobile MMO games:**
-- **30 days of unique rewards** - Each day offers different resources
-- **Streak system** - Consecutive days increase rewards
-- **Tech phase multipliers** - Rewards adjusted according to current tech phase
-- **Special rewards** - Days 7, 14, and 30 offer extraordinary bonuses
-- **Session persistence** - Progress is maintained between games
-- **Automatic reset** - Streak resets if you miss a day
-
-### 🏛️ Rebel Cell System
-**Group cooperation and strategy:**
-- **👑 Cell Creation** - Found your own rebel cell or join an existing one
-- **⚔️ Rank Hierarchy** - Cell Leader, Operator, Hacker, Infiltrator
-- **💰 Shared Vault** - Deposit resources for common benefit
-- **🗺️ Shadow Territories** - Conquer territories for bonuses
-- **🎯 Cell Missions** - Cooperate on missions for epic rewards
-- **📢 Real-time Events** - Broadcasting system for communication
-- **🏹 Strategic Operations** - Espionage, conquest, and defense missions
-
-## 🎨 Enhanced Interface
-
-### New Visual Experience
-- **🌃 Cyberpunk Theme** - A fully redesigned interface with neon aesthetics
-- **📊 Digital Displays** - Futuristic menus styled with binary and digital motifs
-- **🌈 ANSI Colors** - Colors suitable for a vibrant cyber world
-- **🎮 Thematic Icons** - Enhanced icons for a fully immersive experience
-- **💬 Immersive Dialogues** - Messages that reflect the cyber rebellion vibe
-
-### Interface Features
-- **Command Terminal** - Main menu styled as a futuristic control center
-- **Resource Hack** - Resource menu with cyber-hacking theme
-- **Construction Bay** - Building interface with high-tech architecture style
-- **Daily Crypto Drop** - Reward system as digital currency distributions
-- **Network Status** - System reports with holographic displays
-
-## 🚀 How to Play
-
-### Requirements
-- Java 21+
-- Maven 3.6+
-
-### Installation and Execution
+You need Java 21 or later and Maven, and a terminal of 80x24 or more.
 
 ```bash
-# Clone the repository
-git clone https://github.com/devTASE/strategic-game.git
-cd strategic-game
-
-# Compile the project
-mvn clean compile
-
-# Run the game
-mvn exec:java -Dexec.mainClass="org.hsh.games.aoe.Game"
-
-# Or compile and run JAR
-mvn clean package
-java -jar target/StrategyGame-1.0-SNAPSHOT.jar
+./play
 ```
 
-### Controls
-1. **Resource Hacking** - Deploy cyber operatives to gather specific resources
-2. **Build/Upgrade** - Construct new facilities or upgrade existing ones
-3. **🎁 Daily Crypto Rewards** - Collect daily rewards and check your streak
-4. **View Status** - Check current network state and progression
-
-### Strategy Tips
-- 🎯 **Balance resources** - Maintain balanced production
-- 👥 **Manage operatives** - More operatives = more productivity
-- 🏢 **Build strategically** - Each facility has specific requirements
-- ⏰ **Manage time** - Construction and hacking take real time
-- 📈 **Advance through tech phases** - Meet requirements to unlock new technologies
-
-## 🔧 Technical Architecture
-
-### Project Structure
-```
-src/main/java/org/hsh/games/aoe/
-├── entities/          # Game entities (Player, CyberOperative, Building, etc.)
-│   └── rebelcell/    # Entities specific to rebel cell system
-├── services/         # Service layer with dependency injection
-├── threads/          # Threads for asynchronous operations
-├── ui/              # Enhanced console interface utilities
-├── visual/          # Interface components (future JavaFX)
-├── Game.java        # Entry point
-├── GameOfStrategy.java # Main game loop
-├── ApplicationConstants.java # Constants and thematic messages
-└── ConsoleUtils.java # Basic console utilities
-```
-
-### Technical Features
-- **Concurrent Programming** - Multiple threads for realistic simulation
-- **Strategy Pattern** - Different types of construction and resources
-- **Dependency Injection** - Constructor injection for services
-- **Thread-Safe Collections** - ConcurrentHashMap for concurrent access
-- **Robust Validation** - Input and state verification
-- **Modular Architecture** - Easy extension and maintenance
-
-### Technologies
-- **Java 21** - Main language
-- **Maven** - Dependency management and build
-- **JUnit 5** - Unit testing
-- **Mockito** - Mocking for tests
-- **JavaFX** - Graphical interface (future preparation)
-
-## 🧪 Tests
+On Windows:
 
 ```bash
-# Run all tests
-mvn test
-
-# Run specific tests
-mvn test -Dtest=PlayerTest
-mvn test -Dtest=PlayerServiceTest
+mvn -DskipTests package
+java -jar target/neon-rebellion.jar
 ```
 
-**Test Coverage:**
-- ✅ Player name validation
-- ✅ Resource management
-- ✅ Construction system
-- ✅ Cyber operative logic
-- ✅ Daily rewards system
-- ✅ Tech phase multipliers
-- ✅ Streak management
-- ✅ Enhanced console interface (ConsoleDisplayUtils)
-- ✅ Thematic messages and ANSI colors
-- ✅ Cyberpunk menu formatting
-- ✅ **Rebel Cell System** - Creation, member management, ranks
-- ✅ **Cell Missions** - Assignment, resolution with delays
-- ✅ **Shadow Territories** - Conquest and status updates
+Move with the arrow keys, confirm with Enter, and change the page with the number keys. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
 
-## 🎯 Future Features
+The game saves the match automatically in `~/.neon-rebellion`.
 
-- [ ] Graphical interface with JavaFX
-- [ ] Combat system
-- [ ] Multiplayer
-- [ ] Progress saving
-- [ ] Random events
-- [ ] Achievement system
-- [ ] Campaign mode
+## Win
 
-## 🤝 Contribution
+- **Ascension:** be the first to reach phase 9, Exo-Reality.
+- **Domination:** hold 7 of the 12 city districts for 4 minutes.
+- **Score:** have the best score when a Blitz (30 minutes) or Standard (90 minutes) match ends. An Endless match has no time limit.
 
-1. Fork the project
-2. Create a branch for your feature (`git checkout -b feature/new-feature`)
-3. Commit your changes (`git commit -m 'Add new feature'`)
-4. Push to the branch (`git push origin feature/new-feature`)
-5. Open a Pull Request
+## Features
 
-## 👨‍💻 Developer
+- 9 tech phases, 16 buildings, 7 resources and 6 skills
+- Operatives with orders that repeat until you change them
+- 4 unit types, raids on rivals and a city with 12 districts
+- Spies, sabotage and reports about rivals
+- A black market with prices that move with each trade
+- Cells: alliances with a shared vault, better income and help in defence
+- Random events, 16 achievements and a daily drop with a streak
 
-**devTASE** - [GitHub](https://github.com/devTASE)
+## Rivals
 
-## 📄 License
+| Style | Plan |
+|---|---|
+| Warlord | Large army, raids often |
+| Broker | Trades all day, likes alliances |
+| Ghost | Spies and sabotage first, then the attack |
+| Architect | Runs for the last tech phase |
 
-This project is under the MIT license. See the `LICENSE` file for more details.
+The level (easy, normal, hard) changes how fast and how well they decide. They never get free resources, and they do not see your army without a spy.
 
----
+## Development
 
-"Lead the rebellion, phase by phase, resource by hack." 🌐
+`mvn package` builds the game and runs the tests. [AGENTS.md](AGENTS.md) has the structure and the rules of the code, for people and for AI agents.
+
+## License
+
+MIT

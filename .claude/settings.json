@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn -B package)",
+      "Bash(mvn -B test)",
+      "Bash(mvn -B test -Dtest=*)",
+      "Bash(./play --simulate *)",
+      "Bash(./play --plain *)"
+    ]
+  }
+}

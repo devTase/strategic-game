@@ -1,0 +1,193 @@
+package org.hsh.games.aoe.engine;
+
+import java.util.Map;
+
+/**
+ * All balance formulas in one place. Pure functions: no state, no random numbers.
+ * After a change here, run {@code ./play --simulate --matches 20} and read the result.
+ */
+public final class Rules {
+    public static final int TICKS_PER_MINUTE = 60;
+    public static final int START_OPERATIVES = 3;
+    public static final int MIN_OPERATIVES = 2;
+    public static final int PEACE_TICKS = 300;
+    public static final int SHIELD_TICKS = 150;
+    public static final int RAID_TICKS = 40;
+    public static final int SPY_TICKS = 24;
+    public static final int SPY_PHASE = 2;
+    public static final int SABOTAGE_PHASE = 3;
+    public static final int SABOTAGE_TICKS = 90;
+    public static final int INTEL_TICKS = 300;
+    public static final int DISTRICTS_TO_DOMINATE = 7;
+    public static final int DOMINATION_TICKS = 240;
+    public static final int CELL_MAX_MEMBERS = 3;
+    public static final int CELL_MAX_LEVEL = 5;
+    public static final int CELL_PHASE = 2;
+    private static final double COST_GROWTH = 1.62;
+    private static final double OPERATIVE_ENERGY = 0.12;
+    private static final double ARMY_ENERGY = 0.03;
+
+    private Rules() {
+    }
+
+    // --- Construction ---
+
+    public static Cost buildCost(Faction f, BuildingType type) {
+        double growth = Math.pow(COST_GROWTH, f.level(type));
+        return type.baseCost.times(growth * (1 - f.skillBonus(SkillType.CONSTRUCTION_COST)));
+    }
+
+    public static int buildTicks(Faction f, BuildingType type) {
+        double ticks = type.baseTicks * (1 + 0.35 * f.level(type)) * (1 - f.skillBonus(SkillType.CONSTRUCTION_SPEED));
+        return Math.max(1, (int) Math.round(ticks));
+    }
+
+    /** Buildings can be at most one level ahead of the tech phase. */
+    public static int levelCap(Faction f, BuildingType type) {
+        return Math.min(type.maxLevel, f.phase().level() + 1);
+    }
+
+    // --- Economy ---
+
+    public static int storageCap(Faction f) {
+        int depot = f.level(BuildingType.RESOURCE_DEPOT);
+        return 600 + 400 * depot + 40 * depot * depot;
+    }
+
+    /** Stock that raiders cannot take, for each resource. */
+    public static int safeStock(Faction f) {
+        return 40 + 25 * f.level(BuildingType.RESOURCE_DEPOT);
+    }
+
+    public static int operativeSlots(Faction f) {
+        return START_OPERATIVES + f.level(BuildingType.OP_BASE);
+    }
+
+    public static Cost recruitCost(Faction f) {
+        int extra = Math.max(0, f.operatives().size() - START_OPERATIVES);
+        return Cost.of(ResourceType.ENERGY, 60 + 35 * extra).and(ResourceType.DATA, 50 + 30 * extra);
+    }
+
+    private static double curve(int level) {
+        return level * (1 + 0.12 * (level - 1));
+    }
+
+    /** Income per tick of one building at a level. */
+    static double buildingIncome(BuildingType building, int level, ResourceType resource) {
+        if (level == 0) return 0;
+        double perLevel = switch (building) {
+            case COMMAND_CENTER -> resource == ResourceType.ENERGY || resource == ResourceType.DATA ? 0.10 : 0;
+            case RESOURCE_DEPOT -> resource == ResourceType.ENERGY ? 0.25 : 0;
+            case PROCESSING_PLANT -> resource == ResourceType.DATA ? 0.30 : 0;
+            case TRADE_HUB -> resource == ResourceType.COMPONENTS ? 0.16 : 0;
+            case SUPPLY_STATION -> resource == ResourceType.ENERGY ? 0.60 : 0;
+            case TECH_FOUNDRY -> resource == ResourceType.CIRCUITS ? 0.12 : resource == ResourceType.NANOMATERIALS ? 0.05 : 0;
+            case CRYPTO_MINE -> resource == ResourceType.CRYPTO ? 0.03 : 0;
+            case LAUNCH_PAD -> resource == ResourceType.QUANTUM_ENERGY ? 0.04 : 0;
+            case RESEARCH_LAB -> resource == ResourceType.NANOMATERIALS ? 0.08 : resource == ResourceType.QUANTUM_ENERGY ? 0.05 : 0;
+            default -> 0;
+        };
+        return perLevel * curve(level);
+    }
+
+    public static double incomeMultiplier(Faction f, int cellLevel) {
+        return (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (1 + 0.03 * cellLevel);
+    }
+
+    public static double upkeepPerTick(Faction f) {
+        return OPERATIVE_ENERGY * f.operatives().size() + ARMY_ENERGY * armyRoomUsed(f);
+    }
+
+    public static double gatherFactor(Faction f) {
+        return (1 + 0.28 * (f.phase().level() - 1))
+                * (1 + f.skillBonus(SkillType.HARVESTING))
+                * (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS));
+    }
+
+    // --- Skills ---
+
+    public static Cost skillCost(Faction f, SkillType skill) {
+        double growth = Math.pow(1.7, f.skill(skill));
+        return Cost.of(ResourceType.DATA, 90).and(ResourceType.ENERGY, 60).times(growth);
+    }
+
+    public static int skillTicks(Faction f, SkillType skill) {
+        return 30 * (f.skill(skill) + 1);
+    }
+
+    public static int skillCap(Faction f) {
+        return Math.min(SkillType.MAX_LEVEL, f.level(BuildingType.TACTICAL_CENTER));
+    }
+
+    // --- War ---
+
+    public static int armyRoom(Faction f) {
+        return 8 * f.level(BuildingType.TRAINING_FACILITY) + 6 * f.level(BuildingType.VEHICLE_BAY);
+    }
+
+    /** Room used by units at home, in training and on raids. */
+    public static int armyRoomUsed(Faction f) {
+        int used = 0;
+        for (UnitType unit : UnitType.values()) used += unit.room * (f.unitsHome(unit) + f.unitsAway(unit));
+        return used + (f.training() == null ? 0 : f.training().unit().room * f.training().count());
+    }
+
+    public static double attackPower(Faction f, Map<UnitType, Integer> army) {
+        double power = 0;
+        for (var e : army.entrySet()) power += e.getKey().attack * e.getValue();
+        return power * (1 + 0.05 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + f.skillBonus(SkillType.WARFARE));
+    }
+
+    public static double defencePower(Faction f, int cellMates) {
+        double power = 10 * f.phase().level() + 7 * f.level(BuildingType.COMMAND_CENTER);
+        for (UnitType unit : UnitType.values()) power += unit.defence * f.unitsHome(unit);
+        return power * (1 + 0.03 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + 0.10 * cellMates);
+    }
+
+    /** The corporations defend a neutral district harder against a player that has many districts. */
+    public static double overreach(int districtsOwned) {
+        return 1 + 0.10 * districtsOwned;
+    }
+
+    /** Share of the home defence that helps each district. With more districts the guard gets thinner. */
+    public static double guardShare(int districtsOwned) {
+        return 0.5 / (1 + 0.09 * (districtsOwned - 1));
+    }
+
+    /** Scrap that a won raid always gives, also when the target has an empty store. */
+    public static Cost scrap(Faction target) {
+        int phase = target.phase().level();
+        return Cost.of(ResourceType.COMPONENTS, 50 * phase).and(ResourceType.CIRCUITS, 20 * phase).and(ResourceType.DATA, 50 * phase);
+    }
+
+    public static int raidTicks(Faction f) {
+        return (int) Math.round(RAID_TICKS * (1 - 0.05 * f.level(BuildingType.LAUNCH_PAD)));
+    }
+
+    public static double spyChance(Faction spy, Faction target, boolean sabotage, WorldEvent event) {
+        double chance = 0.70
+                + 0.06 * (spy.level(BuildingType.COMM_RELAY) - target.level(BuildingType.COMM_RELAY))
+                + spy.skillBonus(SkillType.STEALTH)
+                - (sabotage ? 0.15 : 0)
+                - (event == WorldEvent.SIGNAL_STORM ? 0.25 : 0);
+        return Math.clamp(chance, 0.10, 0.95);
+    }
+
+    // --- Market and cells ---
+
+    public static double marketFee(Faction f) {
+        return Math.max(0.08, 0.26 - 0.02 * f.level(BuildingType.TRADE_HUB));
+    }
+
+    /** Vault value that a cell needs for its next level. */
+    public static int cellLevelValue(int level) {
+        return 4000 * (level + 1) * (level + 1);
+    }
+
+    public static int score(Faction f, int districts) {
+        int score = 100 * f.phase().level();
+        for (BuildingType type : BuildingType.values()) score += 10 * f.level(type);
+        for (UnitType unit : UnitType.values()) score += (unit.attack + unit.defence) * (f.unitsHome(unit) + f.unitsAway(unit)) / 5;
+        return score + 60 * districts + 15 * f.skillLevels() + 15 * f.achievements().size();
+    }
+}

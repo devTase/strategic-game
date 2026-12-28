@@ -1,0 +1,10 @@
+#!/bin/sh
+# Builds the game when a source file is newer than the jar, and then starts it with the same arguments.
+set -e
+cd "$(dirname "$0")"
+jar=target/neon-rebellion.jar
+if [ ! -f "$jar" ] || [ -n "$(find pom.xml src/main -newer "$jar" -type f | head -1)" ]; then
+    echo "Building..." >&2
+    mvn -q -B -DskipTests package >&2
+fi
+exec java -jar "$jar" "$@"

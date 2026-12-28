@@ -1,0 +1,104 @@
+package org.hsh.games.aoe.console;
+
+import org.hsh.games.aoe.engine.Command;
+import org.hsh.games.aoe.engine.Intel;
+import org.hsh.games.aoe.engine.PlayerView;
+import org.hsh.games.aoe.engine.ResourceType;
+import org.hsh.games.aoe.engine.Rules;
+import org.hsh.games.aoe.engine.UnitType;
+
+import java.util.List;
+
+/** The other players: public facts, spy reports and all actions against them. */
+final class RivalsTab extends Tab {
+    /** The list sorts by score, so the selection follows the player and not the line. */
+    private int chosenId = -1;
+
+    RivalsTab(MatchScene match) {
+        super(match);
+    }
+
+    private PlayerView.Rival chosen(List<PlayerView.Rival> rivals) {
+        for (int i = 0; i < rivals.size(); i++) if (rivals.get(i).id() == chosenId) row = i;
+        PlayerView.Rival chosen = rivals.get(selected(rivals.size()));
+        chosenId = chosen.id();
+        return chosen;
+    }
+
+    @Override
+    String title() {
+        return "Rivals";
+    }
+
+    @Override
+    String hints() {
+        return "[↑↓] Rival  [Enter] Spy  [R]aid  [B] Sabotage  [I]nvite to cell";
+    }
+
+    @Override
+    void draw(Canvas canvas, Area area) {
+        List<PlayerView.Rival> rivals = view().rivals();
+        PlayerView.Rival chosen = chosen(rivals);
+        Area table = canvas.panel(area.top(rivals.size() + 3), "RIVALS", Tone.PINK);
+        canvas.cell(table, 0, 0, "PLAYER", Tone.DIM, 14);
+        canvas.cell(table, 0, 16, "PHASE", Tone.DIM, 20);
+        canvas.cell(table, 0, 38, "SCORE", Tone.DIM, 6);
+        canvas.cell(table, 0, 45, "CITY", Tone.DIM, 5);
+        canvas.cell(table, 0, 51, "CELL", Tone.DIM, 14);
+        canvas.cell(table, 0, 67, "STATUS", Tone.DIM, 9);
+        for (int i = 0; i < rivals.size(); i++) {
+            PlayerView.Rival rival = rivals.get(i);
+            int line = i + 1;
+            canvas.cell(table, line, 0, rival.name(), rival.ally() ? Tone.GREEN : Tone.TEXT, 14);
+            canvas.cell(table, line, 16, rival.phase().level() + " " + rival.phase().label, Tone.CYAN, 21);
+            canvas.cell(table, line, 38, String.valueOf(rival.score()), Tone.YELLOW, 6);
+            canvas.cell(table, line, 45, String.valueOf(rival.districts()), Tone.TEXT, 5);
+            canvas.cell(table, line, 51, rival.cell().isEmpty() ? "-" : rival.cell(), Tone.TEXT, 16);
+            String status = rival.ally() ? "ally" : rival.shieldTicks() > 0 ? "safe " + clock(rival.shieldTicks()) : "open";
+            canvas.cell(table, line, 67, status, rival.ally() ? Tone.GREEN : rival.shieldTicks() > 0 ? Tone.BLUE : Tone.ORANGE, 9);
+            if (i == row) canvas.highlight(table, line);
+        }
+        report(canvas, canvas.panel(area.below(rivals.size() + 3), "SPY REPORT: " + chosen.name(), Tone.VIOLET), chosen);
+    }
+
+    private void report(Canvas canvas, Area area, PlayerView.Rival rival) {
+        Intel intel = view().intelOn(rival.id());
+        if (intel == null) {
+            boolean locked = me().phase().level() < Rules.SPY_PHASE;
+            canvas.line(area, 0, locked ? "Spies unlock in phase " + Rules.SPY_PHASE + "." : "No fresh report. Army and stock are unknown.", Tone.DIM);
+            return;
+        }
+        int power = match.strike.power(me());
+        StrikeForce.Odds odds = StrikeForce.Odds.of(power, intel.defence());
+        canvas.cell(area, 0, 0, "Defence " + (int) intel.defence() + "   Your strike force " + power + "   Odds", Tone.TEXT, 50);
+        canvas.cell(area, 0, 52, odds.label, odds.tone, 12);
+        canvas.line(area, 1, "Report from " + clock(view().tick() - intel.tick()) + " ago", Tone.DIM);
+        int line = 3;
+        canvas.cell(area, line, 0, "UNITS", Tone.DIM, 20);
+        canvas.cell(area, line, 30, "STOCK", Tone.DIM, 20);
+        for (UnitType unit : UnitType.values()) {
+            canvas.cell(area, line + 1 + unit.ordinal(), 0, unit.label, Tone.TEXT, 16);
+            canvas.cellRight(area, line + 1 + unit.ordinal(), 16, "" + intel.unitsHome().getOrDefault(unit, 0), Tone.TEXT, 5);
+        }
+        for (ResourceType type : ResourceType.values()) {
+            int half = type.ordinal() % 4;
+            int column = 30 + type.ordinal() / 4 * 14;
+            canvas.cell(area, line + 1 + half, column, type.code, Tone.of(type), 4);
+            canvas.cellRight(area, line + 1 + half, column + 4, compact(intel.stock().get(type)), Tone.TEXT, 6);
+        }
+    }
+
+    @Override
+    void onKey(Key key) {
+        List<PlayerView.Rival> rivals = view().rivals();
+        int target = chosen(rivals).id();
+        if (moved(key, rivals.size())) {
+            chosenId = rivals.get(row).id();
+            return;
+        }
+        if (key.is(Key.Kind.ENTER)) send(new Command.Spy(target));
+        else if (key.is('r')) send(new Command.RaidPlayer(target, match.strike.army(me())));
+        else if (key.is('b')) send(new Command.Sabotage(target));
+        else if (key.is('i')) send(new Command.Invite(target));
+    }
+}

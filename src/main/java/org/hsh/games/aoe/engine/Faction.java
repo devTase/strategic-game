@@ -1,0 +1,233 @@
+package org.hsh.games.aoe.engine;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * One player: the person or a bot. The engine makes no difference between them.
+ * Other packages can only read it. Changes go through {@link World#execute}.
+ */
+public final class Faction implements Serializable {
+    private final int id;
+    private final String name;
+    private final boolean human;
+    private final EnumMap<ResourceType, Double> stock = new EnumMap<>(ResourceType.class);
+    private final EnumMap<BuildingType, Integer> levels = new EnumMap<>(BuildingType.class);
+    private final EnumMap<BuildingType, Integer> offlineUntil = new EnumMap<>(BuildingType.class);
+    private final EnumMap<UnitType, Integer> home = new EnumMap<>(UnitType.class);
+    private final EnumMap<UnitType, Integer> away = new EnumMap<>(UnitType.class);
+    private final EnumMap<SkillType, Integer> skills = new EnumMap<>(SkillType.class);
+    private final EnumSet<Achievement> achievements = EnumSet.noneOf(Achievement.class);
+    private final Map<Integer, Intel> intel = new HashMap<>();
+    private final Stats stats = new Stats();
+    final List<Operative> operatives = new ArrayList<>();
+    TechPhase phase = TechPhase.UPRISING;
+    Training training;
+    Research research;
+    int nextOperativeId = 1;
+    int shieldUntil = Rules.PEACE_TICKS;
+    int hungryTicks;
+    int inviteCellId = -1;
+    int inviteFrom = -1;
+    long lastDropDay = -1;
+    int dropStreak;
+
+    Faction(int id, String name, boolean human) {
+        this.id = id;
+        this.name = name;
+        this.human = human;
+        for (ResourceType type : ResourceType.values()) stock.put(type, (double) type.startAmount);
+    }
+
+    public int id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public boolean isHuman() {
+        return human;
+    }
+
+    public TechPhase phase() {
+        return phase;
+    }
+
+    public List<Operative> operatives() {
+        return Collections.unmodifiableList(operatives);
+    }
+
+    public Training training() {
+        return training;
+    }
+
+    public Research research() {
+        return research;
+    }
+
+    public Stats stats() {
+        return stats;
+    }
+
+    public Set<Achievement> achievements() {
+        return Collections.unmodifiableSet(achievements);
+    }
+
+    public int shieldUntil() {
+        return shieldUntil;
+    }
+
+    /** True while the faction has no energy for its people. Income and gathering run at half speed. */
+    public boolean isHungry() {
+        return hungryTicks > 0;
+    }
+
+    /** The cell that invites this faction, or -1. */
+    public int inviteCellId() {
+        return inviteCellId;
+    }
+
+    public int inviteFrom() {
+        return inviteFrom;
+    }
+
+    public long lastDropDay() {
+        return lastDropDay;
+    }
+
+    public int dropStreak() {
+        return dropStreak;
+    }
+
+    // --- Resources ---
+
+    public int amount(ResourceType type) {
+        return (int) Math.floor(stock.get(type) + 1e-9);
+    }
+
+    public boolean canPay(Cost cost) {
+        return cost.amounts().entrySet().stream().allMatch(e -> amount(e.getKey()) >= e.getValue());
+    }
+
+    /** The part of a cost that is missing. */
+    public Cost missing(Cost cost) {
+        Cost missing = Cost.FREE;
+        for (var e : cost.amounts().entrySet()) {
+            int gap = e.getValue() - amount(e.getKey());
+            if (gap > 0) missing = missing.and(e.getKey(), gap);
+        }
+        return missing;
+    }
+
+    void pay(Cost cost) {
+        if (!canPay(cost)) throw new IllegalStateException(name + " cannot pay " + cost);
+        cost.amounts().forEach((type, amount) -> stock.merge(type, (double) -amount, Double::sum));
+    }
+
+    /** Adds up to the storage cap. Stock that is over the cap already stays. */
+    void add(ResourceType type, double amount) {
+        double now = stock.get(type);
+        stock.put(type, Math.max(now, Math.min(Rules.storageCap(this), now + amount)));
+    }
+
+    /** Removes at most what is there, and returns the removed amount. */
+    double take(ResourceType type, double amount) {
+        double taken = Math.min(stock.get(type), amount);
+        stock.merge(type, -taken, Double::sum);
+        return taken;
+    }
+
+    // --- Buildings, units, skills ---
+
+    public int level(BuildingType type) {
+        return levels.getOrDefault(type, 0);
+    }
+
+    void raiseLevel(BuildingType type) {
+        levels.merge(type, 1, Integer::sum);
+    }
+
+    public int offlineUntil(BuildingType type) {
+        return offlineUntil.getOrDefault(type, 0);
+    }
+
+    void sabotage(BuildingType type, int untilTick) {
+        offlineUntil.put(type, untilTick);
+    }
+
+    public boolean isBuilding(BuildingType type) {
+        return operatives.stream().anyMatch(o -> o.job != null && o.job.building == type);
+    }
+
+    public int unitsHome(UnitType type) {
+        return home.getOrDefault(type, 0);
+    }
+
+    public int unitsAway(UnitType type) {
+        return away.getOrDefault(type, 0);
+    }
+
+    public Map<UnitType, Integer> armyHome() {
+        Map<UnitType, Integer> army = new EnumMap<>(UnitType.class);
+        home.forEach((unit, count) -> {
+            if (count > 0) army.put(unit, count);
+        });
+        return army;
+    }
+
+    void addUnits(UnitType type, int count) {
+        home.merge(type, count, Integer::sum);
+    }
+
+    void sendAway(Map<UnitType, Integer> army) {
+        army.forEach((unit, count) -> {
+            home.merge(unit, -count, Integer::sum);
+            away.merge(unit, count, Integer::sum);
+        });
+    }
+
+    void returnHome(Map<UnitType, Integer> sent, Map<UnitType, Integer> survivors) {
+        sent.forEach((unit, count) -> away.merge(unit, -count, Integer::sum));
+        survivors.forEach((unit, count) -> home.merge(unit, count, Integer::sum));
+    }
+
+    public int skill(SkillType type) {
+        return skills.getOrDefault(type, 0);
+    }
+
+    public double skillBonus(SkillType type) {
+        return skill(type) * type.perLevel;
+    }
+
+    public int skillLevels() {
+        return skills.values().stream().mapToInt(Integer::intValue).sum();
+    }
+
+    void raiseSkill(SkillType type) {
+        skills.merge(type, 1, Integer::sum);
+    }
+
+    boolean unlock(Achievement achievement) {
+        return achievements.add(achievement);
+    }
+
+    // --- Intel ---
+
+    /** The last spy report about another faction, or null. */
+    public Intel intelOn(int factionId) {
+        return intel.get(factionId);
+    }
+
+    void learn(int factionId, Intel report) {
+        intel.put(factionId, report);
+    }
+}
