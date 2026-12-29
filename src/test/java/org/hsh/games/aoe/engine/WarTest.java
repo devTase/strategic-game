@@ -106,6 +106,32 @@ class WarTest {
     }
 
     @Test
+    void aCellGivesNoPeaceWithThePlayerThatControlsTheCity() {
+        TestWorld t = ready().phase(0, TechPhase.NEURAL_NEXUS).phase(1, TechPhase.NEURAL_NEXUS);
+        t.send(0, new Command.FoundCell("Zero"));
+        t.send(0, new Command.Invite(1));
+        t.send(1, new Command.AnswerInvite(true));
+        for (int i = 0; i < Rules.DISTRICTS_TO_DOMINATE; i++) t.world.districts.get(i).owner = 1;
+        assertTrue(t.view(0).places().getFirst().peace());
+        t.run(1);
+        assertFalse(t.view(0).places().getFirst().peace());
+        assertTrue(t.send(0, new Command.RaidPlayer(1, DRONES)).ok());
+    }
+
+    @Test
+    void aSecondArmyOfTheOwnerIsNoThreat() {
+        TestWorld t = ready();
+        t.send(0, new Command.SeizeDistrict(0, Map.of(UnitType.DRONE, 15)));
+        t.run(10);
+        t.send(0, new Command.SeizeDistrict(0, Map.of(UnitType.DRONE, 15)));
+        t.run(Rules.RAID_TICKS - 10);
+        assertEquals(0, t.world.districts.getFirst().owner());
+        assertTrue(t.view(0).threats().isEmpty());
+        t.run(2 * Rules.RAID_TICKS);
+        assertTrue(t.player(0).unitsHome(UnitType.DRONE) >= 26);
+    }
+
+    @Test
     void anArmyTurnsBackWhenTheTargetBecomesAnAlly() {
         TestWorld t = ready().phase(0, TechPhase.NEURAL_NEXUS).phase(1, TechPhase.NEURAL_NEXUS);
         t.send(0, new Command.RaidPlayer(1, DRONES));
@@ -147,8 +173,8 @@ class WarTest {
         while (t.player(0).stats().spySuccesses < 1) spy(t);
         int first = t.player(0).amount(ResourceType.DATA) - before;
         while (t.player(0).stats().spySuccesses < 2) spy(t);
-        assertTrue(first >= Rules.secrets(t.player(1)));
-        assertTrue(t.player(0).amount(ResourceType.DATA) - before - first < Rules.secrets(t.player(1)));
+        assertTrue(first >= Rules.secrets(t.player(0), t.player(1)));
+        assertTrue(t.player(0).amount(ResourceType.DATA) - before - first < Rules.secrets(t.player(0), t.player(1)));
     }
 
     private static void spy(TestWorld t) {

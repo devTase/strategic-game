@@ -71,13 +71,11 @@ public enum Dilemma {
         @Override
         void yes(World world, Faction f) {
             if (world.random.nextDouble() < 0.65) {
-                f.overclockUntil = world.tick() + 2 * Program.EFFECT_TICKS;
-                good(world, f, "The AI keeps its word: +50% gathering and income for 2:00.");
+                f.overclockUntil = world.tick() + 2 * f.pace().effect;
+                good(world, f, "The AI keeps its word: +50% gathering and income for " + (f.isLiving() ? "2 hours." : "2:00."));
             } else lose(world, f, COMPONENTS, 0.25, "The AI escapes with your parts");
         }
     };
-
-    public static final int TIME_TO_ANSWER = 60;
 
     public final String question;
     private final Cost price;
@@ -89,7 +87,7 @@ public enum Dilemma {
 
     /** What the answer yes costs. */
     public Cost cost(Faction f) {
-        return price.times(f.phase().level());
+        return price.times(f.phase().level() * Rules.wealth(f));
     }
 
     abstract void yes(World world, Faction f);
@@ -114,7 +112,7 @@ public enum Dilemma {
     }
 
     private static void gain(World world, Faction f, Cost perPhase, String text) {
-        Cost gift = perPhase.times(f.phase.level());
+        Cost gift = perPhase.times(f.phase.level() * Rules.wealth(f));
         gift.amounts().forEach(f::add);
         good(world, f, text + " (+" + gift + ").");
     }
@@ -128,10 +126,12 @@ public enum Dilemma {
 
     static void advance(World world, Faction f) {
         if (f.dilemma != null && world.tick() >= f.dilemmaUntil) answer(world, f, false);
+        // Nobody asks a player who is away.
+        if (f.isLiving() && !f.account.isHere()) f.nextDilemma++;
         if (world.tick() < f.nextDilemma) return;
-        f.nextDilemma = world.tick() + (int) (world.mode.eventGap * world.random.nextInt(260, 460));
+        f.nextDilemma = world.tick() + (int) ((f.isLiving() ? 1 : world.mode.eventGap) * world.random.nextInt(260, 460));
         f.dilemma = values()[world.random.nextInt(values().length)];
-        f.dilemmaUntil = world.tick() + TIME_TO_ANSWER;
+        f.dilemmaUntil = world.tick() + f.pace().offer;
     }
 
     static Result answer(World world, Faction f, boolean accept) {

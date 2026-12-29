@@ -1,41 +1,65 @@
 # Neon Rebellion
 
-A cyberpunk strategy game for the console. You lead a crew against 2 to 5 rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
+A cyberpunk strategy game for the browser and the console. You lead a crew against rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
+
+There are two ways to play:
+
+- **Living city** (browser): one city without an end, for some minutes at a time. You collect heroes, dress them and send out squads. The city follows the real clock and continues while the game is closed.
+- **Quick match** (browser and console): a race of 30 to 90 minutes, or without a time limit, against 1 to 5 rivals.
 
 ## Play
 
-You need Java 21 or later and Maven, and a terminal of 80x24 or more.
+You need Java 21 or later and Maven.
+
+```bash
+./play --web
+```
+
+The game opens in your browser and works only on your computer.
+
+- **Living city:** choose a name and an origin and press Begin. The card on the map shows the next goal. `1` to `8` open the panels, and `M` changes the map.
+- **Quick match:** choose your match and press Start: the tips on the map show the first steps. `1` to `9` open the panels, `P` pauses, `+` and `-` change the speed, and `M` changes the map. The match waits when you close the page.
+
+Click on a district or a base to attack it.
+
+To play in a terminal of 80x24 or more:
 
 ```bash
 ./play
 ```
 
-On Windows:
+On Windows, add `--web` to the second command for the browser:
 
 ```bash
 mvn -DskipTests clean package
 java -jar target/neon-rebellion.jar
 ```
 
-Move with the arrow keys, confirm with Enter, and change the page with the number keys and `O`. `Y` and `N` answer a question. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
+In the terminal, move with the arrow keys, confirm with Enter, and change the page with the number keys and `O`. `Y` and `N` answer a question. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
 
-The game saves the match automatically in `~/.neon-rebellion`. A new version of the game opens the saves of older versions.
+The game saves the match (`match.sav`) and the living city (`city.sav`) automatically in `~/.neon-rebellion`. The browser and the console use the same match, so do not open both at the same time. A new version of the game opens the saves of older versions.
 
-## See the city in the browser
+## Living city
 
-```bash
-./play --web
-```
+- 16 heroes in three rarities, with levels, stars, a talent and four pieces of equipment each
+- One city hero that makes a part of your city better
+- Up to 4 squads for districts, rivals, the boss and expeditions of 1, 4 or 8 hours
+- Missions without end, and spoils that grow for 12 hours
+- A bag with caches, equipment and boosters
+- A shop with offers that change. You get diamonds only from the game: there is no real money
+- Goals for each day, a story with 33 goals, gifts, and seasons of 14 days with a ranking
+- A boss that all players fight together
+- A plan that the city builds alone
+- Five rivals that come and go, sleep at night, chat and offer trades. They are bots: the game has no network play
+- A new city after phase 9, with a star that makes you stronger for ever
 
-This is the first screen of the browser version: the city with the resources of one player. It has two maps: Tactical shows the city from above, and Skyline shows it from the front. Change the map with the buttons at the top right, or with the `M` key. Bots play the match, and it does not touch your saved match. The page works only on your computer. To play, use the console.
-
-## Win
+## Win a quick match
 
 - **Ascension:** be the first to reach phase 9, Exo-Reality.
 - **Domination:** hold 7 of the 12 city districts for 4 minutes.
 - **Score:** have the best score when a Blitz (30 minutes) or Standard (90 minutes) match ends. An Endless match has no time limit.
 
-## Features
+## Features of both
 
 - 9 tech phases, 16 buildings, 7 resources and 6 skills
 - Operatives with orders that repeat until you change them
@@ -54,7 +78,7 @@ This is the first screen of the browser version: the city with the resources of 
 - 5 game modes: classic, war zone, gold rush, chaos and hunted
 - Random events, 21 achievements and a daily drop with a streak
 - A career with levels, titles and records over all matches
-- A city map in a window of 118 columns or more
+- Two maps of the city in the browser, and one in a console window of 118 columns or more
 
 ## Rivals
 

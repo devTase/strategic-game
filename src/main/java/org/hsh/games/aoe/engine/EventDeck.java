@@ -35,19 +35,19 @@ final class EventDeck implements Serializable {
 
     void start(World world, WorldEvent event) {
         active = event;
-        endsAt = world.tick() + event.ticks;
+        endsAt = world.tick() + (event.ticks > 1 ? event.ticks * world.mode.pace().event : 1);
         world.say(LogEntry.Kind.EVENT, event.label + ": " + event.effect + ".");
         switch (event) {
             case CRYPTO_FEVER -> world.market.shift(ResourceType.CRYPTO, 0.6);
             case SUPPLY_DROP -> world.factions.forEach(f -> {
-                int phase = f.phase.level();
+                double phase = f.phase.level() * Rules.wealth(f);
                 f.add(ResourceType.ENERGY, 60 * phase);
                 f.add(ResourceType.DATA, 45 * phase);
-                if (phase >= 2) f.add(ResourceType.COMPONENTS, 25 * phase);
+                if (f.phase.level() >= 2) f.add(ResourceType.COMPONENTS, 25 * phase);
             });
             case CORP_CRACKDOWN -> {
                 Faction leader = world.ranking().getFirst();
-                for (ResourceType type : ResourceType.values()) leader.take(type, leader.amount(type) * 0.15);
+                for (ResourceType type : ResourceType.values()) leader.take(type, leader.amount(type) * (leader.isLiving() ? 0.05 : 0.15));
                 world.say(LogEntry.Kind.WAR, "The corporations hit " + leader.name() + ".");
             }
             default -> { }

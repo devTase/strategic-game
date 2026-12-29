@@ -207,7 +207,7 @@ const Tactical = (() => {
     const [x, y] = SLOTS[b.slot], c = look.colours[b.id];
     glow(g, x, y, 11, 11, c, .34);
     const plate = circle(x, y, 6, 6, Math.PI / 6);
-    shadow(g, plate, 1.6); fill(g, plate, css(mix([15, 20, 29], c, .24))); line(g, plate, css(c), .4, true);
+    shadow(g, plate, 1.6); fill(g, plate, css(mix([15, 20, 29], c, .24))); line(g, plate, css(b.selected ? [255, 255, 255] : c), b.selected ? .7 : .4, true);
     for (let i = 0; i < 6; i++) {
       const a = (i - 1.5) * Math.PI / 3, s = circle(x + 3.5 * Math.cos(a), y + 3.5 * Math.sin(a), 1.35, 6, Math.PI / 6);
       if (i < b.phase) { shadow(g, s, 1.6); fill(g, s, css(mix(c, [18, 22, 32], .35))); line(g, s, css(mix(c, [255, 255, 255], .4)), .1, true); } else line(g, s, css(c, .5), .12, true);
@@ -265,7 +265,7 @@ const Tactical = (() => {
 
   function flight(army, now) {
     const place = id => { const b = look.bases.find(b => b.id === id); return b && SLOTS[b.slot]; };
-    const to = army.district >= 0 ? CENTRES[army.district] : place(army.player), from = army.from < 0 ? [WIDTH / 2, -6] : place(army.from);
+    const to = army.boss ? [93, 9] : army.district >= 0 ? CENTRES[army.district] : place(army.player), from = army.from < 0 ? [WIDTH / 2, -6] : place(army.from);
     if (!to || !from) return;
     const colour = army.from < 0 ? [255, 255, 255] : look.colours[army.from], d = distance(from, to);
     const bend = [(from[0] + to[0]) / 2 + (to[1] - from[1]) * .16, (from[1] + to[1]) / 2 - (to[0] - from[0]) * .16];
@@ -310,7 +310,7 @@ const Tactical = (() => {
     if (!w || !h) return;
     ratio = Math.min(2, devicePixelRatio || 1);
     canvas.width = w * ratio; canvas.height = h * ratio;
-    const free = w > 760 ? w - 252 : w;
+    const free = w - Number(canvas.dataset.side ?? 0);
     k = Math.min(free / WIDTH, (h - 24) / HEIGHT);
     left = (free - WIDTH * k) / 2; top = (h - HEIGHT * k) / 2;
     if (look.owners.length) paint();
@@ -332,7 +332,9 @@ const Tactical = (() => {
     },
     fly(next) { armies = next.map(a => ({ ...a, shown: armies.find(b => b.key === a.key)?.shown ?? a.progress })); },
     labelOf: i => { const [x, y] = screen(CENTRES[i]); return [x, y - 10 + (i === 9 || i === 10 ? 7 * k : 0)]; },
+    placeOfBoss: () => screen([93, 9]),
     labelOfBase: slot => screen([SLOTS[slot][0], SLOTS[slot][1] + 6.4]),
+    hitBase: (x, y) => SLOTS.findIndex(slot => distance(slot, [(x - left) / k, (y - top) / k]) < 6.5),
     hit: (x, y) => look.owners.findIndex((_, i) => inside(CELLS[i], [(x - left) / k, (y - top) / k])),
   };
 })();

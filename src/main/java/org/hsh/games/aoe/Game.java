@@ -19,14 +19,13 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.LongSupplier;
 
 /** Entry point. Without arguments it opens the game. */
 public final class Game {
     private static final String USAGE = """
             Neon Rebellion
               (no arguments)     play
-              --web              show the city in the browser, with a match between bots
+              --web              play in the browser
                  --port N        port on this computer (7777)
                  --no-open       do not open the browser
               --plain            text input and output, for scripts (automatic without a terminal)
@@ -34,8 +33,8 @@ public final class Game {
               --simulate         bots play without a screen
                  --bots N        2 to 5 (4)
                  --level L       easy, normal or hard (normal)
-                 --mode M        classic, warzone, gold_rush, chaos or hunted (classic)
-                 --ticks N       last tick of a match (12000)
+                 --mode M        classic, warzone, gold_rush, chaos, hunted or living (classic)
+                 --ticks N       last tick of a match (12000). A day of the living city has 17280
                  --matches N     number of matches (1)
             """;
 
@@ -48,7 +47,7 @@ public final class Game {
             Options options = Options.parse(args);
             if (options.help) out.print(USAGE);
             else if (options.simulate) new Simulation(options.bots, options.level, options.ticks, options.mode, out).run(options.seed(), options.matches);
-            else if (options.web) showCity(options, out);
+            else if (options.web) playInBrowser(options, out);
             else play(options, out);
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
@@ -57,23 +56,27 @@ public final class Game {
         }
     }
 
+    private static long today() {
+        return LocalDate.now().toEpochDay();
+    }
+
     private static void play(Options options, PrintStream out) throws IOException {
-        LongSupplier today = () -> LocalDate.now().toEpochDay();
         try (GameTerminal terminal = open(options, out)) {
-            new App(terminal, Storage.standard(), today, options::seed).run();
+            new App(terminal, Storage.standard(), Game::today, options::seed).run();
         }
     }
 
-    private static void showCity(Options options, PrintStream out) throws IOException {
+    private static void playInBrowser(Options options, PrintStream out) throws IOException {
         WebServer server;
         try {
-            server = new WebServer(options.port, options::seed);
+            server = new WebServer(options.port, Storage.standard(), Game::today, options::seed, System::currentTimeMillis);
         } catch (BindException e) {
             throw new IllegalArgumentException("Port " + options.port + " is in use. Choose a different one with --port.");
         }
         server.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(server::close));
         String address = "http://localhost:" + server.port();
-        out.println("The city is at " + address + "  (Ctrl+C stops it)");
+        out.println("The game is at " + address + "  (Ctrl+C stops it)");
         if (options.open) openBrowser(address);
     }
 

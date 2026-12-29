@@ -61,11 +61,17 @@ final class Crew {
         if (f.level(type) >= Rules.levelCap(f, type)) return Result.no("Reach the next tech phase to upgrade it more.");
         Cost cost = Rules.buildCost(f, type);
         if (!f.canPay(cost)) return Result.no("Missing " + f.missing(cost) + ".");
+        if (buildersBusy(f)) return Result.no("Both building teams have work. Add it to your plan.");
         Optional<Operative> worker = freeOperative(f);
         if (worker.isEmpty()) return Result.no("All operatives are busy.");
         f.pay(cost);
         worker.get().job = Job.build(type, Rules.buildTicks(f, type));
         return Result.ok(worker.get().name() + " builds " + type.label + " level " + (f.level(type) + 1) + ".");
+    }
+
+    /** A living city builds only some things at the same time, so there is a reason to choose. */
+    static boolean buildersBusy(Faction f) {
+        return f.isLiving() && f.operatives.stream().filter(o -> o.job != null && o.job.kind == Job.Kind.BUILD).count() >= Rules.BUILDING_TEAMS;
     }
 
     static Result covert(World world, Faction f, int targetId, boolean sabotage) {
@@ -76,8 +82,13 @@ final class Crew {
         if (sabotage && War.isShielded(world, world.faction(targetId))) return Result.no("That player is under protection.");
         Optional<Operative> agent = freeOperative(f);
         if (agent.isEmpty()) return Result.no("All operatives are busy.");
-        agent.get().job = Job.covert(sabotage, targetId);
+        agent.get().job = Job.covert(sabotage, targetId, f.pace().spy);
         return Result.ok(agent.get().name() + (sabotage ? " goes to sabotage " : " goes to spy on ") + world.faction(targetId).name() + ".");
+    }
+
+    /** Average result of one gatherer. */
+    static double haulPerTick(Faction f, ResourceType type) {
+        return (type.minYield + type.maxYield) / 2.0 / type.gatherTicks * Rules.gatherFactor(f);
     }
 
     private static Operative find(Faction f, int id) {
@@ -100,21 +111,24 @@ final class Crew {
             }
             // Without energy the crew gathers at half speed.
             if (f.isHungry() && operative.job.kind == Job.Kind.GATHER && world.tick() % 2 == 0) continue;
-            if (--operative.job.remaining > 0) continue;
-            Job done = operative.job;
-            operative.job = null;
-            switch (done.kind) {
-                case GATHER -> finishGather(world, f, operative, done.resource);
-                case BUILD -> finishBuild(world, f, done.building);
-                case PROJECT -> Megaproject.finish(world, f, done.project);
-                case SPY, SABOTAGE -> finishCovert(world, f, operative, done);
-            }
-            if (operative.standingOrder != null) operative.job = Job.gather(operative.standingOrder);
+            if (--operative.job.remaining <= 0) finish(world, f, operative);
         }
     }
 
+    static void finish(World world, Faction f, Operative operative) {
+        Job done = operative.job;
+        operative.job = null;
+        switch (done.kind) {
+            case GATHER -> finishGather(world, f, operative, done.resource);
+            case BUILD -> finishBuild(world, f, done.building);
+            case PROJECT -> Megaproject.finish(world, f, done.project);
+            case SPY, SABOTAGE -> finishCovert(world, f, operative, done);
+        }
+        if (operative.standingOrder != null) operative.job = Job.gather(operative.standingOrder);
+    }
+
     private static void finishGather(World world, Faction f, Operative operative, ResourceType type) {
-        if (world.random.nextDouble() < type.risk.lossChance && lose(f, operative)) {
+        if (!f.isLiving() && world.random.nextDouble() < type.risk.lossChance && lose(f, operative)) {
             world.tell(f.id(), LogEntry.Kind.BAD, operative.name() + " did not return from a " + type.label + " run.");
             return;
         }
@@ -141,14 +155,14 @@ final class Crew {
             if (sabotage) breakBuilding(world, f, target);
             else {
                 Intel old = f.intelOn(target.id());
-                boolean fresh = old == null || world.tick() - old.tick() >= Rules.SECRETS_TICKS;
+                boolean fresh = old == null || world.tick() - old.tick() >= f.pace().secrets;
                 f.learn(target.id(), scan(world, target));
                 String stolen = steal(f, target) + (fresh ? sellSecrets(f, target) : "");
                 world.tell(f.id(), LogEntry.Kind.GOOD, operative.name() + " brings a report about " + target.name() + stolen + ".");
             }
             return;
         }
-        boolean lost = world.random.nextDouble() < 0.4 && lose(f, operative);
+        boolean lost = !f.isLiving() && world.random.nextDouble() < 0.4 && lose(f, operative);
         world.tell(f.id(), LogEntry.Kind.BAD, operative.name() + " failed at " + target.name() + (lost ? " and is gone." : " but escaped."));
         world.tell(target.id(), LogEntry.Kind.WAR, "Your firewall caught an agent of " + f.name() + ".");
     }
@@ -171,7 +185,7 @@ final class Crew {
 
     /** Data that is worth more than the stock of a rival. Two missions in a short time find it only once. */
     private static String sellSecrets(Faction f, Faction target) {
-        int amount = Rules.secrets(target);
+        int amount = Rules.secrets(f, target);
         f.add(ResourceType.DATA, amount);
         return ", and secrets for " + amount + " " + ResourceType.DATA.label;
     }
@@ -181,10 +195,10 @@ final class Crew {
                 .filter(b -> target.level(b) > 0 && b != BuildingType.OP_BASE).toList();
         if (built.isEmpty()) return;
         BuildingType victim = built.get(world.random.nextInt(built.size()));
-        target.sabotage(victim, world.tick() + Rules.SABOTAGE_TICKS);
-        target.weakUntil = world.tick() + Rules.SABOTAGE_TICKS;
+        target.sabotage(victim, world.tick() + f.pace().sabotage);
+        target.weakUntil = world.tick() + f.pace().sabotage;
         world.tell(f.id(), LogEntry.Kind.GOOD, "Sabotage! " + victim.label + " of " + target.name() + " is offline and the defences are down.");
-        world.tell(target.id(), LogEntry.Kind.BAD, "Sabotage! Your " + victim.label + " is offline and your defences are down for " + Rules.SABOTAGE_TICKS + " ticks.");
+        world.tell(target.id(), LogEntry.Kind.BAD, "Sabotage! Your " + victim.label + " is offline and your defences are down for " + f.pace().sabotage + " ticks.");
     }
 
     /** Removes an operative, but never leaves a faction with too few hands to recover. */

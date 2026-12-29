@@ -3,7 +3,6 @@ package org.hsh.games.aoe.engine;
 /** Rebel cells and chat. */
 final class Diplomacy {
     private static final int MAX_TEXT = 70;
-    private static final int OFFER_TICKS = 60;
 
     private Diplomacy() {
     }
@@ -77,8 +76,8 @@ final class Diplomacy {
         int value = c.amount() * c.resource().baseValue;
         cell.vault += value;
         cell.given.merge(f.id(), value, Integer::sum);
-        while (cell.level < Rules.CELL_MAX_LEVEL && cell.vault >= Rules.cellLevelValue(cell.level)) {
-            cell.vault -= Rules.cellLevelValue(cell.level);
+        while (cell.level < Rules.CELL_MAX_LEVEL && cell.vault >= Rules.cellLevelValue(f, cell.level)) {
+            cell.vault -= Rules.cellLevelValue(f, cell.level);
             cell.level++;
             world.say(LogEntry.Kind.EVENT, "The cell " + cell.name() + " reaches level " + cell.level + ".");
         }
@@ -95,8 +94,8 @@ final class Diplomacy {
         if (world.tick() < f.nextTruceOffer) return Result.no("Wait " + (f.nextTruceOffer - world.tick()) + " ticks before the next offer.");
         if (target.truceFrom >= 0) return Result.no(target.name() + " has another offer.");
         target.truceFrom = f.id();
-        target.truceOfferUntil = world.tick() + OFFER_TICKS;
-        f.nextTruceOffer = world.tick() + OFFER_TICKS;
+        target.truceOfferUntil = world.tick() + f.pace().offer;
+        f.nextTruceOffer = world.tick() + f.pace().offer;
         return Result.ok("Truce offered to " + target.name() + ".");
     }
 
@@ -109,7 +108,7 @@ final class Diplomacy {
             return Result.ok("Truce refused.");
         }
         world.truces.removeIf(t -> t.isBetween(f.id(), from.id()));
-        world.truces.add(new Truce(from.id(), f.id(), world.tick() + Rules.TRUCE_TICKS));
+        world.truces.add(new Truce(from.id(), f.id(), world.tick() + f.pace().truce));
         world.say(LogEntry.Kind.INFO, from.name() + " and " + f.name() + " agree on a truce.");
         return Result.ok("Truce with " + from.name() + ".");
     }

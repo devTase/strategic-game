@@ -6,30 +6,49 @@
 <title>Neon Rebellion</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="living.css">
 </head>
 <body>
 <header>
-  <div id="me"><strong></strong><span></span></div>
+  <div id="me"></div>
   <ul id="resources"></ul>
-  <div id="time">
-    <output id="clock"></output>
-    <div id="speeds" role="group" aria-label="Speed"></div>
-  </div>
+  <div id="time"></div>
 </header>
 <main>
-  <canvas id="city" aria-hidden="true"></canvas>
-  <div id="labels"></div>
-  <p id="alert" role="status"></p>
-  <aside>
-    <div id="maps" role="group" aria-label="Map" title="M"><button data-map="tactical" aria-pressed="true">Tactical</button><button data-map="skyline" aria-pressed="false">Skyline</button></div>
-    <section id="standings" aria-label="Ranking"><ol></ol></section>
-    <section id="news" aria-label="News"><ol></ol></section>
-    <section id="district" aria-live="polite" hidden></section>
-  </aside>
+  <nav id="dock" aria-label="Base"></nav>
+  <section id="panel" hidden></section>
+  <section id="start" hidden></section>
+  <div id="board">
+    <canvas id="city" aria-hidden="true"></canvas>
+    <div id="rings" aria-hidden="true"></div>
+    <div id="labels"></div>
+    <button id="boss" hidden></button>
+    <div id="messages">
+      <p id="alert" role="status"></p>
+      <section id="guide" aria-label="Next step" hidden></section>
+      <p id="toast" role="status"></p>
+    </div>
+    <aside>
+      <div id="maps" role="group" aria-label="Map"></div>
+      <section id="standings" aria-label="Ranking"></section>
+      <section id="news" aria-label="News"></section>
+      <section id="target" hidden></section>
+    </aside>
+    <section id="question" hidden></section>
+    <section id="end" role="dialog" aria-label="Result" hidden></section>
+  </div>
 </main>
+<section id="show" role="dialog" aria-modal="true" aria-label="Prizes" hidden></section>
+<div id="coins" aria-hidden="true"></div>
 <script src="draw.js"></script>
 <script src="skyline.js"></script>
 <script src="tactical.js"></script>
+<script src="panels.js"></script>
+<script src="life.js"></script>
+<script src="heroes.js"></script>
+<script src="living.js"></script>
+<script src="show.js"></script>
+<script src="sound.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

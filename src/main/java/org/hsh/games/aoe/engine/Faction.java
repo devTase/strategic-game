@@ -53,6 +53,8 @@ public final class Faction implements Serializable {
     int inviteFrom = -1;
     long lastDropDay = -1;
     int dropStreak;
+    /** Heroes, inventory and coins. Only in the living city, otherwise null. */
+    final Account account;
 
     Faction(int id, String name, boolean human, Origin origin, Mode mode) {
         this.id = id;
@@ -61,6 +63,7 @@ public final class Faction implements Serializable {
         this.origin = origin;
         for (ResourceType type : ResourceType.values()) stock.put(type, type.startAmount * mode.startStock);
         this.shieldUntil = mode.peace;
+        this.account = mode == Mode.LIVING ? new Account() : null;
     }
 
     public int id() {
@@ -73,6 +76,23 @@ public final class Faction implements Serializable {
 
     public boolean isHuman() {
         return human;
+    }
+
+    public boolean isLiving() {
+        return account != null;
+    }
+
+    public Account account() {
+        return account;
+    }
+
+    public Pace pace() {
+        return isLiving() ? Pace.LIVING : Pace.MATCH;
+    }
+
+    /** Bonus of the city hero and of the stars. Zero in a match. */
+    public double perk(Perk perk) {
+        return isLiving() ? account.perk(perk) : 0;
     }
 
     public Origin origin() {
@@ -165,8 +185,14 @@ public final class Faction implements Serializable {
 
     /** Adds up to the storage cap. Stock that is over the cap already stays. */
     void add(ResourceType type, double amount) {
-        double now = stock.get(type);
-        stock.put(type, Math.max(now, Math.min(Rules.storageCap(this), now + amount)));
+        double now = stock.get(type), then = Math.max(now, Math.min(Rules.storageCap(this), now + amount));
+        stock.put(type, then);
+        if (isLiving() && !account.isHere()) account.earned.merge(type, then - now, Double::sum);
+    }
+
+    /** Adds a prize, also over the storage cap, so nothing is lost. */
+    void gift(ResourceType type, double amount) {
+        stock.merge(type, amount, Double::sum);
     }
 
     /** Removes at most what is there, and returns the removed amount. */
@@ -253,6 +279,20 @@ public final class Faction implements Serializable {
 
     void raiseSkill(SkillType type) {
         skills.merge(type, 1, Integer::sum);
+    }
+
+    /** The city begins again. People, skills and the account stay with the player. */
+    void restart() {
+        for (ResourceType type : ResourceType.values()) stock.put(type, (double) type.startAmount);
+        levels.clear();
+        offlineUntil.clear();
+        home.clear();
+        away.clear();
+        projects.clear();
+        operatives.forEach(o -> o.job = null);
+        phase = TechPhase.UPRISING;
+        training = null;
+        research = null;
     }
 
     boolean unlock(Achievement achievement) {

@@ -6,20 +6,29 @@ final class Progress {
     }
 
     static void advance(World world, Faction f) {
-        if (f.training != null && --f.training.remaining <= 0) {
-            f.addUnits(f.training.unit(), f.training.count());
-            f.stats().trained += f.training.count();
-            world.tell(f.id(), LogEntry.Kind.GOOD, f.training.count() + "x " + f.training.unit().label + " ready.");
-            f.training = null;
-        }
-        if (f.research != null && --f.research.remaining <= 0) {
-            SkillType skill = f.research.skill();
-            f.raiseSkill(skill);
-            world.tell(f.id(), LogEntry.Kind.GOOD, skill.label + " is now level " + f.skill(skill) + ".");
-            f.research = null;
-        }
+        if (f.training != null && --f.training.remaining <= 0) finishTraining(world, f);
+        if (f.research != null && --f.research.remaining <= 0) finishResearch(world, f);
         f.stats().districtsHeld = world.districtsOf(f.id());
-        f.contracts.advance(world, f);
+        if (f.isLiving()) Living.advance(world, f);
+        else f.contracts.advance(world, f);
+        checkGoals(world, f);
+    }
+
+    static void finishTraining(World world, Faction f) {
+        f.addUnits(f.training.unit(), f.training.count());
+        f.stats().trained += f.training.count();
+        world.tell(f.id(), LogEntry.Kind.GOOD, f.training.count() + "x " + f.training.unit().label + " ready.");
+        f.training = null;
+    }
+
+    static void finishResearch(World world, Faction f) {
+        SkillType skill = f.research.skill();
+        f.raiseSkill(skill);
+        world.tell(f.id(), LogEntry.Kind.GOOD, skill.label + " is now level " + f.skill(skill) + ".");
+        f.research = null;
+    }
+
+    static void checkGoals(World world, Faction f) {
         checkPhase(world, f);
         checkAchievements(world, f);
     }
@@ -36,8 +45,9 @@ final class Progress {
         for (Achievement achievement : Achievement.values()) {
             if (f.achievements().contains(achievement) || !achievement.reached.test(f)) continue;
             f.unlock(achievement);
-            f.add(achievement.reward, achievement.amount);
-            world.tell(f.id(), LogEntry.Kind.GOOD, "Achievement: " + achievement.label + " (+" + achievement.amount + " " + achievement.reward.code + ").");
+            if (f.isLiving()) f.account.diamonds += Rules.ACHIEVEMENT_DIAMONDS;
+            else f.add(achievement.reward, achievement.amount);
+            world.tell(f.id(), LogEntry.Kind.GOOD, "Achievement: " + achievement.label + " (+" + (f.isLiving() ? Rules.ACHIEVEMENT_DIAMONDS + " diamonds" : achievement.amount + " " + achievement.reward.code) + ").");
         }
     }
 
@@ -47,10 +57,10 @@ final class Progress {
         if (f.level(unit.facility) < unit.facilityLevel) return Result.no("Needs " + unit.facility.label + " level " + unit.facilityLevel + ".");
         if (f.training != null) return Result.no("The facility trains " + f.training.unit().label + " now.");
         if (Rules.armyRoomUsed(f) + unit.room * c.count() > Rules.armyRoom(f)) return Result.no("Not enough army room.");
-        Cost cost = unit.cost.times(c.count());
+        Cost cost = Rules.unitCost(f, unit).times(c.count());
         if (!f.canPay(cost)) return Result.no("Missing " + f.missing(cost) + ".");
         f.pay(cost);
-        f.training = new Training(unit, c.count());
+        f.training = new Training(unit, c.count(), Rules.unitTicks(f, unit) * c.count());
         return Result.ok("Training " + c.count() + "x " + unit.label + ".");
     }
 
@@ -67,6 +77,7 @@ final class Progress {
     }
 
     static Result claimDrop(World world, Faction f, Command.ClaimDrop c) {
+        if (f.isLiving()) return Result.no("The living city has its own daily gift.");
         if (f.lastDropDay >= c.epochDay()) return Result.no("You have today's drop. Come back tomorrow.");
         f.dropStreak = f.lastDropDay == c.epochDay() - 1 ? f.dropStreak + 1 : 1;
         f.lastDropDay = c.epochDay();

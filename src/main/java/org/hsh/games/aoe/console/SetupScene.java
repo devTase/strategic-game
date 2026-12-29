@@ -85,7 +85,7 @@ final class SetupScene implements Scene {
             case BOTS -> choice.bots = Math.clamp(choice.bots + step, 1, BotRoster.MAX_BOTS);
             case LEVEL -> choice.difficulty = next(Difficulty.values(), choice.difficulty.ordinal() + step);
             case LENGTH -> choice.length = next(MatchLength.values(), choice.length.ordinal() + step);
-            case MODE -> choice.mode = next(Mode.values(), choice.mode.ordinal() + step);
+            case MODE -> choice.mode = Mode.matches().get(Math.floorMod(Mode.matches().indexOf(choice.mode) + step, Mode.matches().size()));
             default -> { }
         }
     }
@@ -103,8 +103,6 @@ final class SetupScene implements Scene {
         }
         choice.name = clean;
         app.saveProfile();
-        GameSession session = GameSession.withPlayer(clean, choice.origin, choice.bots, choice.difficulty, choice.length, choice.mode, app.seeds.getAsLong());
-        session.world().restoreDailyDrop(GameSession.PLAYER, choice.lastDropDay, choice.dropStreak);
-        app.show(new MatchScene(app, session));
+        app.show(new MatchScene(app, GameSession.withPlayer(choice, app.seeds.getAsLong())));
     }
 }

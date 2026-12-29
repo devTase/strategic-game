@@ -16,7 +16,7 @@ final class Economy {
             return;
         }
         if (f.hungryTicks == 0) world.tell(f.id(), LogEntry.Kind.BAD, "No energy left! Income and gathering run at half speed.");
-        if (++f.hungryTicks % HUNGER_LIMIT == 0) Crew.desert(world, f);
+        if (++f.hungryTicks % HUNGER_LIMIT == 0 && !f.isLiving()) Crew.desert(world, f);
     }
 
     /** Income from buildings and districts, without the upkeep. */
@@ -37,6 +37,16 @@ final class Economy {
                 * (f.isHungry() ? 0.5 : 1);
     }
 
+    /** Market value of all that a player earns in one tick. Gifts follow it, so they have the correct size in each phase. */
+    static double valuePerTick(World world, Faction f) {
+        double value = 0;
+        for (ResourceType type : ResourceType.values()) {
+            long crew = f.operatives().stream().filter(o -> o.standingOrder() == type).count();
+            value += (incomePerTick(world, f, type) + crew * Crew.haulPerTick(f, type)) * type.baseValue;
+        }
+        return Math.max(30, value / f.overclock(world.tick()));
+    }
+
     static Result trade(World world, Faction f, Command.Trade c) {
         if (f.level(BuildingType.TRADE_HUB) == 0) return Result.no("Build a Trade Hub first.");
         if (c.sell() == c.buy()) return Result.no("Choose two different resources.");
@@ -47,7 +57,7 @@ final class Economy {
         if (f.amount(c.buy()) + received > Rules.storageCap(f)) return Result.no("Your storage has no room for " + received + " " + c.buy().label + ".");
         f.pay(Cost.of(c.sell(), c.amount()));
         f.add(c.buy(), received);
-        world.market.record(c.sell(), c.amount(), c.buy(), received);
+        world.market.record(c.sell(), c.amount(), c.buy(), received, Math.max(1, Rules.wealth(f)));
         f.stats().tradedValue += c.amount() * c.sell().baseValue;
         return Result.ok("Sold " + c.amount() + " " + c.sell().label + " for " + received + " " + c.buy().label + ".");
     }

@@ -7,8 +7,6 @@ import java.util.Random;
 
 /** Raids on players and attacks on districts. */
 final class War {
-    private static final double LOOT_SHARE = 0.50;
-
     private War() {
     }
 
@@ -21,33 +19,52 @@ final class War {
     }
 
     static Result raidPlayer(World world, Faction f, Command.RaidPlayer c) {
-        if (!isRival(world, f, c.targetId())) return Result.no("Choose a rival.");
+        String problem = raidProblem(world, f, c.targetId());
+        if (problem != null) return Result.no(problem);
         Faction target = world.faction(c.targetId());
-        if (world.havePeace(f.id(), target.id())) return Result.no("You have peace with " + target.name() + ".");
-        if (isShielded(world, target)) return Result.no(target.name() + " is under protection for " + (target.shieldUntil - world.tick()) + " ticks.");
         Result refused = checkArmy(f, c.army());
         if (refused != null) return refused;
-        // An attacker gives up its own protection.
-        f.shieldUntil = Math.min(f.shieldUntil, world.tick());
-        send(world, f, target.id(), -1, c.army());
-        world.tell(target.id(), LogEntry.Kind.WAR, "Radar: an army of " + f.name() + " comes for you!");
+        send(world, f, target.id(), -1, c.army(), 0);
+        warn(world, f, target);
         return Result.ok("Your army moves against " + target.name() + ".");
     }
 
-    static Result seizeDistrict(World world, Faction f, Command.SeizeDistrict c) {
-        if (c.districtId() < 0 || c.districtId() >= world.districts.size()) return Result.no("Unknown district.");
-        District district = world.districts.get(c.districtId());
-        if (district.owner == f.id()) return Result.no("You control " + district.name() + " already.");
-        if (district.owner != District.NEUTRAL) {
-            if (world.havePeace(f.id(), district.owner)) return Result.no("You have peace with " + world.faction(district.owner).name() + ".");
-            if (world.tick() < world.mode.peace) return Result.no("The city is at peace until tick " + world.mode.peace + ".");
-        }
-        Result refused = checkArmy(f, c.army());
-        if (refused != null) return refused;
-        send(world, f, -1, district.id(), c.army());
+    private static String raidProblem(World world, Faction f, int targetId) {
+        if (!isRival(world, f, targetId)) return "Choose a rival.";
+        Faction target = world.faction(targetId);
+        if (world.havePeace(f.id(), target.id())) return "You have peace with " + target.name() + ".";
+        return isShielded(world, target) ? target.name() + " is under protection for " + (target.shieldUntil - world.tick()) + " ticks." : null;
+    }
+
+    private static void warn(World world, Faction f, Faction target) {
+        // An attacker gives up its own protection.
+        f.shieldUntil = Math.min(f.shieldUntil, world.tick());
+        world.tell(target.id(), LogEntry.Kind.WAR, "Radar: an army of " + f.name() + " comes for you!");
+    }
+
+    private static String districtProblem(World world, Faction f, int id) {
+        if (id < 0 || id >= world.districts.size()) return "Unknown district.";
+        District district = world.districts.get(id);
+        if (district.owner == f.id()) return "You control " + district.name() + " already.";
+        if (district.owner == District.NEUTRAL) return null;
+        if (world.havePeace(f.id(), district.owner)) return "You have peace with " + world.faction(district.owner).name() + ".";
+        return world.tick() < world.mode.peace ? "The city is at peace until tick " + world.mode.peace + "." : null;
+    }
+
+    private static void warn(World world, Faction f, District district) {
         if (district.owner != District.NEUTRAL) {
             world.tell(district.owner, LogEntry.Kind.WAR, "Radar: an army of " + f.name() + " moves to " + district.name() + "!");
         }
+    }
+
+    static Result seizeDistrict(World world, Faction f, Command.SeizeDistrict c) {
+        String problem = districtProblem(world, f, c.districtId());
+        if (problem != null) return Result.no(problem);
+        District district = world.districts.get(c.districtId());
+        Result refused = checkArmy(f, c.army());
+        if (refused != null) return refused;
+        send(world, f, -1, district.id(), c.army(), 0);
+        warn(world, f, district);
         return Result.ok("Your army moves to " + district.name() + ".");
     }
 
@@ -56,7 +73,7 @@ final class War {
         District district = world.districts.get(c.districtId());
         if (district.owner != f.id()) return Result.no("You do not control " + district.name() + ".");
         if (district.fort >= Rules.MAX_FORT) return Result.no(district.name() + " has all its walls.");
-        Cost cost = Rules.fortCost(district);
+        Cost cost = Rules.fortCost(f, district);
         if (!f.canPay(cost)) return Result.no("Missing " + f.missing(cost) + ".");
         f.pay(cost);
         district.fort++;
@@ -74,6 +91,8 @@ final class War {
     }
 
     static boolean isAgainst(World world, Raid raid, int factionId) {
+        // A second army can be on its way to a district that its owner has now.
+        if (raid.attacker() == factionId) return false;
         return raid.targetFaction() == factionId
                 || raid.targetDistrict() >= 0 && world.districts.get(raid.targetDistrict()).owner == factionId;
     }
@@ -91,7 +110,7 @@ final class War {
     }
 
     private static void collectBounty(World world, Faction attacker, Faction target, Raid raid) {
-        if (target.bounty == 0 || raid.survivors.isEmpty()) return;
+        if (target.bounty == 0 || raid.isLost()) return;
         raid.loot.merge(ResourceType.ENERGY, target.bounty, Integer::sum);
         world.say(LogEntry.Kind.WAR, attacker.name() + " collects the bounty of " + target.bounty + " ENE.");
         target.bounty = 0;
@@ -105,9 +124,62 @@ final class War {
         return atHome ? null : Result.no("Those units are not at home.");
     }
 
-    private static void send(World world, Faction f, int faction, int district, Map<UnitType, Integer> army) {
+    private static void send(World world, Faction f, int faction, int district, Map<UnitType, Integer> army, int squad) {
         f.sendAway(army);
-        world.raids.add(new Raid(f.id(), faction, district, army, Rules.raidTicks(f)));
+        int ticks = Rules.raidTicks(f);
+        if (squad > 0) {
+            f.account.squads.get(squad - 1).marching = true;
+            ticks = (int) Math.round(ticks / (1 + f.account.talent(team(f, squad), Talent.SPEED)));
+            f.stats().marches++;
+        }
+        world.raids.add(new Raid(f.id(), faction, district, army, ticks, squad));
+    }
+
+    // --- Squads of the living city ---
+
+    static List<HeroType> team(Faction f, int squad) {
+        return f.account.squads.get(squad - 1).heroes;
+    }
+
+    /** A squad goes to a district, a rival or the boss. The rules of the target are the same as without heroes. */
+    static Result march(World world, Faction f, Command.March c) {
+        String problem = Barracks.problem(f, c.squad());
+        if (problem != null) return Result.no(problem);
+        Map<UnitType, Integer> army = Barracks.escort(f);
+        int squad = c.squad() + 1;
+        problem = switch (c.goal()) {
+            case BOSS -> world.boss.isHere() ? null : "The boss is not in the city.";
+            case RIVAL -> raidProblem(world, f, c.id());
+            case DISTRICT -> districtProblem(world, f, c.id());
+        };
+        if (problem != null) return Result.no(problem);
+        String place = switch (c.goal()) {
+            case BOSS -> world.boss.name();
+            case RIVAL -> world.faction(c.id()).name();
+            case DISTRICT -> world.districts.get(c.id()).name();
+        };
+        send(world, f, c.goal() == Command.Goal.RIVAL ? c.id() : -1, c.goal() == Command.Goal.DISTRICT ? c.id() : -1, army, squad);
+        if (c.goal() == Command.Goal.RIVAL) warn(world, f, world.faction(c.id()));
+        else if (c.goal() == Command.Goal.DISTRICT) warn(world, f, world.districts.get(c.id()));
+        return Result.ok("Squad " + squad + " moves to " + place + ".");
+    }
+
+    private static double strength(Faction f, Raid raid) {
+        return raid.squad() > 0 ? Barracks.attack(f, team(f, raid.squad()), raid.survivors) : Rules.attackPower(f, raid.survivors);
+    }
+
+    private static double toughness(Faction f, Raid raid) {
+        return raid.squad() > 0 ? 1 - Math.min(0.6, f.account.talent(team(f, raid.squad()), Talent.TOUGH)) : 1;
+    }
+
+    private static void fightBoss(World world, Raid raid) {
+        Faction f = world.faction(raid.attacker());
+        if (world.boss.isHere()) {
+            world.boss.hit(world, f, roll(world.random) * strength(f, raid));
+            raid.survivors = afterLosses(raid.survivors, 0.05 * toughness(f, raid), world.random);
+            raid.gold = Math.round(0.5 * Campaign.goldPerHour(world, f));
+        }
+        raid.turnBack();
     }
 
     // --- Time ---
@@ -119,8 +191,9 @@ final class War {
                 comeHome(world, raid);
             } else {
                 if (raid.targetFaction() >= 0) fightPlayer(world, raid);
+                else if (raid.isAgainstBoss()) fightBoss(world, raid);
                 else fightDistrict(world, raid);
-                if (raid.survivors.isEmpty()) comeHome(world, raid);
+                if (raid.isLost()) comeHome(world, raid);
             }
         }
     }
@@ -130,6 +203,10 @@ final class War {
         Faction f = world.faction(raid.attacker());
         f.returnHome(raid.sent(), raid.survivors);
         raid.loot.forEach(f::add);
+        if (raid.squad() > 0) {
+            f.account.squads.get(raid.squad() - 1).marching = false;
+            f.account.gold += raid.gold;
+        }
         if (!raid.loot.isEmpty()) {
             Cost loot = Cost.FREE;
             for (var e : raid.loot.entrySet()) loot = loot.and(e.getKey(), e.getValue());
@@ -145,10 +222,10 @@ final class War {
             raid.turnBack();
             return;
         }
-        double attack = roll(world.random) * Rules.attackPower(attacker, raid.survivors);
+        double attack = roll(world.random) * strength(attacker, raid);
         double defence = roll(world.random) * world.defenceOf(target);
         boolean won = attack > defence;
-        raid.survivors = afterLosses(raid.survivors, attackerLosses(attack, defence), world.random);
+        raid.survivors = afterLosses(raid.survivors, attackerLosses(attack, defence) * toughness(attacker, raid), world.random);
         Map<UnitType, Integer> home = target.armyHome();
         Map<UnitType, Integer> left = afterLosses(home, won ? 0.40 : 0.30 * attack / defence, world.random);
         home.forEach((unit, count) -> target.addUnits(unit, left.getOrDefault(unit, 0) - count));
@@ -157,7 +234,7 @@ final class War {
             collectBounty(world, attacker, target, raid);
             attacker.stats().raidsWon++;
             target.stats().raidsSuffered++;
-            target.shieldUntil = world.tick() + Rules.SHIELD_TICKS;
+            target.shieldUntil = world.tick() + target.pace().shield;
             world.say(LogEntry.Kind.WAR, attacker.name() + " raids " + target.name() + " and wins.");
         } else {
             attacker.stats().raidsLost++;
@@ -174,13 +251,14 @@ final class War {
             raid.turnBack();
             return;
         }
-        double attack = roll(world.random) * Rules.attackPower(attacker, raid.survivors);
+        double attack = roll(world.random) * strength(attacker, raid);
         double defence = roll(world.random) * world.defenceOf(district, attacker.id());
-        raid.survivors = afterLosses(raid.survivors, attackerLosses(attack, defence), world.random);
+        raid.survivors = afterLosses(raid.survivors, attackerLosses(attack, defence) * toughness(attacker, raid), world.random);
         if (attack > defence) {
             String from = district.owner == District.NEUTRAL ? "" : " from " + world.faction(district.owner).name();
             district.owner = attacker.id();
             district.fort = 0;
+            if (raid.squad() > 0) raid.gold = Math.round(Campaign.goldPerHour(world, attacker));
             attacker.stats().districtsTaken++;
             world.say(LogEntry.Kind.WAR, attacker.name() + " takes " + district.name() + from + ".");
         } else {
@@ -216,16 +294,20 @@ final class War {
     }
 
     private static void loot(World world, Faction attacker, Faction target, Raid raid) {
-        if (raid.survivors.isEmpty()) return;
+        if (raid.isLost()) return;
         raid.loot.putAll(Rules.scrap(target).times(world.mode.loot).amounts());
         double carry = 0;
         for (var e : raid.survivors.entrySet()) carry += e.getKey().carry * e.getValue();
         carry *= 1 + attacker.skillBonus(SkillType.PLUNDER_BONUS);
+        if (raid.squad() > 0) {
+            carry = (carry + 100) * Math.max(1, 3 * Rules.wealth(target)) * (1 + attacker.account.talent(team(attacker, raid.squad()), Talent.LOOT));
+            raid.gold = Math.round(2 * Campaign.goldPerHour(world, attacker));
+        }
         int safe = Rules.safeStock(target);
         Map<ResourceType, Double> open = new EnumMap<>(ResourceType.class);
         double total = 0;
         for (ResourceType type : ResourceType.values()) {
-            double part = Math.max(0, target.amount(type) - safe) * Math.min(0.9, LOOT_SHARE * world.mode.loot);
+            double part = Math.max(0, target.amount(type) - safe) * Math.min(0.9, target.pace().loot * world.mode.loot);
             open.put(type, part);
             total += part;
         }

@@ -3,8 +3,19 @@
   "configurations": [
     {
       "name": "city",
-      "runtimeExecutable": "java",
-      "runtimeArgs": ["-jar", "target/neon-rebellion.jar", "--web", "--no-open", "--port", "7788", "--seed", "7"],
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "NEON_HOME=target/web-home",
+        "java",
+        "-jar",
+        "target/neon-rebellion.jar",
+        "--web",
+        "--no-open",
+        "--port",
+        "7788",
+        "--seed",
+        "7"
+      ],
       "port": 7788
     }
   ]

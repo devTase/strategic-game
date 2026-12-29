@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.console;
 
 import org.hsh.games.aoe.engine.Faction;
+import org.hsh.games.aoe.engine.Odds;
 import org.hsh.games.aoe.engine.Rules;
 import org.hsh.games.aoe.engine.UnitType;
 
@@ -36,21 +37,12 @@ final class StrikeForce {
         return (int) Rules.attackPower(f, army(f));
     }
 
-    enum Odds {
-        SAFE("safe", Tone.GREEN), GOOD("good", Tone.YELLOW), RISKY("risky", Tone.ORANGE), HOPELESS("hopeless", Tone.RED);
-
-        final String label;
-        final Tone tone;
-
-        Odds(String label, Tone tone) {
-            this.label = label;
-            this.tone = tone;
-        }
-
-        /** Each side rolls between 90% and 110%, so above 1.22 the attacker always wins. */
-        static Odds of(double attack, double defence) {
-            double ratio = attack / Math.max(1, defence);
-            return ratio >= 1.22 ? SAFE : ratio >= 1.05 ? GOOD : ratio >= 0.82 ? RISKY : HOPELESS;
-        }
+    static Tone tone(Odds odds) {
+        return switch (odds) {
+            case SAFE -> Tone.GREEN;
+            case GOOD -> Tone.YELLOW;
+            case RISKY -> Tone.ORANGE;
+            case HOPELESS -> Tone.RED;
+        };
     }
 }

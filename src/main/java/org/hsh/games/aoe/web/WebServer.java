@@ -2,18 +2,23 @@ package org.hsh.games.aoe.web;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.hsh.games.aoe.Storage;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
+import java.util.stream.Collectors;
 
 /**
  * Shows the game in a browser on this computer. It listens only on the loopback address, and it refuses requests
@@ -24,21 +29,26 @@ public final class WebServer implements AutoCloseable {
     private static final int FRAME_MILLIS = 50;
     private static final double MAX_GAP_SECONDS = 1;
     /** Only these files exist for the browser, so a path can never leave the folder. */
-    private static final Map<String, String> FILES = Map.of(
-            "/", "index.html", "/style.css", "style.css", "/draw.js", "draw.js", "/skyline.js", "skyline.js",
-            "/tactical.js", "tactical.js", "/app.js", "app.js", "/icon.svg", "icon.svg");
+    private static final Map<String, String> FILES = List.of("index.html", "style.css", "living.css", "draw.js", "skyline.js", "tactical.js",
+                    "panels.js", "life.js", "heroes.js", "living.js", "show.js", "sound.js", "app.js", "icon.svg")
+            .stream().collect(Collectors.toMap(name -> name.equals("index.html") ? "/" : "/" + name, name -> name));
     private static final Map<String, String> TYPES = Map.of("html", "text/html", "css", "text/css", "js", "text/javascript", "svg", "image/svg+xml");
 
     private final HttpServer server;
     private final ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
     private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor();
-    private final Showcase match;
+    private final WebGame game;
     private long before = System.nanoTime();
 
-    /** @param port 0 takes a free port */
-    public WebServer(int port, LongSupplier seeds) throws IOException {
-        match = new Showcase(seeds);
+    /**
+     * @param port  0 takes a free port
+     * @param today day number for the daily drop
+     * @param seeds seed for each new match
+     * @param now   the clock of the computer in milliseconds, for the living city
+     */
+    public WebServer(int port, Storage storage, LongSupplier today, LongSupplier seeds, LongSupplier now) throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+        game = new WebGame(storage, today, seeds, now);
         server.setExecutor(requests);
         server.createContext("/", this::answer);
     }
@@ -57,13 +67,20 @@ public final class WebServer implements AutoCloseable {
         clock.shutdownNow();
         server.stop(0);
         requests.shutdownNow();
+        game.close();
     }
 
     private void onFrame() {
         long now = System.nanoTime();
         // After a laptop sleep the gap is hours. The match must not run all of it at once.
-        match.onTime(Math.min(MAX_GAP_SECONDS, (now - before) / 1e9));
+        double seconds = Math.min(MAX_GAP_SECONDS, (now - before) / 1e9);
         before = now;
+        try {
+            game.onTime(seconds);
+        } catch (RuntimeException e) {
+            // An exception that leaves this method stops the clock without a message.
+            e.printStackTrace();
+        }
     }
 
     private void answer(HttpExchange exchange) throws IOException {
@@ -71,13 +88,24 @@ public final class WebServer implements AutoCloseable {
             String path = exchange.getRequestURI().getPath();
             boolean read = exchange.getRequestMethod().equals("GET");
             if (!isLocal(exchange)) send(exchange, 403, "text/plain", "Forbidden");
-            else if (read && path.equals("/api/city")) send(exchange, 200, "application/json", match.state());
+            else if (read && path.equals("/api/city")) send(exchange, 200, "application/json", game.state());
             else if (read && FILES.containsKey(path)) sendFile(exchange, FILES.get(path));
-            else if (exchange.getRequestMethod().equals("POST") && path.matches("/api/speed/\\d{1,2}")) {
-                boolean known = match.setSpeed(Integer.parseInt(path.substring(path.lastIndexOf('/') + 1)));
-                send(exchange, known ? 200 : 400, "application/json", match.state());
-            } else send(exchange, 404, "text/plain", "Not found");
+            else if (exchange.getRequestMethod().equals("POST") && path.startsWith("/api/")) act(exchange);
+            else send(exchange, 404, "text/plain", "Not found");
         }
+    }
+
+    /** The parts are decoded one by one, so a name can contain each character. */
+    private void act(HttpExchange exchange) throws IOException {
+        String[] parts = exchange.getRequestURI().getRawPath().substring("/api/".length()).split("/");
+        String page;
+        try {
+            page = game.act(Arrays.stream(parts).map(p -> URLDecoder.decode(p.replace("+", "%2B"), StandardCharsets.UTF_8)).toList());
+        } catch (IllegalArgumentException e) {
+            send(exchange, 400, "text/plain", "Bad request");
+            return;
+        }
+        send(exchange, 200, "application/json", page);
     }
 
     /** The host name stops a site that points its own name to this computer. The origin stops forms of other sites. */

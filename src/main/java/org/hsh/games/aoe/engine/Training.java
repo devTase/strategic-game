@@ -11,10 +11,10 @@ public final class Training implements Serializable {
     private final int total;
     int remaining;
 
-    Training(UnitType unit, int count) {
+    Training(UnitType unit, int count, int ticks) {
         this.unit = unit;
         this.count = count;
-        this.total = unit.trainTicks * count;
+        this.total = ticks;
         this.remaining = total;
     }
 

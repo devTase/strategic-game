@@ -19,7 +19,7 @@ final class HelpScene implements Scene {
             "        A sabotage takes " + Math.round(100 - 100 * Rules.SABOTAGED_DEFENCE) + "% of the defence away for " + Rules.SABOTAGE_TICKS + " ticks.",
             "        After a lost raid, a player has protection for " + Rules.SHIELD_TICKS + " ticks.",
             "TRADE   Each trade moves the price for all players. Sell high.",
-            "PEACE   Cell members cannot attack each other. A truce lasts " + Rules.TRUCE_TICKS + " ticks.",
+            "PEACE   A cell has peace until one controls the city. A truce: " + Rules.TRUCE_TICKS + " ticks.",
             "OPS     Programs need time to run again. Each megaproject has one owner.",
             "CORPO   NovaCorp strikes one base at a time, mostly that of the leader.",
             "",
