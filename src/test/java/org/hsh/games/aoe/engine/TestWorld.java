@@ -6,7 +6,7 @@ public final class TestWorld {
 
     public TestWorld(int players) {
         world = new World(42, 0);
-        for (int i = 0; i < players; i++) world.addPlayer("Player" + i, i == 0);
+        for (int i = 0; i < players; i++) world.addPlayer("Player" + i, i == 0, Origin.FIXER);
     }
 
     public Faction player(int id) {

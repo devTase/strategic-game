@@ -116,4 +116,43 @@ class WarTest {
         assertEquals(30, t.player(0).unitsHome(UnitType.DRONE));
         assertEquals(0, t.player(1).stats().raidsSuffered());
     }
+
+    @Test
+    void aBountyGoesToTheNextWinner() {
+        TestWorld t = ready().stock(2, 500).stock(1, 0).stock(0, 0);
+        assertFalse(t.send(2, new Command.PlaceBounty(2)).ok());
+        assertTrue(t.send(2, new Command.PlaceBounty(1)).ok());
+        int bounty = t.player(1).bounty();
+        assertEquals(500 - bounty, t.player(2).amount(ResourceType.ENERGY));
+        t.send(0, new Command.RaidPlayer(1, DRONES));
+        t.run(Rules.RAID_TICKS);
+        assertEquals(0, t.player(1).bounty());
+        assertTrue(t.world.raids.getFirst().loot.get(ResourceType.ENERGY) >= bounty);
+    }
+
+    @Test
+    void aSabotageOpensTheDefenceForAShortTime() {
+        TestWorld t = ready().units(1, UnitType.SENTINEL, 10);
+        int full = t.view(1).defence();
+        t.player(1).weakUntil = t.world.tick() + Rules.SABOTAGE_TICKS;
+        assertTrue(t.view(1).defence() < full * 0.7);
+        t.run(Rules.SABOTAGE_TICKS);
+        assertEquals(full, t.view(1).defence());
+    }
+
+    @Test
+    void secretsOfTheSameRivalPayOneTime() {
+        TestWorld t = new TestWorld(2).phase(0, TechPhase.POST_SINGULARITY).level(0, BuildingType.COMM_RELAY, 8).stock(1, 0);
+        int before = t.player(0).amount(ResourceType.DATA);
+        while (t.player(0).stats().spySuccesses < 1) spy(t);
+        int first = t.player(0).amount(ResourceType.DATA) - before;
+        while (t.player(0).stats().spySuccesses < 2) spy(t);
+        assertTrue(first >= Rules.secrets(t.player(1)));
+        assertTrue(t.player(0).amount(ResourceType.DATA) - before - first < Rules.secrets(t.player(1)));
+    }
+
+    private static void spy(TestWorld t) {
+        t.send(0, new Command.Spy(1));
+        t.run(Rules.SPY_TICKS);
+    }
 }

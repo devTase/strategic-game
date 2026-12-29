@@ -32,7 +32,7 @@ final class RivalsTab extends Tab {
 
     @Override
     String hints() {
-        return "[↑↓] Rival  [Enter] Spy  [R]aid  [B] Sabotage  [I]nvite to cell";
+        return "[↑↓] Rival  [Enter] Spy  [R]aid  [B] Sabotage  [W] Bounty  [I]nvite";
     }
 
     @Override
@@ -54,14 +54,30 @@ final class RivalsTab extends Tab {
             canvas.cell(table, line, 38, String.valueOf(rival.score()), Tone.YELLOW, 6);
             canvas.cell(table, line, 45, String.valueOf(rival.districts()), Tone.TEXT, 5);
             canvas.cell(table, line, 51, rival.cell().isEmpty() ? "-" : rival.cell(), Tone.TEXT, 16);
-            String status = rival.ally() ? "ally" : rival.shieldTicks() > 0 ? "safe " + clock(rival.shieldTicks()) : "open";
-            canvas.cell(table, line, 67, status, rival.ally() ? Tone.GREEN : rival.shieldTicks() > 0 ? Tone.BLUE : Tone.ORANGE, 9);
+            canvas.cell(table, line, 67, status(rival), tone(rival), 9);
             if (i == row) canvas.highlight(table, line);
         }
-        report(canvas, canvas.panel(area.below(rivals.size() + 3), "SPY REPORT: " + chosen.name(), Tone.VIOLET), chosen);
+        report(canvas, canvas.panel(area.below(rivals.size() + 3), chosen.name().toUpperCase(), Tone.VIOLET), chosen);
+    }
+
+    private static String status(PlayerView.Rival rival) {
+        if (rival.ally()) return "ally";
+        if (rival.shieldTicks() > 0) return "safe " + clock(rival.shieldTicks());
+        return rival.weakTicks() > 0 ? "weak " + clock(rival.weakTicks()) : "open";
+    }
+
+    private static Tone tone(PlayerView.Rival rival) {
+        if (rival.ally()) return Tone.GREEN;
+        if (rival.shieldTicks() > 0) return Tone.BLUE;
+        return rival.weakTicks() > 0 ? Tone.RED : Tone.ORANGE;
     }
 
     private void report(Canvas canvas, Area area, PlayerView.Rival rival) {
+        canvas.line(area, 0, rival.origin().label + ", " + rival.origin().effect, Tone.TEXT);
+        String price = Rules.bountyStep(me()) + " ENE";
+        canvas.line(area, 1, rival.bounty() == 0 ? "No bounty. You can offer " + price + " for the next winning raid."
+                : "Bounty " + rival.bounty() + " ENE for the next winning raid", rival.bounty() == 0 ? Tone.DIM : Tone.YELLOW);
+        area = area.below(3);
         Intel intel = view().intelOn(rival.id());
         if (intel == null) {
             boolean locked = me().phase().level() < Rules.SPY_PHASE;
@@ -69,8 +85,9 @@ final class RivalsTab extends Tab {
             return;
         }
         int power = match.strike.power(me());
-        StrikeForce.Odds odds = StrikeForce.Odds.of(power, intel.defence());
-        canvas.cell(area, 0, 0, "Defence " + (int) intel.defence() + "   Your strike force " + power + "   Odds", Tone.TEXT, 50);
+        int defence = view().expectedDefence(rival);
+        StrikeForce.Odds odds = StrikeForce.Odds.of(power, defence);
+        canvas.cell(area, 0, 0, "Defence " + defence + "   Your strike force " + power + "   Odds", Tone.TEXT, 50);
         canvas.cell(area, 0, 52, odds.label, odds.tone, 12);
         canvas.line(area, 1, "Report from " + clock(view().tick() - intel.tick()) + " ago", Tone.DIM);
         int line = 3;
@@ -99,6 +116,7 @@ final class RivalsTab extends Tab {
         if (key.is(Key.Kind.ENTER)) send(new Command.Spy(target));
         else if (key.is('r')) send(new Command.RaidPlayer(target, match.strike.army(me())));
         else if (key.is('b')) send(new Command.Sabotage(target));
+        else if (key.is('w')) send(new Command.PlaceBounty(target));
         else if (key.is('i')) send(new Command.Invite(target));
     }
 }

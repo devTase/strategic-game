@@ -27,18 +27,18 @@ public final class District implements Serializable {
 
     static List<District> city() {
         List<District> city = new ArrayList<>();
-        add(city, "Smog Flats", ENERGY, 1.08, 25);
-        add(city, "Data Catacombs", DATA, 1.08, 30);
-        add(city, "Rust Market", COMPONENTS, 0.63, 45);
-        add(city, "Neon Harbor", ENERGY, 1.8, 60);
-        add(city, "Ghost Metro", DATA, 1.8, 75);
-        add(city, "Foundry Row", COMPONENTS, 1.08, 95);
-        add(city, "Chrome Heights", CIRCUITS, 0.63, 120);
-        add(city, "Wire Bazaar", CIRCUITS, 0.81, 150);
-        add(city, "The Hive", NANOMATERIALS, 0.36, 190);
-        add(city, "Orbital Dock", QUANTUM_ENERGY, 0.22, 240);
-        add(city, "Glass Spire", CRYPTO, 0.11, 300);
-        add(city, "Skyline Zero", CRYPTO, 0.18, 380);
+        add(city, "Smog Flats", ENERGY, 1.40, 25);
+        add(city, "Data Catacombs", DATA, 1.40, 30);
+        add(city, "Rust Market", COMPONENTS, 0.82, 45);
+        add(city, "Neon Harbor", ENERGY, 2.34, 60);
+        add(city, "Ghost Metro", DATA, 2.34, 75);
+        add(city, "Foundry Row", COMPONENTS, 1.40, 95);
+        add(city, "Chrome Heights", CIRCUITS, 0.82, 120);
+        add(city, "Wire Bazaar", CIRCUITS, 1.05, 150);
+        add(city, "The Hive", NANOMATERIALS, 0.47, 190);
+        add(city, "Orbital Dock", QUANTUM_ENERGY, 0.29, 240);
+        add(city, "Glass Spire", CRYPTO, 0.14, 300);
+        add(city, "Skyline Zero", CRYPTO, 0.23, 380);
         return city;
     }
 

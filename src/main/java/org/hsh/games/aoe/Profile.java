@@ -3,12 +3,14 @@ package org.hsh.games.aoe;
 import org.hsh.games.aoe.bots.BotRoster;
 import org.hsh.games.aoe.bots.Difficulty;
 import org.hsh.games.aoe.engine.Names;
+import org.hsh.games.aoe.engine.Origin;
 
 import java.util.Properties;
 
 /** What the game remembers between matches: the last choices, the daily streak and the results. */
 public final class Profile {
     public String name = "Runner";
+    public Origin origin = Origin.NOMAD;
     public int bots = 3;
     public Difficulty difficulty = Difficulty.NORMAL;
     public MatchLength length = MatchLength.STANDARD;
@@ -22,6 +24,7 @@ public final class Profile {
         Profile profile = new Profile();
         String name = Names.clean(p.getProperty("name", profile.name));
         if (name.length() >= Names.MIN) profile.name = name;
+        profile.origin = choice(Origin.class, p, "origin", profile.origin);
         profile.bots = Math.clamp(number(p, "bots", profile.bots), 1, BotRoster.MAX_BOTS);
         profile.difficulty = choice(Difficulty.class, p, "difficulty", profile.difficulty);
         profile.length = choice(MatchLength.class, p, "length", profile.length);
@@ -35,6 +38,7 @@ public final class Profile {
     public Properties toProperties() {
         Properties p = new Properties();
         p.setProperty("name", name);
+        p.setProperty("origin", origin.name());
         p.setProperty("bots", String.valueOf(bots));
         p.setProperty("difficulty", difficulty.name());
         p.setProperty("length", length.name());

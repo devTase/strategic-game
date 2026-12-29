@@ -19,6 +19,8 @@ public enum Achievement {
     GHOST("Ghost in the Wire", "Complete 5 spy missions", ResourceType.DATA, 200, f -> f.stats().spySuccesses >= 5),
     BROKER("Broker", "Sell goods worth 10000 on the market", ResourceType.CIRCUITS, 80, f -> f.stats().tradedValue >= 10_000),
     SAVANT("Savant", "Learn 8 skill levels", ResourceType.DATA, 300, f -> f.skillLevels() >= 8),
+    TRUSTED("Trusted Hand", "Complete 5 contracts", ResourceType.COMPONENTS, 150, f -> f.stats().contracts >= 5),
+    BOUNTY_BAIT("Most Wanted", "Have a bounty of 500 on your head", ResourceType.DATA, 200, f -> f.bounty() >= 500),
     QUANTUM_LEAP("Quantum Leap", "Reach Quantum Dawn", ResourceType.QUANTUM_ENERGY, 15, f -> f.phase().level() >= 5);
 
     public final String label;

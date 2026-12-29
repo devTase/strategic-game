@@ -2,6 +2,7 @@ package org.hsh.games.aoe.bots;
 
 import org.hsh.games.aoe.GameSession;
 import org.hsh.games.aoe.engine.Faction;
+import org.hsh.games.aoe.engine.Origin;
 import org.hsh.games.aoe.engine.World;
 import org.junit.jupiter.api.Test;
 
@@ -27,12 +28,13 @@ class BotTest {
 
     @Test
     void botsUseAllPartsOfTheGame() {
-        int raids = 0, spies = 0, traded = 0, districts = 0, skills = 0;
+        int contracts = 0, raids = 0, spies = 0, traded = 0, districts = 0, skills = 0;
         for (int seed = 0; seed < 6; seed++) {
             GameSession session = GameSession.botsOnly(4, Difficulty.HARD, 12_000, seed);
             while (!session.world().isOver()) session.tick();
             for (Faction f : session.world().factions()) {
                 assertTrue(f.phase().level() >= 5, f.name() + " is stuck in phase " + f.phase().level());
+                contracts += f.stats().contracts();
                 raids += f.stats().raidsWon();
                 spies += f.stats().spySuccesses();
                 traded += f.stats().tradedValue();
@@ -40,8 +42,8 @@ class BotTest {
                 skills += f.skillLevels();
             }
         }
-        assertTrue(raids > 0 && spies > 0 && traded > 0 && districts > 0 && skills > 0,
-                "raids " + raids + " spies " + spies + " traded " + traded + " districts " + districts + " skills " + skills);
+        assertTrue(contracts > 0 && raids > 0 && spies > 0 && traded > 0 && districts > 0 && skills > 0,
+                "contracts " + contracts + " raids " + raids + " spies " + spies + " traded " + traded + " districts " + districts + " skills " + skills);
     }
 
     /** The same style on both sides, so only the difficulty decides. */
@@ -50,8 +52,8 @@ class BotTest {
         int hardWins = 0;
         for (int seed = 0; seed < 8; seed++) {
             World world = new World(seed, 3000);
-            Bot easy = new Bot(world.addPlayer("Easy", false), Personality.BROKER, Difficulty.EASY, seed);
-            Bot hard = new Bot(world.addPlayer("Hard", false), Personality.BROKER, Difficulty.HARD, seed + 1);
+            Bot easy = new Bot(world.addPlayer("Easy", false, Origin.FIXER), Personality.BROKER, Difficulty.EASY, seed);
+            Bot hard = new Bot(world.addPlayer("Hard", false, Origin.FIXER), Personality.BROKER, Difficulty.HARD, seed + 1);
             while (!world.isOver()) {
                 world.advance();
                 easy.act(world.viewOf(0));

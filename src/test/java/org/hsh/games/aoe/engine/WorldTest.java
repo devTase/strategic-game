@@ -117,8 +117,8 @@ class WorldTest {
     @Test
     void aTimeLimitGivesTheMatchToTheBestScore() {
         World world = new World(1, 50);
-        world.addPlayer("First", true);
-        world.addPlayer("Second", false);
+        world.addPlayer("First", true, Origin.NOMAD);
+        world.addPlayer("Second", false, Origin.NOMAD);
         world.faction(1).raiseLevel(BuildingType.OP_BASE);
         for (int i = 0; i < 60; i++) world.advance();
         assertEquals(50, world.tick());
@@ -146,7 +146,7 @@ class WorldTest {
         for (int seed = 0; seed < 12; seed++) {
             Random random = new Random(seed);
             World world = new World(seed, 0);
-            for (int i = 0; i < 4; i++) world.addPlayer("Player" + i, false);
+            for (int i = 0; i < 4; i++) world.addPlayer("Player" + i, false, Origin.values()[i]);
             world.factions.forEach(f -> {
                 f.phase = TechPhase.values()[random.nextInt(7)];
                 for (BuildingType type : BuildingType.values()) if (random.nextBoolean()) f.raiseLevel(type);
@@ -181,7 +181,7 @@ class WorldTest {
                 new Command.Trade(resource, r.nextInt(200) - 10, ResourceType.values()[r.nextInt(7)]),
                 new Command.FoundCell("Cell" + r.nextInt(3)), new Command.Invite(target), new Command.AnswerInvite(r.nextBoolean()),
                 new Command.LeaveCell(), new Command.Donate(resource, r.nextInt(100) - 5), new Command.ClaimDrop(r.nextInt(5)),
-                new Command.Say("hello"));
+                new Command.TakeContract(r.nextInt(5) - 1), new Command.PlaceBounty(target), new Command.Say("hello"));
         return all.get(r.nextInt(all.size()));
     }
 }

@@ -32,10 +32,13 @@ The game saves the match automatically in `~/.neon-rebellion`.
 - 9 tech phases, 16 buildings, 7 resources and 6 skills
 - Operatives with orders that repeat until you change them
 - 4 unit types, raids on rivals and a city with 12 districts
-- Spies, sabotage and reports about rivals
+- 5 origins, each with its own advantage
+- Contracts with a time limit and a reward
+- Spies, and sabotage that opens the defence of a rival
+- Bounties: pay for the next raid on an enemy
 - A black market with prices that move with each trade
 - Cells: alliances with a shared vault, better income and help in defence
-- Random events, 16 achievements and a daily drop with a streak
+- Random events, 18 achievements and a daily drop with a streak
 
 ## Rivals
 

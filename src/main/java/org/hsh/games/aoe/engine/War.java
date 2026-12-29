@@ -51,6 +51,25 @@ final class War {
         return Result.ok("Your army moves to " + district.name() + ".");
     }
 
+    static Result placeBounty(World world, Faction f, Command.PlaceBounty c) {
+        if (!isRival(world, f, c.targetId())) return Result.no("Choose a rival.");
+        Faction target = world.faction(c.targetId());
+        if (world.areAllies(f.id(), target.id())) return Result.no("Not against a member of your cell.");
+        Cost price = Cost.of(ResourceType.ENERGY, Rules.bountyStep(f));
+        if (!f.canPay(price)) return Result.no("Missing " + f.missing(price) + ".");
+        f.pay(price);
+        target.bounty += price.get(ResourceType.ENERGY);
+        world.say(LogEntry.Kind.WAR, "Bounty on " + target.name() + ": " + target.bounty + " ENE for the next winning raid.");
+        return Result.ok("The bounty on " + target.name() + " is " + target.bounty + " ENE now.");
+    }
+
+    private static void collectBounty(World world, Faction attacker, Faction target, Raid raid) {
+        if (target.bounty == 0 || raid.survivors.isEmpty()) return;
+        raid.loot.merge(ResourceType.ENERGY, target.bounty, Integer::sum);
+        world.say(LogEntry.Kind.WAR, attacker.name() + " collects the bounty of " + target.bounty + " ENE.");
+        target.bounty = 0;
+    }
+
     private static Result checkArmy(Faction f, Map<UnitType, Integer> army) {
         if (army.values().stream().anyMatch(n -> n < 0) || army.values().stream().allMatch(n -> n == 0)) {
             return Result.no("Choose at least one unit.");
@@ -108,6 +127,7 @@ final class War {
         home.forEach((unit, count) -> target.addUnits(unit, left.getOrDefault(unit, 0) - count));
         if (won) {
             loot(attacker, target, raid);
+            collectBounty(world, attacker, target, raid);
             attacker.stats().raidsWon++;
             target.stats().raidsSuffered++;
             target.shieldUntil = world.tick() + Rules.SHIELD_TICKS;
@@ -133,6 +153,7 @@ final class War {
         if (attack > defence) {
             String from = district.owner == District.NEUTRAL ? "" : " from " + world.faction(district.owner).name();
             district.owner = attacker.id();
+            attacker.stats().districtsTaken++;
             world.say(LogEntry.Kind.WAR, attacker.name() + " takes " + district.name() + from + ".");
         } else {
             world.tell(attacker.id(), LogEntry.Kind.BAD, "Your attack on " + district.name() + " failed.");

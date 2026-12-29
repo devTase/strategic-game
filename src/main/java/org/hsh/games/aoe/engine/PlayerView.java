@@ -9,7 +9,7 @@ import java.util.List;
 public final class PlayerView {
     /** Public facts about another player. */
     public record Rival(int id, String name, boolean human, TechPhase phase, int score, int districts,
-                        String cell, boolean ally, int shieldTicks) {
+                        String cell, boolean ally, int shieldTicks, int weakTicks, Origin origin, int bounty) {
     }
 
     /** An army that comes for this player. The size is unknown. */
@@ -97,13 +97,20 @@ public final class PlayerView {
         Cell cell = world.cellOf(f.id());
         return new Rival(f.id(), f.name(), f.isHuman(), f.phase(), world.score(f), world.districtsOf(f.id()),
                 cell == null ? "" : cell.name(), world.areAllies(id, f.id()) && f.id() != id,
-                Math.max(0, f.shieldUntil() - world.tick()));
+                Math.max(0, f.shieldUntil() - world.tick()), Math.max(0, f.weakUntil() - world.tick()), f.origin(), f.bounty());
     }
 
     /** The last spy report about a rival, or null if there is none or it is too old. */
     public Intel intelOn(int factionId) {
         Intel intel = me().intelOn(factionId);
         return intel == null || world.tick() - intel.tick() > Rules.INTEL_TICKS ? null : intel;
+    }
+
+    /** Defence that my army meets at a rival if it leaves now, or -1 without a report. */
+    public int expectedDefence(Rival rival) {
+        Intel intel = intelOn(rival.id());
+        if (intel == null) return -1;
+        return (int) (intel.defence() * (rival.weakTicks() >= Rules.raidTicks(me()) ? Rules.SABOTAGED_DEFENCE : 1));
     }
 
     public List<Integer> scoreHistory(int factionId) {

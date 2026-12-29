@@ -43,7 +43,7 @@ final class MatchScene implements Scene {
         this.app = app;
         this.session = session;
         this.tabs = List.of(new OverviewTab(this), new CrewTab(this), new BuildTab(this), new ArmyTab(this),
-                new RivalsTab(this), new CityTab(this), new MarketTab(this), new SkillsTab(this), new CellTab(this), new NewsTab(this));
+                new RivalsTab(this), new CityTab(this), new MarketTab(this), new SkillsTab(this), new CellTab(this), new JobsTab(this));
     }
 
     PlayerView view() {
@@ -252,6 +252,8 @@ final class MatchScene implements Scene {
             canvas.text(1, y, "! No energy. Send more operatives to gather it.", Tone.RED);
         } else if (view.me().lastDropDay() < app.today.getAsLong()) {
             canvas.text(1, y, "* Your daily drop is ready. [D]", Tone.YELLOW);
+        } else if (view.me().contracts().active() == null && !view.me().contracts().offers().isEmpty()) {
+            canvas.text(1, y, "* Fixers have contracts for you. See tab 0.", Tone.YELLOW);
         } else if (view.tick() < Rules.PEACE_TICKS) {
             canvas.text(1, y, "The city is at peace for " + clockOf(Rules.PEACE_TICKS - view.tick()), Tone.DIM);
         }

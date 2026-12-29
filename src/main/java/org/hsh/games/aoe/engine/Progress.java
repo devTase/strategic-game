@@ -8,6 +8,7 @@ final class Progress {
     static void advance(World world, Faction f) {
         if (f.training != null && --f.training.remaining <= 0) {
             f.addUnits(f.training.unit(), f.training.count());
+            f.stats().trained += f.training.count();
             world.tell(f.id(), LogEntry.Kind.GOOD, f.training.count() + "x " + f.training.unit().label + " ready.");
             f.training = null;
         }
@@ -18,6 +19,7 @@ final class Progress {
             f.research = null;
         }
         f.stats().districtsHeld = world.districtsOf(f.id());
+        f.contracts.advance(world, f);
         checkPhase(world, f);
         checkAchievements(world, f);
     }

@@ -3,10 +3,10 @@ package org.hsh.games.aoe.engine;
 import static org.hsh.games.aoe.engine.ResourceType.*;
 
 public enum UnitType {
-    RUNNER("Street Runner", 4, 3, 20, 1, 4, BuildingType.TRAINING_FACILITY, 1, Cost.of(ENERGY, 20).and(DATA, 10).and(COMPONENTS, 5)),
-    SENTINEL("Sentinel", 2, 7, 5, 1, 5, BuildingType.TRAINING_FACILITY, 2, Cost.of(ENERGY, 25).and(COMPONENTS, 20)),
-    DRONE("Strike Drone", 10, 4, 15, 1, 6, BuildingType.VEHICLE_BAY, 1, Cost.of(COMPONENTS, 20).and(CIRCUITS, 8)),
-    MECH("Titan Mech", 28, 20, 60, 3, 14, BuildingType.VEHICLE_BAY, 3, Cost.of(COMPONENTS, 60).and(CIRCUITS, 25).and(NANOMATERIALS, 10));
+    RUNNER("Street Runner", 4, 3, 20, 1, 4, BuildingType.TRAINING_FACILITY, 1, Cost.of(ENERGY, 35).and(DATA, 20).and(COMPONENTS, 10)),
+    SENTINEL("Sentinel", 2, 7, 5, 1, 5, BuildingType.TRAINING_FACILITY, 2, Cost.of(ENERGY, 45).and(COMPONENTS, 35)),
+    DRONE("Strike Drone", 10, 4, 15, 1, 6, BuildingType.VEHICLE_BAY, 1, Cost.of(COMPONENTS, 40).and(CIRCUITS, 16)),
+    MECH("Titan Mech", 28, 20, 60, 3, 14, BuildingType.VEHICLE_BAY, 3, Cost.of(COMPONENTS, 130).and(CIRCUITS, 55).and(NANOMATERIALS, 22));
 
     public final String label;
     public final int attack;

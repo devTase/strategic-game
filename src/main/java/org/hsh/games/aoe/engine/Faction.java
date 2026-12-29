@@ -18,6 +18,7 @@ public final class Faction implements Serializable {
     private final int id;
     private final String name;
     private final boolean human;
+    private final Origin origin;
     private final EnumMap<ResourceType, Double> stock = new EnumMap<>(ResourceType.class);
     private final EnumMap<BuildingType, Integer> levels = new EnumMap<>(BuildingType.class);
     private final EnumMap<BuildingType, Integer> offlineUntil = new EnumMap<>(BuildingType.class);
@@ -27,6 +28,7 @@ public final class Faction implements Serializable {
     private final EnumSet<Achievement> achievements = EnumSet.noneOf(Achievement.class);
     private final Map<Integer, Intel> intel = new HashMap<>();
     private final Stats stats = new Stats();
+    final ContractBoard contracts = new ContractBoard();
     final List<Operative> operatives = new ArrayList<>();
     TechPhase phase = TechPhase.UPRISING;
     Training training;
@@ -34,15 +36,18 @@ public final class Faction implements Serializable {
     int nextOperativeId = 1;
     int shieldUntil = Rules.PEACE_TICKS;
     int hungryTicks;
+    int bounty;
+    int weakUntil;
     int inviteCellId = -1;
     int inviteFrom = -1;
     long lastDropDay = -1;
     int dropStreak;
 
-    Faction(int id, String name, boolean human) {
+    Faction(int id, String name, boolean human, Origin origin) {
         this.id = id;
         this.name = name;
         this.human = human;
+        this.origin = origin;
         for (ResourceType type : ResourceType.values()) stock.put(type, (double) type.startAmount);
     }
 
@@ -56,6 +61,19 @@ public final class Faction implements Serializable {
 
     public boolean isHuman() {
         return human;
+    }
+
+    public Origin origin() {
+        return origin;
+    }
+
+    public ContractBoard contracts() {
+        return contracts;
+    }
+
+    /** Energy that the next player who raids this faction gets. */
+    public int bounty() {
+        return bounty;
     }
 
     public TechPhase phase() {
@@ -162,6 +180,11 @@ public final class Faction implements Serializable {
 
     void sabotage(BuildingType type, int untilTick) {
         offlineUntil.put(type, untilTick);
+    }
+
+    /** Until this tick, a sabotage keeps a part of the defence offline. */
+    public int weakUntil() {
+        return weakUntil;
     }
 
     public boolean isBuilding(BuildingType type) {

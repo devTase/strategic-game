@@ -2,6 +2,7 @@ package org.hsh.games.aoe.bots;
 
 import org.hsh.games.aoe.engine.BuildingType;
 import org.hsh.games.aoe.engine.Command;
+import org.hsh.games.aoe.engine.Contract;
 import org.hsh.games.aoe.engine.Cost;
 import org.hsh.games.aoe.engine.Faction;
 import org.hsh.games.aoe.engine.Intel;
@@ -70,14 +71,16 @@ public final class Bot implements Serializable {
         readNews(view);
         if (random.nextDouble() < difficulty.distraction) return;
 
+        takeContract(view);
         Cost goal = develop(view);
         assignCrew(view, goal);
         trade(view, goal);
         learn(view, goal);
         train(view, goal);
         spy(view);
+        placeBounty(view);
         fight(view);
-        socialize(view);
+        socialize(view, goal);
     }
 
     // --- Memory and talk ---
@@ -104,6 +107,35 @@ public final class Bot implements Serializable {
         if (view.tick() < nextChat) return;
         nextChat = view.tick() + CHAT_GAP + random.nextInt(CHAT_GAP);
         view.execute(new Command.Say(lines.get(random.nextInt(lines.size()))));
+    }
+
+    // --- Contracts ---
+
+    /** Takes the best offer that fits the style. */
+    private void takeContract(PlayerView view) {
+        var board = view.me().contracts();
+        if (board.active() != null || board.offers().isEmpty()) return;
+        int best = 0;
+        for (int i = 1; i < board.offers().size(); i++) {
+            if (appeal(board.offers().get(i)) > appeal(board.offers().get(best))) best = i;
+        }
+        view.execute(new Command.TakeContract(best));
+    }
+
+    private double appeal(Contract offer) {
+        return offer.reward().value() * switch (offer.kind()) {
+            case BUILD -> 1.0;
+            case GATHER -> 0.8;
+            case TRAIN -> personality.army;
+            case SEIZE, RAID -> personality.aggression * 0.8;
+            case SPY -> Math.min(1, personality.curiosity * 0.7);
+            case SELL -> personality == Personality.BROKER ? 0.8 : 0.3;
+        };
+    }
+
+    private static boolean hasContract(PlayerView view, Contract.Kind kind) {
+        Contract active = view.me().contracts().active();
+        return active != null && active.kind() == kind;
     }
 
     // --- Economy ---
@@ -146,6 +178,9 @@ public final class Bot implements Serializable {
             if (type.unlockPhase > me.phase().level()) continue;
             double wanted = Math.min(Rules.storageCap(me), goal.get(type) * 1.3 + reserve(me, type));
             double gap = Math.max(0, wanted - me.amount(type) - 40 * view.netPerTick(type));
+            if (hasContract(view, Contract.Kind.GATHER) && me.contracts().active().resource() == type) {
+                gap += me.contracts().active().amount() - me.contracts().progress(me);
+            }
             need.put(type, gap / averageHaul(me, type));
         }
         for (Operative operative : me.operatives()) {
@@ -224,7 +259,7 @@ public final class Bot implements Serializable {
         choices.add(UnitType.DRONE);
         choices.add(UnitType.RUNNER);
         for (UnitType unit : choices) {
-            for (int count = Math.min(6, wanted / unit.room); count > 0; count /= 2) {
+            for (int count = Math.min(12, wanted / unit.room); count > 0; count /= 2) {
                 if (affordable(me, unit.cost.times(count), goal)
                         && view.execute(new Command.Train(unit, count)).ok()) return;
             }
@@ -234,21 +269,35 @@ public final class Bot implements Serializable {
     private void spy(PlayerView view) {
         if (view.me().phase().level() < Rules.SPY_PHASE || view.tick() < nextSpy) return;
         nextSpy = view.tick() + (int) (SPY_GAP / personality.curiosity) + random.nextInt(SPY_GAP);
+        if (hasContract(view, Contract.Kind.SPY)) nextSpy = view.tick() + SPY_GAP / 2;
         boolean busy = view.me().operatives().stream().anyMatch(o -> !o.isAvailable() && o.job().target >= 0);
         if (busy) return;
         pickVictim(view).ifPresent(rival -> {
-            if (view.intelOn(rival.id()) == null || personality.aggression > 0.8 && random.nextInt(3) > 0) view.execute(new Command.Spy(rival.id()));
+            Intel report = view.intelOn(rival.id());
+            boolean old = report == null || personality == Personality.GHOST && view.tick() - report.tick() > Rules.SECRETS_TICKS;
+            if (old || personality.aggression > 0.8 && random.nextInt(3) > 0) view.execute(new Command.Spy(rival.id()));
             else if (personality == Personality.GHOST || grudge(rival) > 2) view.execute(new Command.Sabotage(rival.id()));
         });
     }
 
     private Optional<PlayerView.Rival> pickVictim(PlayerView view) {
         return view.rivals().stream().filter(r -> !r.ally() && r.shieldTicks() < 60)
-                .max(Comparator.comparingDouble(r -> grudge(r) * 60 + r.score() * 0.2 + random.nextInt(120)));
+                .max(Comparator.comparingDouble(r -> grudge(r) * 60 + r.bounty() * 0.3 + r.score() * 0.2 + random.nextInt(120)));
     }
 
     private int grudge(PlayerView.Rival rival) {
         return grudges.getOrDefault(rival.name(), 0);
+    }
+
+    /** Pays others to attack an enemy that is stronger or that attacked this bot. */
+    private void placeBounty(PlayerView view) {
+        Faction me = view.me();
+        if (me.amount(ResourceType.ENERGY) < Rules.bountyStep(me) * 4 + reserve(me, ResourceType.ENERGY)) return;
+        if (random.nextInt(Math.max(1, 300 / difficulty.thinkTicks)) > 0) return;
+        view.rivals().stream()
+                .filter(r -> !r.ally() && r.bounty() < Rules.bountyStep(me) * 3 && grudge(r) >= 2)
+                .max(Comparator.comparingInt(this::grudge))
+                .ifPresent(r -> view.execute(new Command.PlaceBounty(r.id())));
     }
 
     private void fight(PlayerView view) {
@@ -280,9 +329,10 @@ public final class Bot implements Serializable {
         for (var rival : view.rivals()) {
             Intel intel = view.intelOn(rival.id());
             // An old report is not reliable: the rival has more units now.
-            if (intel == null || view.tick() - intel.tick() > 120 || rival.ally() || rival.shieldTicks() > 0) continue;
-            boolean worthIt = intel.lootValue(100) > 300 || grudge(rival) > 0 || personality == Personality.WARLORD;
-            if (worthIt && power > intel.defence() * difficulty.caution
+            if (intel == null || view.tick() - intel.tick() > 200 || rival.ally() || rival.shieldTicks() > 0) continue;
+            boolean worthIt = intel.lootValue(100) > 300 || grudge(rival) > 0 || rival.bounty() > 0
+                    || hasContract(view, Contract.Kind.RAID) || personality == Personality.WARLORD;
+            if (worthIt && power > view.expectedDefence(rival) * difficulty.caution
                     && view.execute(new Command.RaidPlayer(rival.id(), army)).ok()) {
                 talk(view, personality.taunts);
                 return true;
@@ -293,7 +343,7 @@ public final class Bot implements Serializable {
 
     // --- Friends ---
 
-    private void socialize(PlayerView view) {
+    private void socialize(PlayerView view, Cost goal) {
         Faction me = view.me();
         if (view.invitation() != null) {
             int hate = grudges.getOrDefault(view.nameOf(me.inviteFrom()), 0);
@@ -312,9 +362,20 @@ public final class Bot implements Serializable {
                         if (view.execute(new Command.Invite(r.id())).ok()) invited.add(r.id());
                     });
         }
+        donate(view, goal);
+    }
+
+    /** Gives stock that the next building does not need. A bot alone in its cell keeps everything. */
+    private void donate(PlayerView view, Cost goal) {
+        Faction me = view.me();
+        if (view.cell().members().size() < 2 || view.cell().level() >= Rules.CELL_MAX_LEVEL) return;
+        if (random.nextDouble() > personality.sociability * 0.15) return;
         for (ResourceType type : ResourceType.values()) {
-            int amount = me.amount(type);
-            if (amount > Rules.storageCap(me) * 0.85) view.execute(new Command.Donate(type, amount / 5));
+            double spare = me.amount(type) - goal.get(type) - reserve(me, type);
+            if (spare > Rules.storageCap(me) * 0.08) {
+                view.execute(new Command.Donate(type, (int) (spare / 2)));
+                return;
+            }
         }
     }
 }

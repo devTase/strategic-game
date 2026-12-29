@@ -41,7 +41,7 @@ final class OverviewTab extends Tab {
         resources(canvas, canvas.panel(top.left(half), "RESOURCES", Tone.CYAN));
         work(canvas, canvas.panel(top.right(main.width() - half), "WORK", Tone.CYAN));
         goals(canvas, canvas.panel(bottom.left(half), goalTitle(), Tone.YELLOW));
-        NewsTab.news(canvas, canvas.panel(bottom.right(main.width() - half), "NEWS", Tone.VIOLET), view(), 0);
+        JobsTab.news(canvas, canvas.panel(bottom.right(main.width() - half), "NEWS", Tone.VIOLET), view(), 0);
         if (!wide) return;
         Area right = area.right(side);
         ranking(canvas, canvas.panel(right.top(9), "RANKING", Tone.PINK));
@@ -69,6 +69,11 @@ final class OverviewTab extends Tab {
     private void work(Canvas canvas, Area area) {
         Faction me = me();
         int line = 0;
+        var contract = me.contracts().active();
+        if (contract != null) {
+            int done = me.contracts().progress(me);
+            job(canvas, area, line++, contract.goal(), (double) done / contract.amount(), me.contracts().deadline() - view().tick(), Tone.YELLOW);
+        }
         if (me.training() != null) {
             job(canvas, area, line++, me.training().count() + "x " + me.training().unit().label, me.training().progress(), me.training().remaining(), Tone.ORANGE);
         }

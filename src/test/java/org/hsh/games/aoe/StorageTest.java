@@ -2,6 +2,7 @@ package org.hsh.games.aoe;
 
 import org.hsh.games.aoe.bots.Difficulty;
 import org.hsh.games.aoe.engine.Faction;
+import org.hsh.games.aoe.engine.Origin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,7 +28,7 @@ class StorageTest {
     @Test
     void aLoadedMatchContinuesExactlyLikeTheOriginal() throws IOException {
         Storage storage = new Storage(folder.resolve("new/folder"));
-        GameSession original = GameSession.withPlayer("Tester", 4, Difficulty.HARD, MatchLength.ENDLESS, 3);
+        GameSession original = GameSession.withPlayer("Tester", Origin.NOMAD, 4, Difficulty.HARD, MatchLength.ENDLESS, 3);
         for (int i = 0; i < 1200; i++) original.tick();
         storage.saveMatch(original);
         GameSession loaded = storage.loadMatch().orElseThrow();
@@ -56,11 +57,13 @@ class StorageTest {
         Profile profile = new Profile();
         profile.name = "Neo";
         profile.wins = 4;
+        profile.origin = Origin.SOLDIER;
         profile.difficulty = Difficulty.HARD;
         storage.saveProfile(profile.toProperties());
         Profile loaded = Profile.from(storage.loadProfile());
         assertEquals("Neo", loaded.name);
         assertEquals(4, loaded.wins);
+        assertEquals(Origin.SOLDIER, loaded.origin);
         assertEquals(Difficulty.HARD, loaded.difficulty);
 
         Properties bad = new Properties();

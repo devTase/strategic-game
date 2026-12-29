@@ -17,7 +17,10 @@ public final class Rules {
     public static final int SPY_PHASE = 2;
     public static final int SABOTAGE_PHASE = 3;
     public static final int SABOTAGE_TICKS = 90;
+    /** Part of the defence that is left after a sabotage. */
+    public static final double SABOTAGED_DEFENCE = 0.65;
     public static final int INTEL_TICKS = 300;
+    public static final int SECRETS_TICKS = 150;
     public static final int DISTRICTS_TO_DOMINATE = 7;
     public static final int DOMINATION_TICKS = 240;
     public static final int CELL_MAX_MEMBERS = 3;
@@ -25,7 +28,8 @@ public final class Rules {
     public static final int CELL_PHASE = 2;
     private static final double COST_GROWTH = 1.62;
     private static final double OPERATIVE_ENERGY = 0.12;
-    private static final double ARMY_ENERGY = 0.03;
+    private static final double ARMY_ENERGY = 0.09;
+    private static final double CELL_INCOME = 0.05;
 
     private Rules() {
     }
@@ -34,7 +38,7 @@ public final class Rules {
 
     public static Cost buildCost(Faction f, BuildingType type) {
         double growth = Math.pow(COST_GROWTH, f.level(type));
-        return type.baseCost.times(growth * (1 - f.skillBonus(SkillType.CONSTRUCTION_COST)));
+        return type.baseCost.times(growth * (1 - f.skillBonus(SkillType.CONSTRUCTION_COST) - f.origin().buildCost));
     }
 
     public static int buildTicks(Faction f, BuildingType type) {
@@ -68,8 +72,9 @@ public final class Rules {
         return Cost.of(ResourceType.ENERGY, 60 + 35 * extra).and(ResourceType.DATA, 50 + 30 * extra);
     }
 
+    /** Grows with the price of the levels, so that a high level still pays for itself during a match. */
     private static double curve(int level) {
-        return level * (1 + 0.12 * (level - 1));
+        return level * Math.pow(1.17, level - 1);
     }
 
     /** Income per tick of one building at a level. */
@@ -90,8 +95,13 @@ public final class Rules {
         return perLevel * curve(level);
     }
 
+    /** Additional income for each member of a cell. */
+    public static double cellBonus(int cellLevel) {
+        return CELL_INCOME * cellLevel;
+    }
+
     public static double incomeMultiplier(Faction f, int cellLevel) {
-        return (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (1 + 0.03 * cellLevel);
+        return (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (1 + cellBonus(cellLevel));
     }
 
     public static double upkeepPerTick(Faction f) {
@@ -99,8 +109,8 @@ public final class Rules {
     }
 
     public static double gatherFactor(Faction f) {
-        return (1 + 0.28 * (f.phase().level() - 1))
-                * (1 + f.skillBonus(SkillType.HARVESTING))
+        return (1 + 0.22 * (f.phase().level() - 1))
+                * (1 + f.skillBonus(SkillType.HARVESTING) + f.origin().gathering)
                 * (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS));
     }
 
@@ -135,7 +145,7 @@ public final class Rules {
     public static double attackPower(Faction f, Map<UnitType, Integer> army) {
         double power = 0;
         for (var e : army.entrySet()) power += e.getKey().attack * e.getValue();
-        return power * (1 + 0.05 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + f.skillBonus(SkillType.WARFARE));
+        return power * (1 + 0.05 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + f.skillBonus(SkillType.WARFARE) + f.origin().attack);
     }
 
     public static double defencePower(Faction f, int cellMates) {
@@ -157,7 +167,7 @@ public final class Rules {
     /** Scrap that a won raid always gives, also when the target has an empty store. */
     public static Cost scrap(Faction target) {
         int phase = target.phase().level();
-        return Cost.of(ResourceType.COMPONENTS, 50 * phase).and(ResourceType.CIRCUITS, 20 * phase).and(ResourceType.DATA, 50 * phase);
+        return Cost.of(ResourceType.COMPONENTS, 80 * phase).and(ResourceType.CIRCUITS, 32 * phase).and(ResourceType.DATA, 80 * phase);
     }
 
     public static int raidTicks(Faction f) {
@@ -167,10 +177,40 @@ public final class Rules {
     public static double spyChance(Faction spy, Faction target, boolean sabotage, WorldEvent event) {
         double chance = 0.70
                 + 0.06 * (spy.level(BuildingType.COMM_RELAY) - target.level(BuildingType.COMM_RELAY))
-                + spy.skillBonus(SkillType.STEALTH)
+                + spy.skillBonus(SkillType.STEALTH) + spy.origin().spying
                 - (sabotage ? 0.15 : 0)
                 - (event == WorldEvent.SIGNAL_STORM ? 0.25 : 0);
         return Math.clamp(chance, 0.10, 0.95);
+    }
+
+    /** Data from a spy mission against a player that the spy did not visit for {@link #SECRETS_TICKS}. */
+    static int secrets(Faction target) {
+        return 70 * target.phase().level();
+    }
+
+    /** Price that a player adds to the head of a rival with one command. */
+    public static int bountyStep(Faction f) {
+        return 60 * f.phase().level();
+    }
+
+    // --- Contracts ---
+
+    /** Amount of a gathering contract: about 130 ticks of work for two operatives. */
+    static int contractHaul(Faction f, ResourceType type) {
+        double haul = (type.minYield + type.maxYield) / 2.0 / type.gatherTicks * gatherFactor(f) * 260;
+        return Math.max(5, (int) (haul / 5) * 5);
+    }
+
+    /** Value of a reward. It follows the income of a normal player: about 40% more in each phase. */
+    static double contractValue(Faction f, Contract.Kind kind) {
+        double effort = switch (kind) {
+            case GATHER, SELL -> 25;
+            case BUILD, TRAIN -> 30;
+            case SPY -> 40;
+            case SEIZE -> 50;
+            case RAID -> 65;
+        };
+        return effort * 42 * Math.pow(1.4, f.phase().level() - 1) * (1 + f.origin().contracts);
     }
 
     // --- Market and cells ---
@@ -181,7 +221,7 @@ public final class Rules {
 
     /** Vault value that a cell needs for its next level. */
     public static int cellLevelValue(int level) {
-        return 4000 * (level + 1) * (level + 1);
+        return 2000 * (level + 1) * (level + 1);
     }
 
     public static int score(Faction f, int districts) {

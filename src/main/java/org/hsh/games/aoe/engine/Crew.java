@@ -139,8 +139,10 @@ final class Crew {
             f.stats().spySuccesses++;
             if (sabotage) breakBuilding(world, f, target);
             else {
+                Intel old = f.intelOn(target.id());
+                boolean fresh = old == null || world.tick() - old.tick() >= Rules.SECRETS_TICKS;
                 f.learn(target.id(), scan(world, target));
-                String stolen = steal(f, target);
+                String stolen = steal(f, target) + (fresh ? sellSecrets(f, target) : "");
                 world.tell(f.id(), LogEntry.Kind.GOOD, operative.name() + " brings a report about " + target.name() + stolen + ".");
             }
             return;
@@ -153,7 +155,7 @@ final class Crew {
     private static Intel scan(World world, Faction target) {
         Map<ResourceType, Integer> stock = new EnumMap<>(ResourceType.class);
         for (ResourceType type : ResourceType.values()) stock.put(type, target.amount(type));
-        return new Intel(world.tick(), world.defenceOf(target), target.armyHome(), stock);
+        return new Intel(world.tick(), world.fullDefenceOf(target), target.armyHome(), stock);
     }
 
     /** An agent also takes a part of the resource with the highest total value. */
@@ -166,14 +168,22 @@ final class Crew {
         return " and " + amount + " " + best.label;
     }
 
+    /** Data that is worth more than the stock of a rival. Two missions in a short time find it only once. */
+    private static String sellSecrets(Faction f, Faction target) {
+        int amount = Rules.secrets(target);
+        f.add(ResourceType.DATA, amount);
+        return ", and secrets for " + amount + " " + ResourceType.DATA.label;
+    }
+
     private static void breakBuilding(World world, Faction f, Faction target) {
         List<BuildingType> built = List.of(BuildingType.values()).stream()
                 .filter(b -> target.level(b) > 0 && b != BuildingType.OP_BASE).toList();
         if (built.isEmpty()) return;
         BuildingType victim = built.get(world.random.nextInt(built.size()));
         target.sabotage(victim, world.tick() + Rules.SABOTAGE_TICKS);
-        world.tell(f.id(), LogEntry.Kind.GOOD, "Sabotage! " + victim.label + " of " + target.name() + " is offline.");
-        world.tell(target.id(), LogEntry.Kind.BAD, "Sabotage! Your " + victim.label + " is offline for " + Rules.SABOTAGE_TICKS + " ticks.");
+        target.weakUntil = world.tick() + Rules.SABOTAGE_TICKS;
+        world.tell(f.id(), LogEntry.Kind.GOOD, "Sabotage! " + victim.label + " of " + target.name() + " is offline and the defences are down.");
+        world.tell(target.id(), LogEntry.Kind.BAD, "Sabotage! Your " + victim.label + " is offline and your defences are down for " + Rules.SABOTAGE_TICKS + " ticks.");
     }
 
     /** Removes an operative, but never leaves a faction with too few hands to recover. */

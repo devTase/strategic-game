@@ -3,6 +3,7 @@ package org.hsh.games.aoe;
 import org.hsh.games.aoe.bots.Bot;
 import org.hsh.games.aoe.bots.BotRoster;
 import org.hsh.games.aoe.bots.Difficulty;
+import org.hsh.games.aoe.engine.Origin;
 import org.hsh.games.aoe.engine.PlayerView;
 import org.hsh.games.aoe.engine.World;
 
@@ -24,9 +25,9 @@ public final class GameSession implements Serializable {
         this.world = world;
     }
 
-    public static GameSession withPlayer(String name, int bots, Difficulty difficulty, MatchLength length, long seed) {
+    public static GameSession withPlayer(String name, Origin origin, int bots, Difficulty difficulty, MatchLength length, long seed) {
         GameSession session = new GameSession(new World(seed, length.ticks));
-        session.world.addPlayer(name, true);
+        session.world.addPlayer(name, true, origin);
         session.addBots(bots, name, difficulty, new Random(seed + 1));
         return session;
     }
@@ -39,7 +40,7 @@ public final class GameSession implements Serializable {
 
     private void addBots(int count, String playerName, Difficulty difficulty, Random random) {
         for (BotRoster.Seat seat : BotRoster.pick(count, playerName, random)) {
-            int id = world.addPlayer(seat.name(), false);
+            int id = world.addPlayer(seat.name(), false, seat.personality().origin);
             bots.add(new Bot(id, seat.personality(), difficulty, random.nextLong()));
         }
     }

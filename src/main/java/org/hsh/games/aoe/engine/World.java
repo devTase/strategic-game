@@ -39,9 +39,9 @@ public final class World implements Serializable {
         this.endTick = endTick;
     }
 
-    public int addPlayer(String name, boolean human) {
+    public int addPlayer(String name, boolean human, Origin origin) {
         if (tick > 0) throw new IllegalStateException("Players join before the match starts");
-        Faction faction = new Faction(factions.size(), name, human);
+        Faction faction = new Faction(factions.size(), name, human, origin);
         for (int i = 0; i < Rules.START_OPERATIVES; i++) Crew.hire(faction);
         factions.add(faction);
         scoreHistory.add(new ArrayList<>());
@@ -115,6 +115,8 @@ public final class World implements Serializable {
             case Command.ClaimDrop c -> Progress.claimDrop(this, f, c);
             case Command.RaidPlayer c -> War.raidPlayer(this, f, c);
             case Command.SeizeDistrict c -> War.seizeDistrict(this, f, c);
+            case Command.TakeContract c -> f.contracts.take(this, f, c.index());
+            case Command.PlaceBounty c -> War.placeBounty(this, f, c);
             case Command.Trade c -> Economy.trade(this, f, c);
             case Command.FoundCell c -> Diplomacy.found(this, f, c);
             case Command.Invite c -> Diplomacy.invite(this, f, c);
@@ -194,6 +196,11 @@ public final class World implements Serializable {
     }
 
     double defenceOf(Faction f) {
+        return fullDefenceOf(f) * (f.weakUntil > tick ? Rules.SABOTAGED_DEFENCE : 1);
+    }
+
+    /** The defence without the effect of a sabotage. */
+    double fullDefenceOf(Faction f) {
         Cell cell = cellOf(f.id());
         return Rules.defencePower(f, cell == null ? 0 : cell.members.size() - 1);
     }

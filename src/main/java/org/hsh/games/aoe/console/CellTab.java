@@ -28,7 +28,7 @@ final class CellTab extends Tab {
         if (cell == null) {
             Area panel = canvas.panel(area, "NO CELL", Tone.GREEN);
             canvas.line(panel, 0, "Members cannot attack each other, and each member adds 10% to the defence of the others.", Tone.TEXT);
-            canvas.line(panel, 1, "Gifts to the vault raise the cell level: +3% income for all members per level.", Tone.TEXT);
+            canvas.line(panel, 1, "Gifts to the vault raise the cell level: +" + percent(1) + " income for all members per level.", Tone.TEXT);
             if (view().invitation() != null) {
                 canvas.line(panel, 3, view().nameOf(me().inviteFrom()) + " invites you to " + view().invitation() + ".", Tone.CYAN);
             } else if (me().phase().level() < Rules.CELL_PHASE) {
@@ -45,10 +45,14 @@ final class CellTab extends Tab {
         }
         boolean top = cell.level() >= Rules.CELL_MAX_LEVEL;
         int needed = Rules.cellLevelValue(cell.level());
-        canvas.cell(members, 4, 0, "Level " + cell.level() + "  +" + 3 * cell.level() + "% income", Tone.GREEN, 24);
+        canvas.cell(members, 4, 0, "Level " + cell.level() + "  +" + percent(cell.level()) + " income", Tone.GREEN, 24);
         canvas.bar(members, 5, 0, 40, top ? 1 : (double) cell.vault() / needed, Tone.GREEN);
         canvas.cell(members, 5, 42, top ? "maximum level" : compact(cell.vault()) + "/" + compact(needed), Tone.DIM, 20);
         gifts(canvas, canvas.panel(area.below(8), "GIFT", Tone.YELLOW));
+    }
+
+    private static String percent(int cellLevel) {
+        return Math.round(100 * Rules.cellBonus(cellLevel)) + "%";
     }
 
     private void gifts(Canvas canvas, Area area) {

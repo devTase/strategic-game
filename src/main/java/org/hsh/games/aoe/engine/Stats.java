@@ -15,6 +15,9 @@ public final class Stats implements Serializable {
     int operativesLost;
     int tradedValue;
     int districtsHeld;
+    int districtsTaken;
+    int trained;
+    int contracts;
 
     void addGathered(ResourceType type, int amount) {
         gathered.merge(type, amount, Integer::sum);
@@ -50,6 +53,10 @@ public final class Stats implements Serializable {
 
     public int operativesLost() {
         return operativesLost;
+    }
+
+    public int contracts() {
+        return contracts;
     }
 
     public int tradedValue() {

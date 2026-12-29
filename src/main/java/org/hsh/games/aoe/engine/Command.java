@@ -23,6 +23,12 @@ public sealed interface Command {
 
     record SeizeDistrict(int districtId, Map<UnitType, Integer> army) implements Command {}
 
+    /** Takes one of the offers. The index is its position in {@link ContractBoard#offers()}. */
+    record TakeContract(int index) implements Command {}
+
+    /** Pays energy to the next player who raids the target. */
+    record PlaceBounty(int targetId) implements Command {}
+
     record Spy(int targetId) implements Command {}
 
     record Sabotage(int targetId) implements Command {}
