@@ -46,7 +46,7 @@ final class Labour {
 
     /** For a new villager: work at the rally point. The node can be gone by now. */
     void sendTo(Unit unit, Node node, double x, double y) {
-        if (node != null) {
+        if (node != null && canWork(unit, node)) {
             start(unit, node);
             return;
         }
@@ -67,7 +67,7 @@ final class Labour {
         }
         List<Choice> choices = near(unit.jobX, unit.jobY, distance).stream()
                 .filter(n -> n.growth == unit.jobGrowth && explored[n.y * realm.size + n.x])
-                .filter(this::hasOpenSide)
+                .filter(n -> canWork(unit, n) && (unit.kind.isShip() || hasOpenSide(n)))
                 .map(n -> new Choice(n, Math.hypot(n.x - unit.jobX, n.y - unit.jobY) + SHARE * workers(n, unit)
                         + .15 * Math.hypot(n.x + .5 - unit.x, n.y + .5 - unit.y)))
                 .sorted(Comparator.comparingDouble(Choice::score)).limit(TRIES).toList();
@@ -81,6 +81,11 @@ final class Labour {
             return true;
         }
         return false;
+    }
+
+    /** Boats take fish, and villagers all the rest. */
+    static boolean canWork(Unit unit, Node node) {
+        return node.growth.stuff != null && unit.kind.isShip() == (node.growth == Growth.FISH);
     }
 
     private List<Node> near(double x, double y, double distance) {
@@ -175,7 +180,7 @@ final class Labour {
             return false;
         }
         if (unit.wait > 0) return false;
-        unit.wait = realm.might.pace(unit, pace);
+        unit.wait = realm.might.pace(unit, stuff, pace);
         unit.amount++;
         if (unit.amount >= realm.might.load(unit) && !carryHome(unit)) end(unit);
         return true;
@@ -184,7 +189,7 @@ final class Labour {
     /** Starts the way to the nearest building that takes the load. */
     private boolean carryHome(Unit unit) {
         List<Site> places = realm.sites.values().stream()
-                .filter(s -> s.owner == unit.owner && s.isReady && s.structure.takes().contains(unit.load))
+                .filter(s -> s.owner == unit.owner && s.isReady && s.structure.takes().contains(unit.load) && (s.structure == Structure.DOCK) == unit.kind.isShip())
                 .sorted(Comparator.comparingDouble(s -> Realm.gap(unit, s.x, s.y, s.structure.size))).limit(3).toList();
         for (Site place : places) if (deliver(unit, place)) return true;
         return false;
@@ -312,7 +317,7 @@ final class Labour {
             if (farmer(done, unit) == null) startFarm(unit, done);
             return;
         }
-        if (done.structure == Structure.TOWN_CENTER) return;
+        if (done.structure == Structure.TOWN_CENTER || done.structure == Structure.DOCK) return;
         boolean[] explored = realm.lords.get(unit.owner).explored;
         near(x - .5, y - .5, 8).stream().filter(n -> done.structure.takes().contains(n.growth.stuff) && explored[n.y * realm.size + n.x])
                 .min(Comparator.comparingDouble(n -> Math.hypot(n.x + .5 - x, n.y + .5 - y)))

@@ -146,16 +146,16 @@ class MerchantTest {
         Unit villager = realm.units.values().stream().filter(u -> u.owner == P && u.kind == Kind.VILLAGER).findFirst().orElseThrow();
         Unit soldier = realm.add(P, Kind.KNIGHT, centre.x - 1.5, centre.y - 1.5);
         Unit deer = realm.units.values().stream().filter(u -> u.kind == Kind.DEER).findFirst().orElseThrow();
-        int pace = realm.might.pace(villager, 100);
+        int pace = realm.might.pace(villager, Stuff.FOOD, 100);
         int damage = realm.might.damage(soldier, deer);
         assertTrue(order(new Order.Buy(ware(Goods.FEAST, null, null, null, 0, 0, 8).id())).ok());
         assertTrue(order(new Order.Buy(ware(Goods.DRUMS, null, null, null, 0, 0, 8).id())).ok());
-        assertTrue(realm.might.pace(villager, 100) < pace * .8);
+        assertTrue(realm.might.pace(villager, Stuff.FOOD, 100) < pace * .8);
         assertTrue(realm.might.damage(soldier, deer) > damage);
         assertTrue(order(new Order.Buy(ware(Goods.FEAST, null, null, null, 0, 0, 8).id())).ok());
         assertEquals(2 * Goods.TICKS, lord.feastUntil - realm.ticks(), "a second feast makes the first one longer");
         lord.feastUntil = lord.drumsUntil = realm.ticks();
-        assertEquals(pace, realm.might.pace(villager, 100));
+        assertEquals(pace, realm.might.pace(villager, Stuff.FOOD, 100));
         assertEquals(damage, realm.might.damage(soldier, deer));
     }
 

@@ -7,7 +7,7 @@ const Hall = (() => {
   const signOf = slot => `sign:${SIGNS[slot]}`;
   let isOpen = false, hero = null, gear = null, last = 0, waiting = [], shown = null, shownAt = 0;
 
-  function open(id) { Missions.close(); Merchant.close(); isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
+  function open(id) { Missions.close(); Merchant.close(); Council.close(); Dungeon.close(); isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
   function close() { isOpen = false; $("hall").hidden = true; }
 
   const pic = (name, props) => Panel.picture(name, props);
@@ -73,6 +73,7 @@ const Hall = (() => {
   function show(p) {
     shown = p; shownAt = performance.now();
     if (p.offer) { showMission(p); return; }
+    if (p.relic) { showRelic(p); return; }
     if (p.title) { showGift(p); return; }
     const rule = p.hero && Realm.rules.heroes[p.hero], level = rule ? rule.rarity : p.gear.rarity, own = p.hero && Realm.state.heroes.find(x => x.id === p.hero);
     $("prize").hidden = false;
@@ -92,7 +93,27 @@ const Hall = (() => {
     Sound.play(p.isLost ? "alarm" : "ready");
   }
 
+  /** A relic works for the town from now on. */
+  function showRelic(p) {
+    const i = Realm.rules.relics.findIndex(r => r.id === p.relic), relic = Realm.rules.relics[i];
+    $("prize").hidden = false;
+    patch($("prize"), h("button", { key: p.number, class: "find LEGENDARY", onclick: () => { shown = null; $("prize").hidden = true; Dungeon.open(); } },
+      h("span", { class: "rays" }), pic(`sign:${p.relic}`), h("span", { class: "words" }, h("small", {}, `Relic, level ${Realm.state.relics[i]}`), h("b", {}, relic.label), h("span", {}, relic.effect))));
+    Sound.play("age");
+  }
+
+  /** What a group brings home from a dungeon. */
+  function showDen(p, den) {
+    const goods = p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0);
+    $("prize").hidden = false;
+    patch($("prize"), h("button", { key: p.number, class: `find ${p.isLost ? "COMMON lost" : "EPIC"}`, onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(`growth:${den}`),
+      h("span", { class: "words" }, h("small", {}, p.isLost ? "Nobody comes back" : p.fallen ? `${p.fallen} fallen` : "Everybody is back"), h("b", {}, p.title), !p.isLost && h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`))))));
+    Sound.play(p.isLost ? "alarm" : "ready");
+  }
+
   function showGift(p) {
+    const den = Object.keys(Realm.rules.dens).find(id => Realm.rules.dens[id].label === p.title);
+    if (den) { showDen(p, den); return; }
     const goods = p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0);
     const boss = Object.keys(Realm.rules.bosses).find(kind => p.title.endsWith(Realm.rules.kinds[kind].label));
     $("prize").hidden = false;

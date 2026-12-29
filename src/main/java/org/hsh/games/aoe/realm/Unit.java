@@ -50,6 +50,12 @@ public final class Unit implements Serializable {
     int quarry;
     /** An enemy that appeared during the game. */
     boolean isRoaming;
+    /** The market or the dock of a friend that this trader visits, or 0. */
+    int partner;
+    /** It found no way to an enemy. Until this tick it fights only who comes near. */
+    int lostUntil;
+    /** The unit that this soldier escorts, or 0. */
+    int charge;
 
     Unit(int id, int owner, Kind kind, double x, double y) {
         this.id = id;
@@ -137,5 +143,6 @@ public final class Unit implements Serializable {
         isMarching = false;
         isGuard = false;
         pace = 0;
+        charge = 0;
     }
 }

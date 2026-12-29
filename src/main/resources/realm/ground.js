@@ -22,17 +22,17 @@ const Ground = (() => {
   /** Finished parts, and rough ones that show at once while the map moves. */
   const parts = new Map(), rough = new Map();
   let seenX = 0, seenY = 0;
-  let size = 0, land = "", water, sand, dry, ford, snow, shiftX = 0, shiftY = 0;
+  let size = 0, land = "", water, sand, dry, ford, snow, sea, shiftX = 0, shiftY = 0;
 
   function start(rules, shift) {
     parts.clear(); rough.clear(); read(rules, shift);
   }
   function read(rules, [x, y]) {
     size = rules.size; land = rules.land; shiftX = x; shiftY = y;
-    [water, sand, dry, ford, snow] = Array.from({ length: 5 }, () => new Uint8Array(size * size));
+    [water, sand, dry, ford, snow, sea] = Array.from({ length: 6 }, () => new Uint8Array(size * size));
     for (let i = 0; i < land.length; i++) {
       const c = land[i];
-      if (c === "w") water[i] = 1; else if (c === "f") water[i] = ford[i] = 1; else if (c === "s") sand[i] = 1; else if (c === "d") dry[i] = 1; else if (c === "n") snow[i] = 1;
+      if (c === "w") water[i] = 1; else if (c === "o") water[i] = sea[i] = 1; else if (c === "f") water[i] = ford[i] = 1; else if (c === "s") sand[i] = 1; else if (c === "d") dry[i] = 1; else if (c === "n") snow[i] = 1;
     }
   }
   /** The map has more land. The finished parts stay, but not those at the old edge, because they have new neighbours. */
@@ -84,9 +84,17 @@ const Ground = (() => {
           const shallow = smooth(ford, bx, by), deep = step(.42, 1, wet) * (1 - shallow * .8), cover = step(.36, .47, wet);
           const pebble = shallow > .2 && fine > .62 ? 26 * shallow : 0, wave = (Noise(x * 2.2 + 7, y * 5) - .5) * 14;
           const wr = 112 - 74 * deep + wave + pebble, wg = 146 - 54 * deep + wave + pebble, wb = 138 - 12 * deep + wave + pebble * .8;
+          const salt = sea.length ? smooth(sea, bx, by) : 0;
           const edge = 1 - step(.3, .4, wet); // wet sand
           r *= .82 + edge * .18; gr *= .82 + edge * .18; b *= .84 + edge * .16;
           r += (wr - r) * cover; gr += (wg - gr) * cover; b += (wb - b) * cover;
+          if (salt > .02) {
+            // The sea is green at the coast and dark blue far out, with foam where it touches the sand.
+            const far = step(.75, 1, salt) * (.62 + wide * .38), swell = (Noise(x * .9 + 31, y * 2.1) - .5) * 20 + wave * .6, k = step(.02, .5, salt) * cover;
+            r += (66 - 44 * far + swell * .6 - r) * k; gr += (138 - 58 * far + swell - gr) * k; b += (146 - 26 * far + swell - b) * k;
+            const foam = step(.4, .5, wet) * (1 - step(.52, .7, wet)) * (.35 + fine * .75);
+            r += (236 - r) * foam; gr += (242 - gr) * foam; b += (236 - b) * foam;
+          }
         }
         const i = (py * (width + 4) + px) * 4;
         data[i] = r; data[i + 1] = gr; data[i + 2] = b; data[i + 3] = 255;
@@ -102,7 +110,7 @@ const Ground = (() => {
   /** Grass, flowers and small stones. They stay inside their tile, so no part of the ground cuts them. */
   function decorate(g, x, y) {
     const code = land[y * size + x], random = randomOf((y - shiftY) * 4099 + x - shiftX);
-    if (code === "w") return;
+    if (code === "w" || code === "o") return;
     const count = code === "g" ? 5 : code === "n" ? 2 : code === "d" ? 3 : 1;
     for (let i = 0; i < count; i++) {
       const [px, py] = toPlane(x + .2 + random() * .6, y + .2 + random() * .6), what = random();

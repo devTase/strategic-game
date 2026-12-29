@@ -25,7 +25,15 @@ public enum Structure {
     /** Only the bandits have it. */
     TENT("Bandit Tent", null, 2, 180, 1, Price.FREE, 0, 5, ""),
     WALL("Wall", Age.DARK, 1, 300, 30, new Price(0, 4, 0, 0), 0, 3, "Stops every enemy until it falls. It gets stronger with each new material"),
-    GATE("Gate", Age.DARK, 1, 420, 120, new Price(0, 30, 0, 0), 0, 4, "Opens only for your people");
+    GATE("Gate", Age.DARK, 1, 420, 120, new Price(0, 30, 0, 0), 0, 4, "Opens only for your people and your friends"),
+    DOCK("Dock", Age.DARK, 3, 900, 450, new Price(0, 150, 0, 0), 0, 8, "Builds ships, takes fish. It stands at the coast of a sea"),
+    /** The buildings of the {@link Folk}s. Each people has only one of them. */
+    VILLAGE_GREEN("Village Green", Age.FEUDAL, 3, 800, 450, new Price(0, 150, 0, 0), 15, 6, "Room for 15 people, heals your people near it, trains Yeomen"),
+    MEAD_HALL("Mead Hall", Age.FEUDAL, 3, 900, 450, new Price(0, 200, 0, 0), 0, 6, "All your soldiers are ready 20% sooner, trains Berserkers"),
+    TOURNEY_GROUND("Tournament Ground", Age.FEUDAL, 3, 800, 450, new Price(0, 200, 0, 0), 0, 6, "All your riders hit 10% harder, trains Lancers"),
+    GREAT_OAK("Great Oak", Age.FEUDAL, 3, 800, 450, new Price(0, 200, 0, 0), 0, 11, "All your archers hit 10% harder, trains Longbowmen"),
+    DEEP_FORGE("Deep Forge", Age.FEUDAL, 3, 900, 450, new Price(0, 200, 0, 0), 0, 6, "Gives gold and stone without work, trains Hammerers"),
+    CARAVANSERAI("Caravanserai", Age.FEUDAL, 3, 800, 450, new Price(0, 200, 0, 0), 0, 6, "Gives gold without work, trains Camel Archers");
 
     public final String label;
     /** Null if a player cannot build it. */
@@ -76,7 +84,7 @@ public enum Structure {
     public Set<Stuff> takes() {
         return switch (this) {
             case TOWN_CENTER -> EnumSet.allOf(Stuff.class);
-            case MILL -> EnumSet.of(Stuff.FOOD);
+            case MILL, DOCK -> EnumSet.of(Stuff.FOOD);
             case LUMBER_CAMP -> EnumSet.of(Stuff.WOOD);
             case MINING_CAMP -> EnumSet.of(Stuff.GOLD, Stuff.STONE);
             default -> EnumSet.noneOf(Stuff.class);
@@ -107,6 +115,6 @@ public enum Structure {
     Age landmark() {
         // A tower of wood is there from the start, but only a good one counts.
         if (this == WATCH_TOWER) return Age.FEUDAL;
-        return this == HOUSE || this == FARM || this == TOWN_CENTER || this == HERO_HALL || isBarrier() ? null : age;
+        return this == HOUSE || this == FARM || this == TOWN_CENTER || this == HERO_HALL || this == DOCK || isBarrier() || compareTo(VILLAGE_GREEN) >= 0 ? null : age;
     }
 }

@@ -388,6 +388,26 @@ const Art = (() => {
       barrel(2.7, 1.5); barrel(2.75, 1.68); crate(2.6, .5); crate(2.6, .75); crate(2.6, .6, .16, 7); sack(1.3, 2.6); sack(1.42, 2.72, "#b89e6c");
       return { flags: [at(2.42, .7, 52)], height: 62 };
     },
+    /** It stands in the water: posts, a floor of planks, a house for the nets and a crane. */
+    DOCK(age) {
+      const floor = 9, lift = f => { g.save(); g.translate(0, -floor); f(); g.restore(); };
+      shape([at(.1, .1), at(3.05, .1), at(3.05, 3.05), at(.1, 3.05)], "rgb(10 34 48 / .34)");
+      for (const [u, v] of [[.12, 1.5], [.12, 2.88], [1, 2.88], [1.95, 2.88], [2.88, 2.88], [2.88, 1.95], [2.88, 1], [2.88, .12]]) { post(u, v, -5, floor + 6, 3.4); const [x, y] = at(u, v, -4); g.strokeStyle = "rgb(236 246 246 / .55)"; g.lineWidth = .9; g.beginPath(); g.ellipse(x, y, 4.4, 1.8, 0, 0, 7); g.stroke(); }
+      const planks = (u0, v0, u1, v1) => { shape(wallLeft(u0, u1, v1, floor - 4, floor), css(BEAM, 8)); shape(wallRight(u1, v0, v1, floor - 4, floor), css(BEAM, -14)); const deck = [at(u0, v0, floor), at(u1, v0, floor), at(u1, v1, floor), at(u0, v1, floor)]; if (age > 2) pieces(deck, WALLS[age > 3 ? "marble" : "stone"], 8, 8, { jitter: 9 }); else pieces(deck, PLANK, Math.round((v1 - v0) * 7), 2, { jitter: 14 }); };
+      planks(.05, .05, 2.95, 2.95);
+      lift(() => {
+        box(.35, .35, 1.75, 1.5, 0, 24, age ? bodyOf(age) : "planks"); door("left", .85, 1.25, 1.5, 17); windowAt("right", .7, 1.05, 1.75, 9, 17);
+        gable(.35, .35, 1.75, 1.5, 24, 22, "u", roofOf(age));
+        if (age > 1) turret(2.5, .5, .2, 0, 48, baseOf(age), roofOf(age));
+        // The crane with a bale on its rope.
+        post(2.35, 2.35, 0, 40, 3.4); line([at(2.35, 2.35, 37), at(2.95, 2.75, 50)], css(BEAM), 2.6); line([at(2.35, 2.35, 22), at(2.7, 2.58, 44)], css(BEAM, 10), 1.6); line([at(2.95, 2.75, 50), at(2.95, 2.75, 22)], "#d9c9a0", .9); const [x, y] = at(2.95, 2.75, 22); shape([[x - 5, y], [x + 5, y], [x + 5, y + 8], [x - 5, y + 8]], "#c9b58a"); line([[x - 5, y + 4], [x + 5, y + 4]], "#7d5a36", .8);
+        barrel(.5, 2.1); barrel(.68, 2.1); barrel(.58, 2.32); crate(1.3, 2.35); crate(1.55, 2.35); crate(1.42, 2.35, .16, 7);
+        // A net that dries between two posts, and a box of fish.
+        post(2.3, 1.05, 0, 17, 1.6); post(2.3, 1.75, 0, 17, 1.6); const net = [at(2.3, 1.75, 16), at(2.3, 1.05, 16), at(2.3, 1.1, 4), at(2.3, 1.7, 4)]; for (let i = 0; i <= 6; i++) { line([inside(net, i / 6, 0), inside(net, i / 6, 1)], "rgb(222 208 170 / .75)", .6); line([inside(net, 0, i / 6), inside(net, 1, i / 6)], "rgb(222 208 170 / .75)", .6); }
+        for (let i = 0; i < 7; i++) { const [fx, fy] = at(1.9 + i % 4 * .09, 2.5 + (i > 3 ? .12 : 0), 3); g.fillStyle = i % 2 ? "#b8cad2" : "#93a9b4"; g.beginPath(); g.ellipse(fx, fy, 3.2, 1.3, .4, 0, 7); g.fill(); }
+      });
+      return { flags: [at(1.8, .92, floor + 46)], height: 66 };
+    },
     BLACKSMITH(age) {
       const roof = roofOf(age);
       yard(3, [112, 100, 86]); shadow(.3, .3, 1.7, 1.7, 50);
@@ -454,6 +474,85 @@ const Art = (() => {
       for (const k of [-.6, -.2, .2, .6]) { g.strokeStyle = "rgb(110 78 24 / .5)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x + k * 31, y + 11 * Math.sqrt(1 - k * k)); g.quadraticCurveTo(x + k * 32, y - 32, x, y - 50); g.stroke(); }
       knob([x, y - 50]); turret(2.9, 2.9, .16, 24, 70, "marble", "gilt");
       return { flags: [at(.45, 3.55, 26), at(3.55, 3.55, 26)], height: 152 };
+    },
+    // The buildings that only one people has.
+    VILLAGE_GREEN(age) {
+      yard(3, [112, 128, 66], .9); shadow(.25, .3, 1.5, 1.25, 38);
+      box(.25, .3, 1.5, 1.2, 0, 24, bodyOf(age)); door("left", .7, 1, 1.2, 18); windowAt("left", 1.15, 1.35, 1.2, 10, 19); windowAt("right", .6, .85, 1.5, 10, 19); gable(.25, .3, 1.5, 1.2, 24, 26, "u", roofOf(age));
+      // An old tree with a bench, and a pole with ribbons for the dance.
+      const [tx, ty] = at(2.35, .75); g.fillStyle = "rgb(20 24 8 / .3)"; g.beginPath(); g.ellipse(tx + 12, ty + 2, 30, 13, 0, 0, 7); g.fill(); line([[tx, ty], [tx, ty - 26]], "#4a3320", 7); line([[tx - 2, ty], [tx - 1, ty - 24]], "#7d5b3a", 2); leaves(tx + 11, ty - 38, 17, [72, 98, 38], 18); leaves(tx - 12, ty - 40, 17, [80, 108, 42], 18); leaves(tx, ty - 54, 19, [88, 116, 46], 22);
+      const [px, py] = at(1.75, 2.2); line([[px, py], [px, py - 50]], "#e8dcc0", 2.6); for (let i = 0; i < 8; i++) { const a = i * .785, x = px + Math.cos(a) * 25, y = py + Math.sin(a) * 12; g.beginPath(); g.moveTo(px, py - 48); g.quadraticCurveTo(px + Math.cos(a) * 7, py - 22, x, y - 5); g.strokeStyle = ["#d8b25c", "#a9443a", "#efe6d0", "#6d8f3c"][i % 4]; g.lineWidth = 1.5; g.stroke(); } g.fillStyle = "#6d9a3c"; g.beginPath(); g.ellipse(px, py - 47, 7, 3.6, 0, 0, 7); g.fill();
+      const [wx, wy] = at(.75, 2.1); g.fillStyle = css(STONE, -26); g.beginPath(); g.ellipse(wx, wy, 11, 5.6, 0, 0, 7); g.fill(); g.fillRect(wx - 11, wy - 8, 22, 8); g.fillStyle = css(STONE, 14); g.beginPath(); g.ellipse(wx, wy - 8, 11, 5.6, 0, 0, 7); g.fill(); g.fillStyle = "#1c3038"; g.beginPath(); g.ellipse(wx, wy - 8, 8, 3.8, 0, 0, 7); g.fill(); for (const s of [-9, 9]) line([[wx + s, wy - 8], [wx + s, wy - 25]], css(BEAM), 2); shape([[wx - 14, wy - 23], [wx, wy - 33], [wx + 14, wy - 23]], css(THATCH, -14));
+      fence([[.05, 2.92], [2.92, 2.92], [2.92, 1.5]]); sack(1.65, 1.1); barrel(.4, 1.45);
+      return { flags: [at(1.44, .75, 48)], smoke: [at(.5, .75, 50)], height: 74 };
+    },
+    MEAD_HALL(age) {
+      const roof = roofOf(age);
+      yard(3, [122, 108, 82]); shadow(.3, .5, 2.7, 2, 64);
+      box(.3, .5, 2.7, 2, 0, 6, "stone"); box(.38, .56, 2.62, 1.94, 6, 26, age > 2 ? bodyOf(age) : "logs"); door("left", 1.25, 1.75, 1.94, 25);
+      for (const u of [.55, .82, 2.05, 2.32]) { const [x, y] = at(u, 1.97, 17); g.fillStyle = "#3a2616"; g.beginPath(); g.ellipse(x, y, 5, 6, 0, 0, 7); g.fill(); g.fillStyle = u < 1 ? "#b8893a" : "#7d8a8f"; g.beginPath(); g.ellipse(x, y, 3.9, 4.8, 0, 0, 7); g.fill(); line([[x, y - 5], [x, y + 5]], "#efe4c8", 1); }
+      gable(.38, .56, 2.62, 1.94, 26, 56, "u", roof, "planks", .26);
+      // Heads of dragons at both ends of the roof.
+      for (const [u, k] of [[.12, -1], [2.88, 1]]) { const [x, y] = at(u, 1.25, 80); g.beginPath(); g.moveTo(x, y + 4); g.quadraticCurveTo(x + k * 11, y - 5, x + k * 6, y - 19); g.quadraticCurveTo(x + k * 9, y - 25, x + k * 17, y - 20); g.strokeStyle = css(BEAM, 8); g.lineWidth = 4; g.lineCap = "round"; g.stroke(); line([[x + k * 7, y - 22], [x + k * 2, y - 27]], css(BEAM, 26), 2); g.fillStyle = "#ffb63a"; g.fillRect(x + k * 9 - 1, y - 23, 2, 2); }
+      const [x, y] = at(1.5, 2.55); for (let i = 0; i < 8; i++) { g.fillStyle = css(STONE, -random() * 40); g.beginPath(); g.arc(x + Math.cos(i * .785) * 11, y + Math.sin(i * .785) * 5.4, 2.6, 0, 7); g.fill(); } line([[x - 7, y], [x + 7, y - 3]], "#3a2616", 3); line([[x - 6, y - 3], [x + 7, y]], "#3a2616", 3);
+      barrel(.45, 2.35); barrel(.62, 2.45); barrel(.52, 2.62); logs(2.2, 2.5, "u", 2);
+      return { flags: [at(1.5, 1.98, 60)], smoke: [at(1.1, 1.25, 86)], fire: [[x, y - 3]], height: 108 };
+    },
+    TOURNEY_GROUND(age) {
+      yard(3, [186, 160, 110], .95); shadow(.25, .2, 2.75, .85, 40);
+      // The stand with its striped roof.
+      box(.25, .25, 2.75, .85, 0, 12, age > 2 ? bodyOf(age) : "planks"); box(.25, .25, 2.75, .55, 12, 21, "planks"); for (const u of [.28, 1.1, 1.92, 2.72]) post(u, .85, 12, 42, 2);
+      for (let i = 0; i < 9; i++) { const [x, y] = at(.5 + i * .26, .68, 14); g.fillStyle = ["#8a5a3a", "#d8c39c", "#6d8a3c", "#a87a3a"][i % 4]; g.fillRect(x - 2.4, y - 7, 4.8, 7); g.fillStyle = "#d9a877"; g.beginPath(); g.arc(x, y - 9, 2.2, 0, 7); g.fill(); }
+      const cloth = [at(.15, .2, 56), at(2.85, .2, 56), at(2.88, .98, 40), at(.12, .98, 40)]; for (let i = 0; i < 12; i++) shape(part(cloth, i / 12, 0, (i + 1) / 12, 1), i % 2 ? "#efe4c8" : "#c98a35"); for (let i = 0; i < 12; i++) { const a = inside(cloth, i / 12, 1), b = inside(cloth, (i + 1) / 12, 1); shape([a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 6]], i % 2 ? "#d9cba8" : "#a86f26"); }
+      // The fence between the two riders, and the lances.
+      for (const u of [.45, 1.15, 1.85, 2.55]) post(u, 1.95, 0, 14, 2.4); shape(wallLeft(.4, 2.6, 1.95, 5, 13), "#efe4c8"); for (let i = 0; i < 11; i += 2) shape(wallLeft(.4 + i * .2, .6 + i * .2, 1.95, 5, 13), "#a9443a");
+      line([at(.3, 2.55, 10), at(1.05, 2.55, 10)], css(BEAM), 2); post(.3, 2.55, 0, 12, 2); post(1.05, 2.55, 0, 12, 2); for (let i = 0; i < 4; i++) { const u = .42 + i * .16; line([at(u, 2.64), at(u, 2.5, 40)], ["#d8b25c", "#efe4c8"][i % 2], 1.8); }
+      const [x, y] = at(2.35, 2.55); line([[x, y], [x, y - 22]], css(BEAM), 2.4); line([[x - 12, y - 19], [x + 10, y - 19]], css(BEAM), 2); g.fillStyle = "#a9443a"; g.beginPath(); g.ellipse(x - 12, y - 16, 4, 5.4, 0, 0, 7); g.fill(); g.fillStyle = "#c8a95e"; g.beginPath(); g.arc(x + 10, y - 13, 3.6, 0, 7); g.fill();
+      return { flags: [at(.2, .22, 58), at(2.8, .22, 58)], height: 82 };
+    },
+    GREAT_OAK(age) {
+      yard(3, [104, 118, 62], .9);
+      const [x, y] = at(1.4, 1.4); g.fillStyle = "rgb(16 22 6 / .36)"; g.beginPath(); g.ellipse(x + 26, y + 6, 74, 32, 0, 0, 7); g.fill();
+      for (const [a, b] of [[-34, 11], [-14, 18], [18, 17], [36, 8]]) { g.beginPath(); g.moveTo(x + a * .4, y - 18); g.quadraticCurveTo(x + a * .5, y, x + a, y + b); g.strokeStyle = "#4a3320"; g.lineWidth = 9; g.lineCap = "round"; g.stroke(); }
+      const bark = g.createLinearGradient(x - 19, 0, x + 19, 0); bark.addColorStop(0, "#8a6540"); bark.addColorStop(.55, "#64452a"); bark.addColorStop(1, "#38261a"); shape([[x - 23, y + 5], [x - 15, y - 34], [x - 17, y - 76], [x + 17, y - 76], [x + 15, y - 34], [x + 23, y + 5]], bark); for (let i = 0; i < 9; i++) line([[x - 14 + i * 3.5, y], [x - 12 + i * 3, y - 72]], "rgb(40 26 14 / .45)", 1);
+      shape([[x - 8, y + 5], [x - 8, y - 13], [x, y - 20], [x + 8, y - 13], [x + 8, y + 5]], "#1f140b"); g.fillStyle = "#ffcf6a"; g.fillRect(x - 3, y - 43, 7, 8);
+      line([[x - 12, y - 58], [x - 46, y - 84]], "#4a3320", 7); line([[x + 12, y - 58], [x + 46, y - 86]], "#4a3320", 7);
+      const green = [70, 98, 40]; leaves(x - 44, y - 92, 28, dark(green, .86), 24); leaves(x + 44, y - 94, 29, dark(green, .82), 24); leaves(x, y - 112, 36, green, 34); leaves(x - 22, y - 122, 23, dark(green, 1.08), 20);
+      // A floor for the archers around the tree, with a small house and a rope ladder.
+      const deck = y - 57; g.fillStyle = css(BEAM); g.beginPath(); g.ellipse(x, deck + 5, 42, 16, 0, 0, 7); g.fill(); g.fillStyle = css(PLANK, 10); g.beginPath(); g.ellipse(x, deck, 42, 16, 0, 0, 7); g.fill(); for (let i = -3; i < 4; i++) line([[x + i * 11, deck - 13], [x + i * 11 + 3, deck + 13]], css(PLANK, -36), .8); shape([[x - 17, deck + 3], [x - 15, deck - 20], [x + 17, deck - 20], [x + 15, deck + 3]], bark);
+      for (let i = 0; i <= 9; i++) { const a = i / 9 * Math.PI, px = x + Math.cos(a) * 41, py = deck + Math.sin(a) * 15; line([[px, py], [px, py - 11]], css(BEAM, 12), 1.8); } g.beginPath(); g.ellipse(x, deck - 10, 41, 15, 0, 0, Math.PI); g.strokeStyle = css(PLANK, 20); g.lineWidth = 1.8; g.stroke();
+      for (const s of [22, 30]) line([[x + s, deck + 12], [x + s + 3, y + 14]], "#cbb98a", 1.1); for (let i = 0; i < 9; i++) line([[x + 22 + i * .3, deck + 16 + i * 6.4], [x + 30 + i * .3, deck + 16 + i * 6.4]], "#cbb98a", 1.1);
+      for (const [u, v] of [[.4, 2.35], [2.45, 2.35]]) { const [a, b] = at(u, v); line([[a - 5, b + 1], [a, b - 18]], css(BEAM), 1.5); line([[a + 5, b + 1], [a, b - 18]], css(BEAM), 1.5); for (const [r, c] of [[8, "#d8c08a"], [5.6, "#b34a34"], [2.8, "#ead9ae"]]) { g.fillStyle = c; g.beginPath(); g.ellipse(a, b - 11, r * .86, r, 0, 0, 7); g.fill(); } }
+      if (age > 1) for (const [a, b] of [[-50, -74], [49, -74], [-28, -92], [29, -96]]) { line([[x + a, y + b - 7], [x + a, y + b]], "#cbb98a", .8); g.fillStyle = "rgb(255 208 110 / .35)"; g.beginPath(); g.arc(x + a, y + b + 3, 7, 0, 7); g.fill(); g.fillStyle = "#ffdf8a"; g.fillRect(x + a - 2, y + b, 4, 6); }
+      return { flags: [[x - 40, deck - 8], [x + 40, deck - 8]], height: 128 };
+    },
+    DEEP_FORGE(age) {
+      yard(3, [104, 96, 88], .95); const rock = [122, 118, 114], [x, y] = at(1.15, 1.15);
+      g.fillStyle = "rgb(16 14 10 / .36)"; g.beginPath(); g.ellipse(x + 22, y + 8, 78, 34, 0, 0, 7); g.fill();
+      cliff(x, y + 14, 74, 92, rock);
+      box(1, 1.75, 1.9, 2.1, 0, 46, bodyOf(Math.max(2, age))); shape(wallLeft(1.16, 1.74, 2.1, 0, 34), "#1c100a"); shape(wallLeft(1.24, 1.66, 2.1, 0, 27), "#7a2410"); shape(wallLeft(1.32, 1.58, 2.1, 0, 18), "#ff9a3a"); top(.96, 1.72, 1.94, 2.14, 46, dark(STONE, 1.1)); battlements(1, 1.75, 1.9, 2.1, 46);
+      // Two chimneys come out of the rock.
+      box(.45, .55, .8, .9, 58, 112, age > 2 ? "brick" : "stone"); box(1.25, .3, 1.55, .6, 52, 98, age > 2 ? "brick" : "stone");
+      // Hot metal runs to the anvil.
+      shape([at(1.38, 2.14), at(1.52, 2.14), at(1.62, 2.62), at(1.44, 2.62)], "#ff8a2e"); shape([at(1.43, 2.14), at(1.47, 2.14), at(1.55, 2.62), at(1.5, 2.62)], "#ffe08a");
+      const [ax, ay] = at(2.25, 2.35); g.fillStyle = "#5c4028"; g.fillRect(ax - 5, ay - 7, 10, 7); shape([[ax - 11, ay - 14], [ax + 8, ay - 14], [ax + 7, ay - 9], [ax + 3, ay - 7], [ax - 4, ay - 7], [ax - 5, ay - 10]], "#565b62"); line([[ax - 11, ay - 14], [ax + 8, ay - 14]], "#b0b6bc", 1.4);
+      for (const [u, v, c] of [[.4, 2.45, [240, 200, 80]], [.62, 2.6, [196, 198, 196]], [.42, 2.68, [240, 200, 80]]]) { const [px, py] = at(u, v); for (let i = 0; i < 6; i++) { const a = px + random() * 14 - 7, b = py - random() * 7; shape([[a - 3, b], [a, b - 4], [a + 3.4, b - .4], [a, b + 2.6]], css(c, random() * 40 - 30)); } }
+      const heat = at(1.45, 2.1, 9); return { flags: [at(1.9, 2.1, 50)], smoke: [at(.62, .72, 116), at(1.4, .45, 102)], fire: [heat], height: 122 };
+    },
+    CARAVANSERAI(age) {
+      const wallOf = age > 2 ? bodyOf(age) : "stone", sand = [206, 178, 126];
+      yard(3, [200, 172, 118], .95); shadow(.25, .25, 2.75, 1, 44);
+      // Low houses with flat roofs around a yard, and a tower with a dome.
+      const house = (u0, v0, u1, v1, z) => { box(u0, v0, u1, v1, 0, z, wallOf); top(u0, v0, u1, v1, z, sand); };
+      house(.25, .25, 2.75, .95, 30); house(.25, .95, .85, 2.6, 26);
+      for (const u of [1.05, 1.5, 1.95, 2.4]) { const q = wallLeft(u, u + .3, .95, 0, 22), arch = inside(q, .5, -.22); shape([q[0], arch, q[1], q[2], q[3]], "#2c1c10"); } for (const v of [1.2, 1.65, 2.1]) { const q = wallRight(.85, v, v + .3, 0, 19), arch = inside(q, .5, -.22); shape([q[0], arch, q[1], q[2], q[3]], "#241609"); }
+      for (let i = 0; i < 9; i++) { const u = .3 + i * .28; box(u, .88, u + .14, .95, 30, 36, wallOf); }
+      turret(.6, .6, .34, 26, 62, wallOf); const [x, y] = at(.6, .6, 62), dome = g.createRadialGradient(x - 7, y - 15, 2, x, y - 6, 24); dome.addColorStop(0, "#c8efe6"); dome.addColorStop(.45, "#3f9c98"); dome.addColorStop(1, "#1d5558"); g.fillStyle = dome; g.beginPath(); g.moveTo(x - 15, y); g.bezierCurveTo(x - 18, y - 17, x - 5, y - 23, x, y - 30); g.bezierCurveTo(x + 5, y - 23, x + 18, y - 17, x + 15, y); g.ellipse(x, y, 15, 7, 0, 0, Math.PI); g.fill(); knob([x, y - 29]);
+      // A palm, water, and the wares of the riders below a cloth.
+      const [px, py] = at(1.35, 1.6); g.fillStyle = css(STONE, -20); g.beginPath(); g.ellipse(px + 20, py + 8, 21, 9.6, 0, 0, 7); g.fill(); g.fillStyle = "#3a93a8"; g.beginPath(); g.ellipse(px + 20, py + 6.4, 17, 7, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(px, py + 5); g.quadraticCurveTo(px + 6, py - 20, px + 1, py - 44); g.strokeStyle = "#7d5a36"; g.lineWidth = 4.4; g.stroke(); for (let i = 0; i < 9; i++) { const a = i * .7, ex = px + 1 + Math.cos(a) * 24, ey = py - 42 + Math.sin(a) * 10 + 7; g.beginPath(); g.moveTo(px + 1, py - 44); g.quadraticCurveTo(px + 1 + Math.cos(a) * 14, py - 57 + Math.sin(a) * 4, ex, ey); g.strokeStyle = i % 2 ? "#5d8a3c" : "#456e30"; g.lineWidth = 3.6; g.stroke(); }
+      for (const [a, b] of [[1.9, 1.75], [2.75, 1.75], [1.9, 2.55], [2.75, 2.55]]) post(a, b, 0, b > 2 ? 18 : 26, 1.8); crate(2.05, 2.05); crate(2.3, 2); sack(2.55, 2.3); sack(2.1, 2.4, "#c98a4a"); const cloth = [at(1.82, 1.68, 30), at(2.83, 1.68, 30), at(2.86, 2.66, 18), at(1.8, 2.66, 18)]; for (let i = 0; i < 6; i++) shape(part(cloth, i / 6, 0, (i + 1) / 6, 1), i % 2 ? "#efe0bc" : "#c2703a");
+      barrel(1.05, 2.5); barrel(1.22, 2.6);
+      return { flags: [at(2.65, .4, 36)], height: 92 };
     },
     TENT() {
       yard(2, [120, 98, 66]); shadow(.3, .3, 1.7, 1.6, 34);
@@ -608,7 +707,57 @@ const Art = (() => {
     }
   }
 
+  /** A rock of many flat parts, with its foot at (x, y). */
+  function cliff(x, y, wide, tall, colour) {
+    for (const [dx, k, w] of [[-.42, .62, .62], [.44, .56, .6], [0, 1, .78], [-.2, .5, .5], [.26, .4, .5]]) {
+      const cx = x + dx * wide, h = tall * k, r = wide * w, n = 9, foot = Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * i / n; return [cx - Math.cos(a) * r, y - 4 + Math.sin(a) * r * .34]; });
+      const ledge = foot.map(([px], i) => { const s = i / n * 2 - 1; return [cx + (px - cx) * (.6 + random() * .12), y - h * (.72 + random() * .2) * (1 - s * s * .34)]; });
+      const crown = [cx - r * .08, y - h];
+      for (let i = 0; i < n; i++) { const light = 34 - i / n * 84; shape([foot[i], foot[i + 1], ledge[i + 1], ledge[i]], css(colour, light + random() * 16 - 16)); shape([ledge[i], ledge[i + 1], crown], css(colour, light + 20 + random() * 12)); line([foot[i + 1], ledge[i + 1]], css(colour, light - 34, .5), .7); }
+    }
+  }
+  /** A dark way into the ground, with a light deep inside. */
+  function cave(x, y, wide, tall, light) {
+    const path = k => { g.beginPath(); g.moveTo(x - wide * k, y); g.lineTo(x - wide * k * .92, y - tall * .55 * k); g.quadraticCurveTo(x, y - tall * 1.35 * k, x + wide * k * .92, y - tall * .55 * k); g.lineTo(x + wide * k, y); g.closePath(); };
+    path(1); g.fillStyle = "#0e0906"; g.fill(); const glow = g.createRadialGradient(x, y - 3, 1, x, y - 3, tall * .8); glow.addColorStop(0, `rgb(${light} / .85)`); glow.addColorStop(1, `rgb(${light} / 0)`); path(.9); g.fillStyle = glow; g.fill();
+  }
+
   const GROWTHS = {
+    // The entrances of the dungeons.
+    OLD_MINE() {
+      g.fillStyle = "rgb(20 18 10 / .34)"; g.beginPath(); g.ellipse(8, 5, 50, 18, 0, 0, 7); g.fill(); cliff(0, 4, 40, 50, [136, 114, 86]); cave(0, 12, 13, 21, "255 170 70");
+      line([[-15, 13], [-14, -14]], css(WOOD, 6), 4.6); line([[15, 13], [14, -14]], css(WOOD, -20), 4.6); line([[-19, -14], [19, -14]], css(WOOD, 18), 5.4); line([[-18, -16], [18, -16]], css(PLANK, 26), 1.4);
+      for (const s of [-5, 5]) line([[s, 9], [s * 2.1 + 3, 20]], "#8f959b", 1.4); for (let i = 0; i < 3; i++) line([[-8 - i, 12 + i * 3], [10 + i * 2, 12 + i * 3]], css(BEAM), 2);
+      line([[17, -13], [17, -8]], "#3a2616", 1); g.fillStyle = "rgb(255 196 96 / .4)"; g.beginPath(); g.arc(17, -5, 7, 0, 7); g.fill(); g.fillStyle = "#ffd873"; g.fillRect(15, -8, 4, 6);
+      shape([[-37, 9], [-21, 9], [-23, 17], [-35, 17]], css(PLANK, -14)); for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? "#e8c04a" : "#8b8a84"; g.beginPath(); g.arc(-34 + i * 2.2, 8 - i % 3, 2.6, 0, 7); g.fill(); } for (const x of [-33, -25]) { g.fillStyle = "#3a2616"; g.beginPath(); g.arc(x, 18, 2.8, 0, 7); g.fill(); }
+    },
+    CRYPT() {
+      g.fillStyle = "rgb(16 20 12 / .36)"; g.beginPath(); g.ellipse(8, 6, 50, 19, 0, 0, 7); g.fill();
+      g.save(); g.translate(0, -16); const kept = style; style = 2; box(-.05, -.05, 1.05, 1.05, 0, 5, "stone"); box(.08, .08, .92, .92, 5, 32, "stone"); gable(.08, .08, .92, .92, 32, 19, "v", "slate", "stone", .1);
+      const gate = wallLeft(.32, .7, .92, 5, 26), arch = inside(gate, .5, -.24); shape([gate[0], arch, gate[1], gate[2], gate[3]], "#0b1210"); shape([inside(gate, .15, .3), inside(gate, .5, .1), inside(gate, .85, .3), inside(gate, .85, 1), inside(gate, .15, 1)], "rgb(120 236 176 / .45)"); for (const t of [.3, .55, .8]) line([inside(gate, t, 0), inside(gate, t, 1)], "#2a302c", 1.1);
+      for (const u of [.14, .86]) { const [px, py] = at(u, .97, 5); line([[px, py], [px, py - 27]], "#c6c4b8", 3.6); line([[px + 1.2, py], [px + 1.2, py - 27]], "#8b8a84", 1.2); } g.restore(); style = kept;
+      for (const [x, y] of [[-40, 6], [-33, 14], [36, 13], [43, 5]]) { shape([[x - 4, y], [x - 4, y - 9], [x, y - 12.6], [x + 4, y - 9], [x + 4, y]], "#a7a69e"); shape([[x, y - 12.6], [x + 4, y - 9], [x + 4, y], [x + 1.4, y]], "#74736c"); }
+      line([[38, -4], [36, -30]], "#3f3428", 2.6); line([[36.6, -20], [46, -32]], "#3f3428", 1.6); line([[36, -28], [28, -38]], "#3f3428", 1.6); line([[41, -26], [40, -36]], "#3f3428", 1.1);
+    },
+    NEST() {
+      g.fillStyle = "rgb(16 14 18 / .36)"; g.beginPath(); g.ellipse(8, 5, 50, 18, 0, 0, 7); g.fill(); cliff(0, 4, 40, 46, [104, 94, 110]); cave(0, 12, 17, 23, "190 110 236");
+      const thread = "rgb(240 236 246 / .8)"; for (const a of [-2.7, -2.2, -1.6, -1, -.5]) line([[0, -2], [Math.cos(a) * 31, -2 + Math.sin(a) * 27]], thread, .8); for (const r of [.35, .6, .85]) line([-2.7, -2.2, -1.6, -1, -.5].map(a => [Math.cos(a) * 31 * r, -2 + Math.sin(a) * 27 * r]), thread, .7);
+      for (const [x, y, s] of [[-34, 8, 1], [33, 10, 1.1], [24, -22, .7]]) { g.fillStyle = "#d8d2de"; g.beginPath(); g.ellipse(x, y - 6 * s, 5.4 * s, 9 * s, .2, 0, 7); g.fill(); for (let k = -2; k < 3; k++) line([[x - 5 * s, y - 6 * s + k * 3], [x + 5 * s, y - 5 * s + k * 3]], "rgb(120 108 134 / .7)", .7); }
+      for (const [x, y] of [[-6, 2], [-2, .4], [3, .6], [7, 2.2]]) { g.fillStyle = "#ff6a4a"; g.beginPath(); g.arc(x, y, 1.3, 0, 7); g.fill(); }
+    },
+    TEMPLE() {
+      g.fillStyle = "rgb(14 24 24 / .36)"; g.beginPath(); g.ellipse(8, 6, 54, 20, 0, 0, 7); g.fill();
+      g.save(); g.translate(0, -16); for (let i = 0; i < 3; i++) { const k = -.32 + i * .15; box(k, k, 1 - k, 1 - k, i * 5, i * 5 + 5, "marble"); top(k, k, 1 - k, 1 - k, i * 5 + 5, [168, 184, 174]); }
+      const [x, y] = at(.5, .5, 15); g.fillStyle = "#0c2a30"; g.beginPath(); g.ellipse(x, y, 24, 11.4, 0, 0, 7); g.fill(); const pool = g.createRadialGradient(x, y, 1, x, y, 22); pool.addColorStop(0, "#d8fff8"); pool.addColorStop(.4, "#4cc8c8"); pool.addColorStop(1, "rgb(30 120 130 / .5)"); g.fillStyle = pool; g.beginPath(); g.ellipse(x, y, 20, 9, 0, 0, 7); g.fill();
+      for (const [u, v, tall] of [[.02, .02, 47], [.98, .02, 30], [.02, .98, 41], [.98, .98, 19]]) { const [px, py] = at(u, v, 13), shade = g.createLinearGradient(px - 5, 0, px + 5, 0); shade.addColorStop(0, "#e2e6d8"); shade.addColorStop(1, "#7f8f86"); g.fillStyle = shade; g.fillRect(px - 4.4, py - tall, 8.8, tall); g.fillStyle = "#cfd6c8"; g.fillRect(px - 6.4, py - tall - 4, 12.8, 4.4); g.fillRect(px - 6, py - 3, 12, 4); line([[px - 3, py - tall * .4], [px - 5, py - tall * .7], [px - 1, py - tall]], "#5d8a4c", 2); } g.restore();
+    },
+    VAULT() {
+      g.fillStyle = "rgb(24 12 6 / .4)"; g.beginPath(); g.ellipse(8, 5, 54, 20, 0, 0, 7); g.fill(); cliff(0, 4, 43, 62, [104, 78, 70]); cave(0, 13, 19, 29, "255 96 30");
+      for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * 20, -4); g.quadraticCurveTo(k * 40, -24, k * 24, -54); g.quadraticCurveTo(k * 28, -24, k * 11, -14); g.fillStyle = k < 0 ? "#e2d6b8" : "#b0a382"; g.fill(); }
+      for (let i = 0; i < 5; i++) shape([[-14 + i * 6, -9 - (i === 2 ? 4 : i % 2 * 2)], [-9 + i * 6, -9 - (i === 2 ? 4 : i % 2 * 2)], [-11.5 + i * 6, 0]], "#efe6d0");
+      for (let i = 0; i < 46; i++) { const a = random() * 6.28, r = Math.sqrt(random()); g.fillStyle = ["#ffe08a", "#e8b83a", "#c8952c"][i % 3]; g.beginPath(); g.ellipse(Math.cos(a) * r * 24, 15 + Math.sin(a) * r * 5 - (1 - r) * 4, 2, 1.1, 0, 0, 7); g.fill(); }
+      line([[-34, -8], [-28, -18], [-31, -27]], "#ff8a3a", 1.6); line([[34, -4], [30, -14], [35, -24]], "#ff8a3a", 1.6);
+    },
     TREE(look) {
       const tall = .85 + random() * .35;
       g.fillStyle = "rgb(20 24 8 / .3)"; g.beginPath(); g.ellipse(9, 1, 19 * tall, 8 * tall, -.12, 0, 7); g.fill();
@@ -642,6 +791,15 @@ const Art = (() => {
       g.fillStyle = "#ffe08a"; g.fillRect(-7.6, -9.6, 4.4, 5.4); g.fillStyle = "#4a2e16"; g.fillRect(-6, -7.8, 1.3, 2.4);
       for (const [x, y, s] of [[-12, -24, 2.6], [9, -25, 2], [16, -8, 1.6]]) { line([[x - s, y], [x + s, y]], "#fff0b0", .9); line([[x, y - s], [x, y + s]], "#fff0b0", .9); }
     },
+    /** Fish near the top of the water. The map draws the one that jumps. */
+    FISH() {
+      g.fillStyle = "rgb(12 48 66 / .5)"; g.beginPath(); g.ellipse(0, 0, 24, 10, 0, 0, 7); g.fill();
+      for (let i = 0; i < 9; i++) {
+        const x = (random() - .5) * 34, y = (random() - .5) * 12, k = random() > .5 ? 1 : -1, light = random() > .45;
+        g.fillStyle = light ? "rgb(176 206 214 / .9)" : "rgb(84 122 138 / .9)"; g.beginPath(); g.ellipse(x, y, 4.6, 1.6, k * .2, 0, 7); g.fill(); shape([[x - k * 4, y - k * .8], [x - k * 7.4, y - 2.6], [x - k * 7, y + 1.6]], light ? "rgb(176 206 214 / .9)" : "rgb(84 122 138 / .9)");
+      }
+      for (const [x, y, r] of [[-9, -3, 6], [10, 3, 5], [2, -5, 4]]) { g.strokeStyle = "rgb(232 244 246 / .7)"; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, r, r * .42, 0, 0, 7); g.stroke(); }
+    },
     MEAT() {
       g.fillStyle = "rgb(20 16 8 / .3)"; g.beginPath(); g.ellipse(1, 0, 12, 5, 0, 0, 7); g.fill();
       g.fillStyle = "#9a6c42"; g.beginPath(); g.ellipse(0, -3, 10, 4.4, 0, 0, 7); g.fill(); g.fillStyle = "#b64a3c"; g.beginPath(); g.ellipse(2, -3, 5, 2.8, 0, 0, 7); g.fill();
@@ -662,11 +820,13 @@ const Art = (() => {
     }
   }
 
+  const DENS = new Set(["OLD_MINE", "CRYPT", "NEST", "TEMPLE", "VAULT"]);
+
   /** The picture of a tree or a mine. Its place is the middle of the tile. */
   function growth(name, look, isSnow = false) {
-    const looks = name === "TREE" ? 9 : 3;
+    const looks = name === "TREE" ? 9 : 3, isDen = DENS.has(name);
     return once(`${name} ${look % looks} ${isSnow}`, () => {
-      const width = 76, height = 104, x = -36, y = -84;
+      const width = isDen ? 136 : 76, height = isDen ? 112 : 104, x = isDen ? -64 : -36, y = -84;
       const [canvas, context] = canvasFor(width, height, -x, -y);
       g = context; random = randomOf(look % looks * 7 + name.length);
       GROWTHS[name](look % looks);

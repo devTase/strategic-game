@@ -61,7 +61,7 @@ class RealmServerTest {
     @Test
     void thePageAndItsFilesAreInTheJar() throws Exception {
         assertTrue(send("GET", "/").body().contains("<title>Hearth and Crown</title>"));
-        for (String file : List.of("realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "main.js", "icon.svg")) {
+        for (String file : List.of("realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "main.js", "icon.svg")) {
             assertEquals(200, send("GET", "/" + file).statusCode(), file);
         }
         assertEquals(404, send("GET", "/tactical.js").statusCode(), "the files of the other game are not here");
@@ -82,7 +82,7 @@ class RealmServerTest {
         assertTrue(send("POST", "/api/train/" + center + "/VILLAGER").body().contains("\"ok\":true"));
         assertTrue(state("").contains("\"queue\":[\"VILLAGER\"]"));
         assertTrue(send("POST", "/api/train/" + center + "/ARCHER").body().contains("\"ok\":false"));
-        for (String bad : List.of("train/" + center + "/UNICORN", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "enter/1", "leave/x/0", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "form/x/1", "send/1", "chest", "wall/1/2/3/1", "move@80/1/2/1", "move@x-y/1/2/1")) {
+        for (String bad : List.of("train/" + center + "/UNICORN", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "enter/1", "leave/x/0", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "form/x/1", "send/1", "chest", "wall/1/2/3/1", "propose/1", "propose/1/LOVE", "propose/1/TRUCE/GEMS/5", "give/1", "give/1/GEMS", "answer/1", "route/1", "endpeace/x", "move@80/1/2/1", "move@x-y/1/2/1")) {
             assertEquals(400, send("POST", "/api/" + bad).statusCode(), bad);
         }
         assertEquals(404, send("GET", "/api/train/" + center + "/VILLAGER").statusCode(), "a link cannot give an order");
@@ -100,6 +100,19 @@ class RealmServerTest {
     }
 
     @Test
+    void theOtherTownsHearTheOrdersOfThePage() throws Exception {
+        assertTrue(send("POST", "/api/propose/1/TRUCE").body().contains("\"ok\":true"));
+        String state = state("");
+        assertTrue(state.contains("\"isMine\":true") && state.contains("\"wish\":\"TRUCE\""));
+        assertTrue(send("POST", "/api/propose/1/TRUCE/GOLD/100").body().contains("\"ok\":false"), "one offer at a time");
+        assertTrue(send("POST", "/api/give/2/FOOD").body().contains("\"ok\":true"));
+        assertTrue(send("POST", "/api/answer/3/yes").body().contains("\"ok\":false"), "nobody asked");
+        assertTrue(send("POST", "/api/endpeace/1").body().contains("\"ok\":false"), "there is no peace");
+        assertTrue(send("POST", "/api/propose/0/TRUCE").body().contains("\"ok\":false"));
+        assertTrue(send("POST", "/api/give/9/FOOD").body().contains("\"ok\":false"));
+    }
+
+    @Test
     void aWallIsOneOrderAndItsPlaceFollowsTheLand() throws Exception {
         String all = state("");
         send("POST", "/api/speed/0");
@@ -114,6 +127,26 @@ class RealmServerTest {
         assertTrue(state("").contains("\"structure\":\"WALL\",\"x\":" + (x + 1) + ",\"y\":" + y));
         assertTrue(send("POST", "/api/wall@2-3/" + (x + 2) + "/" + (y + 5) + "/" + (x + 2) + "/" + (y + 5) + "/" + villager).body().contains("\"ok\":true"));
         assertTrue(state("").contains("\"structure\":\"WALL\",\"x\":" + x + ",\"y\":" + (y + 2)));
+    }
+
+    @Test
+    void thePlayerChoosesThePeopleOfANewGame() throws Exception {
+        assertTrue(state("").contains("\"folk\":[\"HEARTH\""));
+        assertTrue(send("POST", "/api/new/1/EASY/240/SAND").body().contains("true"));
+        assertTrue(state("").contains("\"folk\":[\"SAND\""));
+        assertFalse(send("POST", "/api/new/1/EASY/240/NOBODY").body().contains("true"));
+        assertTrue(state("").contains("\"folk\":[\"SAND\""), "a bad order changes nothing");
+    }
+
+    @Test
+    void theOrdersForADungeonArriveAndTellWhyNot() throws Exception {
+        String state = state("");
+        assertTrue(state.contains("\"dens\"") && state.contains("\"delve\":null"));
+        assertTrue(send("POST", "/api/explore/999999/1,2").body().contains("There is no dungeon here."));
+        assertTrue(send("POST", "/api/door/0").body().contains("Nobody is in a dungeon."));
+        assertTrue(send("POST", "/api/cry").body().contains("false"));
+        assertTrue(send("POST", "/api/climb").body().contains("false"));
+        assertTrue(send("POST", "/api/door/x").statusCode() >= 400 || send("POST", "/api/door/x").body().contains("false"));
     }
 
     @Test

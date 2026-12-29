@@ -3,6 +3,7 @@ package org.hsh.games.aoe.realm;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 /** Fights between units, and between units and buildings. */
 final class Battle {
@@ -10,6 +11,7 @@ final class Battle {
     private static final double ARM = 1.45;
     private static final int WATCH_TICKS = 5;
     private static final int CHASE_TICKS = 8;
+    private static final int LOST_TICKS = 60;
     /** Animals and bandits stop a chase at this distance from their place. */
     private static final double LEASH = 11;
     /** The same for soldiers of a player who fight without an order. */
@@ -22,6 +24,11 @@ final class Battle {
     private static final int HERO_GEMS = 5;
     /** A hero learns from everything that its town defeats in this distance. */
     private static final double LESSON_RANGE = 12;
+    private static final double ESCORT_GAP = 3;
+    private static final int ESCORT_TICKS = 12;
+    /** Trust that a town loses for each unit and for each building that the other one destroys. */
+    private static final double UNIT_ANGER = .8;
+    private static final double SITE_ANGER = 2;
 
     private final Realm realm;
     private List<Unit> people = List.of();
@@ -35,7 +42,7 @@ final class Battle {
     void watch(Unit unit) {
         if ((realm.ticks() + unit.id) % WATCH_TICKS != 0) return;
         if (unit.kind.isAlert()) {
-            Unit enemy = nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight);
+            Unit enemy = nearestEnemy(unit);
             if (enemy != null) {
                 defend(unit, enemy.id);
                 return;
@@ -47,14 +54,24 @@ final class Battle {
         unit.task = Task.MOVE;
         int x = (int) unit.homeX + (isFar ? 0 : realm.random.nextInt(7) - 3);
         int y = (int) unit.homeY + (isFar ? 0 : realm.random.nextInt(7) - 3);
-        if (realm.isOpen(x, y)) realm.routeNear(unit, x, y);
+        if (unit.kind.isShip() ? realm.isWater(x, y) : realm.isOpen(x, y)) realm.routeNear(unit, x, y);
         else unit.rest();
     }
 
+    /** Who stands on land shoots at a ship that is near enough, but does not run along the coast. The same is true for ships. */
+    private Unit nearestEnemy(Unit unit) {
+        return nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight, u -> !isLost(unit, u) && (u.kind.isShip() == unit.kind.isShip() || Math.hypot(u.x - unit.x, u.y - unit.y) <= Math.max(ARM, unit.reach())));
+    }
+
+    /** True if the unit found no way to an enemy some moments ago, and this one is not beside it. */
+    boolean isLost(Unit unit, Unit enemy) {
+        return unit.lostUntil > realm.ticks() && Math.hypot(enemy.x - unit.x, enemy.y - unit.y) > Math.max(2, unit.reach());
+    }
+
     /** Nobody attacks a deer without an order. */
-    private Unit nearestEnemy(int owner, double x, double y, double range) {
+    private Unit nearestEnemy(int owner, double x, double y, double range, Predicate<Unit> canHit) {
         return (owner == Realm.WILD ? people() : realm.units.values()).stream()
-                .filter(u -> u.owner != owner && u.kind != Kind.DEER && Math.hypot(u.x - x, u.y - y) <= range)
+                .filter(u -> u.kind != Kind.DEER && realm.isEnemy(owner, u.owner) && Math.hypot(u.x - x, u.y - y) <= range && canHit.test(u))
                 .filter(u -> owner == Realm.WILD || realm.isVisible(owner, u.x, u.y))
                 .min(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y))).orElse(null);
     }
@@ -71,7 +88,7 @@ final class Battle {
     /** A unit on the march looks for enemies. True if it found one. */
     boolean meets(Unit unit) {
         if ((realm.ticks() + unit.id) % WATCH_TICKS != 0 || !unit.kind.isAlert()) return false;
-        Unit enemy = nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight);
+        Unit enemy = nearestEnemy(unit);
         if (enemy != null) attack(unit, enemy.id);
         return enemy != null;
     }
@@ -109,7 +126,7 @@ final class Battle {
             attack(unit, unit.quarry);
             return;
         }
-        if (enemy == null && site == null || isTooFar(unit)) {
+        if (enemy == null && site == null || isTooFar(unit) || !realm.isEnemy(unit.owner, enemy != null ? enemy.owner : site.owner)) {
             stop(unit);
             return;
         }
@@ -133,7 +150,7 @@ final class Battle {
             return;
         }
         List<Unit> others = blast == 0 ? List.of() : realm.units.values().stream()
-                .filter(u -> u != enemy && u.owner != unit.owner && Math.hypot(u.x - enemy.x, u.y - enemy.y) <= blast).toList();
+                .filter(u -> u != enemy && realm.isEnemy(unit.owner, u.owner) && Math.hypot(u.x - enemy.x, u.y - enemy.y) <= blast).toList();
         hit(enemy, realm.might.damage(unit, enemy), unit);
         for (Unit other : others) hit(other, realm.might.damage(unit, other), unit);
     }
@@ -148,9 +165,10 @@ final class Battle {
 
     private void chase(Unit unit, Unit enemy, Site site) {
         if (unit.way == null || enemy != null && (realm.ticks() + unit.id) % CHASE_TICKS == 0) {
-            int near = Math.max(1, (int) (unit.reach() * .6));
-            boolean hasWay = enemy != null ? realm.route(unit, enemy.tileX(), enemy.tileY(), 1, near) : realm.route(unit, site.x, site.y, site.structure.size, near);
+            int near = Realm.near(unit);
+            boolean hasWay = !realm.canReach(unit, enemy, site) ? false : enemy != null ? realm.route(unit, enemy.tileX(), enemy.tileY(), 1, near) : realm.route(unit, site.x, site.y, site.structure.size, near);
             if (!hasWay) {
+                unit.lostUntil = realm.ticks() + LOST_TICKS;
                 stop(unit);
                 return;
             }
@@ -166,8 +184,38 @@ final class Battle {
         realm.walk(unit);
     }
 
+    /** Stays near somebody and fights every enemy that comes. */
+    void escort(Unit unit) {
+        Unit charge = realm.units.get(unit.charge);
+        if (charge == null) {
+            unit.rest();
+            return;
+        }
+        if ((realm.ticks() + unit.id) % WATCH_TICKS == 0 && unit.kind.isAlert()) {
+            Unit enemy = nearestEnemy(unit);
+            if (enemy != null) {
+                unit.homeX = charge.x;
+                unit.homeY = charge.y;
+                unit.isGuard = true;
+                attack(unit, enemy.id);
+                return;
+            }
+        }
+        double gap = Math.hypot(charge.x - unit.x, charge.y - unit.y);
+        if (gap > ESCORT_GAP && (unit.way == null || (realm.ticks() + unit.id) % ESCORT_TICKS == 0)) realm.routeNear(unit, charge.tileX(), charge.tileY());
+        if (gap <= ESCORT_GAP / 2) unit.stand();
+        if (unit.way != null) realm.walk(unit);
+    }
+
     /** After a fight a villager works again, and a soldier looks for the next enemy. */
     private void stop(Unit unit) {
+        if (unit.charge != 0) {
+            unit.stand();
+            unit.isGuard = false;
+            unit.task = Task.ESCORT;
+            unit.target = unit.charge;
+            return;
+        }
         if (unit.job != 0) {
             unit.stand();
             unit.task = Task.GATHER;
@@ -182,7 +230,7 @@ final class Battle {
         }
         boolean goesBack = isTooFar(unit);
         if (unit.isGuard && !goesBack) {
-            Unit next = nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight);
+            Unit next = nearestEnemy(unit);
             if (next != null) {
                 attack(unit, next.id);
                 return;
@@ -202,9 +250,11 @@ final class Battle {
     /** @param by null for the arrow of a building. {@code from} is the number of the unit or the building */
     private void hit(Unit enemy, int damage, Unit by, int owner, int from) {
         enemy.hp -= damage;
-        if (enemy.owner >= 0) alarm(enemy.owner, enemy.kind == Kind.VILLAGER ? "A villager is under attack." : "Your soldiers fight.", enemy.x, enemy.y);
+        if (enemy.owner >= 0) alarm(enemy.owner, words(enemy.kind), enemy.x, enemy.y);
         if (enemy.hp <= 0) {
-            int gold = owner >= 0 ? enemy.kind.bounty() : 0;
+            int gold = owner >= 0 ? enemy.kind.bounty() + (enemy.kind.isTrader() ? enemy.amount : 0) : 0;
+            if (enemy.kind.isTrader()) realm.caravans.lose(enemy, owner);
+            realm.envoys.hurt(enemy.owner, owner, UNIT_ANGER);
             realm.remove(enemy, owner, gold);
             if (owner >= 0 && enemy.kind != Kind.DEER) {
                 realm.lords.get(owner).did(Duty.FIGHT, 1);
@@ -226,6 +276,16 @@ final class Battle {
         boolean isAtWall = enemy.owner == Realm.WILD && enemy.task == Task.FIGHT && realm.sites.containsKey(enemy.target);
         boolean hitsBack = by != null ? isFree || isAtWall : isFree && enemy.owner == Realm.WILD;
         if (hitsBack && enemy.kind.attack > 0) defend(enemy, from);
+    }
+
+    private static String words(Kind kind) {
+        return switch (kind) {
+            case VILLAGER -> "A villager is under attack.";
+            case CART -> "A trade cart is under attack.";
+            case FISHING_BOAT -> "A fishing boat is under attack.";
+            case MERCHANT_SHIP -> "A merchant ship is under attack.";
+            default -> "Your soldiers fight.";
+        };
     }
 
     private void defeat(Boss boss, int owner, Unit unit) {
@@ -267,6 +327,7 @@ final class Battle {
         if (site.owner >= 0) alarm(site.owner, site.structure.label(realm.lords.get(site.owner).age) + " under attack.", site.centreX(), site.centreY());
         if (site.hp > 0) return;
         realm.remove(site);
+        realm.envoys.hurt(site.owner, by.owner, SITE_ANGER);
         nextSite(site);
         teach(by, site.structure == Structure.TENT ? 40 : site.structure.price.sum() / 5, site.centreX(), site.centreY());
         if (site.structure != Structure.TENT || by.owner == Realm.WILD) return;
@@ -304,7 +365,7 @@ final class Battle {
                 .filter(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()) < NEXT_SITE)
                 .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()))).orElse(null);
         if (next == null) return;
-        for (Unit unit : realm.units.values()) if (unit.task == Task.FIGHT && unit.target == fallen.id) attack(unit, next.id);
+        for (Unit unit : realm.units.values()) if (unit.task == Task.FIGHT && unit.target == fallen.id && realm.canReach(unit, null, next)) attack(unit, next.id);
     }
 
     private void alarm(int player, String text, double x, double y) {
@@ -320,7 +381,7 @@ final class Battle {
             site.wait--;
             return;
         }
-        Unit enemy = nearestEnemy(site.owner, site.centreX(), site.centreY(), site.structure.range());
+        Unit enemy = nearestEnemy(site.owner, site.centreX(), site.centreY(), site.structure.range(), u -> true);
         if (enemy == null) {
             site.wait = WATCH_TICKS;
             return;

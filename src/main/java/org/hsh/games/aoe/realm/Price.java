@@ -1,12 +1,14 @@
 package org.hsh.games.aoe.realm;
 
 import java.io.Serializable;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 /** An amount of each of the four resources. */
 public record Price(int food, int wood, int gold, int stone) implements Serializable {
     public static final Price FREE = new Price(0, 0, 0, 0);
 
-    static Price only(Stuff stuff, int amount) {
+    public static Price only(Stuff stuff, int amount) {
         return new Price(stuff == Stuff.FOOD ? amount : 0, stuff == Stuff.WOOD ? amount : 0, stuff == Stuff.GOLD ? amount : 0, stuff == Stuff.STONE ? amount : 0);
     }
 
@@ -16,6 +18,11 @@ public record Price(int food, int wood, int gold, int stone) implements Serializ
 
     int sum() {
         return food + wood + gold + stone;
+    }
+
+    /** As in "100 gold and 50 wood". */
+    String words() {
+        return Arrays.stream(Stuff.values()).filter(s -> of(s) > 0).map(s -> of(s) + " " + s.label.toLowerCase()).collect(Collectors.joining(" and "));
     }
 
     public int of(Stuff stuff) {

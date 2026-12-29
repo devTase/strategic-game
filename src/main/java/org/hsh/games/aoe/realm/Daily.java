@@ -30,7 +30,7 @@ final class Daily {
         if (realm.rivalsLeft(lord) > 0) war.add(Duty.FIGHT);
         add(lord, List.of(Duty.FOOD, Duty.WOOD, Duty.GOLD, Duty.STONE));
         add(lord, war);
-        add(lord, hasHall ? List.of(Duty.CHEST, Duty.MISSION, Duty.BUY) : List.of(Duty.BUY));
+        add(lord, hasHall ? List.of(Duty.CHEST, Duty.MISSION, Duty.BUY, Duty.DUNGEON) : List.of(Duty.BUY));
     }
 
     private void add(Lord lord, List<Duty> all) {

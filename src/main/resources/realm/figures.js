@@ -25,6 +25,12 @@ const Figures = (() => {
     MONK: { tunic: "#6d5236", shade: "#513b26", hat: "bald", hair: "#5a3a20", weapon: "staff", long: true, sash: true },
     KNIGHT: { tunic: "owner", hat: "plume", mail: true, sleeves: true, weapon: "lance" },
     ROYAL_KNIGHT: { tunic: "owner", hat: "crown", mail: true, sleeves: true, weapon: "lance", trim: "#e8c766" },
+    YEOMAN: { tunic: "#6f7a3c", shade: "#525a2a", hat: "kettle", shield: "round", weapon: "halberd", sash: true },
+    BERSERKER: { tunic: "#8a6a4a", shade: "#674c32", hat: "hair", hair: "#c98a3a", beard: "#c98a3a", weapon: "axe", shield: "round", sash: true },
+    LANCER: { tunic: "owner", hat: "helmet", mail: true, sleeves: true, weapon: "lance", shield: "tall" },
+    LONGBOWMAN: { tunic: "#3f6a3a", shade: "#2c4d28", hat: "feather", hair: "#8a5a30", weapon: "bow", sash: true, cape: "#2f5230" },
+    HAMMERER: { tunic: "#6b6460", shade: "#4c4643", hat: "helmet", mail: true, sleeves: true, beard: "#8a4a2a", weapon: "maul", sash: true },
+    CAMEL_ARCHER: { tunic: "#e0d0a8", shade: "#bba77c", hat: "scarf", weapon: "bow", sash: true },
     BANDIT: { tunic: "#5b3f35", shade: "#402a22", hat: "mask", weapon: "axe", hair: "#2a1c14" },
     BANDIT_ARCHER: { tunic: "#4d4a3c", shade: "#36342a", hat: "mask", weapon: "bow", hair: "#2a1c14" },
     SKELETON: { tunic: "#4f4638", shade: "#372f26", hat: "skull", ...bones(), weapon: "sword" },
@@ -51,10 +57,11 @@ const Figures = (() => {
   const GLOW = { COMMON: "214 200 170", RARE: "126 190 214", EPIC: "190 140 224", LEGENDARY: "246 196 84" };
   /** Enemies that do not have the size of a person: the height, half of the width, and how much larger they are drawn. */
   const BODIES = {
-    DEER: { tall: 22, wide: 14 }, WOLF: { tall: 18, wide: 14 }, BOAR: { tall: 18, wide: 14 }, BEAR: { tall: 27, wide: 19 }, SPIDER: { tall: 19, wide: 18 }, TROLL: { tall: 50, wide: 17 },
+    DEER: { tall: 22, wide: 14 }, WOLF: { tall: 18, wide: 14 }, BOAR: { tall: 18, wide: 14 }, BEAR: { tall: 27, wide: 19 }, SPIDER: { tall: 19, wide: 18 }, SPIDER_QUEEN: { tall: 48, wide: 42, scale: 2.2 }, TROLL: { tall: 50, wide: 17 },
     GREAT_BEAR: { tall: 50, wide: 34, scale: 1.85 }, BANDIT_QUEEN: { tall: 47, wide: 16, scale: 1.5 }, BONE_KING: { tall: 62, wide: 20, scale: 1.9 }, STONE_GIANT: { tall: 84, wide: 32, scale: 1.25 }, DRAGON: { tall: 82, wide: 62, scale: 1.3 },
+    CART: { tall: 30, wide: 27 }, FISHING_BOAT: { tall: 36, wide: 21 }, MERCHANT_SHIP: { tall: 62, wide: 34 }, GALLEY: { tall: 58, wide: 38 }, GALLEON: { tall: 84, wide: 46 }, PIRATE: { tall: 60, wide: 36 },
   };
-  const RIDERS = new Set(["SCOUT", "KNIGHT", "ROYAL_KNIGHT"]), MACHINES = new Set(["RAM", "CATAPULT", "CANNON"]);
+  const RIDERS = new Set(["SCOUT", "KNIGHT", "ROYAL_KNIGHT", "LANCER", "CAMEL_ARCHER"]), MACHINES = new Set(["RAM", "CATAPULT", "CANNON"]), SHIPS = new Set(["FISHING_BOAT", "MERCHANT_SHIP", "GALLEY", "GALLEON", "PIRATE"]);
 
   function tool(name, x, y, angle) {
     g.save(); g.translate(x, y); g.rotate(angle);
@@ -222,7 +229,8 @@ const Figures = (() => {
     const phase = o.step == null ? 0 : o.step * 6.283, reach = o.act == null ? 0 : Math.max(0, Math.sin(o.act * 6.283)) * 3;
     const leg = (i, isFar) => { const k = i - 1.5, x = 1.6 + k * 1.6, s = o.step == null ? 0 : Math.sin(phase + i * 2.2 + (isFar ? 3.1 : 0)) * 1.8; limb([[x, -6], [x + k * 4.4, isFar ? -14.4 : -12.6], [x + k * 7.4 + s, isFar ? -3.4 : .6]], isFar ? "#211a22" : "#3b2f3c", 1.5); };
     for (let i = 0; i < 4; i++) leg(i, true);
-    oval(-6.4, -8.4, 7.4, 5.8, "#362b38"); oval(-7.6, -10, 4.4, 2.6, "#4b3d4e"); area([[-9, -11.4], [-5, -11.4], [-7, -8.6], [-5, -5.8], [-9, -5.8], [-7, -8.6]], "#c23c2c");
+    oval(-6.4, -8.4, 7.4, 5.8, "#362b38"); oval(-7.6, -10, 4.4, 2.6, "#4b3d4e"); area([[-9, -11.4], [-5, -11.4], [-7, -8.6], [-5, -5.8], [-9, -5.8], [-7, -8.6]], o.kind === "SPIDER" ? "#c23c2c" : "#f0c850");
+    if (o.kind === "SPIDER_QUEEN") area([[1.4 + reach, -9.4], [.8 + reach, -13], [2.6 + reach, -11], [3.8 + reach, -14], [5 + reach, -11], [6.6 + reach, -12.6], [6 + reach, -9]], "#f0c850");
     oval(3 + reach, -6.6, 4, 3.4, "#3b2f3c"); for (const [x, y] of [[5.4, -8], [6.6, -7], [4.2, -8.6], [6.2, -5.8]]) oval(x + reach, y, .7, .7, "#ff6a4a"); limb([[6.4 + reach, -5], [8 + reach, -2.8]], "#e6dcc2", 1);
     for (let i = 0; i < 4; i++) leg(i, false);
   }
@@ -273,9 +281,79 @@ const Figures = (() => {
     wing(-1, -27, 1, "#a2472a", "#3a3640");
   }
 
+  /** A horse in front of a cart. A cart on its way home has gold in it. */
+  function cart(o) {
+    facing(o);
+    const phase = o.step == null ? .4 : o.step * 6.283, colour = o.colour, isFull = o.load != null, ahead = { ...o, heading: 0 };
+    const wheel = (x, y, r) => { oval(x, y, r, r, "#3c2917"); oval(x, y, r * .74, r * .74, "#a5774a"); for (let i = 0; i < 4; i++) limb([[x - Math.cos(phase + i * .785) * r * .8, y - Math.sin(phase + i * .785) * r * .8], [x + Math.cos(phase + i * .785) * r * .8, y + Math.sin(phase + i * .785) * r * .8]], "#4a3420", 1); oval(x, y, 1.1, 1.1, "#c6cacf"); };
+    g.save(); g.translate(14, 0); g.scale(.82, .82);
+    beast(ahead, { long: 11, tall: 12.5, width: 1.4, body: "#7d5636", belly: "#64432a", legs: ["#5f3f26", "#482e1b"], neck: [1.12, .9], head(x, y) {
+      oval(x + 2, y, 4, 2.2, "#7d5636", .55); area([[x - 1.6, y - 2], [x - .6, y - 5], [x + .6, y - 2.2]], "#64432a"); limb([[x - 2, y - 2], [x - 5, y + 5]], "#2e1c10", 2.4); limb([[-11, -16], [-14, -11], [-14.4, -5]], "#2e1c10", 2.4); limb([[7, -20], [6, -9]], "#4a3018", 2); } });
+    g.restore();
+    wheel(-9, -5.6, 5.4); limb([[-2, -9], [21, -11.4]], "#5e4228", 1.8);
+    area([[-23, -17], [1, -17], [-1, -8], [-21, -8]], "#8a6238"); area([[-23, -17], [1, -17], [.8, -14.8], [-22.6, -14.8]], "#b98048"); for (const x of [-17, -11, -5]) limb([[x, -16], [x + .4, -8.6]], "rgb(50 32 16 / .45)", .8);
+    if (isFull) {
+      area([[-20, -17], [-19, -24], [-8, -24], [-7, -17]], "#6d4522"); area([[-20, -17], [-19, -24], [-17.6, -24], [-18, -17]], "#e0b24a"); area([[-9.6, -17], [-9.8, -24], [-8, -24], [-7, -17]], "#e0b24a"); for (let i = 0; i < 6; i++) oval(-17.4 + i * 1.8, -24.6 - i % 2, 1.5, 1.2, "#ffe08a"); oval(-3.6, -19, 3.4, 3.2, "#c9b58a");
+    } else { area([[-22, -17], [-19, -26], [-6, -27.6], [0, -17]], "#e6d9b8"); area([[-10, -27.2], [-6, -27.6], [0, -17], [-6, -17]], "#c2b28c"); }
+    area([[-23, -17], [-15.6, -17], [-16, -11.6], [-19.4, -9.6], [-22.4, -11.6]], colour);
+    wheel(-13, -3.6, 5.8);
+  }
+
+  /** The numbers of a ship: half of its length, the height of its side, its colours, and its sails as [place, width, height]. */
+  const RIGS = {
+    FISHING_BOAT: { long: 16, side: 6, wood: "#8a6238", rim: "#c08f5a", masts: [[1, 11, 22]], sail: "#e6d9b8" },
+    MERCHANT_SHIP: { long: 28, side: 12, wood: "#7d5432", rim: "#d8b25c", masts: [[-2, 25, 38]], sail: "#efe4c8" },
+    GALLEY: { long: 33, side: 8, wood: "#6d4a2a", rim: "owner", masts: [[1, 25, 38]], sail: "owner", oars: 7, ram: true },
+    GALLEON: { long: 39, side: 17, wood: "#5e4028", rim: "#e8c766", masts: [[-19, 17, 44], [2, 26, 58], [22, 17, 42]], sail: "#f0e8d2", ports: 5, castle: 9 },
+    PIRATE: { long: 30, side: 10, wood: "#3f2c22", rim: "#6b4a34", masts: [[-7, 24, 40]], sail: "#2c2628", oars: 5, isTorn: true },
+  };
+
+  /** Ships look to the left or to the right, and they rock on the water. */
+  function ship(o) {
+    const { long, side, wood, rim, masts, sail, oars = 0, ports = 0, castle = 4, ram, isTorn } = RIGS[o.kind], now = performance.now(), isMoving = o.step != null, seed = (o.id ?? 0) * 1.3, rock = Math.sin(now / 900 + seed), colour = rim === "owner" ? o.colour : rim;
+    facing(o);
+    // The water around the hull, and the way behind it.
+    for (const [k, a] of [[1.12, .16], [.96, .24]]) oval(0, 1, long * k, long * .25 * k, `rgb(16 44 60 / ${a})`);
+    if (isMoving) for (let i = 0; i < 4; i++) { const t = (now / 1100 + i / 4) % 1; g.strokeStyle = `rgb(236 246 246 / ${.6 * (1 - t)})`; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-long * .8 - t * long * .8, -1 - t * 4); g.quadraticCurveTo(-long * .7 - t * long * .7, 1, -long * .8 - t * long * .8, 3 + t * 6); g.stroke(); }
+    g.translate(0, rock * .7); g.rotate(rock * .018);
+    const bow = long, stern = -long * .92, deck = x => -side - (Math.abs(x) / long) ** 2 * side * .5;
+    if (oars) for (let i = 0; i < oars; i++) { const x = -long * .62 + i * long * 1.2 / oars, sweep = isMoving ? Math.sin(now / 260) * 4 : 0; limb([[x, -side * .55], [x - 3 + sweep, 4.4]], "#b98f5c", 1.1); }
+    // Masts and sails stand behind the side of the ship.
+    for (const [x, wide, tall] of masts) {
+      const top = deck(x) - tall, fill = isMoving ? 4.6 : 1.8, y0 = top + 3, y1 = deck(x) - (wide > 14 ? 9 : 5), cloth = sail === "owner" ? o.colour : sail;
+      limb([[x, deck(x) + 2], [x, top - 3]], "#5a3f26", wide > 14 ? 2 : 1.4);
+      const shape = () => { g.beginPath(); g.moveTo(x - wide * .5, y0); g.lineTo(x + wide * .5, y0); g.quadraticCurveTo(x + wide * .5 + fill, (y0 + y1) / 2, x + wide * .46, y1); if (isTorn) { g.lineTo(x + wide * .26, y1 - 5); g.lineTo(x + wide * .1, y1 + 1); g.lineTo(x - wide * .14, y1 - 4); } else g.quadraticCurveTo(x, y1 - 3, x - wide * .46, y1); g.quadraticCurveTo(x - wide * .5 + fill, (y0 + y1) / 2, x - wide * .5, y0); g.closePath(); };
+      shape(); g.fillStyle = cloth; g.fill();
+      g.save(); shape(); g.clip();
+      if (sail === "owner") for (const k of [-.3, 0, .3]) area([[x + wide * k - 2, y0], [x + wide * k + 1.6, y0], [x + wide * k + 1.6 + fill, y1], [x + wide * k - 2 + fill, y1]], "rgb(255 246 222 / .72)");
+      else if (!isTorn) area([[x - wide, (y0 + y1) / 2 - 3], [x + wide, (y0 + y1) / 2 - 3], [x + wide, (y0 + y1) / 2 + 4], [x - wide, (y0 + y1) / 2 + 4]], o.colour);
+      else { oval(x + 1.6, (y0 + y1) / 2 - 1, 4.4, 4.6, "#d8cdb4"); oval(x + .2, (y0 + y1) / 2 - 1.6, 1.1, 1.3, "#2c2628"); oval(x + 3.4, (y0 + y1) / 2 - 1.6, 1.1, 1.3, "#2c2628"); limb([[x - 3.4, (y0 + y1) / 2 + 7], [x + 6.4, (y0 + y1) / 2 + 3.4]], "#d8cdb4", 1.4); limb([[x + 6.4, (y0 + y1) / 2 + 7], [x - 3.4, (y0 + y1) / 2 + 3.4]], "#d8cdb4", 1.4); }
+      area([[x + wide * .16, y0], [x + wide, y0], [x + wide, y1], [x + wide * .22, y1]], "rgb(40 24 10 / .13)"); g.restore();
+      limb([[x - wide * .54, y0], [x + wide * .54, y0]], "#6d4a2a", 1.5);
+      const wave = Math.sin(now / 240 + seed) * 1.4; area([[x, top - 3], [x - 9, top - 1.4 + wave], [x, top + 1]], o.colour);
+    }
+    // The hull, from the back to the front.
+    const hull = () => { g.beginPath(); g.moveTo(stern, deck(stern) - castle * .6); g.quadraticCurveTo(0, -side * .72, bow + 2, deck(bow) - 2); g.quadraticCurveTo(bow * .92, 1, bow * .62, 3); g.quadraticCurveTo(0, 6, stern * .8, 3); g.quadraticCurveTo(stern * 1.02, 0, stern, deck(stern) - castle * .6); g.closePath(); };
+    hull(); g.fillStyle = wood; g.fill(); g.save(); hull(); g.clip();
+    for (let i = 1; i < side / 2.6; i++) { g.strokeStyle = "rgb(24 14 6 / .32)"; g.lineWidth = .7; g.beginPath(); g.moveTo(stern - 2, deck(stern) - castle * .6 + i * 3.4); g.quadraticCurveTo(0, -side * .72 + i * 3, bow + 2, deck(bow) - 2 + i * 3.4); g.stroke(); }
+    area([[stern - 4, 1], [bow + 4, 1], [bow + 4, 8], [stern - 4, 8]], "rgb(10 34 48 / .5)"); g.restore();
+    if (castle > 4) { area([[stern - 1, deck(stern) - castle], [stern + 17, deck(stern) - castle + 3], [stern + 17, -side * .8], [stern + 1, -side]], "#6f4d30"); for (const x of [3, 8, 13]) area([[stern + x, deck(stern) - 4], [stern + x + 2.6, deck(stern) - 3.6], [stern + x + 2.6, deck(stern)], [stern + x, deck(stern) - .4]], "#ffd873"); limb([[stern - 1, deck(stern) - castle], [stern + 17, deck(stern) - castle + 3]], colour, 1.8); }
+    g.beginPath(); g.moveTo(stern, deck(stern) - castle * .6); g.quadraticCurveTo(0, -side * .72, bow + 2, deck(bow) - 2); g.strokeStyle = colour; g.lineWidth = 2; g.lineCap = "round"; g.stroke();
+    if (ram) { area([[bow - 3, -2], [bow + 8, 1], [bow - 5, 3]], "#c8952c"); for (let i = 0; i < 5; i++) { const x = -long * .5 + i * long * .24; oval(x, -side * .78, 2.9, 3, "#6d4a2a"); oval(x, -side * .78, 2.2, 2.3, i % 2 ? "#e8dcb8" : o.colour); } }
+    if (ports) for (let i = 0; i < ports; i++) { const x = -long * .4 + i * long * .24; area([[x, -side * .56], [x + 4, -side * .56], [x + 4, -side * .3], [x, -side * .3]], "#1d130b"); limb([[x + 2, -side * .42], [x + 2, -side * .42 + 3]], "#565b62", 1.6); if (o.act != null && o.act > .6 && o.act < .74) { oval(x + 2, -side * .1, 4.4, 3.4, "#ffd873"); oval(x + 2, side * .2, 5, 3.6, "rgb(220 214 204 / .65)"); } }
+    if (o.kind === "MERCHANT_SHIP") for (const [x, c] of [[-17, "#c9b58a"], [-11, "#a87a4a"], [9, "#c9b58a"], [15, "#8d6640"]]) { area([[x - 3, deck(x) - 4], [x + 3, deck(x) - 4], [x + 3, deck(x) + 2.6], [x - 3, deck(x) + 2.6]], c); if (o.load != null) oval(x, deck(x) - 4.4, 3, 1.4, "#ffe08a"); }
+    if (o.kind === "FISHING_BOAT") {
+      if (o.load != null) for (let i = 0; i < 4; i++) oval(-10 + i * 2.6, -7.6 - i % 2, 2, .9, "#c3d2d8", .3);
+      oval(-5, -11.6, 2.2, 2.4, "#d9a877"); area([[-8, -9.6], [-2, -9.6], [-1.6, -5], [-8.4, -5]], "#b99a68"); area([[-8, -13], [-2, -13], [-3.6, -15], [-6.4, -15]], "#d8c08a");
+      if (o.act != null) { const t = Math.sin(o.act * 3.1416), x = 13 + t * 8; limb([[-3, -9], [x, -12 + t * 9]], "#d9c9a0", .8); g.strokeStyle = "rgb(226 214 178 / .85)"; g.lineWidth = .7; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(x - 6 + i * 4, -8 + t * 9); g.lineTo(x - 5 + i * 3.4, 3); g.stroke(); } oval(x, 3.6, 7, 2.4, "rgb(236 246 246 / .5)"); }
+      else limb([[-3, -9], [9, -15]], "#7d5a36", 1);
+    }
+  }
+
   function draw(context, o) {
     g = context;
     g.save();
+    if (SHIPS.has(o.kind)) { ship(o); g.restore(); return; }
     const isRider = RIDERS.has(o.kind), isMachine = MACHINES.has(o.kind), size = BODIES[o.kind], isBeast = isRider || Boolean(size) && !OUTFITS[o.kind];
     if (o.hero && o.glow) { g.strokeStyle = `rgb(${GLOW[o.glow]} / .85)`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, 12, 6, 0, 0, 7); g.fillStyle = `rgb(${GLOW[o.glow]} / .2)`; g.fill(); g.stroke(); }
     const wide = isMachine ? 20 : isRider ? 15 : size ? size.wide * .86 : 7;
@@ -289,24 +367,26 @@ const Figures = (() => {
       oval(x + 1.4, y, 2.9, 2.2, "#6f7178"); area([[x + 2.6, y - 1.1], [x + 6.4, y + .5], [x + 2.4, y + 1.6]], "#8d8d90"); oval(x + 6.2, y + .4, .7, .6, "#1c1a1a"); area([[x - .4, y - 1.4], [x + .3, y - 4.6], [x + 1.6, y - 1.9]], "#55575e"); oval(x + 2.4, y - .6, .5, .5, "#f0c040");
       limb([[-7, -8.6], [-12, -6.8], [-13.4, -4.2]], "#5c5e66", 2.4); } });
     else if (BEASTS[o.kind]) beast(o, BEASTS[o.kind]);
-    else if (o.kind === "SPIDER") spider(o);
+    else if (o.kind === "SPIDER" || o.kind === "SPIDER_QUEEN") spider(o);
     else if (o.kind === "TROLL") troll(o);
     else if (o.kind === "STONE_GIANT") giant(o);
     else if (o.kind === "DRAGON") dragon(o);
+    else if (o.kind === "CART") cart(o);
     else if (isMachine) machine(o);
     else if (isRider) {
-      const isKnight = o.kind !== "SCOUT", coat = { SCOUT: ["#8a5a34", "#744a2a", "#6f4626", "#54351d"], KNIGHT: ["#5a4436", "#463428", "#4a372c", "#33251c"], ROYAL_KNIGHT: ["#e2dccc", "#c2baa6", "#cbc3b0", "#9f9784"] }[o.kind];
+      const isCamel = o.kind === "CAMEL_ARCHER", isKnight = o.kind !== "SCOUT" && !isCamel, coat = { SCOUT: ["#8a5a34", "#744a2a", "#6f4626", "#54351d"], KNIGHT: ["#5a4436", "#463428", "#4a372c", "#33251c"], ROYAL_KNIGHT: ["#e2dccc", "#c2baa6", "#cbc3b0", "#9f9784"], LANCER: ["#a3643a", "#824c2a", "#8a5230", "#643a20"], CAMEL_ARCHER: ["#c89a5e", "#a87c46", "#b0854c", "#8a6636"] }[o.kind];
       g.save();
-      beast(o, { long: 12, tall: 13.5, width: 1.4, body: coat[0], belly: coat[1], legs: [coat[2], coat[3]], neck: [1.12, 1], head(x, y) {
+      beast(o, { long: 12, tall: 13.5, width: 1.4, body: coat[0], belly: coat[1], legs: [coat[2], coat[3]], neck: isCamel ? [1.3, 1.25] : [1.12, 1], head(x, y) {
+        if (isCamel) { oval(-8, -19.4, 5.4, 5.6, coat[0]); oval(-9, -21, 2.6, 2.4, coat[1]); limb([[x - 1, y + 1], [x - 4, y + 9]], coat[1], 1.6); }
         if (isKnight) { area([[-13, -20], [9, -20], [12, -13], [10, -4.4], [4, -7], [-2, -4.4], [-8, -7], [-13, -4.4]], o.colour); limb([[10, -4.6], [4, -7.2], [-2, -4.6], [-8, -7.2], [-13, -4.6]], o.kind === "KNIGHT" ? "#e8dcb8" : "#f0c850", 1.2); }
         oval(x + 2, y, 4, 2.2, coat[0], .55); if (isKnight) area([[x - 1, y - 2.6], [x + 3.4, y - 1.8], [x + 5.4, y + 1.4], [x + 1, y - .2]], "#b6bcc2"); area([[x - 1.6, y - 2], [x - .6, y - 5], [x + .6, y - 2.2]], coat[1]); limb([[x - 2, y - 2], [x - 5, y + 5]], "#2e1c10", 2.4); limb([[-12, -17], [-16, -12], [-16.4, -5]], "#2e1c10", 2.8);
         area([[-5, -21.6], [4, -21.6], [5, -11.4], [-6, -11.4]], o.colour); limb([[0, -20], [2, -10.4]], "#4a3826", 2.6); } });
       g.restore();
-      g.translate(-1, -13.5); g.scale(.86, .86); const isRiding = { ...o, kind: isKnight ? o.kind : "MILITIA", step: null };
+      g.translate(-1, -13.5); g.scale(.86, .86); const isRiding = { ...o, kind: isKnight || isCamel ? o.kind : "MILITIA", step: null };
       g.beginPath(); g.rect(-40, -60, 90, 52); g.clip(); person(isRiding);
     } else person(o);
     g.restore();
   }
 
-  return { draw, RIDERS, MACHINES, HEROES, BODIES };
+  return { draw, RIDERS, MACHINES, SHIPS, HEROES, BODIES };
 })();

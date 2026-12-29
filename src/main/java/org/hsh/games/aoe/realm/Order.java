@@ -114,6 +114,46 @@ public sealed interface Order {
     record Leave(int site, int unit) implements Order {
     }
 
+    /** Carts or merchant ships trade with a market, a town center or a dock of a town at peace. */
+    record Route(List<Integer> units, int site) implements Order {
+    }
+
+    /** Soldiers follow an own unit and fight everybody who comes near. */
+    record Escort(List<Integer> units, int unit) implements Order {
+    }
+
+    /** {@code price} is what the other town pays if it says yes. */
+    record Propose(int lord, Wish wish, Price price) implements Order {
+    }
+
+    /** The answer to the open proposal of another town. */
+    record Answer(int lord, boolean isYes) implements Order {
+    }
+
+    /** Ends a truce or an alliance after one more minute. */
+    record EndPeace(int lord) implements Order {
+    }
+
+    /** A gift of 100 pieces for another town. */
+    record Give(int lord, Stuff stuff) implements Order {
+    }
+
+    /** Sends heroes and their soldiers into a dungeon. {@code node} is its entrance. */
+    record Explore(List<Integer> units, int node) implements Order {
+    }
+
+    /** The group in the dungeon goes through one of its doors. The first one is 0. */
+    record OpenDoor(int door) implements Order {
+    }
+
+    /** The group in the dungeon gets healthier and hits two times as fast for some seconds. */
+    record WarCry() implements Order {
+    }
+
+    /** The group comes out of the dungeon with what it has. */
+    record ClimbOut() implements Order {
+    }
+
     /** Ends the mission of a squad without a prize. */
     record Recall(int squad) implements Order {
     }

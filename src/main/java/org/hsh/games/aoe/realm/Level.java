@@ -2,9 +2,9 @@ package org.hsh.games.aoe.realm;
 
 /** How well a rival plays. It changes how fast and how large a rival thinks, never what it gets for free. */
 public enum Level {
-    EASY("Easy", 40, 18, 15, 24, 6, 15_000, 6_000, 0, 6_000),
-    NORMAL("Normal", 20, 30, 18, 45, 10, 10_800, 4_200, 1, 3_000),
-    HARD("Hard", 10, 42, 20, 60, 14, 7_200, 2_400, 2, 1_500);
+    EASY("Easy", 40, 18, 15, 24, 6, 15_000, 6_000, 0, 6_000, 12, 2, 1, 2),
+    NORMAL("Normal", 20, 30, 18, 45, 10, 10_800, 4_200, 1, 3_000, 0, 3, 3, 3),
+    HARD("Hard", 10, 42, 20, 60, 14, 7_200, 2_400, 2, 1_500, -8, 4, 5, 4);
 
     public final String label;
     /** Ticks between two thoughts. */
@@ -20,8 +20,14 @@ public enum Level {
     final int towers;
     /** Ticks that it stays in an age before it thinks of the next one. */
     final int ticksInAge;
+    /** Trust that it has in everybody from the start. */
+    final int temper;
+    final int fishingBoats;
+    final int warships;
+    final int traders;
 
-    Level(String label, int pause, int villagers, int villagersForAge, int army, int firstWave, int firstAttack, int ticksBetweenAttacks, int towers, int ticksInAge) {
+    Level(String label, int pause, int villagers, int villagersForAge, int army, int firstWave, int firstAttack, int ticksBetweenAttacks, int towers, int ticksInAge,
+          int temper, int fishingBoats, int warships, int traders) {
         this.label = label;
         this.pause = pause;
         this.villagers = villagers;
@@ -32,5 +38,9 @@ public enum Level {
         this.ticksBetweenAttacks = ticksBetweenAttacks;
         this.towers = towers;
         this.ticksInAge = ticksInAge;
+        this.temper = temper;
+        this.fishingBoats = fishingBoats;
+        this.warships = warships;
+        this.traders = traders;
     }
 }

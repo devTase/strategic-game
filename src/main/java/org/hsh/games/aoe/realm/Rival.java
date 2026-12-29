@@ -33,8 +33,18 @@ final class Rival implements Serializable {
     private static final int SURPLUS = 700;
     private static final int MACHINES = 5;
     private static final int MONKS = 3;
+    /** Villagers that a town has before it goes to the sea. */
+    private static final int VILLAGERS_FOR_DOCK = 15;
+    /** It looks for the coast in this distance from the town center. */
+    private static final int COAST = 42;
+    /** Fish in this distance from a dock are for its boats. */
+    private static final int FISH_RANGE = 26;
+    /** Warships leave the harbour for enemies in this distance from it. */
+    private static final double SEA_GUARD = 24;
     /** Enemies in this distance from a wall are a danger. */
     private static final double DANGER_AT_WALL = 4;
+    /** A boss so near to a villager is a danger, also far from the town. */
+    private static final double DANGER_AT_WORK = 14;
     /** Villagers that a town has before it thinks of a wall. */
     private static final int VILLAGERS_FOR_WALL = 13;
     /** Wood that it keeps for houses and farms when it pays a wall. */
@@ -63,6 +73,8 @@ final class Rival implements Serializable {
     private int radius;
     /** The wall still has holes that it can close. */
     private boolean isWallOpen;
+    /** The first attack of the ships after this tick. 0 before the first one. */
+    private int nextVoyage;
     /** What it wants to build or to become next. Soldiers cost only what is left. */
     private Price saving = Price.FREE;
 
@@ -74,6 +86,9 @@ final class Rival implements Serializable {
     private transient Ring ring;
     private transient List<Unit> villagers;
     private transient List<Unit> soldiers;
+    private transient List<Unit> boats;
+    private transient List<Unit> warships;
+    private transient List<Unit> traders;
     private transient List<Site> sites;
     private transient List<Unit> dangers;
     private transient Map<Growth, Node> nearest;
@@ -103,6 +118,7 @@ final class Rival implements Serializable {
         if (lord.isFallen || !look()) return;
         thoughts++;
         saving = Price.FREE;
+        new Council(realm, lord, level).think();
         grow();
         build();
         wall();
@@ -115,11 +131,16 @@ final class Rival implements Serializable {
         explore();
         defend();
         attack();
+        sail();
+        send();
     }
 
     private boolean look() {
         villagers = new ArrayList<>();
         soldiers = new ArrayList<>();
+        boats = new ArrayList<>();
+        warships = new ArrayList<>();
+        traders = new ArrayList<>();
         sites = new ArrayList<>();
         dangers = new ArrayList<>();
         nearest = new EnumMap<>(Growth.class);
@@ -129,12 +150,21 @@ final class Rival implements Serializable {
             sites.add(site);
             if (centre == null && site.structure == Structure.TOWN_CENTER && site.isReady) centre = site;
         }
+        List<Unit> bosses = new ArrayList<>();
         for (Unit unit : realm.units.values()) {
-            if (unit.owner == id) (unit.kind == Kind.VILLAGER ? villagers : soldiers).add(unit);
-            else if (unit.kind.isSoldier() && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < (s.structure.isBarrier() ? DANGER_AT_WALL : DANGER))) dangers.add(unit);
+            if (Boss.of(unit.kind) != null && realm.isVisible(id, unit.x, unit.y)) bosses.add(unit);
+            if (unit.owner == id) list(unit.kind).add(unit);
+            else if (unit.kind.isSoldier() && !unit.kind.isShip() && realm.isEnemy(id, unit.owner) && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < (s.structure.isBarrier() ? DANGER_AT_WALL : DANGER))) dangers.add(unit);
         }
+        for (Unit boss : bosses) if (canBeat(boss) && !dangers.contains(boss) && villagers.stream().anyMatch(v -> Math.hypot(v.x - boss.x, v.y - boss.y) < DANGER_AT_WORK)) dangers.add(boss);
         ring = centre == null || radius == 0 ? null : new Ring(realm, centre, radius);
         return centre != null;
+    }
+
+    private List<Unit> list(Kind kind) {
+        if (kind == Kind.VILLAGER) return villagers;
+        if (kind == Kind.FISHING_BOAT) return boats;
+        return kind.isTrader() ? traders : kind.isShip() ? warships : soldiers;
     }
 
     /** A town does not send some soldiers against a boss. */
@@ -198,6 +228,7 @@ final class Rival implements Serializable {
         else if (berries != null && carry(berries) > 4 && count(Structure.MILL) < 3 && villagers.size() >= 7) at(Structure.MILL, berries);
         else if (count(Structure.BARRACKS) == 0 && villagers.size() >= 11) near(Structure.BARRACKS, 12);
         else if (gold != null && carry(gold) > 4 && villagers.size() >= 12) at(Structure.MINING_CAMP, gold);
+        else if (villagers.size() >= VILLAGERS_FOR_DOCK && count(Structure.DOCK) == 0 && thoughts % 5 == 0 && dock()) return;
         else if (villagers.size() >= 12 && farms < villagers.size() * (berries == null ? .5 : .33)) near(Structure.FARM, 4);
         else if (next != null) near(next, 13);
         else if (isFeudal && count(Structure.WATCH_TOWER) < level.towers) tower();
@@ -208,8 +239,30 @@ final class Rival implements Serializable {
     /** The next building that the town does not have, or null. A town saves for the monument only behind a strong army. */
     private Structure nextOfPlan() {
         if (villagers.size() < 13) return null;
+        if (lord.age != Age.DARK && count(lord.folk.seat) == 0 && count(Structure.ARCHERY_RANGE) > 0) return lord.folk.seat;
         return PLAN.stream().filter(s -> s.age.compareTo(lord.age) <= 0 && count(s) == 0)
                 .filter(s -> s != Structure.MONUMENT || soldiers.size() >= level.army * 2 / 3 || lord.canPay(s.price)).findFirst().orElse(null);
+    }
+
+    /** At the nearest place of the coast that its builders can reach. False if it knows none. */
+    private boolean dock() {
+        if (realm.sea.size() == 0) return false;
+        int best = -1;
+        double least = COAST;
+        for (int y = centre.y - COAST; y <= centre.y + COAST; y++) {
+            for (int x = centre.x - COAST; x <= centre.x + COAST; x++) {
+                double gap = Math.hypot(x - centre.x, y - centre.y);
+                if (gap >= least || !realm.isInside(x, y) || realm.terrain(x, y).canBuild && realm.terrain(x, y) != Terrain.SAND || realm.obstacle(lord, Structure.DOCK, x, y) != null) continue;
+                least = gap;
+                best = y * realm.size + x;
+            }
+        }
+        if (best < 0 || !lord.canPay(Structure.DOCK.price)) return false;
+        int x = best % realm.size;
+        int y = best / realm.size;
+        int land = realm.freeTile(x + 1, y + 1);
+        if (Math.max(Math.abs(land % realm.size - x - 1), Math.abs(land / realm.size - y - 1)) > 2 || !realm.hasWay(centre, land)) return false;
+        return give(new Order.Build(builders(x, y, 3), Structure.DOCK, x, y)).ok();
     }
 
     /** Around the town center. The direction changes, so a town grows to all sides. */
@@ -444,6 +497,7 @@ final class Rival implements Serializable {
     // --- Soldiers
 
     private void train() {
+        launch();
         if (soldiers.size() >= level.army) return;
         for (Site site : sites) {
             if (!site.isReady || !site.queue.isEmpty()) continue;
@@ -454,7 +508,7 @@ final class Rival implements Serializable {
                 case CASTLE -> best(Kind.ROYAL_GUARD);
                 case CHURCH -> number(Kind.MONK) < MONKS ? best(Kind.MONK) : null;
                 case SIEGE_WORKSHOP -> soldiers.stream().filter(u -> u.kind.isMachine()).count() < MACHINES ? best(Kind.CANNON, thoughts % 2 == 0 ? Kind.CATAPULT : Kind.RAM, Kind.RAM) : null;
-                default -> null;
+                default -> site.structure == lord.folk.seat ? lord.folk.soldier : null;
             };
             if (kind == null) continue;
             // Before the next age, only some guards.
@@ -463,6 +517,64 @@ final class Rival implements Serializable {
             boolean isWeak = lord.age != Age.DARK && soldiers.size() < level.army / 3;
             if (isWeak ? lord.canPay(kind.price) : canSpare(kind.price)) give(new Order.Train(site.id, kind));
         }
+    }
+
+    /** Ships for its docks, and carts for its market. */
+    private void launch() {
+        boolean canTrade = lord.age.compareTo(Age.GUILDS) >= 0 && traders.size() < level.traders;
+        for (Site site : sites) {
+            if (!site.isReady || !site.queue.isEmpty()) continue;
+            Kind kind = null;
+            if (site.structure == Structure.DOCK) {
+                if (boats.size() < level.fishingBoats && realm.sea.shoal(lord, site.centreX(), site.centreY(), FISH_RANGE) != null) kind = Kind.FISHING_BOAT;
+                else if (warships.size() < level.warships && soldiers.size() >= level.army / 3) kind = best(Kind.GALLEON, Kind.GALLEY);
+                if (kind == null && canTrade && partner(Kind.MERCHANT_SHIP) != null) kind = Kind.MERCHANT_SHIP;
+            } else if (site.structure == Structure.MARKET && canTrade && partner(Kind.CART) != null) kind = Kind.CART;
+            if (kind != null && canSpare(kind.price)) give(new Order.Train(site.id, kind));
+        }
+    }
+
+    /** The known market or dock of a town at peace that is nearest, or null. */
+    private Site partner(Kind trader) {
+        return realm.sites.values().stream().filter(s -> s.owner >= 0 && s.owner != id && s.isReady && !realm.isEnemy(id, s.owner) && realm.knows(lord, s) && Caravans.isPlace(trader, s.structure))
+                .min(Comparator.comparingDouble(s -> gap(s, centre.centreX(), centre.centreY()))).orElse(null);
+    }
+
+    /** Carts and merchant ships without work go to a friend, and boats go to the fish. */
+    private void send() {
+        for (Unit unit : traders) {
+            Site partner = unit.task == Task.IDLE ? partner(unit.kind) : null;
+            if (partner != null) give(new Order.Route(List.of(unit.id), partner.id));
+        }
+        Site dock = ready(Structure.DOCK);
+        for (Unit boat : boats) {
+            if (dock == null || boat.task != Task.IDLE) continue;
+            Node fish = realm.sea.shoal(lord, dock.centreX(), dock.centreY(), FISH_RANGE);
+            if (fish != null) give(new Order.Gather(List.of(boat.id), fish.id));
+        }
+    }
+
+    /** Warships guard the harbour. When there are enough of them, they attack a dock that the town knows. */
+    private void sail() {
+        Site dock = ready(Structure.DOCK);
+        if (dock == null || warships.isEmpty()) return;
+        List<Unit> free = warships.stream().filter(u -> u.task == Task.IDLE).toList();
+        if (free.isEmpty()) return;
+        Unit danger = realm.units.values().stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isShip() && realm.isVisible(id, u.x, u.y) && gap(u, dock) < SEA_GUARD)
+                .min(Comparator.comparingDouble(u -> gap(u, dock))).orElse(null);
+        if (danger != null) {
+            give(new Order.Attack(ids(free), danger.id));
+            return;
+        }
+        if (nextVoyage == 0) nextVoyage = level.firstAttack * 3 / 2;
+        if (realm.ticks() >= nextVoyage && free.size() >= level.warships) {
+            Site goal = enemySites().stream().filter(s -> s.structure == Structure.DOCK).min(Comparator.comparingDouble(s -> gap(s, dock.centreX(), dock.centreY()))).orElse(null);
+            nextVoyage = realm.ticks() + level.ticksBetweenAttacks;
+            if (goal != null) give(new Order.Attack(ids(free), goal.id));
+            return;
+        }
+        List<Integer> far = free.stream().filter(u -> gap(u, dock) > ARRIVED).map(u -> u.id).toList();
+        if (!far.isEmpty()) give(new Order.Move(far, dock.centreX(), dock.centreY()));
     }
 
     /** Each tower gets as many guards as the town wants towers. */
@@ -573,10 +685,10 @@ final class Rival implements Serializable {
     private void defend() {
         if (dangers.isEmpty()) return;
         for (Unit soldier : soldiers) {
-            if (wave.contains(soldier.id) || soldier.task == Task.FIGHT) continue;
+            if (wave.contains(soldier.id) || soldier.task == Task.FIGHT || soldier.lostUntil > realm.ticks()) continue;
             Unit danger = dangers.stream().min(Comparator.comparingDouble(d -> Math.hypot(d.x - soldier.x, d.y - soldier.y))).orElseThrow();
             if (Math.hypot(danger.x - soldier.x, danger.y - soldier.y) >= 45) continue;
-            if (soldier.kind.reach == 0 && isBehindWall(danger)) waitFor(soldier, danger);
+            if (soldier.kind.reach == 0 && Boss.of(danger.kind) == null && isBehindWall(danger)) waitFor(soldier, danger);
             else give(new Order.Attack(List.of(soldier.id), danger.id));
         }
     }
@@ -599,7 +711,7 @@ final class Rival implements Serializable {
     }
 
     private List<Site> enemySites() {
-        return realm.sites.values().stream().filter(s -> s.owner >= 0 && s.owner != id && !realm.lords.get(s.owner).isFallen && realm.knows(lord, s)).toList();
+        return realm.sites.values().stream().filter(s -> s.owner >= 0 && realm.isEnemy(id, s.owner) && !realm.lords.get(s.owner).isFallen && realm.knows(lord, s)).toList();
     }
 
     private void attack() {
@@ -624,7 +736,7 @@ final class Rival implements Serializable {
         Unit first = army.getFirst();
         Site goal = realm.sites.get(waveGoal);
         if (goal == null && isAtCamp) goal = nextTent(first);
-        else if (goal == null || goal.owner >= 0 && realm.lords.get(goal.owner).isFallen) goal = nearestTown(first.x, first.y);
+        else if (goal == null || goal.owner >= 0 && (realm.lords.get(goal.owner).isFallen || !realm.isEnemy(id, goal.owner))) goal = nearestTown(first.x, first.y);
         if (goal == null || wave.size() < waveSize * .3) {
             nextWave = isAtCamp ? nextWave : realm.ticks() + level.ticksBetweenAttacks;
             give(new Order.Move(ids(army), centre.centreX(), centre.y + 6));
@@ -638,7 +750,7 @@ final class Rival implements Serializable {
         for (Unit unit : army) {
             if (unit.task == Task.FIGHT && realm.units.containsKey(unit.target)) continue;
             // Who has soldiers beside him does not hit a wall.
-            Unit enemy = realm.units.values().stream().filter(u -> u.owner != id && u.kind.isSoldier() && Math.hypot(u.x - unit.x, u.y - unit.y) < 5 && realm.isVisible(id, u.x, u.y))
+            Unit enemy = realm.units.values().stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isSoldier() && !u.kind.isShip() && Math.hypot(u.x - unit.x, u.y - unit.y) < 5 && realm.isVisible(id, u.x, u.y))
                     .min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).orElse(null);
             if (enemy != null) give(new Order.Attack(List.of(unit.id), enemy.id));
             else if (unit.task != Task.IDLE) continue;

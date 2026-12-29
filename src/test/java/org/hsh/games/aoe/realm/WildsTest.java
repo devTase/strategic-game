@@ -156,7 +156,7 @@ class WildsTest {
         }
         Unit enemy = map.add(Realm.WILD, boss.kind, tile % map.size + .5, tile / map.size + .5);
         for (int i = 0; i < boss.guards; i++) map.add(Realm.WILD, boss.guard, enemy.x + 1 + i % 3, enemy.y - 1 + i / 3);
-        List<Kind> kinds = Arrays.stream(Kind.values()).filter(k -> k.canGuard() && k.age.compareTo(boss.age) <= 0).toList();
+        List<Kind> kinds = Arrays.stream(Kind.values()).filter(k -> k.canGuard() && !k.isSpecial() && k.age.compareTo(boss.age) <= 0).toList();
         Kind sword = kinds.stream().filter(k -> k.reach < 1).reduce((a, b) -> b).orElseThrow();
         Kind bow = kinds.stream().filter(k -> k.reach >= 1).reduce((a, b) -> b).orElse(sword);
         List<Integer> army = new ArrayList<>();

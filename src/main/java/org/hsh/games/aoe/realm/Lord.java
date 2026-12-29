@@ -73,11 +73,25 @@ final class Lord implements Serializable {
     /** The real day of the last gift and tasks, counted by the caller. 0 before the first one. */
     long day;
     boolean isGiftReady;
+    /** Gold that the traders brought home. */
+    double traded;
     /** Gifts that the player took. */
     int gifts;
     List<Errand> errands = new ArrayList<>();
     /** How much of each {@link Duty} the town did since its start. */
     int[] deeds = new int[Duty.values().length];
+
+    /** What this people is good at. */
+    Folk folk = Folk.HEARTH;
+    /** The special building of the people is there. */
+    boolean hasSeat;
+    /** The group in a dungeon, or null, and how many groups went in. */
+    Delve delve;
+    int delves;
+    /** Bosses of dungeons that this town defeated. */
+    int dens;
+    /** The level of each {@link Relic}. */
+    int[] relics = new int[Relic.values().length];
 
     /** What the villagers brought home in this second, and in a normal second of the last minutes. */
     double[] brought = new double[Stuff.values().length];
@@ -103,6 +117,8 @@ final class Lord implements Serializable {
             errands = new ArrayList<>();
             deeds = new int[Duty.values().length];
         }
+        if (folk == null) folk = Folk.HEARTH;
+        if (relics == null) relics = new int[Relic.values().length];
         deeds = Arrays.copyOf(deeds, Duty.values().length);
     }
 
@@ -137,6 +153,10 @@ final class Lord implements Serializable {
 
     int craft(Craft craft) {
         return crafts[craft.ordinal()];
+    }
+
+    int relic(Relic relic) {
+        return relics[relic.ordinal()];
     }
 
     int craftLevels() {

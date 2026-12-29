@@ -29,6 +29,10 @@ The game opens in your browser and works only on your computer. The card at the 
 | Wheel, pinch, `+` and `-` | Zoom |
 | `X`, then click | March: the soldiers fight every enemy on the way |
 | Right click on a watch tower | The selected soldiers on foot guard it |
+| Right click on the market, the town center or the dock of a friend | The selected carts or merchant ships trade there, again and again |
+| Right click on your own cart or merchant ship | The selected soldiers or warships go with it and protect it |
+| Right click on the entrance of a dungeon | The selected heroes and soldiers go in |
+| Right click on fish | The selected fishing boats bring it to the dock |
 | Wall, then drag from one point to another | Build a line of wall. The ends hold on to towers and other walls. Two clicks do the same |
 | Click on a town in the list at the bottom right | Show this town |
 | `Q` to `B` | The orders at the bottom left |
@@ -37,18 +41,26 @@ The game opens in your browser and works only on your computer. The card at the 
 | `Control` + `1` to `4` | The selected soldiers and heroes are now this squad |
 | `1` to `4` | Select the squad. Press again to see its place |
 | `M` | Missions |
+| `N` | The other towns: truces, alliances, gifts and tributes |
+| `U` | The dungeons and your relics |
 | `O` | The merchant, the gift and the tasks of the day |
 | `.` | Next villager without work |
 | `P` | Pause |
 
-The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close the page, the town continues slowly: your villagers bring some resources for a maximum of 8 hours, squads continue their missions, and nobody attacks you. A town from the first version opens again in its small valley. The game then offers to move it to the large land. Your people, buildings and resources come with you, and three rivals start there. You can also do this later with Menu, Larger map.
+The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close the page, the town continues slowly: your villagers bring some resources for a maximum of 8 hours, squads continue their missions, and nobody attacks you. A town from the first version opens again in its small valley. The game then offers to move it to the large land. Your people, buildings and resources come with you, and three rivals start there. You can also do this later with Menu, Larger map. A town from before the sea opens too, but only new land can bring a sea there.
 
 ## Features
 
 - 0 to 3 rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
 - Rivals build a wall with gates around their town, close its holes and repair it. Bring rams, catapults or cannons: arrows do almost nothing to a wall
 - A town without a town center falls. You win when all rivals have fallen
+- Truces, alliances, gifts and tributes. You can buy peace or sell it. Each town remembers what you do: gifts and trade bring trust, and a broken word loses it in all towns
+- An ally opens its gates, shows you what it sees, and does not attack you. You win together with your ally
+- Trade carts and merchant ships that bring gold from the towns of your friends. A longer way brings more. Bandits, pirates and enemies rob them, and you can do the same to others
+- A sea in the middle of the land, with fish, docks, fishing boats, merchant ships, war galleys, galleons and pirates. The rival towns use it too
 - Two sizes of land, large and huge, with forests, lakes, a river with fords, deer, bandit camps and treasure chests. Each new game makes a different one
+- Dungeons on the map: an old mine, a crypt, a nest of spiders, a sunken temple and the vault of a dragon. A hero and up to 11 others go from room to room. You choose the doors: monsters, treasure, traps, healing water or something unknown. At the end is a boss with a relic, and a relic makes your town better for the whole game
+- Six peoples: Hearthlanders, Northmen, Lion Knights, Forest Folk, Mountain Folk and Sand Riders. Each one has a bonus, a building and a soldier that no other people has. The rivals have different peoples
 - The land grows when your people come near its edge, up to 25 times the area of the large map. The new land has snow, dry plains, rivers, camps and chests
 - Land that you do not know is dark, and you see units only near your own. The other towns are on your map from the start, but not their armies
 - 9 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders and trolls. They become stronger with the ages, bring gold, and never appear in the heart of a town
@@ -65,8 +77,8 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - A merchant with six wares that change after 12 minutes: resources, things and cards for heroes, chests, a feast for the villagers and drums for the soldiers. Two of the wares are always on sale
 - A gift for each day that you play. After seven days the gifts start again, and a missed day loses nothing
 - Three tasks each day for gems, and a chest for all three
-- 17 buildings, from the house to the castle and the monument
-- 16 types of people and machines, from the villager to the royal knight and the cannon
+- 18 buildings, from the house to the castle and the monument
+- 21 types of people, machines and ships, from the villager to the royal knight and the galleon, and one more for each people
 - A blacksmith with 6 crafts, and a market where prices move
 - 36 goals, from the first berries to the last rival
 

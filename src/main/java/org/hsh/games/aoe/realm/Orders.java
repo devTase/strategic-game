@@ -56,6 +56,16 @@ final class Orders {
             case Order.Renew o -> renew();
             case Order.TakeGift o -> takeGift();
             case Order.Claim o -> claim(o);
+            case Order.Route o -> route(o);
+            case Order.Escort o -> escort(o);
+            case Order.Propose o -> realm.envoys.propose(lord, o.lord(), o.wish(), o.price());
+            case Order.Answer o -> realm.envoys.answer(lord, o.lord(), o.isYes());
+            case Order.EndPeace o -> realm.envoys.end(lord, o.lord());
+            case Order.Explore o -> explore(o);
+            case Order.OpenDoor o -> openDoor(o);
+            case Order.WarCry o -> cry();
+            case Order.ClimbOut o -> climbOut();
+            case Order.Give o -> realm.envoys.give(lord, o.lord(), o.stuff());
         };
     }
 
@@ -102,7 +112,10 @@ final class Orders {
     }
 
     private Reply gather(Order.Gather o) {
-        List<Unit> group = villagers(o.units());
+        Node fish = realm.nodes.get(o.target());
+        boolean isFish = fish != null && fish.growth == Growth.FISH;
+        List<Unit> group = isFish ? own(o.units()).stream().filter(u -> u.kind == Kind.FISHING_BOAT).toList() : villagers(o.units());
+        if (isFish && group.isEmpty()) return Reply.no("You need a fishing boat.");
         if (group.isEmpty()) return Reply.no("Only villagers gather.");
         Site farm = ownSite(o.target());
         if (farm != null) {
@@ -115,6 +128,7 @@ final class Orders {
         }
         Node node = realm.nodes.get(o.target());
         if (node == null || !lord.explored[node.y * realm.size + node.x]) return Reply.no("Nothing to gather here.");
+        if (Den.of(node.growth) != null) return Reply.no("Only a hero can lead people into a dungeon.");
         if (node.growth == Growth.CHEST) return Reply.no("Only a hero can open a chest.");
         boolean canWork = false;
         for (Unit unit : group) {
@@ -131,6 +145,8 @@ final class Orders {
         Structure structure = o.structure();
         if (structure.age == null) return Reply.no("You cannot build this.");
         if (structure.age.compareTo(lord.age) > 0) return Reply.no("You need the " + structure.age.label + ".");
+        Folk folk = Folk.of(structure);
+        if (folk != null && folk != lord.folk) return Reply.no("Only the " + folk.label + " can build this.");
         String obstacle = realm.obstacle(lord, structure, o.x(), o.y());
         if (obstacle != null) return Reply.no(obstacle);
         Price price = structure.price(lord.age);
@@ -196,15 +212,19 @@ final class Orders {
     private Reply attack(Order.Attack o) {
         Unit enemy = realm.units.get(o.target());
         Site site = realm.sites.get(o.target());
+        int owner = enemy != null ? enemy.owner : site != null ? site.owner : Realm.WILD;
+        if (owner != lord.id && !realm.isEnemy(lord.id, owner)) return Reply.no((realm.isAlly(lord.id, owner) ? "%s is your ally." : "You have a truce with %s.").formatted(realm.lords.get(owner).name()));
         boolean isKnown = enemy != null ? enemy.owner != lord.id && realm.isVisible(lord.id, enemy.x, enemy.y)
                 : site != null && site.owner != lord.id && realm.knows(lord, site);
         if (!isKnown) return Reply.no("You do not see this target.");
         boolean isDeer = enemy != null && enemy.kind == Kind.DEER;
-        List<Unit> group = isDeer ? villagers(o.units()) : own(o.units());
+        List<Unit> group = isDeer ? villagers(o.units()) : own(o.units()).stream().filter(u -> u.kind.attack > 0 || u.kind == Kind.MONK).toList();
         if (group.isEmpty()) return Reply.no(isDeer ? "Only villagers hunt." : "Select units first.");
         double x = enemy != null ? enemy.x : site.centreX();
         double y = enemy != null ? enemy.y : site.centreY();
-        for (Unit unit : group) {
+        List<Unit> able = group.stream().filter(u -> realm.canReach(u, enemy, site)).toList();
+        if (able.isEmpty()) return Reply.no("They cannot reach this target.");
+        for (Unit unit : able) {
             if (unit.kind == Kind.MONK) {
                 // A monk does not fight, but it follows the soldiers.
                 double gap = Math.max(1, Math.hypot(x - unit.x, y - unit.y));
@@ -223,7 +243,7 @@ final class Orders {
     private Reply deliver(Order.Deliver o) {
         Site site = ownSite(o.site());
         if (site == null || !site.isReady) return Reply.no("This building is not complete.");
-        List<Unit> group = villagers(o.units()).stream().filter(u -> u.amount > 0 && site.structure.takes().contains(u.load)).toList();
+        List<Unit> group = own(o.units()).stream().filter(u -> u.kind.isWorker() && u.kind.isShip() == (site.structure == Structure.DOCK) && u.amount > 0 && site.structure.takes().contains(u.load)).toList();
         if (group.isEmpty()) return Reply.no("Nobody has something for this building.");
         group.forEach(u -> labour.deliver(u, site));
         return Reply.OK;
@@ -231,6 +251,26 @@ final class Orders {
 
     private Reply stop(Order.Stop o) {
         own(o.units()).forEach(labour::end);
+        return Reply.OK;
+    }
+
+    private Reply route(Order.Route o) {
+        Site site = realm.sites.get(o.site());
+        if (site == null || site.owner == Realm.WILD || site.owner != lord.id && !realm.knows(lord, site)) return Reply.no("You do not know this place.");
+        return realm.caravans.send(lord, own(o.units()), site);
+    }
+
+    private Reply escort(Order.Escort o) {
+        Unit charge = realm.units.get(o.unit());
+        if (charge == null || charge.owner != lord.id) return Reply.no("This is not yours.");
+        List<Unit> group = own(o.units()).stream().filter(u -> u.kind.isSoldier() && u.kind.isShip() == charge.kind.isShip() && u != charge).toList();
+        if (group.isEmpty()) return Reply.no(charge.kind.isShip() ? "Only warships can escort a ship." : "Only soldiers can escort somebody.");
+        for (Unit unit : group) {
+            unit.rest();
+            unit.job = 0;
+            unit.task = Task.ESCORT;
+            unit.target = unit.charge = charge.id;
+        }
         return Reply.OK;
     }
 
@@ -366,8 +406,8 @@ final class Orders {
         Squad squad = lord.squad(o.squad());
         if (squad == null) return Reply.no("There is no such squad.");
         if (squad.journey != null) return Reply.no("This squad is on a mission.");
-        List<Unit> group = own(o.units()).stream().filter(u -> u.kind != Kind.VILLAGER).toList();
-        if (group.isEmpty() && !o.units().isEmpty()) return Reply.no("Only soldiers and heroes can be in a squad.");
+        List<Unit> group = own(o.units()).stream().filter(u -> u.kind.canJoin()).toList();
+        if (group.isEmpty() && !o.units().isEmpty()) return Reply.no("Only soldiers on land and heroes can be in a squad.");
         for (Unit unit : realm.quests.units(lord, squad.number)) unit.squad = 0;
         for (Hero hero : lord.heroes) if (hero.squad == squad.number) hero.squad = 0;
         squad.wish.clear();
@@ -408,6 +448,46 @@ final class Orders {
         if (!realm.quests.isHome(lord, people)) return Reply.no("Bring the squad to your town first.");
         if (Quests.chance(realm.quests.strength(lord, people), offer) < Quests.MIN_CHANCE) return Reply.no("This squad is too weak for the mission.");
         realm.quests.send(lord, squad, offer);
+        return Reply.OK;
+    }
+
+    private Reply explore(Order.Explore o) {
+        Node node = realm.nodes.get(o.node());
+        if (node == null || Den.of(node.growth) == null || !lord.explored[node.y * realm.size + node.x]) return Reply.no("There is no dungeon here.");
+        if (lord.delve != null) return Reply.no("Your people are in a dungeon already.");
+        List<Unit> group = own(o.units());
+        List<Unit> people = realm.depths.choose(group);
+        if (people.stream().noneMatch(u -> u.hero != null)) return Reply.no("A hero must lead the way into a dungeon.");
+        for (Unit unit : people) {
+            unit.rest();
+            unit.job = 0;
+            unit.task = Task.ENTER;
+            unit.target = node.id;
+        }
+        List<Unit> others = group.stream().filter(u -> !people.contains(u) && u.kind.canJoin()).toList();
+        if (!others.isEmpty()) realm.send(others, node.x, node.y + 3);
+        return Reply.OK;
+    }
+
+    private Reply openDoor(Order.OpenDoor o) {
+        if (lord.delve == null) return Reply.no("Nobody is in a dungeon.");
+        if (lord.delve.isFight()) return Reply.no("First your people must win this fight.");
+        if (o.door() < 0 || o.door() >= lord.delve.doors.size()) return Reply.no("There is no such door.");
+        realm.depths.go(lord, o.door());
+        return Reply.OK;
+    }
+
+    private Reply cry() {
+        if (lord.delve == null || !lord.delve.isFight()) return Reply.no("Your people do not fight in a dungeon now.");
+        if (lord.delve.cries == 0) return Reply.no("There is no war cry left.");
+        if (realm.ticks() < lord.delve.cryUntil) return Reply.no("Your people hear the last war cry still.");
+        realm.depths.cry(lord.delve);
+        return Reply.OK;
+    }
+
+    private Reply climbOut() {
+        if (lord.delve == null) return Reply.no("Nobody is in a dungeon.");
+        realm.depths.leave(lord);
         return Reply.OK;
     }
 

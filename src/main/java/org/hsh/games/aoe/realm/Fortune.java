@@ -76,7 +76,7 @@ final class Fortune {
 
     private void give(Lord lord, Champion hero, boolean isNew, boolean isStar, Gear gear, boolean isChest) {
         if (!isChest) {
-            show(lord, new Prize(++lord.prize, hero, isNew, isStar, gear, 0, 0, null, false, 0, null, null));
+            show(lord, new Prize(++lord.prize, hero, isNew, isStar, gear, 0, 0, null, false, 0, null, null, null));
             return;
         }
         int more = lord.heroes.stream().anyMatch(h -> h.unit > 0 && h.champion.talent == Talent.GOLDHAND) ? 2 : 1;
@@ -84,7 +84,7 @@ final class Fortune {
         int gems = (1 + random.nextInt(4)) * more;
         lord.stock[Stuff.GOLD.ordinal()] += gold;
         lord.gems += gems;
-        show(lord, new Prize(++lord.prize, hero, isNew, isStar, gear, gold, gems, null, false, 0, null, null));
+        show(lord, new Prize(++lord.prize, hero, isNew, isStar, gear, gold, gems, null, false, 0, null, null, null));
     }
 
     /** What a squad brings from a mission. */
@@ -93,12 +93,21 @@ final class Fortune {
             lord.refund(offer.loot());
             lord.gems += offer.gems();
         }
-        show(lord, new Prize(++lord.prize, null, false, false, null, 0, 0, offer, isLost, fallen, null, null));
+        show(lord, new Prize(++lord.prize, null, false, false, null, 0, 0, offer, isLost, fallen, null, null, null));
     }
 
     /** Tells about a gift that the town has already. */
     void show(Lord lord, String title, Price loot, int gems) {
-        show(lord, new Prize(++lord.prize, null, false, false, null, 0, gems, null, false, 0, title, loot));
+        show(lord, new Prize(++lord.prize, null, false, false, null, 0, gems, null, false, 0, title, loot, null));
+    }
+
+    /** What a group brings from a dungeon. */
+    void show(Lord lord, String title, Price loot, int gems, boolean isLost, int fallen) {
+        show(lord, new Prize(++lord.prize, null, false, false, null, 0, gems, null, isLost, fallen, title, loot, null));
+    }
+
+    void relic(Lord lord, Relic relic) {
+        show(lord, new Prize(++lord.prize, null, false, false, null, 0, 0, null, false, 0, null, null, relic));
     }
 
     private static void show(Lord lord, Prize prize) {

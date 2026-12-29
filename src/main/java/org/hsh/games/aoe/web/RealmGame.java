@@ -5,13 +5,16 @@ import org.hsh.games.aoe.realm.Away;
 import org.hsh.games.aoe.realm.Champion;
 import org.hsh.games.aoe.realm.Craft;
 import org.hsh.games.aoe.realm.Kind;
+import org.hsh.games.aoe.realm.Folk;
 import org.hsh.games.aoe.realm.Level;
 import org.hsh.games.aoe.realm.Order;
+import org.hsh.games.aoe.realm.Price;
 import org.hsh.games.aoe.realm.Realm;
 import org.hsh.games.aoe.realm.RealmView;
 import org.hsh.games.aoe.realm.Reply;
 import org.hsh.games.aoe.realm.Structure;
 import org.hsh.games.aoe.realm.Stuff;
+import org.hsh.games.aoe.realm.Wish;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -76,7 +79,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -161,7 +164,8 @@ final class RealmGame implements Page {
                 Level level = parts.size() > 2 ? Level.valueOf(parts.get(2)) : Level.NORMAL;
                 int size = parts.size() > 3 ? number(parts, 3) : Realm.SIZE;
                 if (!SIZES.contains(size)) throw new IllegalArgumentException("Size " + size);
-                realm = new Realm(seeds.getAsLong(), size, rivals, level);
+                Folk folk = parts.size() > 4 ? Folk.valueOf(parts.get(4)) : Folk.HEARTH;
+                realm = new Realm(seeds.getAsLong(), size, rivals, level, folk);
                 game++;
                 speed = 1;
                 away = null;
@@ -242,6 +246,16 @@ final class RealmGame implements Page {
             case "form" -> new Order.Form(number(parts, 1), parts.size() > 2 ? units(parts, 2) : List.of());
             case "refill" -> new Order.Refill(number(parts, 1));
             case "purchase" -> new Order.Buy(number(parts, 1));
+            case "route" -> new Order.Route(units(parts, 2), number(parts, 1));
+            case "escort" -> new Order.Escort(units(parts, 2), number(parts, 1));
+            case "propose" -> new Order.Propose(number(parts, 1), Wish.valueOf(part(parts, 2)), parts.size() > 3 ? Price.only(Stuff.valueOf(part(parts, 3)), number(parts, 4)) : Price.FREE);
+            case "answer" -> new Order.Answer(number(parts, 1), part(parts, 2).equals("yes"));
+            case "endpeace" -> new Order.EndPeace(number(parts, 1));
+            case "give" -> new Order.Give(number(parts, 1), Stuff.valueOf(part(parts, 2)));
+            case "explore" -> new Order.Explore(units(parts, 2), number(parts, 1));
+            case "door" -> new Order.OpenDoor(number(parts, 1));
+            case "cry" -> new Order.WarCry();
+            case "climb" -> new Order.ClimbOut();
             case "renew" -> new Order.Renew();
             case "gift" -> new Order.TakeGift();
             case "claim" -> new Order.Claim(number(parts, 1));

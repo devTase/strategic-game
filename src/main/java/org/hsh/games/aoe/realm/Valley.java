@@ -33,7 +33,7 @@ final class Valley {
     }
 
     static Realm widen(Realm old, long seed, int size, int rivals, Level level) {
-        Realm realm = new Realm(seed, size, rivals, level);
+        Realm realm = new Realm(seed, size, rivals, level, old.lords.getFirst().folk);
         for (int i = 0; i < HEAD_START; i++) realm.advance();
         for (Rival rival : realm.rivals) rival.rest(PEACE);
         new Valley(old, realm).move();
@@ -50,6 +50,8 @@ final class Valley {
         for (Node node : old.nodes.values()) if (isInside(node.x, node.y)) move(node);
         for (Site site : old.sites.values()) move(site);
         for (Unit unit : old.units.values()) move(unit);
+        realm.sea = new Sea(realm);
+        realm.meetAgain(Realm.PLAYER);
         lord();
         for (Unit unit : List.copyOf(realm.units.values())) free(unit);
         for (Site site : List.copyOf(realm.sites.values())) if (site.owner > 0 && site.structure == Structure.TOWN_CENTER) connect(site);
@@ -92,7 +94,7 @@ final class Valley {
     }
 
     private boolean isWater(int x, int y) {
-        return realm.terrain(x, y) == Terrain.WATER;
+        return realm.terrain(x, y).isWet();
     }
 
     private void move(Node node) {
@@ -173,6 +175,12 @@ final class Valley {
         for (Hero hero : lord.heroes) hero.readyAt = 0;
         for (Squad squad : lord.squads) squad.endsAt += realm.ticks() - old.ticks();
         lord.boardUntil = 0;
+        if (lord.delve != null) {
+            lord.delve.shift(left, top, old.size, realm.size);
+            lord.delve.readyAt = realm.ticks();
+            lord.delve.cryUntil = 0;
+            lord.delve.hits.clear();
+        }
         lord.waresUntil += realm.ticks() - old.ticks();
         lord.feastUntil += realm.ticks() - old.ticks();
         lord.drumsUntil += realm.ticks() - old.ticks();
@@ -188,8 +196,9 @@ final class Valley {
 
     /** Nobody can stand in the water or in a tree of the other map. */
     private void free(Unit unit) {
-        if (realm.isOpen(unit.tileX(), unit.tileY())) return;
-        int tile = realm.freeTile(Math.clamp(unit.tileX(), 0, realm.size - 1), Math.clamp(unit.tileY(), 0, realm.size - 1));
+        boolean isShip = unit.kind.isShip();
+        if (isShip ? realm.isWater(unit.tileX(), unit.tileY()) : realm.isOpen(unit.tileX(), unit.tileY())) return;
+        int tile = realm.freeTile(Math.clamp(unit.tileX(), 0, realm.size - 1), Math.clamp(unit.tileY(), 0, realm.size - 1), isShip);
         unit.x = tile % realm.size + .5;
         unit.y = tile / realm.size + .5;
         unit.stand();

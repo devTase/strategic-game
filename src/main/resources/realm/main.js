@@ -1,6 +1,8 @@
 "use strict";
 /* The state of the game on this page, the connection to the server, and the mouse and the keys. */
 const Realm = {
+  /** The dungeon behind an entrance, or null for all other things on the ground. */
+  denOf: node => Realm.rules.dens[node.growth] ? node.growth : null,
   rules: null, state: null, units: new Map(), sites: new Map(), nodes: new Map(), shots: new Map(), fallen: new Map(), pings: [], dust: [], gains: [],
   /** True if the next click sends the soldiers on a march. */
   isAiming: false,
@@ -19,10 +21,21 @@ const Realm = {
     return tiles;
   },
   nodeAt(x, y) { return this.nodes.get(this.tiles[y * this.rules.size + x]); },
+  /** True if these two fight each other. */
+  isEnemy(one, two) { return one !== two && !this.state.pacts.some(([a, b]) => a === one && b === two || a === two && b === one); },
+  /** True if a dock can stand here: at the deep water, and beside the land. */
+  isCoast(x, y) {
+    let deep = 0, isAtLand = false, hasExit = false;
+    for (let v = -1; v <= 3; v++) for (let u = -1; u <= 3; u++) {
+      const code = Ground.codeAt(x + u, y + v), isGround = u >= 0 && v >= 0 && u < 3 && v < 3, isBeside = !isGround && (u >= 0 && u < 3 || v >= 0 && v < 3);
+      if (code === "o") { deep++; hasExit ||= isBeside; } else if (isBeside && "gdsnf".includes(code) && !this.nodeAt(x + u, y + v)) isAtLand = true;
+    }
+    return deep >= 5 && isAtLand && hasExit;
+  },
   /** True if a building can have this tile. The server examines it again. */
   isFree(x, y, structure) {
     const n = this.rules.size;
-    if (x < 0 || y < 0 || x >= n || y >= n || !this.explored[y * n + x] || !"gdsn".includes(Ground.codeAt(x, y)) || this.nodeAt(x, y)) return false;
+    if (x < 0 || y < 0 || x >= n || y >= n || !this.explored[y * n + x] || !(structure === "DOCK" ? "owfs" : "gdsn").includes(Ground.codeAt(x, y)) || this.nodeAt(x, y)) return false;
     if (["GATE", "WATCH_TOWER"].includes(structure)) { const wall = this.walls.get(y * n + x); if (wall?.structure === "WALL" && wall.owner === 0) return true; }
     for (const site of this.sites.values()) { const s = this.rules.structures[site.structure].size; if (x >= site.x && y >= site.y && x < site.x + s && y < site.y + s) return false; }
     return true;
@@ -77,7 +90,7 @@ const Main = (() => {
     const seen = new Set();
     for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount, hero, level, maxHp] of s.units) {
       seen.add(id);
-      if (!isStart && owner < 0 && !Realm.units.has(id) && isInSight(x, y)) Realm.dust.push({ x, y, at: now });
+      if (!isStart && owner < 0 && !Figures.SHIPS.has(kind) && !Realm.units.has(id) && isInSight(x, y)) Realm.dust.push({ x, y, at: now });
       const unit = Realm.units.get(id) ?? { id, owner, kind, x, y, heading: (id * 1.7) % 6.28 - 3.14, toX: x, toY: y };
       Object.assign(unit, { fromX: unit.x, fromY: unit.y, toX: x, toY: y, from: now, hp, task, isWalking: walks === 1, target, load, amount, hero, level, maxHp: maxHp ?? Realm.rules.kinds[kind].hp });
       Realm.units.set(id, unit);
@@ -102,12 +115,13 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     if (!isStart && s.bosses.some(b => !oldBosses.has(b[0]))) Sound.play("boss");
     if (isStart) home();
-    showNotices(); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Dungeon.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && s.isSmall) Panel.offer();
+    else if (isStart) Panel.first();
     const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
     // A victory from before does not come again each time that the page opens.
-    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Merchant.close(); Panel.end(end); }
+    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Merchant.close(); Council.close(); Dungeon.close(); Panel.end(end); }
     ended = end;
   }
 
@@ -134,8 +148,10 @@ const Main = (() => {
   function look() {
     const n = Realm.rules.size, visible = Realm.visible; visible.fill(0);
     const see = (x, y, r) => { for (let ty = Math.max(0, (y | 0) - r); ty <= Math.min(n - 1, y + r); ty++) for (let tx = Math.max(0, (x | 0) - r); tx <= Math.min(n - 1, x + r); tx++) if (Math.hypot(tx + .5 - x, ty + .5 - y) <= r + .3) visible[ty * n + tx] = 1; };
-    for (const u of Realm.units.values()) if (u.owner === 0) see(u.toX, u.toY, Realm.rules.kinds[u.kind].sight);
-    for (const s of Realm.sites.values()) if (s.owner === 0) { const rule = Realm.rules.structures[s.structure]; see(s.x + rule.size / 2, s.y + rule.size / 2, s.built === 1 ? rule.sight : 2); }
+    // An ally shows what it sees.
+    const ally = Realm.state.towns.find(t => t.pact === "ALLIANCE")?.id ?? 0, isOurs = thing => thing.owner === 0 || thing.owner === ally;
+    for (const u of Realm.units.values()) if (isOurs(u)) see(u.toX, u.toY, Realm.rules.kinds[u.kind].sight);
+    for (const s of Realm.sites.values()) if (isOurs(s)) { const rule = Realm.rules.structures[s.structure]; see(s.x + rule.size / 2, s.y + rule.size / 2, s.built === 1 ? rule.sight : 2); }
   }
 
   /** Sends one order. The next answer of the server shows what it did. */
@@ -169,7 +185,7 @@ const Main = (() => {
   const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0);
   const chosenSite = () => { const site = Realm.sites.get([...Realm.selection][0]); return site?.owner === 0 ? site : null; };
   function choose(ids) { Realm.selection = new Set(ids); Realm.ghost = null; Realm.isAiming = false; Panel.draw(); }
-  const isSoldier = u => u.kind !== "VILLAGER";
+  const ruleOf = u => Realm.rules.kinds[u.kind], isSoldier = u => Boolean(u.hero) || ruleOf(u).isSoldier, canJoin = u => !ruleOf(u).isShip && !ruleOf(u).isTrader && !ruleOf(u).isWorker;
   function aim() { Realm.isAiming = !Realm.isAiming; Realm.ghost = null; Panel.draw(); }
   function march(sx, sy, isMore) {
     const [x, y] = MapView.toMap(sx, sy);
@@ -199,7 +215,7 @@ const Main = (() => {
   }
   const isChosen = squad => squad.units.length === Realm.selection.size && squad.units.every(id => Realm.selection.has(id));
   async function form(number) {
-    const units = chosenUnits().filter(isSoldier);
+    const units = chosenUnits().filter(canJoin);
     if (!units.length) { refuse("Select soldiers or a hero first."); return; }
     choose(units.map(u => u.id));
     if (await order("form", number, list(units))) Sound.play("order");
@@ -270,6 +286,13 @@ const Main = (() => {
     else if (!isMore && !Realm.ghost && builders.every(u => Realm.selection.has(u.id))) { Realm.ghost = ghost; Panel.draw(); }
   }
 
+  /** A group goes into a dungeon. */
+  async function explore(node, ids) {
+    const units = ids.map(id => Realm.units.get(id)).filter(Boolean);
+    if (!units.some(u => u.hero)) { refuse("A hero must lead the way into a dungeon."); return; }
+    if (await order("explore", node.id, list(units))) { MapView.mark(node.x + .5, node.y + .5, "move"); Sound.play("order"); }
+  }
+
   /** The right button: the thing below the mouse decides what the order is. */
   function direct(sx, sy) {
     if (Realm.ghost?.from) { Realm.ghost.from = null; return; }
@@ -278,9 +301,13 @@ const Main = (() => {
     const thing = MapView.pick(sx, sy, t => !Realm.selection.has(t.id));
     if (!units.length) {
       if (!site || site.built < 1) return;
-      const isWork = thing?.growth && thing.growth !== "CHEST" || thing?.structure === "FARM" && thing.built === 1;
+      const isWork = thing?.growth && Realm.rules.growths[thing.growth].stuff >= 0 || thing?.structure === "FARM" && thing.built === 1;
       const at = thing?.growth ? [thing.x + .5, thing.y + .5] : [x, y];
       order("rally", site.id, at[0].toFixed(2), at[1].toFixed(2), isWork ? thing.id : 0); MapView.mark(...at, "move"); Sound.play("order");
+      return;
+    }
+    if (thing?.growth && Realm.denOf(thing)) {
+      explore(thing, units.map(u => u.id));
       return;
     }
     if (thing?.growth === "CHEST") {
@@ -289,16 +316,23 @@ const Main = (() => {
       order("move", thing.x + .5, thing.y + .5, list(heroes.slice(0, 1))); MapView.mark(thing.x + .5, thing.y + .5, "move"); Sound.play("order");
       return;
     }
-    const workers = units.filter(u => u.kind === "VILLAGER"), others = units.filter(isSoldier);
-    const isEnemy = thing && thing.owner !== undefined && thing.owner !== 0;
+    const workers = units.filter(u => ruleOf(u).isWorker), others = units.filter(u => !ruleOf(u).isWorker), traders = units.filter(u => ruleOf(u).isTrader);
+    const isEnemy = thing && thing.owner !== undefined && Realm.isEnemy(0, thing.owner);
+    const middle = thing?.structure ? Realm.rules.structures[thing.structure].size / 2 : 0;
+    // Traders go to the building of another town. At war the server tells why not.
+    if (thing?.structure && traders.length && (thing.owner > 0 || traders.some(u => u.amount > 0))) {
+      if (traders.length === units.length || !isEnemy) { order("route", thing.id, list(traders)); MapView.mark(thing.x + middle, thing.y + middle, "move"); Sound.play("order"); return; }
+    }
+    // Soldiers go with an own trader.
+    if (thing?.kind && thing.owner === 0 && ruleOf(thing).isTrader && units.some(isSoldier)) { order("escort", thing.id, list(units.filter(isSoldier))); MapView.mark(thing.x, thing.y, "move"); Sound.play("order"); return; }
     Sound.play("order");
     if (isEnemy) {
-      const isDeer = thing.kind === "DEER", hunters = isDeer ? workers : units;
+      const isDeer = thing.kind === "DEER", hunters = isDeer ? units.filter(u => u.kind === "VILLAGER") : units;
       if (hunters.length) { order("attack", thing.id, list(hunters)); const s = Realm.rules.structures[thing.structure]?.size ?? 0; MapView.mark(thing.x + s / 2, thing.y + s / 2, "attack"); return; }
     }
     const guards = thing?.structure && thing.built === 1 && Realm.rules.structures[thing.structure].guards ? units.filter(canGuard) : [];
     if (guards.length && !isEnemy) { order("enter", thing.id, list(guards)); MapView.mark(thing.x + .5, thing.y + .5, "move"); return; }
-    if (!isEnemy && thing && workers.length) {
+    if (!isEnemy && thing && !(thing.owner > 0) && workers.length) {
       let name = null;
       if (thing.growth || thing.structure === "FARM" && thing.built === 1) name = "gather";
       else if (thing.structure && thing.built < 1) name = "help";
@@ -399,6 +433,8 @@ const Main = (() => {
     if (!Realm.state || e.metaKey) return;
     if (Hall.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "y") Hall.close(); return; }
     if (Missions.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "m") Missions.close(); return; }
+    if (Council.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "n") Council.close(); return; }
+    if (Dungeon.isOpen) { Dungeon.key(e); return; }
     if (Merchant.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "o") Merchant.close(); return; }
     if (Panel.isMenuOpen) { if (e.key === "Escape") { if (Realm.state.away) order("welcome"); Panel.menu(false); } return; }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
@@ -420,6 +456,8 @@ const Main = (() => {
     else if (e.key.toLowerCase() === "y") Hall.open();
     else if (e.key.toLowerCase() === "m") Missions.open();
     else if (e.key.toLowerCase() === "o") Merchant.open();
+    else if (e.key.toLowerCase() === "u") Dungeon.open();
+    else if (e.key.toLowerCase() === "n") { if (Realm.state.towns.length) Council.open(); }
     else if (e.key.toLowerCase() === "h") { const site = home(); if (site) choose([site.id]); }
     else Panel.key(e.key.toUpperCase(), e.shiftKey);
   });
@@ -458,5 +496,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
+  return { order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
 })();

@@ -11,7 +11,8 @@ public enum Duty {
     FIGHT("Defeat enemies", 6, false),
     CHEST("Open chests on the map", 2, false),
     MISSION("Succeed in missions", 2, false),
-    BUY("Buy from the merchant", 1, false);
+    BUY("Buy from the merchant", 1, false),
+    DUNGEON("Open doors in dungeons", 3, false);
 
     static final int GEMS = 4;
 

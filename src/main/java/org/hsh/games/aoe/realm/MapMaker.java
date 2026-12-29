@@ -12,6 +12,11 @@ import java.util.Random;
 final class MapMaker {
     private static final double RIVER = 2.3;
     private static final double BANK = 3.7;
+    /** The bay of the sea ends this far from the town center. The wall of a town still has room. */
+    private static final double SHORE = 27;
+    /** The sea between two bays is this much smaller, so an army has a way around it. */
+    private static final double NARROW = .22;
+    private static final double BEACH = 2.6;
 
     private final Realm realm;
     private final Random random;
@@ -160,9 +165,23 @@ final class MapMaker {
                     if (lake > .83) ground = Terrain.WATER;
                     else if (lake > .785) ground = Terrain.SAND;
                 }
+                if (!isSmall) {
+                    double shore = shore(x + .5, y + .5);
+                    if (shore < 0) ground = Terrain.SEA;
+                    else if (shore < BEACH && ground != Terrain.WATER) ground = Terrain.SAND;
+                }
                 realm.land[y * size + x] = ground;
             }
         }
+    }
+
+    /** Distance to the sea in the middle of the map, below zero inside of it. The sea has one bay in the direction of each corner. */
+    private double shore(double x, double y) {
+        double middle = size / 2.0;
+        double turn = Math.atan2(y - middle, x - middle);
+        double bay = (.5 - .29) * size * Math.sqrt(2) - SHORE;
+        double radius = bay * (1 - NARROW * Math.pow(Math.cos(2 * turn), 2));
+        return Math.hypot(x - middle, y - middle) - radius - 9 * (noise.at(x / 13 + 600, y / 13) - .5) - 2 * (noise.at(x / 4 + 640, y / 4) - .5);
     }
 
     private void forests() {

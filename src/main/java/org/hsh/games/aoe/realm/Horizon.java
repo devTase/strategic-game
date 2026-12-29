@@ -30,6 +30,10 @@ final class Horizon {
     private static final double CLIMATE = 8;
     private static final double SNOW = .64;
     private static final double DRY = .34;
+    /** Seas start this far behind the first map, where the hills of the noise are higher than this. */
+    private static final double COAST = 14;
+    private static final double SEA = .64;
+    private static final double BEACH = .02;
 
     private final Realm realm;
     private final Noise noise;
@@ -91,6 +95,7 @@ final class Horizon {
         for (int y = 0; y < realm.size; y++) {
             for (int x = 0; x < realm.size; x++) if (isNew(x, y)) realm.land[y * realm.size + x] = ground(x, y, first);
         }
+        realm.sea = new Sea(realm);
         for (int y = 0; y < realm.size; y++) {
             for (int x = 0; x < realm.size; x++) if (isNew(x, y) && realm.terrain(x, y).canBuild && isForest(x, y)) realm.grow(Growth.TREE, x, y);
         }
@@ -102,6 +107,7 @@ final class Horizon {
         clusters(Growth.BERRIES, 6, BERRIES * area);
         herds(Kind.DEER, 4, DEER * area);
         herds(Kind.WOLF, 2, WOLVES * area);
+        realm.sea.stock(Integer.MAX_VALUE);
         for (int i = 0; i < CHESTS * area; i++) {
             int[] place = place(1);
             if (place != null) realm.grow(Growth.CHEST, place[0], place[1]);
@@ -125,6 +131,9 @@ final class Horizon {
         double bentY = wy + 34 * (noise.at(wx / 37 + 170, wy / 37) - .5);
         double river = Math.abs(noise.at(bentX / 64, bentY / 64) - .5 + .02 * (noise.at(wx / 7 + 60, wy / 7) - .5));
         boolean isFar = out > 7 + ragged;
+        double sea = out < COAST + ragged ? 0 : noise.at(bentX / 58 + 1300, bentY / 58) + .05 * (noise.at(wx / 9 + 820, wy / 9) - .5);
+        if (sea > SEA) return Terrain.SEA;
+        if (sea > SEA - BEACH) return Terrain.SAND;
         if (isFar && river < .021) return noise.at(wx / 8 + 700, wy / 8) > .62 ? Terrain.FORD : Terrain.WATER;
         if (isFar && river < .034) return Terrain.SAND;
         double lake = noise.at(wx / 15 + 300, wy / 15);

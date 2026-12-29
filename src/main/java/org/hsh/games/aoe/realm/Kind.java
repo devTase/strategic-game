@@ -38,7 +38,22 @@ public enum Kind {
     BANDIT_QUEEN("Red Marta, the Bandit Queen", null, null, Price.FREE, 0, 520, 13, 1, 0, 17, .105, 7),
     BONE_KING("The Bone King", null, null, Price.FREE, 0, 1000, 18, 2, 0, 20, .09, 8),
     STONE_GIANT("Mossback, the Stone Giant", null, null, Price.FREE, 0, 1700, 22, 3, 0, 36, .07, 8),
-    DRAGON("Cinderwing, the Dragon", null, null, Price.FREE, 0, 2600, 18, 3, 4, 30, .13, 9);
+    DRAGON("Cinderwing, the Dragon", null, null, Price.FREE, 0, 2600, 18, 3, 4, 30, .13, 9),
+    CART("Trade Cart", Structure.MARKET, Age.GUILDS, new Price(0, 100, 40, 0), 260, 70, 0, 0, 0, 0, .095, 4),
+    FISHING_BOAT("Fishing Boat", Structure.DOCK, Age.DARK, new Price(0, 70, 0, 0), 240, 60, 0, 0, 0, 0, .12, 5),
+    MERCHANT_SHIP("Merchant Ship", Structure.DOCK, Age.GUILDS, new Price(0, 130, 50, 0), 320, 130, 0, 1, 0, 0, .125, 6),
+    GALLEY("War Galley", Structure.DOCK, Age.FEUDAL, new Price(0, 110, 40, 0), 320, 130, 8, 1, 6, 24, .135, 8),
+    GALLEON("Galleon", Structure.DOCK, Age.POWDER, new Price(0, 220, 140, 0), 480, 300, 28, 3, 8, 40, .115, 9),
+    PIRATE("Pirate Ship", null, null, Price.FREE, 0, 150, 8, 1, 5, 26, .125, 7),
+    /** Only in a dungeon. */
+    SPIDER_QUEEN("Silkfang, the Spider Queen", null, null, Price.FREE, 0, 700, 15, 1, 0, 18, .12, 7),
+    /** The soldiers of the {@link Folk}s. Each people has only one of them. */
+    YEOMAN("Yeoman", Structure.VILLAGE_GREEN, Age.FEUDAL, new Price(55, 20, 0, 0), 210, 68, 7, 1, 0, 19, .105, 6),
+    BERSERKER("Berserker", Structure.MEAD_HALL, Age.FEUDAL, new Price(65, 0, 25, 0), 220, 72, 10, 0, 0, 16, .12, 6),
+    LANCER("Lancer", Structure.TOURNEY_GROUND, Age.FEUDAL, new Price(75, 0, 45, 0), 280, 85, 8, 1, 0, 19, .165, 7),
+    LONGBOWMAN("Longbowman", Structure.GREAT_OAK, Age.FEUDAL, new Price(0, 35, 45, 0), 280, 36, 6, 0, 6.5, 21, .10, 9),
+    HAMMERER("Hammerer", Structure.DEEP_FORGE, Age.FEUDAL, new Price(60, 0, 35, 0), 260, 95, 9, 2, 0, 23, .085, 6),
+    CAMEL_ARCHER("Camel Archer", Structure.CARAVANSERAI, Age.FEUDAL, new Price(55, 0, 50, 0), 290, 62, 6, 0, 4, 21, .15, 8);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -70,12 +85,47 @@ public enum Kind {
         this.sight = sight;
     }
 
+    /** It lives on the water, and it cannot go on land. */
+    public boolean isShip() {
+        return this == FISHING_BOAT || this == MERCHANT_SHIP || this == GALLEY || this == GALLEON || this == PIRATE;
+    }
+
+    /** Goes between the own town and a friend, and brings gold. */
+    public boolean isTrader() {
+        return this == CART || this == MERCHANT_SHIP;
+    }
+
+    /** Gathers things. */
+    public boolean isWorker() {
+        return this == VILLAGER || this == FISHING_BOAT;
+    }
+
+    /** Can be in a squad: soldiers on land, heroes and monks. */
+    boolean canJoin() {
+        return !isWorker() && !isTrader() && !isShip();
+    }
+
+    /** A church cannot heal wood. */
+    boolean isAlive() {
+        return !isMachine() && !isShip() && this != CART;
+    }
+
     public boolean isSoldier() {
         return attack > 0 && this != VILLAGER;
     }
 
     public boolean isRider() {
-        return this == SCOUT || this == KNIGHT || this == ROYAL_KNIGHT;
+        return this == SCOUT || this == KNIGHT || this == ROYAL_KNIGHT || this == LANCER || this == CAMEL_ARCHER;
+    }
+
+    /** The soldier of only one {@link Folk}. */
+    boolean isSpecial() {
+        return compareTo(YEOMAN) >= 0;
+    }
+
+    /** A soldier with a shield, a sword or a bow, without a horse. */
+    boolean isFoot() {
+        return isSoldier() && home != null && !isRider() && !isMachine() && !isShip();
     }
 
     boolean isMachine() {
@@ -84,11 +134,11 @@ public enum Kind {
 
     /** Fights on foot with its own hands, so it can stand on a tower. */
     public boolean canGuard() {
-        return home != null && isSoldier() && !isRider() && !isMachine();
+        return isFoot();
     }
 
     private boolean isBeast() {
-        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == GREAT_BEAR || this == DRAGON;
+        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == DRAGON;
     }
 
     /** Looks for enemies without an order. A ram is only for buildings. */
@@ -99,12 +149,17 @@ public enum Kind {
     /** Spears are for animals and riders. */
     int bonusAgainst(Kind enemy) {
         boolean isTarget = enemy.isRider() || enemy.isBeast();
-        return !isTarget ? 0 : this == SPEARMAN ? 10 : this == HALBERDIER ? 20 : 0;
+        return !isTarget ? 0 : this == SPEARMAN ? 10 : this == YEOMAN ? 6 : this == HALBERDIER ? 20 : 0;
+    }
+
+    /** Arrows are bad against walls, but not the weapons of a machine or a ship. */
+    boolean isHeavy() {
+        return isMachine() || isShip();
     }
 
     /** More damage to a building. */
     int bonusAgainstWalls() {
-        return this == RAM ? 45 : this == CATAPULT ? 25 : this == CANNON ? 45 : 0;
+        return this == HAMMERER ? 8 : this == RAM ? 45 : this == CATAPULT ? 25 : this == CANNON || this == GALLEON ? 45 : 0;
     }
 
     /** What a hero learns when this unit falls. */
@@ -113,9 +168,9 @@ public enum Kind {
             case DEER -> 0;
             case WOLF, BOAR -> 8;
             case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER -> 14;
-            case BEAR, SPIDER -> 20;
+            case BEAR, SPIDER, PIRATE -> 20;
             case TROLL -> 45;
-            case GREAT_BEAR, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON -> 150;
+            case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON -> 150;
             case HERO -> 80;
             default -> price.sum() / 6;
         };
@@ -128,6 +183,7 @@ public enum Kind {
             case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER -> 8;
             case BEAR, SPIDER -> 12;
             case TROLL -> 30;
+            case PIRATE -> 40;
             default -> 0;
         };
     }
