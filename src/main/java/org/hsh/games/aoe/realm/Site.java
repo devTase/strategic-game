@@ -67,6 +67,10 @@ public final class Site implements Serializable {
         return List.copyOf(queue);
     }
 
+    boolean isDamaged() {
+        return hp < structure.hp;
+    }
+
     double centreX() {
         return x + structure.size / 2.0;
     }

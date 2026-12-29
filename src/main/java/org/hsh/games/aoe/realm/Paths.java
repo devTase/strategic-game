@@ -15,6 +15,13 @@ final class Paths {
             return Math.max(Math.max(x0 - x, x - x1), Math.max(Math.max(y0 - y, y - y1), 0));
         }
 
+        /** The shortest way to the goal without obstacles. */
+        double distance(int x, int y) {
+            int dx = Math.max(0, Math.max(x0 - x, x - x1) - reach);
+            int dy = Math.max(0, Math.max(y0 - y, y - y1) - reach);
+            return Math.max(dx, dy) + (SQRT2 - 1) * Math.min(dx, dy);
+        }
+
         boolean isReached(int x, int y) {
             return gap(x, y) <= reach;
         }
@@ -24,24 +31,32 @@ final class Paths {
     }
 
     private final Realm realm;
-    private final int size = Realm.SIZE;
-    private final double[] cost = new double[size * size];
-    private final int[] from = new int[size * size];
+    private final int size;
+    private final double[] cost;
+    private final int[] from;
+    /** The search that wrote the cost of each tile. Older ones do not count, so nothing must be cleared. */
+    private final int[] stamp;
+    private int search;
 
     Paths(Realm realm) {
         this.realm = realm;
+        size = realm.size;
+        cost = new double[size * size];
+        from = new int[size * size];
+        stamp = new int[size * size];
     }
 
     /**
      * The tiles to walk without the first one, or null if the goal has no open way.
      *
-     * @param crowd   number of units that stand on each tile
+     * @param crowd   number of units that stand on each tile, or null if it is not important
      * @param nearest go to the nearest tile if there is no way
      */
     int[] find(double startX, double startY, Goal goal, int[] crowd, boolean nearest) {
         int start = (int) startY * size + (int) startX;
-        Arrays.fill(cost, Double.MAX_VALUE);
+        search++;
         PriorityQueue<Step> open = new PriorityQueue<>((a, b) -> a.cost != b.cost ? Double.compare(a.cost, b.cost) : Integer.compare(a.tile, b.tile));
+        stamp[start] = search;
         cost[start] = 0;
         from[start] = -1;
         open.add(new Step(start, 0, false));
@@ -54,7 +69,7 @@ final class Paths {
             int x = tile % size;
             int y = tile / size;
             // A builder can be on the ground of the new building. It must leave that ground first.
-            if (goal.isReached(x, y) && realm.isOpen(x, y)) open.add(new Step(tile, cost[tile] + CROWD * crowd[tile], true));
+            if (goal.isReached(x, y) && realm.isOpen(x, y)) open.add(new Step(tile, cost[tile] + (crowd == null ? 0 : CROWD * crowd[tile]), true));
             int gap = goal.gap(x, y);
             if (gap < bestGap) {
                 bestGap = gap;
@@ -69,10 +84,11 @@ final class Paths {
                     if (dx != 0 && dy != 0 && (!realm.isOpen(nx, y) || !realm.isOpen(x, ny))) continue;
                     int next = ny * size + nx;
                     double sum = cost[tile] + (dx != 0 && dy != 0 ? SQRT2 : 1);
-                    if (sum >= cost[next] - 1e-9) continue;
+                    if (stamp[next] == search && sum >= cost[next] - 1e-9) continue;
+                    stamp[next] = search;
                     cost[next] = sum;
                     from[next] = tile;
-                    open.add(new Step(next, sum + Math.max(0, goal.gap(nx, ny) - goal.reach), false));
+                    open.add(new Step(next, sum + goal.distance(nx, ny), false));
                 }
             }
         }

@@ -2,8 +2,10 @@
 /* The state of the game on this page, the connection to the server, and the mouse and the keys. */
 const Realm = {
   rules: null, state: null, units: new Map(), sites: new Map(), nodes: new Map(), shots: new Map(), fallen: new Map(), pings: [],
+  /** True if the next click sends the soldiers on a march. */
+  isAiming: false,
   selection: new Set(), ghost: null, explored: null, visible: null, tiles: null,
-  nodeAt(x, y) { return this.nodes.get(this.tiles?.get(y * this.rules.size + x)); },
+  nodeAt(x, y) { return this.nodes.get(this.tiles[y * this.rules.size + x]); },
   /** True if a building can have this tile. The server examines it again. */
   isFree(x, y) {
     const n = this.rules.size;
@@ -15,9 +17,11 @@ const Realm = {
 
 const Main = (() => {
   const POLL = 100, NOTICE_TIME = 7000;
+  /** A mouse that moves less than this many pixels made a click. */
+  const DRAG = 6;
   const canvas = MapView.canvas, box = document.getElementById("box");
   const groups = {}, keys = new Set();
-  let game = 0, revision = 0, notices = [], lastNotice = 0, isLost = false, drag = null, lastClick = { at: 0 }, before = performance.now(), refusals = 0, lastIdle = 0;
+  let game = 0, revision = 0, notices = [], lastNotice = 0, isLost = false, drag = null, lastClick = { at: 0 }, before = performance.now(), refusals = 0, lastIdle = 0, ended = null;
 
   // --- The server
 
@@ -39,15 +43,15 @@ const Main = (() => {
     if (isStart) {
       Realm.rules = s.rules;
       for (const map of [Realm.units, Realm.sites, Realm.nodes, Realm.shots, Realm.fallen]) map.clear();
-      Realm.selection.clear(); Realm.ghost = null; Realm.tiles = new Map(); notices = []; lastNotice = 0;
-      const tiles = s.rules.size ** 2; Realm.explored = new Uint8Array(tiles); Realm.visible = new Uint8Array(tiles);
+      Realm.selection.clear(); Realm.ghost = null; Realm.isAiming = false; notices = []; lastNotice = 0;
+      const tiles = s.rules.size ** 2; Realm.explored = new Uint8Array(tiles); Realm.visible = new Uint8Array(tiles); Realm.tiles = new Int32Array(tiles);
       MapView.start();
     }
     const oldAge = Realm.state?.age;
     Realm.state = s; game = s.game; revision = s.revision;
-    if (s.explored) for (let i = 0; i < s.explored.length; i++) Realm.explored[i] = s.explored[i] === "1" ? 1 : 0;
-    for (const [id, growth, x, y, amount] of s.nodes) { Realm.nodes.set(id, { id, growth, x, y, amount }); Realm.tiles.set(y * Realm.rules.size + x, id); }
-    for (const id of s.gone) { const node = Realm.nodes.get(id); if (node) { Realm.tiles.delete(node.y * Realm.rules.size + node.x); Realm.nodes.delete(id); } }
+    if (s.explored) for (let i = 0; i < s.explored.length; i++) { const four = parseInt(s.explored[i], 16); for (let k = 0; k < 4; k++) Realm.explored[i * 4 + k] = four >> k & 1; }
+    for (const [id, growth, x, y, amount] of s.nodes) { Realm.nodes.set(id, { id, growth, x, y, amount }); Realm.tiles[y * Realm.rules.size + x] = id; }
+    for (const id of s.gone) { const node = Realm.nodes.get(id); if (node) { Realm.tiles[node.y * Realm.rules.size + node.x] = 0; Realm.nodes.delete(id); } }
     for (const [tick, id, kind, owner, x, y] of s.fallen) if (!Realm.fallen.has(id) && s.tick - tick < 8 && kind !== "DEER") Realm.fallen.set(id, { id, kind, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
     const seen = new Set();
     for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount] of s.units) {
@@ -72,6 +76,10 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     if (isStart) home();
     showNotices(); Panel.draw();
+    const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
+    // A victory from before does not come again each time that the page opens.
+    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Panel.end(end); }
+    ended = end;
   }
 
   /** The same circles as on the server. */
@@ -110,7 +118,14 @@ const Main = (() => {
 
   const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0);
   const chosenSite = () => { const site = Realm.sites.get([...Realm.selection][0]); return site?.owner === 0 ? site : null; };
-  function choose(ids) { Realm.selection = new Set(ids); Realm.ghost = null; Panel.draw(); }
+  function choose(ids) { Realm.selection = new Set(ids); Realm.ghost = null; Realm.isAiming = false; Panel.draw(); }
+  const isSoldier = u => u.kind !== "VILLAGER";
+  function aim() { Realm.isAiming = !Realm.isAiming; Realm.ghost = null; Panel.draw(); }
+  function march(sx, sy, isMore) {
+    const [x, y] = MapView.toMap(sx, sy);
+    order("march", x.toFixed(2), y.toFixed(2), list(chosenUnits())); MapView.mark(x, y, "attack"); Sound.play("order");
+    if (!isMore) aim();
+  }
   const list = units => units.map(u => u.id).join(",");
   function command(name, ...parts) { const units = chosenUnits(); return units.length ? order(name, ...parts, list(units)) : false; }
 
@@ -135,7 +150,7 @@ const Main = (() => {
   }
 
   function place(structure) {
-    Realm.ghost = Realm.ghost?.structure === structure ? null : { structure };
+    Realm.isAiming = false; Realm.ghost = Realm.ghost?.structure === structure ? null : { structure };
     if (Realm.ghost && drag?.x != null) moveGhost(drag.x, drag.y); else if (Realm.ghost && mouse) moveGhost(mouse.x, mouse.y);
     Panel.draw();
   }
@@ -153,7 +168,7 @@ const Main = (() => {
 
   /** The right button: the thing below the mouse decides what the order is. */
   function direct(sx, sy) {
-    if (Realm.ghost) { Realm.ghost = null; Panel.draw(); return; }
+    if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); return; }
     const units = chosenUnits(), site = chosenSite(), [x, y] = MapView.toMap(sx, sy);
     const thing = MapView.pick(sx, sy, t => !Realm.selection.has(t.id));
     if (!units.length) {
@@ -163,7 +178,7 @@ const Main = (() => {
       order("rally", site.id, at[0].toFixed(2), at[1].toFixed(2), isWork ? thing.id : 0); MapView.mark(...at, "move"); Sound.play("order");
       return;
     }
-    const workers = units.filter(u => u.kind === "VILLAGER"), others = units.filter(u => u.kind !== "VILLAGER");
+    const workers = units.filter(u => u.kind === "VILLAGER"), others = units.filter(isSoldier);
     const isEnemy = thing && thing.owner !== undefined && thing.owner !== 0;
     Sound.play("order");
     if (isEnemy) {
@@ -174,6 +189,7 @@ const Main = (() => {
       if (thing.growth || thing.structure === "FARM" && thing.built === 1) name = "gather";
       else if (thing.structure && thing.built < 1) name = "help";
       else if (thing.structure && workers.some(w => w.amount > 0 && Realm.rules.structures[thing.structure].takes.includes(w.load))) name = "deliver";
+      else if (thing.structure && thing.hp < Realm.rules.structures[thing.structure].hp) name = "help";
       if (name) {
         const s = thing.structure ? Realm.rules.structures[thing.structure].size : 1;
         order(name, thing.id, list(workers)); MapView.mark(thing.x + s / 2, thing.y + s / 2, "move");
@@ -203,30 +219,34 @@ const Main = (() => {
     if (!Realm.state) return;
     canvas.focus({ preventScroll: true });
     if (e.button === 1) { e.preventDefault(); drag = { type: "pan", x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
-    if (e.button === 2 || e.ctrlKey) { direct(e.clientX, e.clientY); return; }
+    // The right button moves the map if the mouse moves, and gives an order if it does not.
+    if (e.button === 2 || e.ctrlKey) { drag = { type: "order", x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
     if (e.button !== 0) return;
     if (Realm.ghost) { moveGhost(e.clientX, e.clientY); build(e.shiftKey); return; }
+    if (Realm.isAiming) { march(e.clientX, e.clientY, e.shiftKey); return; }
     drag = { type: "box", startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove", e => {
     mouse = { x: e.clientX, y: e.clientY };
     if (Realm.ghost) moveGhost(e.clientX, e.clientY);
     if (!drag) return;
+    if (drag.type === "order") { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= DRAG) return; drag.type = "pan"; canvas.classList.add("moving"); }
     if (drag.type === "pan") MapView.pan(drag.x - e.clientX, drag.y - e.clientY);
     drag.x = e.clientX; drag.y = e.clientY;
     if (drag.type !== "box") return;
-    const isBox = Math.hypot(drag.x - drag.startX, drag.y - drag.startY) > 6; box.hidden = !isBox;
+    const isBox = Math.hypot(drag.x - drag.startX, drag.y - drag.startY) > DRAG; box.hidden = !isBox;
     if (isBox) Object.assign(box.style, { left: `${Math.min(drag.x, drag.startX)}px`, top: `${Math.min(drag.y, drag.startY)}px`, width: `${Math.abs(drag.x - drag.startX)}px`, height: `${Math.abs(drag.y - drag.startY)}px` });
   });
   canvas.addEventListener("pointerup", e => {
-    const last = drag; drag = null;
+    const last = drag; drag = null; canvas.classList.remove("moving");
+    if (last?.type === "order") { direct(last.x, last.y); return; }
     if (last?.type !== "box") return;
     if (box.hidden) { click(last.startX, last.startY, e.shiftKey); return; }
     box.hidden = true;
     const units = MapView.inBox(Math.min(last.x, last.startX), Math.min(last.y, last.startY), Math.max(last.x, last.startX), Math.max(last.y, last.startY)).map(u => u.id);
     if (units.length) { Sound.play("select"); choose(e.shiftKey ? [...chosenUnits().map(u => u.id), ...units] : units); } else if (!e.shiftKey) choose([]);
   });
-  canvas.addEventListener("pointercancel", () => { drag = null; box.hidden = true; });
+  canvas.addEventListener("pointercancel", () => { drag = null; box.hidden = true; canvas.classList.remove("moving"); });
   addEventListener("contextmenu", e => e.preventDefault());
   /** A wheel of a mouse zooms. Two fingers on a trackpad move the map, and a pinch zooms. */
   canvas.addEventListener("wheel", e => {
@@ -261,7 +281,7 @@ const Main = (() => {
     }
     if (e.ctrlKey || e.altKey) return;
     if (e.key.startsWith("Arrow")) { keys.add(e.key); e.preventDefault(); return; }
-    if (e.key === "Escape") { if (Realm.ghost) { Realm.ghost = null; Panel.draw(); } else if (Realm.selection.size) choose([]); else Panel.menu(true); return; }
+    if (e.key === "Escape") { if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); } else if (Realm.selection.size) choose([]); else Panel.menu(true); return; }
     if (e.key === "Delete" || e.key === "Backspace") { remove(); return; }
     if (e.key === "+" || e.key === "=") MapView.zoom(1.15);
     else if (e.key === "-") MapView.zoom(1 / 1.15);
@@ -283,7 +303,7 @@ const Main = (() => {
       if (keys.size) MapView.pan((keys.has("ArrowRight") - keys.has("ArrowLeft")) * step, (keys.has("ArrowDown") - keys.has("ArrowUp")) * step);
       for (const unit of Realm.units.values()) turn(unit, now, seconds);
       Realm.pings = Realm.pings.filter(p => now - p.at < 2500);
-      canvas.classList.toggle("placing", Boolean(Realm.ghost));
+      canvas.classList.toggle("placing", Boolean(Realm.ghost) || Realm.isAiming);
       MapView.draw(now, seconds);
     }
     requestAnimationFrame(frame);
@@ -306,5 +326,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, nextIdle };
+  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle };
 })();

@@ -32,6 +32,13 @@ public final class Unit implements Serializable {
     double homeX;
     double homeY;
 
+    /** Goes to a place and fights everybody on the way. */
+    boolean isMarching;
+    double marchX;
+    double marchY;
+    /** Fights because an enemy came near, and goes back to its place after that. */
+    boolean isGuard;
+
     Unit(int id, int owner, Kind kind, double x, double y) {
         this.id = id;
         this.owner = owner;
@@ -92,5 +99,7 @@ public final class Unit implements Serializable {
         stand();
         task = Task.IDLE;
         target = 0;
+        isMarching = false;
+        isGuard = false;
     }
 }

@@ -16,14 +16,20 @@ public enum Goal {
     FEUDAL("Advance to the Feudal Age", 1),
     RANGE("Build an archery range", 1),
     ARMY("Have an army", 12),
-    CAMP("Destroy the bandit camp across the river", 1);
+    CAMP("Destroy bandit tents", 3),
+    RIVALS("Destroy the town centers of your rivals", 0);
 
     public final String label;
-    public final int amount;
+    private final int amount;
 
     Goal(String label, int amount) {
         this.label = label;
         this.amount = amount;
+    }
+
+    /** 0 if this game does not have this goal. */
+    int amount(Realm realm) {
+        return this == RIVALS ? realm.lords.size() - 1 : amount;
     }
 
     int done(Realm realm, Lord lord) {
@@ -40,7 +46,8 @@ public enum Goal {
             case RANGE -> ready(realm, lord, Structure.ARCHERY_RANGE);
             case SOLDIERS, ARMY -> (int) realm.units.values().stream().filter(u -> u.owner == lord.id && u.kind.isSoldier() && u.kind != Kind.SCOUT).count();
             case FEUDAL -> lord.age.ordinal();
-            case CAMP -> realm.sites.values().stream().noneMatch(s -> s.structure == Structure.TENT) ? 1 : 0;
+            case CAMP -> realm.sites.values().stream().noneMatch(s -> s.structure == Structure.TENT) ? amount : lord.tents;
+            case RIVALS -> realm.lords.size() - 1 - realm.rivalsLeft(lord);
         };
     }
 

@@ -1,8 +1,8 @@
 # Hearth and Crown
 
-A medieval strategy game for the browser, in the style of the classic games of this type. You start with a town center, four villagers and a scout. Gather food, wood, gold and stone, build a town, train an army and reach the next age.
+A medieval strategy game for the browser, in the style of the classic games of this type. You start with a town center, four villagers and a scout. Gather food, wood, gold and stone, build a town, train an army and reach the next age. Up to three rival towns do the same. The last town wins.
 
-This is the first version: there are no rival towns yet. The name is not final.
+The name is not final.
 
 ## Play
 
@@ -25,27 +25,31 @@ The game opens in your browser and works only on your computer. The card at the 
 |---|---|
 | Click | Selects. Drag for a group, two clicks for all of the same type |
 | Right click | Order: walk, gather, build, attack. For a building: where new units go |
-| Arrow keys, two fingers | Move the map |
+| Drag with the right button, arrow keys, two fingers | Move the map |
 | Wheel, pinch, `+` and `-` | Zoom |
+| `X`, then click | March: the soldiers fight every enemy on the way |
 | `Q` to `B` | The orders at the bottom left |
 | `H` | Town center |
 | `.` | Next villager without work |
 | `P` | Pause |
 
-The game saves automatically in `~/.neon-rebellion/realm.sav`. It waits when you close the page.
+The game saves automatically in `~/.neon-rebellion/realm.sav`. It waits when you close the page. A town from the first version opens again in its small valley. For a large valley with rivals, use Menu, New game.
 
 ## Features
 
-- A valley with forests, a river with fords, deer, wolves and a bandit camp. Each new game makes a different one
-- Land that you do not know is dark, and you see units only near your own
+- 0 to 3 rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
+- A town without a town center falls. You win when all rivals have fallen
+- A large valley with forests, lakes, a river with fords, deer, wolves and bandit camps. Each new game makes a different one
+- Land that you do not know is dark, and you see units only near your own. A building that you saw stays on your map
+- Villagers repair buildings, and soldiers go back to their place after a fight
 - 10 buildings, from the house to the watch tower
 - 5 types of people: villager, militia, spearman, archer and scout
 - 2 ages: Dark and Feudal. The town gets new roofs in the second one
-- 15 goals, from the first berries to the bandit camp
+- 16 goals, from the first berries to the last rival
 
 ## Neon Rebellion
 
-The game that was here before. Some of its parts (heroes, squads, missions, rivals) move to the medieval game later.
+The game that was here before. Some of its parts (heroes, squads, missions) move to the medieval game later.
 
 A cyberpunk strategy game for the browser and the console. You lead a crew against rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
 

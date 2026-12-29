@@ -30,6 +30,7 @@ function patch(parent, ...nodes) {
 function assign(element, name, value) {
   if (name === "key" || name.startsWith("on")) element[name] = value;
   else if (name === "fill") element.style.setProperty("--fill", value);
+  else if (name === "ink") element.style.setProperty("--ink", value);
   else if (name === "picture") { if (value) Pictures.paint(element, value); }
   else if (typeof value === "boolean" && !name.startsWith("aria-")) element.toggleAttribute(name, value);
   else if (value == null) element.removeAttribute(name);

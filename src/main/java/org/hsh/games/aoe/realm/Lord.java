@@ -3,11 +3,14 @@ package org.hsh.games.aoe.realm;
 import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /** What one player has and knows. */
 final class Lord implements Serializable {
     private static final long serialVersionUID = 1;
     private static final int MAX_NOTICES = 12;
+    private static final String[] NAMES = {"You", "Ashford", "Goldfen", "Thornwick"};
 
     final int id;
     final double[] stock = {200, 200, 100, 200};
@@ -20,11 +23,20 @@ final class Lord implements Serializable {
     final Deque<Notice> notices = new ArrayDeque<>();
     int notice;
     int lastAlarm = -1000;
+    /** Tents of bandits that this player destroyed. */
+    int tents;
+    boolean isFallen;
+    /** The buildings of others that somebody of this town saw. */
+    Set<Integer> seen = new LinkedHashSet<>();
 
     Lord(int id, int tiles) {
         this.id = id;
         explored = new boolean[tiles];
         visible = new boolean[tiles];
+    }
+
+    String name() {
+        return NAMES[id];
     }
 
     boolean canPay(Price price) {

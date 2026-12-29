@@ -1,5 +1,6 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -14,6 +15,8 @@ final class Labour {
     /** Each worker at the same tree makes it this many tiles worse. */
     private static final double SHARE = 1.2;
     private static final int TRIES = 6;
+    /** A repair is this much slower than new work. */
+    private static final double REPAIR = .22;
 
     private final Realm realm;
 
@@ -60,9 +63,8 @@ final class Labour {
         boolean[] explored = realm.lords.get(unit.owner).explored;
         record Choice(Node node, double score) {
         }
-        List<Choice> choices = realm.nodes.values().stream()
-                .filter(n -> n.growth == unit.jobGrowth && explored[n.y * Realm.SIZE + n.x])
-                .filter(n -> Math.hypot(n.x - unit.jobX, n.y - unit.jobY) <= distance)
+        List<Choice> choices = near(unit.jobX, unit.jobY, distance).stream()
+                .filter(n -> n.growth == unit.jobGrowth && explored[n.y * realm.size + n.x])
                 .filter(this::hasOpenSide)
                 .map(n -> new Choice(n, Math.hypot(n.x - unit.jobX, n.y - unit.jobY) + SHARE * workers(n, unit)
                         + .15 * Math.hypot(n.x + .5 - unit.x, n.y + .5 - unit.y)))
@@ -79,11 +81,22 @@ final class Labour {
         return false;
     }
 
+    private List<Node> near(double x, double y, double distance) {
+        List<Node> nodes = new ArrayList<>();
+        for (int ty = (int) (y - distance); ty <= y + distance; ty++) {
+            for (int tx = (int) (x - distance); tx <= x + distance; tx++) {
+                Node node = Math.hypot(tx - x, ty - y) <= distance ? realm.nodeAt(tx, ty) : null;
+                if (node != null) nodes.add(node);
+            }
+        }
+        return nodes;
+    }
+
     private long workers(Node node, Unit except) {
         return realm.units.values().stream().filter(u -> u != except && u.job == node.id).count();
     }
 
-    private boolean hasOpenSide(Node node) {
+    boolean hasOpenSide(Node node) {
         for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) if (realm.isOpen(node.x + dx, node.y + dy)) return true;
         return false;
     }
@@ -218,7 +231,7 @@ final class Labour {
 
     void build(Unit unit) {
         Site site = realm.sites.get(unit.target);
-        if (site == null || site.isReady) {
+        if (site == null || site.isReady && !site.isDamaged()) {
             after(unit, site);
             return;
         }
@@ -228,6 +241,10 @@ final class Labour {
             return;
         }
         if (unit.way != null && !realm.walk(unit)) return;
+        if (site.isReady) {
+            site.hp = Math.min(site.structure.hp, site.hp + REPAIR * site.structure.hp / site.structure.work);
+            return;
+        }
         long builders = realm.units.values().stream().filter(u -> u.task == Task.BUILD && u.target == site.id && u.way == null).count();
         // Two builders are faster than one, but not two times as fast.
         double part = 3.0 / (builders + 2);
@@ -258,8 +275,7 @@ final class Labour {
         }
         if (done.structure == Structure.TOWN_CENTER) return;
         boolean[] explored = realm.lords.get(unit.owner).explored;
-        realm.nodes.values().stream().filter(n -> done.structure.takes().contains(n.growth.stuff) && explored[n.y * Realm.SIZE + n.x])
-                .filter(n -> Math.hypot(n.x + .5 - x, n.y + .5 - y) < 8)
+        near(x - .5, y - .5, 8).stream().filter(n -> done.structure.takes().contains(n.growth.stuff) && explored[n.y * realm.size + n.x])
                 .min(Comparator.comparingDouble(n -> Math.hypot(n.x + .5 - x, n.y + .5 - y)))
                 .ifPresent(n -> {
                     if (!start(unit, n)) end(unit);

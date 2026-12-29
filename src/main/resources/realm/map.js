@@ -1,6 +1,8 @@
 "use strict";
 /* The view on the map: camera, everything on the ground, the fog and the small map. It reads from Realm (main.js). */
-const COLOURS = { 0: "#2f6fd0", "-1": "#8c3a2c" };
+const COLOURS = { 0: "#2f6fd0", 1: "#8b4fc0", 2: "#e3b52e", 3: "#1fa08a", "-1": "#8c3a2c" };
+/** The same on the small map, where the land is dark. */
+const LIGHTS = { 0: "#9cc4ff", 1: "#cf9cff", 2: "#ffe066", 3: "#58e6cc", "-1": "#ff7a5c" };
 const colourOf = owner => COLOURS[owner] ?? "#999";
 
 const MapView = (() => {
@@ -11,7 +13,7 @@ const MapView = (() => {
   const EDGE = 4;
   const MIN_ZOOM = .55, MAX_ZOOM = 2.6;
   const TOOLS = { TREE: "axe", GOLD: "pick", STONE: "pick", BERRIES: "", MEAT: "" };
-  let width = 0, height = 0, ratio = 1, fog, fogG, fogImage, dim, base, marks = [], arrowsSeen = 0;
+  let width = 0, height = 0, ratio = 1, fog, fogG, fogImage, dim, base, marks = [], fogTime = 0, baseAt = -1e9;
 
   function resize() {
     ratio = Math.min(2, devicePixelRatio || 1); width = canvas.clientWidth; height = canvas.clientHeight;
@@ -24,7 +26,7 @@ const MapView = (() => {
     const n = Realm.rules.size;
     fog = document.createElement("canvas"); fog.width = fog.height = n + 2 * EDGE; fogG = fog.getContext("2d"); fogImage = fogG.createImageData(fog.width, fog.width); dim = new Float32Array(n * n).fill(1);
     base = document.createElement("canvas"); base.width = base.height = n;
-    marks = [];
+    marks = []; fogTime = 1; baseAt = -1e9;
   }
 
   const toScreen = (x, y) => { const [px, py] = toPlane(x, y); return [(px - camera.x) * camera.zoom + width / 2, (py - camera.y) * camera.zoom + height / 2]; };
@@ -33,7 +35,7 @@ const MapView = (() => {
   function look(x, y) { [camera.x, camera.y] = toPlane(x, y); camera.y += 74 / camera.zoom; clamp(); }
   function pan(dx, dy) { camera.x += dx / camera.zoom; camera.y += dy / camera.zoom; clamp(); }
   function clamp() {
-    const n = Realm.rules?.size ?? 96;
+    const n = Realm.rules?.size ?? 240;
     let [x, y] = toTile(camera.x, camera.y);
     x = Math.max(0, Math.min(n, x)); y = Math.max(0, Math.min(n, y));
     [camera.x, camera.y] = toPlane(x, y);
@@ -176,7 +178,7 @@ const MapView = (() => {
       const s = Realm.rules.structures[site.structure].size, [x, y] = toPlane(site.x + s / 2, site.y + s / 2);
       if (isNear(x, y, s * 32 + 90)) things.push([site.structure === "FARM" ? -1e6 + site.x + site.y : site.x + site.y + s, 0, site]);
     }
-    for (const node of Realm.nodes.values()) if (isNear(...toPlane(node.x + .5, node.y + .5), 50)) things.push([node.x + node.y + 1, 1, node]);
+    nodesIn(view.left - 50, view.right + 50, view.top - 50, view.bottom + 110, node => things.push([node.x + node.y + 1, 1, node]));
     for (const unit of Realm.units.values()) if (isNear(...toPlane(unit.x, unit.y), 30)) things.push([unit.x + unit.y, 2, unit]);
     things.sort((a, b) => a[0] - b[0]);
     drawFallen(now);
@@ -200,6 +202,19 @@ const MapView = (() => {
     }
     drawMarks(now); drawGhost(); drawRally(now);
     drawSmall(now);
+  }
+
+  /** All known nodes in a part of the plane. A large map has many more, so nothing looks at all of them. */
+  function nodesIn(left, right, top, bottom, use) {
+    const n = Realm.rules.size;
+    for (let sum = Math.max(0, Math.floor(top / 16) - 1); sum <= Math.min(2 * n - 2, bottom / 16); sum++) {
+      let gap = Math.max(-sum, sum - 2 * n + 2, Math.floor(left / 32));
+      if ((gap + sum) % 2) gap++;
+      for (const last = Math.min(sum, 2 * n - 2 - sum, right / 32); gap <= last; gap += 2) {
+        const node = Realm.nodeAt((sum + gap) / 2, (sum - gap) / 2);
+        if (node) use(node);
+      }
+    }
   }
 
   function drawFallen(now) {
@@ -227,6 +242,12 @@ const MapView = (() => {
 
   /** One pixel for each tile. The browser makes it smooth when it draws it large. */
   function drawFog(seconds) {
+    fogTime += seconds;
+    if (fogTime > .045) { mixFog(fogTime); fogTime = 0; }
+    const wide = fog.width;
+    g.save(); g.imageSmoothingEnabled = true; g.transform(32, 16, -32, 16, 0, 0); g.drawImage(fog, -EDGE, -EDGE, wide, wide); g.restore();
+  }
+  function mixFog(seconds) {
     const n = Realm.rules.size, data = fogImage.data, part = Math.min(1, seconds * 5);
     for (let i = 0; i < dim.length; i++) {
       const wish = !Realm.explored[i] ? 1 : Realm.visible[i] ? 0 : .42;
@@ -235,7 +256,6 @@ const MapView = (() => {
     const wide = fog.width, near = i => Math.max(0, Math.min(n - 1, i - EDGE));
     for (let y = 0, i = 0; y < wide; y++) for (let x = 0; x < wide; x++, i += 4) { data[i] = 10; data[i + 1] = 8; data[i + 2] = 5; data[i + 3] = dim[near(y) * n + near(x)] * 255; }
     fogG.putImageData(fogImage, 0, 0);
-    g.save(); g.imageSmoothingEnabled = true; g.transform(32, 16, -32, 16, 0, 0); g.drawImage(fog, -EDGE, -EDGE, wide, wide); g.restore();
   }
 
   function mark(x, y, kind) { marks.push({ x, y, kind, at: performance.now() }); }
@@ -270,19 +290,22 @@ const MapView = (() => {
   }
 
   const LAND = { g: [98, 118, 50], d: [146, 124, 76], s: [190, 168, 118], f: [112, 146, 140], w: [52, 96, 126] };
-  function drawSmall(now) {
+  function paintBase() {
     const n = Realm.rules.size, bg = base.getContext("2d"), image = bg.createImageData(n, n), data = image.data;
     const paint = (i, c, k = 1) => { data[i * 4] = c[0] * k; data[i * 4 + 1] = c[1] * k; data[i * 4 + 2] = c[2] * k; };
     for (let i = 0; i < n * n; i++) { data[i * 4 + 3] = 255; if (Realm.explored[i]) paint(i, LAND[Realm.rules.land[i]], Realm.visible[i] ? 1.1 : .72); else paint(i, [14, 11, 8]); }
     const TINT = { TREE: [44, 70, 30], GOLD: [240, 200, 70], STONE: [190, 190, 186], BERRIES: [186, 60, 80], MEAT: [170, 80, 60] };
     for (const node of Realm.nodes.values()) paint(node.y * n + node.x, TINT[node.growth]);
     bg.putImageData(image, 0, 0);
-    const w = small.width, k = w / 2 / n;
+  }
+  function drawSmall(now) {
+    if (now - baseAt > 400) { paintBase(); baseAt = now; }
+    const n = Realm.rules.size, dot = Math.max(1.5, n / 75), w = small.width, k = w / 2 / n;
     sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, w, small.height);
     sg.setTransform(k, k / 2, -k, k / 2, w / 2, 0); sg.imageSmoothingEnabled = true; sg.drawImage(base, 0, 0);
-    for (const site of Realm.sites.values()) { const s = Realm.rules.structures[site.structure].size; sg.fillStyle = site.owner === 0 ? "#7db0ff" : "#ff7a5c"; sg.fillRect(site.x - .3, site.y - .3, s + .6, s + .6); }
-    for (const unit of Realm.units.values()) { if (unit.kind === "DEER") continue; sg.fillStyle = unit.owner === 0 ? "#dbe9ff" : "#ff7a5c"; sg.fillRect(unit.x - .7, unit.y - .7, 1.5, 1.5); }
-    for (const p of Realm.pings) { const t = (now - p.at) / 2500; if (t > 1) continue; sg.strokeStyle = `rgb(255 90 60 / ${1 - t})`; sg.lineWidth = 1.4; sg.beginPath(); sg.arc(p.x, p.y, 2 + (t * 3 % 1) * 9, 0, 7); sg.stroke(); }
+    for (const site of Realm.sites.values()) { const s = Realm.rules.structures[site.structure].size; const edge = Math.max(.3, (dot * 1.3 - s) / 2); sg.fillStyle = LIGHTS[site.owner]; sg.fillRect(site.x - edge, site.y - edge, s + edge * 2, s + edge * 2); }
+    for (const unit of Realm.units.values()) { if (unit.kind === "DEER") continue; sg.fillStyle = unit.owner === 0 ? "#fff" : LIGHTS[unit.owner]; sg.fillRect(unit.x - dot / 2, unit.y - dot / 2, dot, dot); }
+    for (const p of Realm.pings) { const t = (now - p.at) / 2500; if (t > 1) continue; sg.strokeStyle = `rgb(255 90 60 / ${1 - t})`; sg.lineWidth = 1.4; sg.beginPath(); sg.arc(p.x, p.y, (2 + (t * 3 % 1) * 9) * dot / 1.5, 0, 7); sg.stroke(); }
     sg.setTransform(1, 0, 0, 1, 0, 0);
     const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([a, b]) => toMap(a, b)).map(([a, b]) => [w / 2 + (a - b) * k, (a + b) * k / 2]);
     sg.strokeStyle = "#f4ead0"; sg.lineWidth = ratio; sg.beginPath(); corners.forEach(([a, b], i) => i ? sg.lineTo(a, b) : sg.moveTo(a, b)); sg.closePath(); sg.stroke();
@@ -307,10 +330,10 @@ const MapView = (() => {
       const size = Realm.rules.structures[site.structure].size, [x, y] = toPlane(site.x, site.y);
       if (accepts(site) && Math.abs(px - x) < size * 32 + 40) things.push({ thing: site, depth: site.structure === "FARM" ? -1 : site.x + site.y + size, x, y, art: site.built < 1 || site.structure === "FARM" ? null : siteArt(site), isOn: tx >= site.x && ty >= site.y && tx < site.x + size && ty < site.y + size });
     }
-    for (const node of Realm.nodes.values()) {
+    nodesIn(px - 80, px + 80, py - 110, py + 110, node => {
       const [x, y] = nodePlace(node);
       if (accepts(node) && Math.abs(px - x) < 40 && Math.abs(py - y) < 90) things.push({ thing: node, depth: node.x + node.y + 1, x, y, art: Art.growth(node.growth, nodeLook(node)), isOn: Math.floor(tx) === node.x && Math.floor(ty) === node.y });
-    }
+    });
     things.sort((a, b) => b.depth - a.depth);
     return (things.find(t => t.art && isPainted(t.art, px - t.x, py - t.y)) ?? things.find(t => t.isOn))?.thing ?? null;
   }
@@ -320,7 +343,8 @@ const MapView = (() => {
     const k = art.canvas.width / art.width, cx = Math.round((x - art.x) * k), cy = Math.round((y - art.y) * k);
     return cx >= 0 && cy >= 0 && cx < art.canvas.width && cy < art.canvas.height && art.canvas.getContext("2d").getImageData(cx, cy, 1, 1).data[3] > 170;
   }
-  const siteArt = site => Art.building(site.structure, site.owner === 0 ? Math.min(1, Realm.state.age) : 0, site.x * 7 + site.y * 3, Realm.rules.structures[site.structure].size);
+  const siteArt = site => Art.building(site.structure, Math.min(1, ageOf(site.owner)), site.x * 7 + site.y * 3, Realm.rules.structures[site.structure].size);
+  const ageOf = owner => Realm.state.lords[owner]?.[0] ?? 0;
   const nodeLook = node => node.x * 5 + node.y * 11;
   /** Trees do not stand exactly in the middle, so a forest has no lines. */
   function nodePlace(node) {
@@ -333,5 +357,5 @@ const MapView = (() => {
   }
 
   addEventListener("resize", resize);
-  return { start, draw, look, pan, zoom, pick, inBox, toMap, toScreen, smallToMap, mark, resize, camera, canvas, small };
+  return { start, draw, look, pan, zoom, pick, inBox, toMap, toScreen, smallToMap, mark, resize, ageOf, camera, canvas, small };
 })();

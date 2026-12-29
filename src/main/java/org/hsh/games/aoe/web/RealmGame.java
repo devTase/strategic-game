@@ -2,6 +2,7 @@ package org.hsh.games.aoe.web;
 
 import org.hsh.games.aoe.Storage;
 import org.hsh.games.aoe.realm.Kind;
+import org.hsh.games.aoe.realm.Level;
 import org.hsh.games.aoe.realm.Order;
 import org.hsh.games.aoe.realm.Realm;
 import org.hsh.games.aoe.realm.RealmView;
@@ -43,7 +44,7 @@ final class RealmGame implements Page {
         } catch (IOException e) {
             isSaveBroken = true;
         }
-        realm = new Realm(seeds.getAsLong());
+        realm = new Realm(seeds.getAsLong(), Realm.SIZE, Realm.MAX_RIVALS, Level.NORMAL);
     }
 
     @Override
@@ -118,7 +119,9 @@ final class RealmGame implements Page {
                 yield new Reply(true, "");
             }
             case "new" -> {
-                realm = new Realm(seeds.getAsLong());
+                int rivals = parts.size() > 1 ? number(parts, 1) : Realm.MAX_RIVALS;
+                Level level = parts.size() > 2 ? Level.valueOf(parts.get(2)) : Level.NORMAL;
+                realm = new Realm(seeds.getAsLong(), Realm.SIZE, rivals, level);
                 game++;
                 speed = 1;
                 save();
@@ -133,6 +136,7 @@ final class RealmGame implements Page {
     private static Order order(List<String> parts) {
         return switch (parts.getFirst()) {
             case "move" -> new Order.Move(units(parts, 3), decimal(parts, 1), decimal(parts, 2));
+            case "march" -> new Order.March(units(parts, 3), decimal(parts, 1), decimal(parts, 2));
             case "gather" -> new Order.Gather(units(parts, 2), number(parts, 1));
             case "build" -> new Order.Build(units(parts, 4), Structure.valueOf(part(parts, 1)), number(parts, 2), number(parts, 3));
             case "help" -> new Order.Help(units(parts, 2), number(parts, 1));

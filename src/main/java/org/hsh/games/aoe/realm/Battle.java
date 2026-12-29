@@ -10,6 +10,10 @@ final class Battle {
     private static final int CHASE_TICKS = 8;
     /** Animals and bandits stop a chase at this distance from their place. */
     private static final double LEASH = 11;
+    /** The same for soldiers of a player who fight without an order. */
+    private static final double GUARD_LEASH = 13;
+    /** Soldiers who destroyed a building go on with the next one in this distance. */
+    private static final double NEXT_SITE = 9;
     private static final double TOWER_RANGE = 8;
     private static final int TOWER_PAUSE = 20;
     private static final int ALARM_TICKS = 150;
@@ -27,7 +31,7 @@ final class Battle {
         if (unit.kind.isSoldier()) {
             Unit enemy = nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight);
             if (enemy != null) {
-                attack(unit, enemy.id);
+                defend(unit, enemy.id);
                 return;
             }
         }
@@ -47,6 +51,24 @@ final class Battle {
                 .filter(u -> u.owner != owner && u.kind != Kind.DEER && Math.hypot(u.x - x, u.y - y) <= range)
                 .filter(u -> owner == Realm.WILD || realm.isVisible(owner, u.x, u.y))
                 .min(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y))).orElse(null);
+    }
+
+    /** A unit on the march looks for enemies. True if it found one. */
+    boolean meets(Unit unit) {
+        if ((realm.ticks() + unit.id) % WATCH_TICKS != 0) return false;
+        Unit enemy = nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight);
+        if (enemy != null) attack(unit, enemy.id);
+        return enemy != null;
+    }
+
+    /** Fights without an order of the player. A soldier remembers its place, so nobody can lead it away. */
+    private void defend(Unit unit, int target) {
+        if (unit.owner != Realm.WILD && unit.task == Task.IDLE) {
+            unit.homeX = unit.x;
+            unit.homeY = unit.y;
+            unit.isGuard = true;
+        }
+        attack(unit, target);
     }
 
     void attack(Unit unit, int target) {
@@ -84,7 +106,7 @@ final class Battle {
     }
 
     private boolean isTooFar(Unit unit) {
-        return unit.owner == Realm.WILD && Math.hypot(unit.x - unit.homeX, unit.y - unit.homeY) > LEASH;
+        return (unit.owner == Realm.WILD || unit.isGuard) && Math.hypot(unit.x - unit.homeX, unit.y - unit.homeY) > (unit.isGuard ? GUARD_LEASH : LEASH);
     }
 
     private void chase(Unit unit, Unit enemy, Site site) {
@@ -109,9 +131,23 @@ final class Battle {
             unit.target = unit.job;
             return;
         }
-        boolean isTooFar = isTooFar(unit);
+        if (unit.isMarching) {
+            unit.stand();
+            unit.task = Task.MOVE;
+            realm.routeNear(unit, (int) unit.marchX, (int) unit.marchY);
+            return;
+        }
+        boolean goesBack = isTooFar(unit);
+        if (unit.isGuard && !goesBack) {
+            Unit next = nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight);
+            if (next != null) {
+                attack(unit, next.id);
+                return;
+            }
+            goesBack = true;
+        }
         unit.rest();
-        if (!isTooFar) return;
+        if (!goesBack) return;
         unit.task = Task.MOVE;
         realm.routeNear(unit, (int) unit.homeX, (int) unit.homeY);
     }
@@ -130,7 +166,7 @@ final class Battle {
         }
         // Who gets a hit hits back, but an order of the player to move is stronger.
         boolean isFree = enemy.task == Task.IDLE || enemy.task == Task.GATHER || enemy.task == Task.CARRY || enemy.task == Task.BUILD;
-        if (by != null && isFree && enemy.kind.attack > 0) attack(enemy, by.id);
+        if (by != null && isFree && enemy.kind.attack > 0) defend(enemy, by.id);
     }
 
     private void flee(Unit deer, Unit from) {
@@ -160,13 +196,24 @@ final class Battle {
 
     private void hit(Site site, Unit by) {
         // Arrows are bad against walls, but a tent is only cloth.
-        site.hp -= by.kind.reach > 0 && site.structure != Structure.TENT ? 1 : by.kind.attack;
+        site.hp -= by.kind.reach > 0 && site.structure != Structure.TENT ? 1 : Math.max(1, by.kind.attack - site.structure.armour());
         if (site.owner >= 0) alarm(site.owner, site.structure.label + " under attack.", site.centreX(), site.centreY());
         if (site.hp > 0) return;
         realm.remove(site);
-        if (site.structure != Structure.TENT) return;
+        nextSite(site);
+        if (site.structure != Structure.TENT || by.owner == Realm.WILD) return;
+        realm.lords.get(by.owner).tents++;
         realm.lords.get(by.owner).stock[Stuff.GOLD.ordinal()] += TENT_GOLD;
         realm.lords.get(by.owner).tell(Notice.Tone.GOOD, "You take " + TENT_GOLD + " gold from the tent.", site.centreX(), site.centreY());
+    }
+
+    /** The soldiers at a building that fell attack the next one of the same owner. */
+    private void nextSite(Site fallen) {
+        Site next = realm.sites.values().stream().filter(s -> s.owner == fallen.owner)
+                .filter(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()) < NEXT_SITE)
+                .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()))).orElse(null);
+        if (next == null) return;
+        for (Unit unit : realm.units.values()) if (unit.task == Task.FIGHT && unit.target == fallen.id) attack(unit, next.id);
     }
 
     private void alarm(int player, String text, double x, double y) {

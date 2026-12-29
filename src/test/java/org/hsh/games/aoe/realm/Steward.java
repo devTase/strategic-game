@@ -82,8 +82,8 @@ final class Steward {
         int best = -1;
         double bestGap = 1e9;
         for (int tile = 0; tile < lord().explored.length; tile += 7) {
-            int x = tile % Realm.SIZE;
-            int y = tile / Realm.SIZE;
+            int x = tile % realm.size;
+            int y = tile / realm.size;
             if (lord().explored[tile] || !realm.isOpen(x, y)) continue;
             double gap = Math.hypot(x - scout.x, y - scout.y) + Math.hypot(x - centre.x, y - centre.y);
             if (gap < bestGap) {
@@ -91,7 +91,7 @@ final class Steward {
                 best = tile;
             }
         }
-        if (best >= 0) realm.execute(P, new Order.Move(List.of(scout.id), best % Realm.SIZE + .5, best / Realm.SIZE + .5));
+        if (best >= 0) realm.execute(P, new Order.Move(List.of(scout.id), best % realm.size + .5, best / realm.size + .5));
     }
 
     private void attack() {
@@ -118,7 +118,7 @@ final class Steward {
 
     Node nearest(Growth growth) {
         Site centre = site(Structure.TOWN_CENTER);
-        return realm.nodes.values().stream().filter(n -> n.growth == growth && lord().explored[n.y * Realm.SIZE + n.x])
+        return realm.nodes.values().stream().filter(n -> n.growth == growth && lord().explored[n.y * realm.size + n.x])
                 .min(Comparator.comparingDouble(n -> Math.hypot(n.x - centre.centreX(), n.y - centre.centreY()))).orElse(null);
     }
 

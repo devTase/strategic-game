@@ -201,7 +201,7 @@ class RealmTest {
         for (int i = 0; i < 8; i++) order(new Order.Train(barracks.id, Kind.MILITIA));
         run(1900);
         assertEquals(8, steward.soldiers().size());
-        assertEquals(8, steward.soldiers().stream().map(u -> u.tileY() * Realm.SIZE + u.tileX()).distinct().count());
+        assertEquals(8, steward.soldiers().stream().map(u -> u.tileY() * realm.size + u.tileX()).distinct().count());
     }
 
     @Test
@@ -243,29 +243,33 @@ class RealmTest {
         Unit bandit = realm.add(Realm.WILD, Kind.BANDIT, centre.x + 16.5, centre.y + 7.5);
         bandit.hp = 5000;
         bandit.wait = 5000;
-        lord.explored[bandit.tileY() * Realm.SIZE + bandit.tileX()] = true;
+        lord.explored[bandit.tileY() * realm.size + bandit.tileX()] = true;
         archers.forEach(id -> {
             realm.units.get(id).task = Task.FIGHT;
             realm.units.get(id).target = bandit.id;
         });
         run(150);
-        assertTrue(archers.stream().map(realm.units::get).map(u -> u.tileY() * Realm.SIZE + u.tileX()).distinct().count() >= 5);
+        assertTrue(archers.stream().map(realm.units::get).map(u -> u.tileY() * realm.size + u.tileX()).distinct().count() >= 5);
         assertTrue(bandit.hp < 5000 - 6 * Kind.ARCHER.attack);
     }
 
     @Test
     void arrowsDestroyATentButHardlyAHouse() {
-        Site tent = realm.raise(Realm.WILD, Structure.TENT, centre.x + 9, centre.y + 6);
-        Site house = realm.raise(Realm.WILD, Structure.HOUSE, centre.x + 9, centre.y + 10);
-        for (Site site : List.of(tent, house)) {
-            Unit archer = realm.add(P, Kind.ARCHER, site.x - 2.5, site.y + .5);
-            archer.task = Task.FIGHT;
-            archer.target = site.id;
-        }
-        int walls = house.hp();
+        // One after the other: an archer whose building fell goes on with the next one.
+        assertTrue(hpAfterOneArcher(Structure.HOUSE) > Structure.HOUSE.hp * .8);
+        assertTrue(hpAfterOneArcher(Structure.TENT) <= 0);
+    }
+
+    private double hpAfterOneArcher(Structure structure) {
+        Site site = realm.raise(Realm.WILD, structure, centre.x + 9, centre.y + 6);
+        Unit archer = realm.add(P, Kind.ARCHER, site.x - 2.5, site.y + .5);
+        archer.task = Task.FIGHT;
+        archer.target = site.id;
         run(1000);
-        assertFalse(realm.sites.containsKey(tent.id));
-        assertTrue(house.hp() > walls * .8);
+        double hp = site.hp;
+        realm.remove(site);
+        realm.remove(archer);
+        return hp;
     }
 
     @Test
@@ -338,7 +342,7 @@ class RealmTest {
             });
             for (int t = 0; t < 5; t++) wild.advance();
             for (Stuff stuff : Stuff.values()) assertTrue(rich.stock[stuff.ordinal()] >= 0);
-            for (Unit unit : wild.units.values()) assertTrue(unit.hp > 0 && Realm.isInside(unit.tileX(), unit.tileY()));
+            for (Unit unit : wild.units.values()) assertTrue(unit.hp > 0 && wild.isInside(unit.tileX(), unit.tileY()));
             assertTrue(wild.people(P) <= Realm.MAX_PEOPLE);
         }
         assertFalse(picture(wild).isEmpty());

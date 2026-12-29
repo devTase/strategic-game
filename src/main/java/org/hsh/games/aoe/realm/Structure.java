@@ -52,8 +52,13 @@ public enum Structure {
         };
     }
 
+    /** Takes this much from each hit of a weapon. Cloth has none. */
+    int armour() {
+        return this == TENT ? 0 : this == TOWN_CENTER ? 4 : 2;
+    }
+
     /** Damage of the arrows of this building. 0 if it does not shoot. */
     public int arrows() {
-        return this == WATCH_TOWER ? 6 : this == TOWN_CENTER ? 4 : 0;
+        return this == WATCH_TOWER ? 8 : this == TOWN_CENTER ? 7 : 0;
     }
 }

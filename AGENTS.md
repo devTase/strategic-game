@@ -3,7 +3,7 @@
 Two strategy games in one jar, in Java 21. The language of the games, the code and the documents is English.
 
 - **Hearth and Crown** is the main game: a medieval game in real time for the browser, in the style of Age of Empires. It is in the package `realm`. All new work goes here. Draw everything yourself: do not copy pictures, names or sounds of a different game.
-- **Neon Rebellion** is the game from before: one human against bots, in the browser and the console. A quick match has an end. The living city (`Mode.LIVING`, browser only) has no end and follows the real clock. It stays until its good parts (heroes, squads, missions, rivals) are in the main game. Do not add to it.
+- **Neon Rebellion** is the game from before: one human against bots, in the browser and the console. A quick match has an end. The living city (`Mode.LIVING`, browser only) has no end and follows the real clock. It stays until its good parts (heroes, squads, missions) are in the main game. Do not add to it.
 
 ## Commands
 
@@ -43,16 +43,20 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 
 ## Rules of Hearth and Crown
 
-- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, and `MapMaker` the valley.
+- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, `Rival` the decisions of a computer player, and `MapMaker` the valley.
 - `Realm.execute(player, Order)` is the only way to act. It examines everything first. A refused order changes nothing, and its `Reply` tells the player why.
+- Owner 0 is the person, 1 to 3 are the rivals, and -1 is the wild (bandits and animals). A `Lord` has what one town owns and knows.
+- A `Rival` acts only with `Realm.execute()`. It uses only its own town, explored land, buildings in `Lord.seen` and units that `isVisible`. `Level` changes how fast and how large it thinks, never its resources.
+- Each game has its own `size` (`Realm.SIZE`, or `Realm.SMALL` without rivals and in old saves). Use `realm.size` in the logic. It must be a multiple of 8, because the page paints the ground in parts of 8 tiles.
+- The large map has 57,600 tiles and 12,000 nodes. Do not look at all of them for each unit or each frame: use `Realm.nodeAt()`, `siteAt()` and, on the page, `nodesIn()`.
 - The engine has no threads, no clock and no output. All chance comes from the seeded `random`. The same seed must give the same game. Do not iterate over a `HashMap`.
 - Put numbers for the balance in `Structure`, `Kind`, `Growth`, `Age` or `Goal`, not in the logic.
-- Everything in a `Realm` is saved with Java serialization in `realm.sav`. Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value.
+- Everything in a `Realm` is saved with Java serialization in `realm.sav`, and saves of older versions must open (`RivalTest` has a real one). Give a new field a value in `Realm.readObject`. Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value.
 - The page gets its data only from `RealmView`, and this shows only what the player can see. The page asks 10 times each second, so nodes and known land are in the answer only when they change. If you change a node, give it a new `revision`.
 - The page sends `POST /api/<order>/<parts>/<units>`, and `RealmGame` makes an `Order` from it.
 - Files of the page: `ground.js` (land), `buildings.js` (buildings, trees and stones), `figures.js` (people and animals), `map.js` (camera, fog, what is below the mouse), `panel.js` (bars and orders), `main.js` (data, mouse and keys). The pictures are code: there are no image files.
 - A click finds the pixel of the picture, not its tile. A new building or growth needs a picture in `Art`, and nothing else to be selected.
-- Blue shows the player and red-brown the bandits. Do not use these colours of cloth for other things.
+- Blue shows the player, purple, yellow and teal the rivals, and red-brown the bandits. Do not use these colours of cloth for other things.
 - `Steward` (in the tests) is a simple player that reaches all goals. Use it to test a change of the balance, and to make a large town for a look at the page.
 
 ## Rules of Neon Rebellion
@@ -78,7 +82,7 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 
 ## Before you finish
 
-- If you changed Hearth and Crown, play it in a browser at 1440x900 and 1024x768 with real clicks: gather, build, train and fight.
+- If you changed Hearth and Crown, play it in a browser at 1440x900 and 1024x768 with real clicks: gather, build, train, march and fight. A drag with the right button must not give an order.
 - Run `mvn -B package`. The tests press random keys and send random commands, so a new page or command is partly covered, but add a test for its rule.
 - If you changed a page of the console, look at it in plain mode. If you changed the browser page, look at it in a browser at 1440x900 and 1024x768, with both maps, in a match and in the living city.
 - Do not build in `target` while a game runs from its jar: the game then breaks. Copy the repository to a different folder and build there.

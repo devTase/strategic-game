@@ -18,12 +18,14 @@ const Noise = (() => {
 })();
 
 const Ground = (() => {
-  const PART = 8, SCALE = 2, KEPT = 56;
-  const parts = new Map();
+  const PART = 8, FINE = 2, ROUGH = .5, KEPT = 56;
+  /** Finished parts, and rough ones that show at once while the map moves. */
+  const parts = new Map(), rough = new Map();
+  let seenX = 0, seenY = 0;
   let size = 0, land = "", water, sand, dry, ford;
 
   function start(rules) {
-    size = rules.size; land = rules.land; parts.clear();
+    size = rules.size; land = rules.land; parts.clear(); rough.clear();
     const layer = codes => Float32Array.from(land, c => codes.includes(c) ? 1 : 0);
     water = layer("wf"); sand = layer("s"); dry = layer("d"); ford = layer("f");
   }
@@ -38,7 +40,7 @@ const Ground = (() => {
 
   const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-  function paint(cx, cy) {
+  function paint(cx, cy, SCALE) {
     const width = PART * TILE_W * SCALE, height = PART * TILE_H * SCALE;
     const canvas = document.createElement("canvas");
     canvas.width = width + 4; canvas.height = height + 4;
@@ -75,7 +77,7 @@ const Ground = (() => {
     g.putImageData(image, 0, 0);
     g.translate(width / 2 + 2 - ox * SCALE, 2 - oy * SCALE);
     g.scale(SCALE, SCALE);
-    for (let y = cy * PART; y < (cy + 1) * PART; y++) for (let x = cx * PART; x < (cx + 1) * PART; x++) decorate(g, x, y);
+    if (SCALE === FINE) for (let y = cy * PART; y < (cy + 1) * PART; y++) for (let x = cx * PART; x < (cx + 1) * PART; x++) decorate(g, x, y);
     return canvas;
   }
 
@@ -106,7 +108,9 @@ const Ground = (() => {
   /** Draws all parts in the view. It makes only some new ones for each frame. */
   function draw(g, view) {
     const last = size / PART;
-    let budget = parts.size < 12 ? 4 : 1;
+    // A finished part takes some time to paint, so none is made while the map moves fast.
+    const isFast = Math.hypot(view.left - seenX, view.top - seenY) > 6; seenX = view.left; seenY = view.top;
+    let budget = parts.size < 12 ? 4 : isFast ? 0 : 1, used = 0;
     const corners = [[view.left, view.top], [view.right, view.top], [view.left, view.bottom], [view.right, view.bottom]].map(([a, b]) => toTile(a, b));
     const low = i => Math.max(0, Math.floor(Math.min(...corners.map(c => c[i])) / PART)), high = i => Math.min(last - 1, Math.floor(Math.max(...corners.map(c => c[i])) / PART));
     let missing = 0;
@@ -115,16 +119,18 @@ const Ground = (() => {
         const [px, py] = toPlane(cx * PART, cy * PART), half = PART * TILE_W / 2;
         if (px + half < view.left || px - half > view.right || py > view.bottom || py + PART * TILE_H < view.top) continue;
         const key = cy * last + cx;
-        let part = parts.get(key);
-        if (!part) {
-          if (budget-- <= 0) { missing++; continue; }
-          part = paint(cx, cy);
+        let part = parts.get(key), SCALE = FINE;
+        if (!part && budget-- > 0) part = paint(cx, cy, FINE);
+        if (part) { parts.delete(key); parts.set(key, part); used++; rough.delete(key); } // the last used ones are at the end
+        else {
+          missing++; SCALE = ROUGH; part = rough.get(key) ?? paint(cx, cy, ROUGH);
+          rough.delete(key); rough.set(key, part);
         }
-        parts.delete(key); parts.set(key, part); // the last used ones are at the end
         g.drawImage(part, px - half - 2 / SCALE, py - 2 / SCALE, part.width / SCALE, part.height / SCALE);
       }
     }
-    while (parts.size > KEPT) parts.delete(parts.keys().next().value);
+    while (parts.size > Math.max(KEPT, used + 8)) parts.delete(parts.keys().next().value);
+    while (rough.size > 200) rough.delete(rough.keys().next().value);
     return missing;
   }
 

@@ -7,6 +7,10 @@ public sealed interface Order {
     record Move(List<Integer> units, double x, double y) implements Order {
     }
 
+    /** As {@link Move}, but the units fight each enemy on the way. */
+    record March(List<Integer> units, double x, double y) implements Order {
+    }
+
     /** {@code target} is a node or an own farm. */
     record Gather(List<Integer> units, int target) implements Order {
     }

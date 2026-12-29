@@ -22,6 +22,7 @@ final class Orders {
     Reply execute(Order order) {
         return switch (order) {
             case Order.Move o -> move(o);
+            case Order.March o -> march(o);
             case Order.Gather o -> gather(o);
             case Order.Build o -> build(o);
             case Order.Help o -> help(o);
@@ -53,9 +54,20 @@ final class Orders {
     private Reply move(Order.Move o) {
         List<Unit> group = own(o.units());
         if (group.isEmpty()) return Reply.no("Select units first.");
-        if (!Realm.isInside((int) o.x(), (int) o.y())) return Reply.no("That is outside the map.");
+        if (!realm.isInside((int) o.x(), (int) o.y())) return Reply.no("That is outside the map.");
         realm.send(group, o.x(), o.y());
         return Reply.OK;
+    }
+
+    private Reply march(Order.March o) {
+        Reply reply = move(new Order.Move(o.units(), o.x(), o.y()));
+        if (!reply.ok()) return reply;
+        for (Unit unit : own(o.units())) {
+            unit.isMarching = unit.kind.isSoldier();
+            unit.marchX = unit.homeX;
+            unit.marchY = unit.homeY;
+        }
+        return reply;
     }
 
     private Reply gather(Order.Gather o) {
@@ -71,7 +83,7 @@ final class Orders {
             return Reply.OK;
         }
         Node node = realm.nodes.get(o.target());
-        if (node == null || !lord.explored[node.y * Realm.SIZE + node.x]) return Reply.no("Nothing to gather here.");
+        if (node == null || !lord.explored[node.y * realm.size + node.x]) return Reply.no("Nothing to gather here.");
         boolean canWork = false;
         for (Unit unit : group) {
             boolean hasWork = labour.start(unit, node);
@@ -101,7 +113,7 @@ final class Orders {
         List<Unit> group = villagers(o.units());
         Site site = ownSite(o.site());
         if (group.isEmpty()) return Reply.no("Only villagers build.");
-        if (site == null || site.isReady) return Reply.no("Nothing to build here.");
+        if (site == null || site.isReady && !site.isDamaged()) return Reply.no("Nothing to build here.");
         group.forEach(u -> labour.startBuilding(u, site));
         return Reply.OK;
     }
@@ -110,7 +122,7 @@ final class Orders {
         Unit enemy = realm.units.get(o.target());
         Site site = realm.sites.get(o.target());
         boolean isKnown = enemy != null ? enemy.owner != lord.id && realm.isVisible(lord.id, enemy.x, enemy.y)
-                : site != null && site.owner != lord.id && lord.explored[site.y * Realm.SIZE + site.x];
+                : site != null && site.owner != lord.id && realm.knows(lord, site);
         if (!isKnown) return Reply.no("You do not see this target.");
         boolean isDeer = enemy != null && enemy.kind == Kind.DEER;
         List<Unit> group = isDeer ? villagers(o.units()) : own(o.units());
@@ -177,7 +189,7 @@ final class Orders {
 
     private Reply rally(Order.Rally o) {
         Site site = ownSite(o.site());
-        if (site == null || !Realm.isInside((int) o.x(), (int) o.y())) return Reply.no("That is outside the map.");
+        if (site == null || !realm.isInside((int) o.x(), (int) o.y())) return Reply.no("That is outside the map.");
         site.rallyX = o.x();
         site.rallyY = o.y();
         site.rallyNode = o.node();

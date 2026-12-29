@@ -48,7 +48,8 @@ public final class RealmView {
         StringBuilder land = new StringBuilder();
         for (Terrain t : realm.land) land.append(t.code);
         Map<String, Object> rules = new LinkedHashMap<>();
-        rules.put("size", Realm.SIZE);
+        rules.put("size", realm.size);
+        rules.put("names", realm.lords.stream().map(Lord::name).toList());
         rules.put("ticksPerSecond", Realm.TICKS_PER_SECOND);
         rules.put("structures", structures);
         rules.put("kinds", kinds);
@@ -74,10 +75,12 @@ public final class RealmView {
         view.put("room", realm.room(player));
         view.put("age", lord.age.ordinal());
         view.put("goal", goal(realm, lord));
+        view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0)).toList());
+        view.put("isWon", realm.lords.size() > 1 && !lord.isFallen && realm.rivalsLeft(lord) == 0);
         view.put("notices", lord.notices.stream().map(n -> List.of(n.number(), n.tone(), n.text(), n.x(), n.y())).toList());
         view.put("units", realm.units.values().stream().filter(u -> u.owner == player || realm.isVisible(player, u.x, u.y)).map(RealmView::unit).toList());
-        view.put("sites", realm.sites.values().stream().filter(s -> s.owner == player || knows(lord, s)).map(s -> site(s, s.owner == player)).toList());
-        view.put("nodes", realm.nodes.values().stream().filter(n -> n.revision > since && lord.explored[n.y * Realm.SIZE + n.x])
+        view.put("sites", realm.sites.values().stream().filter(s -> s.owner == player || realm.knows(lord, s)).map(s -> site(s, s.owner == player)).toList());
+        view.put("nodes", realm.nodes.values().stream().filter(n -> n.revision > since && lord.explored[n.y * realm.size + n.x])
                 .map(n -> List.of(n.id, n.growth, n.x, n.y, n.amount)).toList());
         view.put("gone", realm.gone.entrySet().stream().filter(e -> e.getValue() > since).map(Map.Entry::getKey).toList());
         view.put("shots", realm.shots.stream().filter(s -> realm.isVisible(player, s.toX(), s.toY()) || realm.isVisible(player, s.fromX(), s.fromY()))
@@ -85,18 +88,20 @@ public final class RealmView {
         view.put("fallen", realm.fallen.stream().filter(f -> realm.isVisible(player, f.x(), f.y()))
                 .map(f -> List.of(f.tick(), f.id(), f.kind(), f.owner(), round(f.x()), round(f.y()))).toList());
         if (lord.exploredRevision > since) {
-            StringBuilder explored = new StringBuilder();
-            for (boolean tile : lord.explored) explored.append(tile ? '1' : '0');
-            view.put("explored", explored);
+            view.put("explored", bits(lord.explored));
         }
         return view;
     }
 
-    private static boolean knows(Lord lord, Site site) {
-        for (int y = site.y; y < site.y + site.structure.size; y++) {
-            for (int x = site.x; x < site.x + site.structure.size; x++) if (lord.explored[y * Realm.SIZE + x]) return true;
+    /** Four tiles in each character. */
+    private static String bits(boolean[] tiles) {
+        StringBuilder text = new StringBuilder(tiles.length / 4);
+        for (int i = 0; i < tiles.length; i += 4) {
+            int four = 0;
+            for (int k = 0; k < 4; k++) if (tiles[i + k]) four |= 1 << k;
+            text.append(Character.forDigit(four, 16));
         }
-        return false;
+        return text.toString();
     }
 
     private static List<Object> unit(Unit u) {
@@ -139,12 +144,12 @@ public final class RealmView {
     }
 
     private static Map<String, Object> goal(Realm realm, Lord lord) {
-        if (lord.goal >= Goal.values().length) return null;
+        if (lord.isFallen || lord.goal >= Goal.values().length || Goal.values()[lord.goal].amount(realm) == 0) return null;
         Goal goal = Goal.values()[lord.goal];
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("label", goal.label);
-        view.put("done", Math.min(goal.amount, goal.done(realm, lord)));
-        view.put("amount", goal.amount);
+        view.put("done", Math.min(goal.amount(realm), goal.done(realm, lord)));
+        view.put("amount", goal.amount(realm));
         return view;
     }
 
