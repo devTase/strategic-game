@@ -1,5 +1,7 @@
 package org.hsh.games.aoe;
 
+import org.hsh.games.aoe.realm.Realm;
+
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
@@ -56,6 +58,23 @@ public final class Storage {
     /** A city is the work of months. A file that does not open gets a different name, and nobody deletes it. */
     public void keepBrokenCity() throws IOException {
         if (hasCity()) Files.move(city(), folder.resolve("city-" + System.currentTimeMillis() + ".broken"));
+    }
+
+    private Path realm() {
+        return folder.resolve("realm.sav");
+    }
+
+    public void saveRealm(Realm realm) throws IOException {
+        write(realm(), realm);
+    }
+
+    public Optional<Realm> loadRealm() {
+        return read(realm(), Realm.class);
+    }
+
+    /** As for the city: nobody deletes a save that does not open. */
+    public void keepBrokenRealm() throws IOException {
+        if (Files.isRegularFile(realm())) Files.move(realm(), folder.resolve("realm-" + System.currentTimeMillis() + ".broken"));
     }
 
     private Path profile() {

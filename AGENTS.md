@@ -1,6 +1,9 @@
-# Neon Rebellion
+# Hearth and Crown, and Neon Rebellion
 
-A strategy game for the browser and the console, in Java 21: one human against bots. A quick match has an end. The living city (`Mode.LIVING`, browser only) has no end and follows the real clock. The language of the game, the code and the documents is English.
+Two strategy games in one jar, in Java 21. The language of the games, the code and the documents is English.
+
+- **Hearth and Crown** is the main game: a medieval game in real time for the browser, in the style of Age of Empires. It is in the package `realm`. All new work goes here. Draw everything yourself: do not copy pictures, names or sounds of a different game.
+- **Neon Rebellion** is the game from before: one human against bots, in the browser and the console. A quick match has an end. The living city (`Mode.LIVING`, browser only) has no end and follows the real clock. It stays until its good parts (heroes, squads, missions, rivals) are in the main game. Do not add to it.
 
 ## Commands
 
@@ -8,9 +11,11 @@ A strategy game for the browser and the console, in Java 21: one human against b
 |---|---|
 | Build and run all tests | `mvn -B package` |
 | Run one test class | `mvn -B test -Dtest=WarTest` |
-| Play in a terminal | `./play` (builds the jar again if a source is newer) |
-| Play as an agent | `NEON_HOME=<temporary folder> ./play --plain --seed 7` |
-| Play in the browser | `NEON_HOME=<temporary folder> ./play --web --no-open --port 7788 --seed 7` |
+| Play | `./play` (builds the jar again if a source is newer) |
+| Play for a test | `NEON_HOME=<temporary folder> ./play --no-open --port 7790 --seed 7` |
+| Neon Rebellion in a terminal | `./play --console` |
+| Neon Rebellion as an agent | `NEON_HOME=<temporary folder> ./play --plain --seed 7` |
+| Neon Rebellion in the browser | `NEON_HOME=<temporary folder> ./play --web --no-open --port 7788 --seed 7` |
 | Examine the balance | `./play --simulate --level hard --matches 60 --seed 1` (`--mode chaos` for a different mode) |
 | Examine the pace of the living city | `./play --simulate --mode living --ticks 241920 --seed 3` (14 days, some seconds) |
 
@@ -23,18 +28,34 @@ A strategy game for the browser and the console, in Java 21: one human against b
 
 | Package | Task | Can use |
 |---|---|---|
-| `engine` | All rules of the game | nothing else |
+| `realm` | All rules of Hearth and Crown | nothing else |
+| `engine` | All rules of Neon Rebellion | nothing else |
 | `bots` | Decisions of the computer players | `engine` |
 | `console` | Screens and keys | `engine`, `bots`, root |
 | `web` | Local server, data and orders for the browser page | `engine`, `bots`, root |
 | root | Start, match session, simulation, saves | all |
 
+- `WebServer` serves one `Page`: `RealmGame` (files in `src/main/resources/realm`) or `WebGame` (files in `src/main/resources/web`).
 - `World.advance()` moves the game one tick: one minute in the game, one second at speed 1x.
 - In the living city one tick is 5 real seconds. `LivingCity` compares the ticks with the clock and does the missing ones, also after some days. `Pace` has the times of both games.
 - `Account` has what only the living city has: heroes, squads, bag, coins, goals and shop. Its commands are the `Command.Living` records, and `Living` executes them. A match refuses them.
 - `World.execute()` is the only way to act. The human and the bots send the same `Command` records and see the same `PlayerView`.
 
-## Rules
+## Rules of Hearth and Crown
+
+- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, and `MapMaker` the valley.
+- `Realm.execute(player, Order)` is the only way to act. It examines everything first. A refused order changes nothing, and its `Reply` tells the player why.
+- The engine has no threads, no clock and no output. All chance comes from the seeded `random`. The same seed must give the same game. Do not iterate over a `HashMap`.
+- Put numbers for the balance in `Structure`, `Kind`, `Growth`, `Age` or `Goal`, not in the logic.
+- Everything in a `Realm` is saved with Java serialization in `realm.sav`. Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value.
+- The page gets its data only from `RealmView`, and this shows only what the player can see. The page asks 10 times each second, so nodes and known land are in the answer only when they change. If you change a node, give it a new `revision`.
+- The page sends `POST /api/<order>/<parts>/<units>`, and `RealmGame` makes an `Order` from it.
+- Files of the page: `ground.js` (land), `buildings.js` (buildings, trees and stones), `figures.js` (people and animals), `map.js` (camera, fog, what is below the mouse), `panel.js` (bars and orders), `main.js` (data, mouse and keys). The pictures are code: there are no image files.
+- A click finds the pixel of the picture, not its tile. A new building or growth needs a picture in `Art`, and nothing else to be selected.
+- Blue shows the player and red-brown the bandits. Do not use these colours of cloth for other things.
+- `Steward` (in the tests) is a simple player that reaches all goals. Use it to test a change of the balance, and to make a large town for a look at the page.
+
+## Rules of Neon Rebellion
 
 - The engine and the bots have no threads, no clock and no output. All chance comes from `world.random` or from the seeded `random` of the bot. The same seed must give the same match. A change for the living city must not change a quick match: compare the simulation before and after.
 - Do not iterate over `Map.of`, `Map.copyOf` or `HashMap` in the engine or the bots: their order changes between runs. Use `EnumMap` or a list.
@@ -57,6 +78,7 @@ A strategy game for the browser and the console, in Java 21: one human against b
 
 ## Before you finish
 
+- If you changed Hearth and Crown, play it in a browser at 1440x900 and 1024x768 with real clicks: gather, build, train and fight.
 - Run `mvn -B package`. The tests press random keys and send random commands, so a new page or command is partly covered, but add a test for its rule.
 - If you changed a page of the console, look at it in plain mode. If you changed the browser page, look at it in a browser at 1440x900 and 1024x768, with both maps, in a match and in the living city.
 - Do not build in `target` while a game runs from its jar: the game then breaks. Copy the repository to a different folder and build there.

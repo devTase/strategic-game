@@ -1,0 +1,169 @@
+package org.hsh.games.aoe.web;
+
+import org.hsh.games.aoe.Storage;
+import org.hsh.games.aoe.realm.Kind;
+import org.hsh.games.aoe.realm.Order;
+import org.hsh.games.aoe.realm.Realm;
+import org.hsh.games.aoe.realm.RealmView;
+import org.hsh.games.aoe.realm.Reply;
+import org.hsh.games.aoe.realm.Structure;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.LongSupplier;
+
+/** The medieval game behind the page: its clock, its save and the orders of the player. */
+final class RealmGame implements Page {
+    static final List<Integer> SPEEDS = List.of(0, 1, 2, 4);
+    /** Without a page that asks for the state, nobody plays. The clock then stops, so a closed window loses nothing. */
+    private static final double SECONDS_ALONE = 2;
+    private static final double SECONDS_BETWEEN_SAVES = 30;
+
+    private final Storage storage;
+    private final LongSupplier seeds;
+    private Realm realm;
+    /** A different number for each valley, so the page knows when it must start from zero. */
+    private int game = 1;
+    private int speed = 1;
+    private double silence = SECONDS_ALONE;
+    private double pending;
+    private double unsaved;
+    private boolean isSaveBroken;
+
+    RealmGame(Storage storage, LongSupplier seeds) {
+        this.storage = storage;
+        this.seeds = seeds;
+        realm = storage.loadRealm().orElse(null);
+        if (realm != null) return;
+        try {
+            storage.keepBrokenRealm();
+        } catch (IOException e) {
+            isSaveBroken = true;
+        }
+        realm = new Realm(seeds.getAsLong());
+    }
+
+    @Override
+    public String folder() {
+        return "realm";
+    }
+
+    @Override
+    public List<String> files() {
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "main.js", "icon.svg");
+    }
+
+    @Override
+    public String statePath() {
+        return "/api/realm";
+    }
+
+    @Override
+    public synchronized void onTime(double seconds) {
+        silence += seconds;
+        if (silence > SECONDS_ALONE) {
+            if (unsaved > 0) save();
+            return;
+        }
+        pending += seconds * speed * Realm.TICKS_PER_SECOND;
+        for (; pending >= 1; pending--) realm.advance();
+        unsaved += seconds;
+        if (unsaved > SECONDS_BETWEEN_SAVES) save();
+    }
+
+    private void save() {
+        unsaved = 0;
+        try {
+            storage.saveRealm(realm);
+            isSaveBroken = false;
+        } catch (IOException e) {
+            isSaveBroken = true;
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        save();
+    }
+
+    /** The query is {@code <game>-<revision>} of the last answer that the page has. Without it the answer has everything. */
+    @Override
+    public synchronized String state(String query) {
+        silence = 0;
+        long since = 0;
+        if (query != null && query.matches("\\d{1,9}-\\d{1,18}")) {
+            String[] parts = query.split("-");
+            if (Integer.parseInt(parts[0]) == game) since = Long.parseLong(parts[1]);
+        }
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("game", game);
+        view.put("speed", speed);
+        view.put("isSaveBroken", isSaveBroken);
+        view.put("isFresh", since == 0);
+        if (since == 0) view.put("rules", RealmView.rules(realm));
+        view.putAll(RealmView.state(realm, Realm.PLAYER, since));
+        return Json.write(view);
+    }
+
+    @Override
+    public synchronized String act(List<String> parts) {
+        Reply reply = switch (parts.getFirst()) {
+            case "speed" -> {
+                int wish = number(parts, 1);
+                if (!SPEEDS.contains(wish)) throw new IllegalArgumentException("Speed " + wish);
+                speed = wish;
+                yield new Reply(true, "");
+            }
+            case "new" -> {
+                realm = new Realm(seeds.getAsLong());
+                game++;
+                speed = 1;
+                save();
+                yield new Reply(true, "");
+            }
+            default -> realm.execute(Realm.PLAYER, order(parts));
+        };
+        return Json.write(Map.of("ok", reply.ok(), "text", reply.text()));
+    }
+
+    /** The units are always the last part, with a comma between two numbers. */
+    private static Order order(List<String> parts) {
+        return switch (parts.getFirst()) {
+            case "move" -> new Order.Move(units(parts, 3), decimal(parts, 1), decimal(parts, 2));
+            case "gather" -> new Order.Gather(units(parts, 2), number(parts, 1));
+            case "build" -> new Order.Build(units(parts, 4), Structure.valueOf(part(parts, 1)), number(parts, 2), number(parts, 3));
+            case "help" -> new Order.Help(units(parts, 2), number(parts, 1));
+            case "attack" -> new Order.Attack(units(parts, 2), number(parts, 1));
+            case "deliver" -> new Order.Deliver(units(parts, 2), number(parts, 1));
+            case "stop" -> new Order.Stop(units(parts, 1));
+            case "train" -> new Order.Train(number(parts, 1), Kind.valueOf(part(parts, 2)));
+            case "advance" -> new Order.Advance(number(parts, 1));
+            case "cancel" -> new Order.Cancel(number(parts, 1), number(parts, 2));
+            case "rally" -> new Order.Rally(number(parts, 1), decimal(parts, 2), decimal(parts, 3), number(parts, 4));
+            case "remove" -> new Order.Remove(number(parts, 1));
+            default -> throw new IllegalArgumentException("Unknown order: " + parts.getFirst());
+        };
+    }
+
+    private static String part(List<String> parts, int index) {
+        if (index >= parts.size()) throw new IllegalArgumentException("The order is too short.");
+        return parts.get(index);
+    }
+
+    private static int number(List<String> parts, int index) {
+        return Integer.parseInt(part(parts, index));
+    }
+
+    private static double decimal(List<String> parts, int index) {
+        double value = Double.parseDouble(part(parts, index));
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("Not a place.");
+        return value;
+    }
+
+    private static List<Integer> units(List<String> parts, int index) {
+        return Arrays.stream(part(parts, index).split(",")).map(Integer::valueOf).toList();
+    }
+}

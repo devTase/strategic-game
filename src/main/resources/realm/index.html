@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth and Crown</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="realm.css">
+</head>
+<body>
+<canvas id="map" tabindex="0" aria-label="Map"></canvas>
+<div id="box" hidden></div>
+<header id="top"></header>
+<section id="goal" aria-label="Next goal" hidden></section>
+<ol id="notices" role="status"></ol>
+<div id="tip" role="tooltip" hidden></div>
+<footer>
+  <div id="orders" role="toolbar" aria-label="Orders"></div>
+  <section id="chosen" aria-label="Selection"></section>
+  <div id="frame"><canvas id="small" aria-label="Small map"></canvas></div>
+</footer>
+<section id="menu" role="dialog" aria-modal="true" aria-label="Menu" hidden></section>
+<script src="dom.js"></script>
+<script src="ground.js"></script>
+<script src="buildings.js"></script>
+<script src="figures.js"></script>
+<script src="sound.js"></script>
+<script src="map.js"></script>
+<script src="panel.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

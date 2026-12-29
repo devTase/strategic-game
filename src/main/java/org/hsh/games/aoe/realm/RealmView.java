@@ -1,0 +1,154 @@
+package org.hsh.games.aoe.realm;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** What one player sees, as maps and lists for the page. It never contains a unit that the player cannot see. */
+public final class RealmView {
+    private RealmView() {
+    }
+
+    /** Names, prices and sizes, and the ground. They never change, so the page asks for them one time. */
+    public static Map<String, Object> rules(Realm realm) {
+        Map<String, Object> structures = new LinkedHashMap<>();
+        for (Structure s : Structure.values()) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("label", s.label);
+            one.put("age", s.age == null ? -1 : s.age.ordinal());
+            one.put("size", s.size);
+            one.put("hp", s.hp);
+            one.put("work", s.work);
+            one.put("price", price(s.price));
+            one.put("sight", s.sight);
+            one.put("effect", s.effect);
+            one.put("takes", s.takes().stream().map(Stuff::ordinal).toList());
+            structures.put(s.name(), one);
+        }
+        Map<String, Object> kinds = new LinkedHashMap<>();
+        for (Kind k : Kind.values()) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("label", k.label);
+            one.put("home", k.home);
+            one.put("age", k.age == null ? -1 : k.age.ordinal());
+            one.put("price", price(k.price));
+            one.put("hp", k.hp);
+            one.put("attack", k.attack);
+            one.put("armour", k.armour);
+            one.put("reach", k.reach);
+            one.put("sight", k.sight);
+            kinds.put(k.name(), one);
+        }
+        Map<String, Object> growths = new LinkedHashMap<>();
+        for (Growth g : Growth.values()) growths.put(g.name(), Map.of("label", g.label, "stuff", g.stuff.ordinal(), "blocks", g.blocks));
+        List<Object> ages = new ArrayList<>();
+        for (Age a : Age.values()) ages.add(Map.of("label", a.label, "price", price(a.price)));
+        StringBuilder land = new StringBuilder();
+        for (Terrain t : realm.land) land.append(t.code);
+        Map<String, Object> rules = new LinkedHashMap<>();
+        rules.put("size", Realm.SIZE);
+        rules.put("ticksPerSecond", Realm.TICKS_PER_SECOND);
+        rules.put("structures", structures);
+        rules.put("kinds", kinds);
+        rules.put("growths", growths);
+        rules.put("ages", ages);
+        rules.put("land", land);
+        return rules;
+    }
+
+    private static List<Integer> price(Price price) {
+        return List.of(price.food(), price.wood(), price.gold(), price.stone());
+    }
+
+    /** @param since revision of the last answer that the page has, or 0 for everything */
+    public static Map<String, Object> state(Realm realm, int player, long since) {
+        Lord lord = realm.lords.get(player);
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("tick", realm.ticks());
+        view.put("revision", realm.revision);
+        view.put("stock", List.of((int) lord.stock[0], (int) lord.stock[1], (int) lord.stock[2], (int) lord.stock[3]));
+        view.put("workers", workers(realm, player));
+        view.put("people", realm.people(player));
+        view.put("room", realm.room(player));
+        view.put("age", lord.age.ordinal());
+        view.put("goal", goal(realm, lord));
+        view.put("notices", lord.notices.stream().map(n -> List.of(n.number(), n.tone(), n.text(), n.x(), n.y())).toList());
+        view.put("units", realm.units.values().stream().filter(u -> u.owner == player || realm.isVisible(player, u.x, u.y)).map(RealmView::unit).toList());
+        view.put("sites", realm.sites.values().stream().filter(s -> s.owner == player || knows(lord, s)).map(s -> site(s, s.owner == player)).toList());
+        view.put("nodes", realm.nodes.values().stream().filter(n -> n.revision > since && lord.explored[n.y * Realm.SIZE + n.x])
+                .map(n -> List.of(n.id, n.growth, n.x, n.y, n.amount)).toList());
+        view.put("gone", realm.gone.entrySet().stream().filter(e -> e.getValue() > since).map(Map.Entry::getKey).toList());
+        view.put("shots", realm.shots.stream().filter(s -> realm.isVisible(player, s.toX(), s.toY()) || realm.isVisible(player, s.fromX(), s.fromY()))
+                .map(s -> List.of(s.tick(), round(s.fromX()), round(s.fromY()), round(s.toX()), round(s.toY()))).toList());
+        view.put("fallen", realm.fallen.stream().filter(f -> realm.isVisible(player, f.x(), f.y()))
+                .map(f -> List.of(f.tick(), f.id(), f.kind(), f.owner(), round(f.x()), round(f.y()))).toList());
+        if (lord.exploredRevision > since) {
+            StringBuilder explored = new StringBuilder();
+            for (boolean tile : lord.explored) explored.append(tile ? '1' : '0');
+            view.put("explored", explored);
+        }
+        return view;
+    }
+
+    private static boolean knows(Lord lord, Site site) {
+        for (int y = site.y; y < site.y + site.structure.size; y++) {
+            for (int x = site.x; x < site.x + site.structure.size; x++) if (lord.explored[y * Realm.SIZE + x]) return true;
+        }
+        return false;
+    }
+
+    private static List<Object> unit(Unit u) {
+        boolean isFull = u.amount > 0 && u.load != null;
+        return List.of(u.id, u.owner, u.kind, round(u.x), round(u.y), u.hp, u.task, u.isWalking() ? 1 : 0, u.target, isFull ? u.load.ordinal() : -1, u.amount);
+    }
+
+    private static Map<String, Object> site(Site s, boolean isOwn) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("id", s.id);
+        one.put("owner", s.owner);
+        one.put("structure", s.structure);
+        one.put("x", s.x);
+        one.put("y", s.y);
+        one.put("hp", s.hp());
+        one.put("built", s.isReady ? 1 : round(s.work / s.structure.work));
+        if (!isOwn) return one;
+        if (!s.queue.isEmpty()) {
+            one.put("queue", s.queue.stream().map(i -> i.kind() != null ? i.kind().name() : i.age().name()).toList());
+            one.put("progress", round((double) s.progress / s.queue.getFirst().ticks()));
+            one.put("isWaiting", s.isWaitingForRoom);
+        }
+        if (s.rallyX >= 0) one.put("rally", List.of(round(s.rallyX), round(s.rallyY)));
+        return one;
+    }
+
+    /** Villagers at each resource, and then those without work. */
+    private static List<Integer> workers(Realm realm, int player) {
+        Map<Stuff, Integer> count = new EnumMap<>(Stuff.class);
+        int idle = 0;
+        for (Unit u : realm.units.values()) {
+            if (u.owner != player || u.kind != Kind.VILLAGER) continue;
+            if (u.job != 0) count.merge(u.jobGrowth == null ? Stuff.FOOD : u.jobGrowth.stuff, 1, Integer::sum);
+            else if (u.task == Task.IDLE) idle++;
+        }
+        List<Integer> workers = new ArrayList<>();
+        for (Stuff stuff : Stuff.values()) workers.add(count.getOrDefault(stuff, 0));
+        workers.add(idle);
+        return workers;
+    }
+
+    private static Map<String, Object> goal(Realm realm, Lord lord) {
+        if (lord.goal >= Goal.values().length) return null;
+        Goal goal = Goal.values()[lord.goal];
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("label", goal.label);
+        view.put("done", Math.min(goal.amount, goal.done(realm, lord)));
+        view.put("amount", goal.amount);
+        return view;
+    }
+
+    private static double round(double value) {
+        return Math.round(value * 1000) / 1000.0;
+    }
+}

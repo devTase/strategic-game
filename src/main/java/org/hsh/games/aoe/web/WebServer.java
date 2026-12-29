@@ -11,7 +11,6 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,16 +27,14 @@ public final class WebServer implements AutoCloseable {
     public static final int DEFAULT_PORT = 7777;
     private static final int FRAME_MILLIS = 50;
     private static final double MAX_GAP_SECONDS = 1;
-    /** Only these files exist for the browser, so a path can never leave the folder. */
-    private static final Map<String, String> FILES = List.of("index.html", "style.css", "living.css", "draw.js", "skyline.js", "tactical.js",
-                    "panels.js", "life.js", "heroes.js", "living.js", "show.js", "sound.js", "app.js", "icon.svg")
-            .stream().collect(Collectors.toMap(name -> name.equals("index.html") ? "/" : "/" + name, name -> name));
     private static final Map<String, String> TYPES = Map.of("html", "text/html", "css", "text/css", "js", "text/javascript", "svg", "image/svg+xml");
 
     private final HttpServer server;
     private final ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
     private final ScheduledExecutorService clock = Executors.newSingleThreadScheduledExecutor();
-    private final WebGame game;
+    private final Page game;
+    /** Only these files exist for the browser, so a path can never leave the folder. */
+    private final Map<String, String> files;
     private long before = System.nanoTime();
 
     /**
@@ -47,10 +44,20 @@ public final class WebServer implements AutoCloseable {
      * @param now   the clock of the computer in milliseconds, for the living city
      */
     public WebServer(int port, Storage storage, LongSupplier today, LongSupplier seeds, LongSupplier now) throws IOException {
+        this(port, new WebGame(storage, today, seeds, now));
+    }
+
+    private WebServer(int port, Page game) throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
-        game = new WebGame(storage, today, seeds, now);
+        this.game = game;
+        files = game.files().stream().collect(Collectors.toMap(name -> name.equals("index.html") ? "/" : "/" + name, name -> name));
         server.setExecutor(requests);
         server.createContext("/", this::answer);
+    }
+
+    /** The medieval game. */
+    public static WebServer realm(int port, Storage storage, LongSupplier seeds) throws IOException {
+        return new WebServer(port, new RealmGame(storage, seeds));
     }
 
     public void start() {
@@ -88,8 +95,8 @@ public final class WebServer implements AutoCloseable {
             String path = exchange.getRequestURI().getPath();
             boolean read = exchange.getRequestMethod().equals("GET");
             if (!isLocal(exchange)) send(exchange, 403, "text/plain", "Forbidden");
-            else if (read && path.equals("/api/city")) send(exchange, 200, "application/json", game.state());
-            else if (read && FILES.containsKey(path)) sendFile(exchange, FILES.get(path));
+            else if (read && path.equals(game.statePath())) send(exchange, 200, "application/json", game.state(exchange.getRequestURI().getQuery()));
+            else if (read && files.containsKey(path)) sendFile(exchange, game.folder(), files.get(path));
             else if (exchange.getRequestMethod().equals("POST") && path.startsWith("/api/")) act(exchange);
             else send(exchange, 404, "text/plain", "Not found");
         }
@@ -116,9 +123,9 @@ public final class WebServer implements AutoCloseable {
         return known && (origin == null || origin.equals("http://" + host));
     }
 
-    private static void sendFile(HttpExchange exchange, String name) throws IOException {
-        try (InputStream file = WebServer.class.getResourceAsStream("/web/" + name)) {
-            if (file == null) throw new IOException("Missing in the jar: web/" + name);
+    private static void sendFile(HttpExchange exchange, String folder, String name) throws IOException {
+        try (InputStream file = WebServer.class.getResourceAsStream("/" + folder + "/" + name)) {
+            if (file == null) throw new IOException("Missing in the jar: " + folder + "/" + name);
             send(exchange, 200, TYPES.get(name.substring(name.indexOf('.') + 1)), new String(file.readAllBytes(), StandardCharsets.UTF_8));
         }
     }

@@ -1,0 +1,268 @@
+package org.hsh.games.aoe.realm;
+
+import java.util.Comparator;
+import java.util.List;
+
+/** The work of the villagers: gather, carry and build. */
+final class Labour {
+    static final int LOAD = 10;
+    /** A villager can touch things that are this far from its place. */
+    private static final double TOUCH = .95;
+    /** A villager looks for a new tree or mine in this distance from the old one. */
+    private static final double SEARCH = 14;
+    private static final double SEARCH_SITE = 12;
+    /** Each worker at the same tree makes it this many tiles worse. */
+    private static final double SHARE = 1.2;
+    private static final int TRIES = 6;
+
+    private final Realm realm;
+
+    Labour(Realm realm) {
+        this.realm = realm;
+    }
+
+    /** Starts to work at a node, or at a similar one near it if many others are there. */
+    boolean start(Unit unit, Node node) {
+        unit.rest();
+        unit.job = node.id;
+        unit.jobGrowth = node.growth;
+        unit.jobX = node.x;
+        unit.jobY = node.y;
+        return next(unit, 5);
+    }
+
+    void startFarm(Unit unit, Site farm) {
+        unit.rest();
+        unit.job = farm.id;
+        unit.jobGrowth = null;
+        unit.task = Task.GATHER;
+        unit.target = farm.id;
+    }
+
+    /** For a new villager: work at the rally point. The node can be gone by now. */
+    void sendTo(Unit unit, Node node, double x, double y) {
+        if (node != null) {
+            start(unit, node);
+            return;
+        }
+        Site farm = realm.sites.values().stream().filter(s -> s.covers((int) x, (int) y) && s.structure == Structure.FARM && s.isReady).findFirst().orElse(null);
+        if (farm != null && farmer(farm, unit) == null) startFarm(unit, farm);
+        else realm.send(List.of(unit), x, y);
+    }
+
+    /** The villager that has this farm. */
+    Unit farmer(Site farm, Unit except) {
+        return realm.units.values().stream().filter(u -> u != except && u.job == farm.id).findFirst().orElse(null);
+    }
+
+    /** Finds the best node of the same type near the last one. */
+    private boolean next(Unit unit, double distance) {
+        boolean[] explored = realm.lords.get(unit.owner).explored;
+        record Choice(Node node, double score) {
+        }
+        List<Choice> choices = realm.nodes.values().stream()
+                .filter(n -> n.growth == unit.jobGrowth && explored[n.y * Realm.SIZE + n.x])
+                .filter(n -> Math.hypot(n.x - unit.jobX, n.y - unit.jobY) <= distance)
+                .filter(this::hasOpenSide)
+                .map(n -> new Choice(n, Math.hypot(n.x - unit.jobX, n.y - unit.jobY) + SHARE * workers(n, unit)
+                        + .15 * Math.hypot(n.x + .5 - unit.x, n.y + .5 - unit.y)))
+                .sorted(Comparator.comparingDouble(Choice::score)).limit(TRIES).toList();
+        for (Choice choice : choices) {
+            Node node = choice.node;
+            if (!touches(unit, node.x, node.y, 1) && !realm.route(unit, node.x, node.y, 1, 1)) continue;
+            unit.task = Task.GATHER;
+            unit.target = unit.job = node.id;
+            unit.jobX = node.x;
+            unit.jobY = node.y;
+            return true;
+        }
+        return false;
+    }
+
+    private long workers(Node node, Unit except) {
+        return realm.units.values().stream().filter(u -> u != except && u.job == node.id).count();
+    }
+
+    private boolean hasOpenSide(Node node) {
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) if (realm.isOpen(node.x + dx, node.y + dy)) return true;
+        return false;
+    }
+
+    private static boolean touches(Unit unit, int x, int y, int size) {
+        return Realm.gap(unit, x, y, size) <= TOUCH;
+    }
+
+    void gather(Unit unit) {
+        Site farm = realm.sites.get(unit.target);
+        if (farm != null) {
+            farm(unit, farm);
+            return;
+        }
+        Node node = realm.nodes.get(unit.target);
+        if (node == null) {
+            unit.stand();
+            if (unit.jobGrowth != null && next(unit, SEARCH)) return;
+            if (unit.amount > 0 && carryHome(unit)) unit.job = 0;
+            else end(unit);
+            return;
+        }
+        if (!touches(unit, node.x, node.y, 1)) {
+            if (unit.way == null && !realm.route(unit, node.x, node.y, 1, 1)) {
+                if (!next(unit, SEARCH)) end(unit);
+                return;
+            }
+            realm.walk(unit);
+            return;
+        }
+        // To the centre of the tile first, so people do not work on top of each other.
+        if (unit.way != null && !realm.walk(unit)) return;
+        if (piece(unit, node.growth.stuff, node.growth.pace)) realm.take(node);
+    }
+
+    private void farm(Unit unit, Site farm) {
+        if (farm.structure != Structure.FARM || !farm.isReady || farmer(farm, unit) != null) {
+            Site other = realm.sites.values().stream()
+                    .filter(s -> s.owner == unit.owner && s.structure == Structure.FARM && s.isReady && farmer(s, unit) == null)
+                    .filter(s -> Math.hypot(s.x - farm.x, s.y - farm.y) < SEARCH_SITE)
+                    .min(Comparator.comparingDouble(s -> Math.hypot(s.x - farm.x, s.y - farm.y))).orElse(null);
+            if (other == null) end(unit);
+            else startFarm(unit, other);
+            return;
+        }
+        boolean isInside = farm.covers(unit.tileX(), unit.tileY());
+        if (!isInside && unit.way == null && !realm.route(unit, farm.x, farm.y, farm.structure.size, 0)) {
+            end(unit);
+            return;
+        }
+        if (unit.way != null && !realm.walk(unit) || !isInside) return;
+        if (piece(unit, Stuff.FOOD, Growth.FARM_PACE) && unit.amount % 4 == 0 && unit.task == Task.GATHER) {
+            realm.routeNear(unit, farm.x + realm.random.nextInt(farm.structure.size), farm.y + realm.random.nextInt(farm.structure.size));
+        }
+    }
+
+    /** One tick of work. True if the villager has a new piece. */
+    private boolean piece(Unit unit, Stuff stuff, int pace) {
+        if (unit.load != stuff) {
+            unit.load = stuff;
+            unit.amount = 0;
+            unit.wait = pace;
+        }
+        if (unit.amount >= LOAD) {
+            if (!carryHome(unit)) end(unit);
+            return false;
+        }
+        if (unit.wait > 0) return false;
+        unit.wait = pace;
+        unit.amount++;
+        if (unit.amount >= LOAD && !carryHome(unit)) end(unit);
+        return true;
+    }
+
+    /** Starts the way to the nearest building that takes the load. */
+    private boolean carryHome(Unit unit) {
+        List<Site> places = realm.sites.values().stream()
+                .filter(s -> s.owner == unit.owner && s.isReady && s.structure.takes().contains(unit.load))
+                .sorted(Comparator.comparingDouble(s -> Realm.gap(unit, s.x, s.y, s.structure.size))).limit(3).toList();
+        for (Site place : places) if (deliver(unit, place)) return true;
+        return false;
+    }
+
+    boolean deliver(Unit unit, Site place) {
+        unit.stand();
+        if (!touches(unit, place.x, place.y, place.structure.size) && !realm.route(unit, place.x, place.y, place.structure.size, 1)) return false;
+        unit.task = Task.CARRY;
+        unit.target = place.id;
+        return true;
+    }
+
+    void carry(Unit unit) {
+        Site place = realm.sites.get(unit.target);
+        if (place == null) {
+            if (!carryHome(unit)) end(unit);
+            return;
+        }
+        if (!touches(unit, place.x, place.y, place.structure.size)) {
+            if (unit.way == null && !realm.route(unit, place.x, place.y, place.structure.size, 1)) end(unit);
+            else realm.walk(unit);
+            return;
+        }
+        realm.lords.get(unit.owner).stock[unit.load.ordinal()] += unit.amount;
+        unit.amount = 0;
+        unit.load = null;
+        unit.stand();
+        resume(unit);
+    }
+
+    /** Back to the work from before the way home or the fight. */
+    void resume(Unit unit) {
+        if (unit.job == 0) {
+            unit.rest();
+            return;
+        }
+        unit.stand();
+        unit.task = Task.GATHER;
+        unit.target = unit.job;
+    }
+
+    void end(Unit unit) {
+        unit.rest();
+        unit.job = 0;
+    }
+
+    void startBuilding(Unit unit, Site site) {
+        unit.rest();
+        unit.job = 0;
+        unit.task = Task.BUILD;
+        unit.target = site.id;
+    }
+
+    void build(Unit unit) {
+        Site site = realm.sites.get(unit.target);
+        if (site == null || site.isReady) {
+            after(unit, site);
+            return;
+        }
+        if (!touches(unit, site.x, site.y, site.structure.size) || site.structure != Structure.FARM && site.covers(unit.tileX(), unit.tileY())) {
+            if (unit.way == null && !realm.route(unit, site.x, site.y, site.structure.size, 1)) end(unit);
+            else realm.walk(unit);
+            return;
+        }
+        if (unit.way != null && !realm.walk(unit)) return;
+        long builders = realm.units.values().stream().filter(u -> u.task == Task.BUILD && u.target == site.id && u.way == null).count();
+        // Two builders are faster than one, but not two times as fast.
+        double part = 3.0 / (builders + 2);
+        site.work += part;
+        site.hp = Math.min(site.structure.hp, site.hp + part * site.structure.hp * .9 / site.structure.work);
+        if (site.work < site.structure.work) return;
+        site.finish();
+        realm.lords.get(site.owner).tell(Notice.Tone.NEWS, site.structure.label + " complete.", site.centreX(), site.centreY());
+        after(unit, site);
+    }
+
+    /** A builder looks for the work that fits to the new building. */
+    private void after(Unit unit, Site done) {
+        end(unit);
+        double x = done != null ? done.centreX() : unit.x;
+        double y = done != null ? done.centreY() : unit.y;
+        Site open = realm.sites.values().stream().filter(s -> s.owner == unit.owner && !s.isReady)
+                .filter(s -> Math.hypot(s.centreX() - x, s.centreY() - y) < SEARCH_SITE)
+                .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - x, s.centreY() - y))).orElse(null);
+        if (open != null) {
+            startBuilding(unit, open);
+            return;
+        }
+        if (done == null) return;
+        if (done.structure == Structure.FARM) {
+            if (farmer(done, unit) == null) startFarm(unit, done);
+            return;
+        }
+        if (done.structure == Structure.TOWN_CENTER) return;
+        boolean[] explored = realm.lords.get(unit.owner).explored;
+        realm.nodes.values().stream().filter(n -> done.structure.takes().contains(n.growth.stuff) && explored[n.y * Realm.SIZE + n.x])
+                .filter(n -> Math.hypot(n.x + .5 - x, n.y + .5 - y) < 8)
+                .min(Comparator.comparingDouble(n -> Math.hypot(n.x + .5 - x, n.y + .5 - y)))
+                .ifPresent(n -> {
+                    if (!start(unit, n)) end(unit);
+                });
+    }
+}

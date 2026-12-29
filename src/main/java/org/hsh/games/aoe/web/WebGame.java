@@ -28,7 +28,9 @@ import static org.hsh.games.aoe.web.CityView.object;
  * The game behind the page. It has three screens: the start, with a match between bots behind the menu, the match
  * of the player, and the living city of the player. Requests and the clock come from different threads, so each method is synchronized.
  */
-final class WebGame {
+final class WebGame implements Page {
+    private static final List<String> FILES = List.of("index.html", "style.css", "living.css", "draw.js", "skyline.js", "tactical.js",
+            "panels.js", "life.js", "heroes.js", "living.js", "show.js", "sound.js", "app.js", "icon.svg");
     static final List<Integer> SPEEDS = List.of(0, 1, 3, 10, 30);
     /** Without a page that asks for the city, nobody plays. The clock then stops, so a closed window loses nothing. */
     private static final double SECONDS_ALONE = 3;
@@ -87,7 +89,8 @@ final class WebGame {
 
     // --- Clock ---
 
-    synchronized void onTime(double seconds) {
+    @Override
+    public synchronized void onTime(double seconds) {
         if (city != null) {
             city.run(CITY_MILLIS);
             return;
@@ -106,12 +109,33 @@ final class WebGame {
         }
     }
 
-    synchronized void close() {
+    @Override
+    public synchronized void close() {
         if (match != null) match.leave();
         if (city != null) city.leave();
     }
 
     // --- Requests ---
+
+    @Override
+    public String folder() {
+        return "web";
+    }
+
+    @Override
+    public List<String> files() {
+        return FILES;
+    }
+
+    @Override
+    public String statePath() {
+        return "/api/city";
+    }
+
+    @Override
+    public String state(String query) {
+        return state();
+    }
 
     synchronized String state() {
         silence = 0;
@@ -120,7 +144,8 @@ final class WebGame {
     }
 
     /** @throws IllegalArgumentException if the page asks for something that does not exist */
-    synchronized String act(List<String> parts) {
+    @Override
+    public synchronized String act(List<String> parts) {
         silence = 0;
         if (city != null) city.seen();
         Result result = switch (parts.getFirst()) {

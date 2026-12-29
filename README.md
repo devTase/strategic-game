@@ -1,4 +1,51 @@
-# Neon Rebellion
+# Hearth and Crown
+
+A medieval strategy game for the browser, in the style of the classic games of this type. You start with a town center, four villagers and a scout. Gather food, wood, gold and stone, build a town, train an army and reach the next age.
+
+This is the first version: there are no rival towns yet. The name is not final.
+
+## Play
+
+You need Java 21 or later and Maven.
+
+```bash
+./play
+```
+
+On Windows:
+
+```bash
+mvn -DskipTests clean package
+java -jar target/neon-rebellion.jar
+```
+
+The game opens in your browser and works only on your computer. The card at the top left shows the next goal.
+
+| Control | Result |
+|---|---|
+| Click | Selects. Drag for a group, two clicks for all of the same type |
+| Right click | Order: walk, gather, build, attack. For a building: where new units go |
+| Arrow keys, two fingers | Move the map |
+| Wheel, pinch, `+` and `-` | Zoom |
+| `Q` to `B` | The orders at the bottom left |
+| `H` | Town center |
+| `.` | Next villager without work |
+| `P` | Pause |
+
+The game saves automatically in `~/.neon-rebellion/realm.sav`. It waits when you close the page.
+
+## Features
+
+- A valley with forests, a river with fords, deer, wolves and a bandit camp. Each new game makes a different one
+- Land that you do not know is dark, and you see units only near your own
+- 10 buildings, from the house to the watch tower
+- 5 types of people: villager, militia, spearman, archer and scout
+- 2 ages: Dark and Feudal. The town gets new roofs in the second one
+- 15 goals, from the first berries to the bandit camp
+
+## Neon Rebellion
+
+The game that was here before. Some of its parts (heroes, squads, missions, rivals) move to the medieval game later.
 
 A cyberpunk strategy game for the browser and the console. You lead a crew against rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
 
@@ -7,7 +54,7 @@ There are two ways to play:
 - **Living city** (browser): one city without an end, for some minutes at a time. You collect heroes, dress them and send out squads. The city follows the real clock and continues while the game is closed.
 - **Quick match** (browser and console): a race of 30 to 90 minutes, or without a time limit, against 1 to 5 rivals.
 
-## Play
+### Play
 
 You need Java 21 or later and Maven.
 
@@ -25,21 +72,21 @@ Click on a district or a base to attack it.
 To play in a terminal of 80x24 or more:
 
 ```bash
-./play
+./play --console
 ```
 
-On Windows, add `--web` to the second command for the browser:
+On Windows, use the same options:
 
 ```bash
 mvn -DskipTests clean package
-java -jar target/neon-rebellion.jar
+java -jar target/neon-rebellion.jar --web
 ```
 
 In the terminal, move with the arrow keys, confirm with Enter, and change the page with the number keys and `O`. `Y` and `N` answer a question. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
 
 The game saves the match (`match.sav`) and the living city (`city.sav`) automatically in `~/.neon-rebellion`. The browser and the console use the same match, so do not open both at the same time. A new version of the game opens the saves of older versions.
 
-## Living city
+### Living city
 
 - 16 heroes in three rarities, with levels, stars, a talent and four pieces of equipment each
 - One city hero that makes a part of your city better
@@ -53,13 +100,13 @@ The game saves the match (`match.sav`) and the living city (`city.sav`) automati
 - Five rivals that come and go, sleep at night, chat and offer trades. They are bots: the game has no network play
 - A new city after phase 9, with a star that makes you stronger for ever
 
-## Win a quick match
+### Win a quick match
 
 - **Ascension:** be the first to reach phase 9, Exo-Reality.
 - **Domination:** hold 7 of the 12 city districts for 4 minutes.
 - **Score:** have the best score when a Blitz (30 minutes) or Standard (90 minutes) match ends. An Endless match has no time limit.
 
-## Features of both
+### Features of both
 
 - 9 tech phases, 16 buildings, 7 resources and 6 skills
 - Operatives with orders that repeat until you change them
@@ -80,7 +127,7 @@ The game saves the match (`match.sav`) and the living city (`city.sav`) automati
 - A career with levels, titles and records over all matches
 - Two maps of the city in the browser, and one in a console window of 118 columns or more
 
-## Rivals
+### Rivals
 
 | Style | Plan |
 |---|---|

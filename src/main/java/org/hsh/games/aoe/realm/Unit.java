@@ -1,0 +1,96 @@
+package org.hsh.games.aoe.realm;
+
+import java.io.Serializable;
+
+/** One person or animal. The place is in tiles, and the centre of a tile is at .5. */
+public final class Unit implements Serializable {
+    private static final long serialVersionUID = 1;
+
+    public final int id;
+    /** Number of the player, or {@link Realm#WILD}. */
+    public final int owner;
+    public final Kind kind;
+    double x;
+    double y;
+    int hp;
+    Task task = Task.IDLE;
+    /** The node, building or unit of the task. */
+    int target;
+    /** The tiles of the way that is left, from {@code step} on. Null if the unit stands. */
+    int[] way;
+    int step;
+    Stuff load;
+    int amount;
+    /** Ticks until the next hit or the next piece. */
+    int wait;
+    /** The node or farm of the work, also while the villager carries something or fights. 0 for none. */
+    int job;
+    Growth jobGrowth;
+    int jobX;
+    int jobY;
+    /** Wild units go back to this place. */
+    double homeX;
+    double homeY;
+
+    Unit(int id, int owner, Kind kind, double x, double y) {
+        this.id = id;
+        this.owner = owner;
+        this.kind = kind;
+        this.x = x;
+        this.y = y;
+        this.homeX = x;
+        this.homeY = y;
+        this.hp = kind.hp;
+    }
+
+    public double x() {
+        return x;
+    }
+
+    public double y() {
+        return y;
+    }
+
+    public int hp() {
+        return hp;
+    }
+
+    public Task task() {
+        return task;
+    }
+
+    public int target() {
+        return target;
+    }
+
+    public Stuff load() {
+        return load;
+    }
+
+    public int amount() {
+        return amount;
+    }
+
+    public boolean isWalking() {
+        return way != null;
+    }
+
+    int tileX() {
+        return (int) x;
+    }
+
+    int tileY() {
+        return (int) y;
+    }
+
+    void stand() {
+        way = null;
+        step = 0;
+    }
+
+    void rest() {
+        stand();
+        task = Task.IDLE;
+        target = 0;
+    }
+}
