@@ -34,6 +34,7 @@ The game opens in your browser and works only on your computer. The card at the 
 | `Control` + `1` to `4` | The selected soldiers and heroes are now this squad |
 | `1` to `4` | Select the squad. Press again to see its place |
 | `M` | Missions |
+| `O` | The merchant, the gift and the tasks of the day |
 | `.` | Next villager without work |
 | `P` | Pause |
 
@@ -51,6 +52,9 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - A weapon, armour, boots and a charm for each hero, from chests on the land and in the hall of heroes. Gold and gems come only from the game
 - 4 squads. A hero makes the soldiers of its squad stronger, they walk together, and one click trains the soldiers that are missing
 - 9 missions for squads with a hero. They take 3 minutes, 12 minutes or 3 hours, and bring resources, gems, experience and chests
+- A merchant with six wares that change after 12 minutes: resources, things and cards for heroes, chests, a feast for the villagers and drums for the soldiers. Two of the wares are always on sale
+- A gift for each day that you play. After seven days the gifts start again, and a missed day loses nothing
+- Three tasks each day for gems, and a chest for all three
 - 17 buildings, from the house to the castle and the monument
 - 16 types of people and machines, from the villager to the royal knight and the cannon
 - A blacksmith with 6 crafts, and a market where prices move

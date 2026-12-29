@@ -36,17 +36,17 @@ final class Quests {
         lord.boardUntil = realm.ticks() + BOARD_TICKS;
     }
 
-    private Site hall(Lord lord) {
+    /** Null if the town has none. */
+    Site hall(Lord lord) {
         return realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.HERO_HALL).findFirst().orElse(null);
     }
 
     private Offer offer(Lord lord, Mission.Length length, Mission last) {
-        // The board has its own chance, so it does not change the rest of the game.
-        if (lord.luck == null) lord.luck = new Random(31L * realm.ticks() + lord.id);
+        Random luck = lord.luck(realm.ticks());
         List<Mission> all = Arrays.stream(Mission.values()).filter(m -> m.length == length && m != last).toList();
-        Mission mission = all.get(lord.luck.nextInt(all.size()));
+        Mission mission = all.get(luck.nextInt(all.size()));
         double factor = 1 + AGE * lord.age.ordinal();
-        double pay = factor * (.85 + .3 * lord.luck.nextDouble());
+        double pay = factor * (.85 + .3 * luck.nextDouble());
         Price loot = new Price(tens(mission.loot.food() * pay), tens(mission.loot.wood() * pay), tens(mission.loot.gold() * pay), tens(mission.loot.stone() * pay));
         return new Offer(++lord.lastOffer, mission, (int) Math.round(length.need * factor), loot, mission.gems + lord.age.ordinal(), (int) Math.round(mission.lesson * factor));
     }
@@ -109,11 +109,11 @@ final class Quests {
         Offer offer = squad.journey.offer();
         List<Unit> people = squad.journey.people();
         boolean isRecalled = squad.isRecalled;
-        boolean isLost = !isRecalled && lord.luck.nextInt(100) >= squad.journey.chance();
+        boolean isLost = !isRecalled && lord.luck(realm.ticks()).nextInt(100) >= squad.journey.chance();
         squad.journey = null;
         squad.isRecalled = false;
         int before = people.size();
-        if (isLost) people.removeIf(u -> u.hero == null && lord.luck.nextInt(LOSS) == 0);
+        if (isLost) people.removeIf(u -> u.hero == null && lord.luck(realm.ticks()).nextInt(LOSS) == 0);
         Site home = hall(lord);
         if (home == null) home = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.structure == Structure.TOWN_CENTER).findFirst().orElseThrow();
         realm.welcome(home, people);
@@ -127,6 +127,7 @@ final class Quests {
             int hp = unit.hero.hp();
             if (unit.hero.learn(isLost ? offer.lesson() / 3 : offer.lesson())) unit.hp += unit.hero.hp() - hp;
         }
+        if (!isLost) lord.did(Duty.MISSION, 1);
         realm.fortune.reward(lord, offer, isLost, before - people.size());
         lord.tell(isLost ? Notice.Tone.ALARM : Notice.Tone.GOOD, "Squad " + squad.number + (isLost ? " comes home without success." : " comes home with its prize."), home.centreX(), home.centreY());
         if (!isLost && offer.mission().hasChest) realm.fortune.open(lord, offer.mission().isLong(), home.centreX(), home.centreY());

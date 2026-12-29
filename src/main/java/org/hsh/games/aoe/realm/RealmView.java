@@ -75,6 +75,11 @@ public final class RealmView {
         rules.put("slots", Arrays.stream(Slot.values()).map(s -> Map.of("id", s, "label", s.label)).toList());
         rules.put("chest", Map.of("gold", Fortune.CHEST.gold(), "gems", Fortune.ROYAL_CHEST));
         rules.put("trade", Rates.AMOUNT);
+        Map<String, Object> goods = new LinkedHashMap<>();
+        for (Goods g : Goods.values()) if (g.label != null) goods.put(g.name(), Map.of("label", g.label, "text", g.text));
+        rules.put("goods", goods);
+        rules.put("renew", Merchant.RENEW);
+        rules.put("errand", Duty.GEMS);
         Map<String, Object> missions = new LinkedHashMap<>();
         for (Mission m : Mission.values()) missions.put(m.name(), Map.of("label", m.label, "text", m.text, "ticks", m.length.ticks, "chest", !m.hasChest ? "" : m.isLong() ? "royal" : "chest"));
         rules.put("missions", missions);
@@ -105,6 +110,8 @@ public final class RealmView {
         view.put("prizes", lord.prizes.stream().map(RealmView::prize).toList());
         view.put("squads", lord.squads.stream().map(s -> squad(realm, lord, s)).toList());
         view.put("offers", lord.offers.stream().map(o -> offer(realm, lord, o)).toList());
+        view.put("merchant", merchant(realm, lord));
+        view.put("daily", daily(lord));
         view.put("isSmall", realm.isSmall());
         view.put("goal", goal(realm, lord));
         view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0)).toList());
@@ -197,6 +204,41 @@ public final class RealmView {
         return Map.of("id", o.id(), "mission", o.mission(), "need", o.need(), "loot", price(o.loot()), "gems", o.gems(), "lesson", o.lesson());
     }
 
+    private static Map<String, Object> merchant(Realm realm, Lord lord) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("wares", lord.wares.stream().map(RealmView::ware).toList());
+        one.put("left", Math.max(0, lord.waresUntil - realm.ticks()));
+        one.put("feast", Math.max(0, lord.feastUntil - realm.ticks()));
+        one.put("drums", Math.max(0, lord.drumsUntil - realm.ticks()));
+        return one;
+    }
+
+    private static Map<String, Object> ware(Ware w) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("id", w.id());
+        one.put("goods", w.goods());
+        one.put("loot", w.loot() == null ? null : price(w.loot()));
+        one.put("gear", w.gear() == null ? null : gear(w.gear()));
+        one.put("hero", w.hero());
+        one.put("sale", w.sale());
+        one.put("gold", w.gold());
+        one.put("gems", w.gems());
+        one.put("full", w.fullGold() + w.fullGems());
+        one.put("isSold", w.isSold());
+        return one;
+    }
+
+    /** The gifts of these seven days and the tasks of today. */
+    private static Map<String, Object> daily(Lord lord) {
+        int all = Gift.values().length;
+        int taken = !lord.isGiftReady && lord.gifts > 0 && lord.gifts % all == 0 ? all : lord.gifts % all;
+        List<Object> gifts = new ArrayList<>();
+        for (Gift g : Gift.values()) gifts.add(Map.of("loot", price(Merchant.scaled(lord, g.loot)), "gems", g.gems, "chest", g.chest == null ? "" : g.chest.name().toLowerCase()));
+        List<Object> errands = new ArrayList<>();
+        for (Errand e : lord.errands) errands.add(Map.of("label", e.duty().label, "done", Daily.done(lord, e), "amount", e.amount(), "isPaid", e.isPaid()));
+        return Map.of("gifts", gifts, "taken", taken, "isGiftReady", lord.isGiftReady, "errands", errands);
+    }
+
     private static Map<String, Object> gear(Gear g) {
         return Map.of("id", g.id(), "slot", g.slot(), "rarity", g.rarity(), "name", g.name(), "effect", g.effect(), "power", g.power(), "gold", g.rarity().gold);
     }
@@ -213,6 +255,8 @@ public final class RealmView {
         one.put("offer", p.offer() == null ? null : offer(p.offer()));
         one.put("isLost", p.isLost());
         one.put("fallen", p.fallen());
+        one.put("title", p.title());
+        one.put("loot", p.loot() == null ? null : price(p.loot()));
         return one;
     }
 

@@ -33,6 +33,17 @@ class RealmGameTest {
     }
 
     @Test
+    void theNextDayBringsAGift() {
+        RealmGame game = start();
+        assertTrue(game.state("").contains("\"isGiftReady\":true"));
+        assertTrue(game.act(List.of("gift")).contains("true"));
+        assertTrue(game.state("").contains("\"isGiftReady\":false"));
+        assertTrue(game.act(List.of("gift")).contains("false"));
+        now += 86_400_000;
+        assertTrue(game.state("").contains("\"isGiftReady\":true"));
+    }
+
+    @Test
     void aShortBreakIsNoReport() {
         RealmGame game = start();
         game.state("");

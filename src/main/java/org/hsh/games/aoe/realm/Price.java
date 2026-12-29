@@ -6,6 +6,10 @@ import java.io.Serializable;
 public record Price(int food, int wood, int gold, int stone) implements Serializable {
     public static final Price FREE = new Price(0, 0, 0, 0);
 
+    static Price only(Stuff stuff, int amount) {
+        return new Price(stuff == Stuff.FOOD ? amount : 0, stuff == Stuff.WOOD ? amount : 0, stuff == Stuff.GOLD ? amount : 0, stuff == Stuff.STONE ? amount : 0);
+    }
+
     int sum() {
         return food + wood + gold + stone;
     }

@@ -4,7 +4,9 @@ import java.io.Serializable;
 
 /**
  * What was in a chest: a card of a hero or a thing, and always some gold and gems. After a mission it has {@code offer}
- * in place of them, and tells if the squad lost and how many soldiers fell. The page shows each number one time.
+ * in place of them, and tells if the squad lost and how many soldiers fell. A gift has only a {@code title}, its
+ * {@code loot} and gems. The page shows each number one time.
  */
-public record Prize(int number, Champion hero, boolean isNew, boolean isStar, Gear gear, int gold, int gems, Offer offer, boolean isLost, int fallen) implements Serializable {
+public record Prize(int number, Champion hero, boolean isNew, boolean isStar, Gear gear, int gold, int gems, Offer offer, boolean isLost, int fallen,
+                    String title, Price loot) implements Serializable {
 }

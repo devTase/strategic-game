@@ -39,31 +39,52 @@ final class Fortune {
     /** One card of a hero. A town gets its first hero in this way. */
     void card(Lord lord, Rarity rarity, double x, double y) {
         List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity).toList();
-        Champion champion = all.get(random.nextInt(all.size()));
+        card(lord, all.get(random.nextInt(all.size())), true, x, y);
+    }
+
+    /** A card that the player bought. */
+    void card(Lord lord, Champion champion) {
+        card(lord, champion, false, -1, -1);
+    }
+
+    private void card(Lord lord, Champion champion, boolean isChest, double x, double y) {
         Hero hero = lord.hero(champion);
         boolean isNew = hero == null;
         boolean isStar = !isNew && hero.addCard();
         if (isNew) lord.heroes.add(new Hero(champion));
-        give(lord, champion, isNew, isStar, null);
+        give(lord, champion, isNew, isStar, null, isChest);
         lord.tell(Notice.Tone.GOOD, isNew ? champion.label + " " + champion.title + " joins you." : isStar ? champion.label + " has a new star." : "A card of " + champion.label + ".", x, y);
     }
 
     private void thing(Lord lord, Rarity rarity, double x, double y) {
         Slot slot = Slot.values()[random.nextInt(Slot.values().length)];
         Gear gear = new Gear(++lord.lastGear, slot, rarity, rarity.power + random.nextInt(3));
+        thing(lord, gear, true, x, y);
+    }
+
+    /** A thing that the player bought. */
+    void thing(Lord lord, Gear gear) {
+        thing(lord, gear, false, -1, -1);
+    }
+
+    private void thing(Lord lord, Gear gear, boolean isChest, double x, double y) {
         if (lord.bag.size() < BAG) lord.bag.add(gear);
-        else lord.stock[Stuff.GOLD.ordinal()] += rarity.gold;
-        give(lord, null, false, false, gear);
+        else lord.stock[Stuff.GOLD.ordinal()] += gear.rarity().gold;
+        give(lord, null, false, false, gear, isChest);
         lord.tell(Notice.Tone.GOOD, lord.bag.contains(gear) ? "You find: " + gear.name() + "." : "Your bag is full. You sell: " + gear.name() + ".", x, y);
     }
 
-    private void give(Lord lord, Champion hero, boolean isNew, boolean isStar, Gear gear) {
+    private void give(Lord lord, Champion hero, boolean isNew, boolean isStar, Gear gear, boolean isChest) {
+        if (!isChest) {
+            show(lord, new Prize(++lord.prize, hero, isNew, isStar, gear, 0, 0, null, false, 0, null, null));
+            return;
+        }
         int more = lord.heroes.stream().anyMatch(h -> h.unit > 0 && h.champion.talent == Talent.GOLDHAND) ? 2 : 1;
         int gold = (20 + 5 * random.nextInt(9)) * more;
         int gems = (1 + random.nextInt(4)) * more;
         lord.stock[Stuff.GOLD.ordinal()] += gold;
         lord.gems += gems;
-        show(lord, new Prize(++lord.prize, hero, isNew, isStar, gear, gold, gems, null, false, 0));
+        show(lord, new Prize(++lord.prize, hero, isNew, isStar, gear, gold, gems, null, false, 0, null, null));
     }
 
     /** What a squad brings from a mission. */
@@ -72,7 +93,12 @@ final class Fortune {
             lord.refund(offer.loot());
             lord.gems += offer.gems();
         }
-        show(lord, new Prize(++lord.prize, null, false, false, null, 0, 0, offer, isLost, fallen));
+        show(lord, new Prize(++lord.prize, null, false, false, null, 0, 0, offer, isLost, fallen, null, null));
+    }
+
+    /** Tells about a gift that the town has already. */
+    void show(Lord lord, String title, Price loot, int gems) {
+        show(lord, new Prize(++lord.prize, null, false, false, null, 0, gems, null, false, 0, title, loot));
     }
 
     private static void show(Lord lord, Prize prize) {

@@ -80,7 +80,7 @@ const Main = (() => {
     else if (isStart && s.isSmall) Panel.offer();
     const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
     // A victory from before does not come again each time that the page opens.
-    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Panel.end(end); }
+    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Merchant.close(); Panel.end(end); }
     ended = end;
   }
 
@@ -308,6 +308,7 @@ const Main = (() => {
     if (!Realm.state || e.metaKey) return;
     if (Hall.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "y") Hall.close(); return; }
     if (Missions.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "m") Missions.close(); return; }
+    if (Merchant.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "o") Merchant.close(); return; }
     if (Panel.isMenuOpen) { if (e.key === "Escape") { if (Realm.state.away) order("welcome"); Panel.menu(false); } return; }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
     if (digit >= 1 && digit <= Realm.state.squads.length) { if (e.ctrlKey || e.altKey) { e.preventDefault(); form(digit); } else toSquad(digit); return; }
@@ -327,6 +328,7 @@ const Main = (() => {
     else if (e.key.toLowerCase() === "p") order("speed", Realm.state.speed ? 0 : 1);
     else if (e.key.toLowerCase() === "y") Hall.open();
     else if (e.key.toLowerCase() === "m") Missions.open();
+    else if (e.key.toLowerCase() === "o") Merchant.open();
     else if (e.key.toLowerCase() === "h") { const site = home(); if (site) choose([site.id]); }
     else Panel.key(e.key.toUpperCase(), e.shiftKey);
   });

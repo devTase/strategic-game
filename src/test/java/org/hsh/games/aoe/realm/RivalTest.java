@@ -220,6 +220,23 @@ class RivalTest {
     }
 
     @Test
+    void aGameWithSquadsFromBeforeTheMerchantContinues(@TempDir Path folder) throws IOException {
+        try (InputStream save = new GZIPInputStream(getClass().getResourceAsStream("/saves/realm-v4.sav.gz"))) {
+            Files.copy(save, folder.resolve("realm.sav"));
+        }
+        Realm realm = new Storage(folder).loadRealm().orElseThrow();
+        Lord lord = realm.lords.getFirst();
+        assertTrue(lord.missions > 0 && lord.wares.isEmpty());
+        assertFalse(picture(realm).isEmpty(), "with the prizes from before");
+        realm.dawn(20_000);
+        run(realm, 1200);
+        assertEquals(6, lord.wares.size());
+        assertEquals(3, lord.errands.size());
+        assertTrue(realm.execute(P, new Order.TakeGift()).ok());
+        assertFalse(picture(realm).isEmpty());
+    }
+
+    @Test
     void aTownFromTheFirstVersionContinues(@TempDir Path folder) throws IOException {
         try (InputStream save = getClass().getResourceAsStream("/saves/realm-v1.sav")) {
             Files.copy(save, folder.resolve("realm.sav"));

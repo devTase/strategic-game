@@ -201,6 +201,7 @@ final class Labour {
         }
         realm.lords.get(unit.owner).stock[unit.load.ordinal()] += unit.amount;
         realm.lords.get(unit.owner).brought[unit.load.ordinal()] += unit.amount;
+        realm.lords.get(unit.owner).did(Duty.values()[unit.load.ordinal()], unit.amount);
         unit.amount = 0;
         unit.load = null;
         unit.stand();
@@ -253,6 +254,7 @@ final class Labour {
         site.hp = Math.min(site.structure.hp, site.hp + part * site.structure.hp * .9 / site.structure.work);
         if (site.work < site.structure.work) return;
         site.finish();
+        realm.lords.get(site.owner).did(Duty.BUILD, 1);
         // The first hero comes with the hall.
         if (site.structure == Structure.HERO_HALL && realm.lords.get(site.owner).heroes.isEmpty()) realm.fortune.card(realm.lords.get(site.owner), Rarity.COMMON, site.centreX(), site.centreY());
         realm.lords.get(site.owner).tell(Notice.Tone.NEWS, site.structure.label + " complete.", site.centreX(), site.centreY());

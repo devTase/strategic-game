@@ -43,7 +43,7 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 
 ## Rules of Hearth and Crown
 
-- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, `Rival` the decisions of a computer player, `MapMaker` the valley, `Fortune` the chests, `Quests` the squads on missions, and `Valley` the move of a small town to a large land.
+- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, `Rival` the decisions of a computer player, `MapMaker` the valley, `Fortune` the chests, `Quests` the squads on missions, `Merchant` the wares, `Daily` the gift and the tasks of the day, and `Valley` the move of a small town to a large land.
 - `Realm.execute(player, Order)` is the only way to act. It examines everything first. A refused order changes nothing, and its `Reply` tells the player why.
 - Owner 0 is the person, 1 to 3 are the rivals, and -1 is the wild (bandits and animals). A `Lord` has what one town owns and knows.
 - A `Rival` acts only with `Realm.execute()`. It uses only its own town, explored land, buildings in `Lord.seen` and units that `isVisible`. `Level` changes how fast and how large it thinks, never its resources.
@@ -51,18 +51,20 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 - A step to the next age needs the `landmarks()` of the age before. A new `Structure` is a landmark of its age, if `isLandmark()` does not exclude it.
 - A `Hero` belongs to the `Lord` and stays when its unit falls. `Unit.hero` is null for all others. A hero needs no room.
 - A `Lord` has 4 `Squad`s. A unit has the number of its squad, and a unit on a mission is not in `realm.units`: it waits in `Squad.journey`. Use `realm.people()` to count people, because it includes them. A hero on a mission has `Hero.AWAY` as its unit.
-- `Quests` uses `lord.luck` for its chance, not the `random` of the realm. Thus a mission does not change the game of the others.
+- `Quests`, `Merchant` and `Daily` use `lord.luck()` for their chance, not the `random` of the realm. Thus they do not change the game of the others. Only a chest uses `random`.
+- Only the player has the merchant, the gifts and the tasks. The rivals do not use them, so a change there does not change the rivals.
+- `Realm.dawn(day)` starts a new real day, and `RealmGame` counts the days. A `Duty` counts in `lord.deeds` where it occurs. Put a new `Duty` at the end of its enum, and offer it only to a town that can do it.
 - `Realm.rest(seconds)` gives the time without the player: a small part of the income for a maximum of 8 hours, missions and the rest of heroes at full speed, and no enemies. The engine has no clock, so `RealmGame` measures this time. Its tests give it a clock.
 - An age or a craft needs no room, so it goes before a unit in the queue that waits for room.
 - Diamonds are for Neon Rebellion, gems for this game. Both come only from the game. Do not add real money or a payment.
 - Each game has its own `size` (`Realm.SIZE`, `Realm.HUGE`, or `Realm.SMALL` in saves of the first version). Use `realm.size` in the logic. It must be a multiple of 8, because the page paints the ground in parts of 8 tiles.
 - The large map has 57,600 tiles and 12,000 nodes, and the huge one 102,400 tiles. Do not look at all of them for each unit or each frame: use `Realm.nodeAt()`, `siteAt()` and, on the page, `nodesIn()`.
 - The engine has no threads, no clock and no output. All chance comes from the seeded `random`. The same seed must give the same game. Do not iterate over a `HashMap`.
-- Put numbers for the balance in `Structure`, `Kind`, `Growth`, `Age`, `Craft`, `Champion`, `Rarity`, `Level`, `Mission` or `Goal`, not in the logic.
-- Everything in a `Realm` is saved with Java serialization in `realm.sav`, and saves of older versions must open (`RivalTest` has three real ones). Give a new field a value in `Realm.readObject` or `Lord.update`. Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value.
+- Put numbers for the balance in `Structure`, `Kind`, `Growth`, `Age`, `Craft`, `Champion`, `Rarity`, `Level`, `Mission`, `Goods`, `Gift`, `Duty` or `Goal`, not in the logic.
+- Everything in a `Realm` is saved with Java serialization in `realm.sav`, and saves of older versions must open (`RivalTest` has four real ones). Give a new field a value in `Realm.readObject` or `Lord.update`. Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value.
 - The page gets its data only from `RealmView`, and this shows only what the player can see. The page asks 10 times each second, so nodes and known land are in the answer only when they change. If you change a node, give it a new `revision`.
 - The page sends `POST /api/<order>/<parts>/<units>`, and `RealmGame` makes an `Order` from it.
-- Files of the page: `ground.js` (land), `buildings.js` (buildings, trees and stones), `figures.js` (people and animals), `map.js` (camera, fog, what is below the mouse), `panel.js` (bars and orders), `hall.js` (heroes, bag, chests and prizes), `missions.js` (missions), `main.js` (data, mouse and keys). The pictures are code: there are no image files.
+- Files of the page: `ground.js` (land), `buildings.js` (buildings, trees and stones), `figures.js` (people and animals), `map.js` (camera, fog, what is below the mouse), `panel.js` (bars and orders), `hall.js` (heroes, bag, chests and prizes), `missions.js` (missions), `merchant.js` (merchant, gifts and tasks of the day), `main.js` (data, mouse and keys). The pictures are code: there are no image files.
 - A click finds the pixel of the picture, not its tile. A new building or growth needs a picture in `Art`, and nothing else to be selected. A new `Kind` needs clothes in `figures.js`, and a new `Champion` in `HEROES` there. A new `Mission` needs a picture in `Scenes` (`panel.js`).
 - The buildings have five looks for the ten ages (`styleOf` in `buildings.js`). Look at a new building in all five.
 - Blue shows the player, purple, yellow and teal the rivals, and red-brown the bandits. Do not use these colours of cloth for other things.

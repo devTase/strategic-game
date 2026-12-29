@@ -87,6 +87,21 @@ public sealed interface Order {
     record Send(int squad, int offer) implements Order {
     }
 
+    /** Buys one of the wares of the merchant. */
+    record Buy(int ware) implements Order {
+    }
+
+    /** Pays gems for new wares. */
+    record Renew() implements Order {
+    }
+
+    record TakeGift() implements Order {
+    }
+
+    /** Takes the gems for a task of the day that is complete. The first one is 0. */
+    record Claim(int errand) implements Order {
+    }
+
     /** Ends the mission of a squad without a prize. */
     record Recall(int squad) implements Order {
     }

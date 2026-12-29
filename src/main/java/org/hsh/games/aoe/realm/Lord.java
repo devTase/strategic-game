@@ -58,8 +58,25 @@ final class Lord implements Serializable {
     int boardUntil;
     /** Missions that this town started. */
     int missions;
-    /** Chance for the missions. Null before the first one. */
-    Random luck;
+    /** Null before the first use. */
+    private Random luck;
+
+    /** The offers of the merchant, and the tick when they change. */
+    List<Ware> wares = new ArrayList<>();
+    int lastWare;
+    int waresUntil;
+    /** Villagers work faster, and soldiers hit harder, before these ticks. */
+    int feastUntil;
+    int drumsUntil;
+    /** The real day of the last gift and tasks, counted by the caller. 0 before the first one. */
+    long day;
+    boolean isGiftReady;
+    /** Gifts that the player took. */
+    int gifts;
+    List<Errand> errands = new ArrayList<>();
+    /** How much of each {@link Duty} the town did since its start. */
+    int[] deeds = new int[Duty.values().length];
+
     /** What the villagers brought home in this second, and in a normal second of the last minutes. */
     double[] brought = new double[Stuff.values().length];
     double[] income = new double[Stuff.values().length];
@@ -74,9 +91,19 @@ final class Lord implements Serializable {
         return IntStream.rangeClosed(1, Squad.COUNT).mapToObj(Squad::new).toList();
     }
 
-    /** An old save has none of the fields for heroes and crafts, or none for squads and missions. */
+    /** An old save does not have the fields that came later. */
     void update() {
         addHeroes();
+        addSquads();
+        if (wares == null) {
+            wares = new ArrayList<>();
+            errands = new ArrayList<>();
+            deeds = new int[Duty.values().length];
+        }
+        deeds = Arrays.copyOf(deeds, Duty.values().length);
+    }
+
+    private void addSquads() {
         if (squads != null) return;
         squads = squads();
         offers = new ArrayList<>();
@@ -93,6 +120,16 @@ final class Lord implements Serializable {
         crafts = new int[Craft.values().length];
         rates = Rates.start();
         goal = Math.min(goal, Goal.HALL.ordinal());
+    }
+
+    /** The chance for missions, wares and tasks. It is not the one of the realm, so they do not change the rest of the game. */
+    Random luck(int tick) {
+        if (luck == null) luck = new Random(31L * tick + id);
+        return luck;
+    }
+
+    void did(Duty duty, int amount) {
+        deeds[duty.ordinal()] += amount;
     }
 
     int craft(Craft craft) {

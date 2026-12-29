@@ -32,6 +32,9 @@ const Pictures = (() => {
     charm() { g.beginPath(); g.arc(16, 9, 9, .5, 2.6, true); g.strokeStyle = "#d8b25c"; g.lineWidth = 1.8; g.stroke(); oval(16, 20, 8, 8.6, "#c8952c"); oval(16, 20, 5.4, 6, "#b23a44"); oval(14, 17.6, 1.8, 1.8, "#f0a0a0"); },
     board() { poly([[4, 5], [28, 5], [28, 27], [4, 27]], "#7a5230"); poly([[7, 8], [17, 7], [18, 20], [8, 21]], "#efe2bd"); poly([[18, 11], [26, 12], [25, 24], [17, 23]], "#e2d1a0"); for (const y of [11, 14, 17]) stroke([[9.5, y], [15, y - .4]], "#8a6a40", 1.2); for (const y of [15, 18]) stroke([[19.6, y], [24, y + .4]], "#8a6a40", 1.2); oval(12, 8.4, 1.5, 1.5, "#c23a3a"); oval(22, 12.6, 1.5, 1.5, "#c23a3a"); },
     squad() { stroke([[9, 29], [9, 3]], "#6d4a2a", 2.4); poly([[10, 4], [27, 4], [22, 11], [27, 18], [10, 18]], "#d8b25c"); poly([[10, 4], [27, 4], [26, 5.6], [10, 5.6]], "#f0d28a"); },
+    merchant() { poly([[3, 32], [6, 22], [13, 19], [19, 19], [26, 22], [29, 32]], "#7b3f6b"); poly([[13, 19], [19, 19], [16, 27]], "#e6d3a8"); oval(16, 13.5, 5.6, 6.6, "#d9a877"); poly([[10.4, 14], [21.6, 14], [20, 20], [16, 22.6], [12, 20]], "#8a6a4a"); oval(16, 16.4, 2.4, .9, "#c08f60"); oval(13.8, 12.6, .8, .9, "#2a1a10"); oval(18.2, 12.6, .8, .9, "#2a1a10"); oval(16, 8.6, 10.6, 2.6, "#5a2c4e"); poly([[9, 8.6], [11, 2.6], [20, 1.6], [23, 8.6]], "#7b3f6b"); stroke([[21, 7], [27, 1]], "#e8b83a", 2); oval(25, 27, 4.6, 4.4, "#c8952c"); oval(25, 27, 2.8, 2.6, "#ffe08a"); },
+    feast() { poly([[3, 23], [29, 23], [26, 28], [6, 28]], "#8a6238"); oval(15, 18, 10, 7, "#b5682e"); oval(12, 15, 5, 2.6, "#d98d4a"); stroke([[23, 14], [28, 8]], "#f0e4c8", 3); oval(28.6, 6.6, 2, 2, "#f0e4c8"); oval(27, 9.4, 1.8, 1.8, "#f0e4c8"); for (const x of [8, 14]) stroke([[x, 9], [x + 1.4, 6], [x - .6, 3]], "#e6dcc2", 1.2); },
+    drums() { oval(16, 25, 11, 4.4, "#5a2618"); poly([[5, 13], [27, 13], [27, 25], [5, 25]], "#a5382a"); for (const x of [5, 12.4, 19.8]) { stroke([[x, 14], [x + 3.7, 27]], "#f0d28a", 1.3); stroke([[x + 7.3, 14], [x + 3.7, 27]], "#f0d28a", 1.3); } oval(16, 13, 11, 4.4, "#d8b25c"); oval(16, 12.6, 9.4, 3.4, "#f0e4c8"); stroke([[4, 2], [14, 11.6]], "#7a5230", 2); stroke([[28, 2], [18, 11.6]], "#7a5230", 2); oval(14, 11.6, 1.8, 1.5, "#c9b58a"); oval(18, 11.6, 1.8, 1.5, "#c9b58a"); },
     age() { poly([[5, 27], [5, 11], [9, 11], [9, 14], [13, 14], [13, 11], [19, 11], [19, 14], [23, 14], [23, 11], [27, 11], [27, 27]], "#c9bfa4"); poly([[13, 27], [13, 21], [16, 18], [19, 21], [19, 27]], "#3a2819"); stroke([[16, 11], [16, 2]], "#5a3a20", 1.6); poly([[16, 2], [24, 4.6], [16, 7]], "#d8b25c"); },
   };
   const STUFF = ["food", "wood", "gold", "stone"];
@@ -278,7 +281,7 @@ const Panel = (() => {
     const box = $("menu"); box.hidden = !isOpen;
     if (!isOpen) return;
     const HELP = [["Click", "Select. Drag for a group, two clicks for all of the same type"], ["Right click", "Order: walk, gather, build, attack. For a building: where new units go"], ["Drag with the right button", "Move the map. Also with the arrows or two fingers"], ["Wheel, pinch, + −", "Zoom"],
-      ["March, then click", "Soldiers fight every enemy on the way"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["P", "Pause"]];
+      ["March, then click", "Soldiers fight every enemy on the way"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"]];
     patch(box, h("div", {}, h("h1", {}, "Hearth and Crown"), h("dl", {}, HELP.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { onclick: () => { Sound.toggle(); menu(true); } }, Sound.isOn ? "Sound on" : "Sound off"),
         Realm.state.isSmall && h("button", { onclick: offer }, "Larger map"), h("button", { onclick: ask }, "New game"))));
@@ -298,7 +301,7 @@ const Panel = (() => {
     $("menu").hidden = false;
     patch($("menu"), h("div", { class: "end" }, picture("site:TOWN_CENTER:" + Realm.state.age), h("h1", {}, "Welcome back"), h("p", {}, `You were away for ${span(away.seconds * Realm.rules.ticksPerSecond)}. ${gains.some(Boolean) ? "Your villagers brought this home:" : "Your town was quiet."}`),
       gains.some(Boolean) && h("ul", { class: "gains" }, gains),
-      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); Main.order("welcome"); if (Realm.state.isSmall) offer(); } }, "Continue"))));
+      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); Main.order("welcome"); if (Realm.state.isSmall) offer(); else if (Realm.state.daily.isGiftReady) Merchant.open(); } }, "Continue"))));
     $("menu").querySelector(".main").focus();
   }
 
@@ -322,7 +325,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); }, notices, menu, end, offer, welcome, meter, picture, squadFace,
+    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); }, notices, menu, end, offer, welcome, meter, picture, squadFace,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

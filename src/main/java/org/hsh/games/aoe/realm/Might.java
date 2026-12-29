@@ -50,7 +50,7 @@ final class Might {
         double base = unit.hero != null ? unit.hero.attack() : unit.kind.attack;
         if (lord == null || !unit.kind.isSoldier()) return base;
         base += lord.craft(unit.reach() > 0 ? Craft.POINTS : Craft.BLADES);
-        return base * (1 + bonus(lord) + (has(lord, Talent.BANNER, unit) ? BANNER : 0) + (isLed(lord, unit) ? LED : 0));
+        return base * (1 + bonus(lord) + (has(lord, Talent.BANNER, unit) ? BANNER : 0) + (isLed(lord, unit) ? LED : 0) + (lord.drumsUntil > realm.ticks() ? Goods.DRUMS_BONUS : 0));
     }
 
     int armour(Unit unit) {
@@ -88,7 +88,7 @@ final class Might {
     /** Ticks for one piece of work. */
     int pace(Unit unit, int pace) {
         Lord lord = lord(unit);
-        return (int) Math.round(pace / (1 + bonus(lord) + TOOLS * lord.craft(Craft.TOOLS) + (has(lord, Talent.STEWARD, unit) ? STEWARD : 0)));
+        return (int) Math.round(pace / (1 + bonus(lord) + TOOLS * lord.craft(Craft.TOOLS) + (has(lord, Talent.STEWARD, unit) ? STEWARD : 0) + (lord.feastUntil > realm.ticks() ? Goods.FEAST_BONUS : 0)));
     }
 
     /** What a villager can carry. */

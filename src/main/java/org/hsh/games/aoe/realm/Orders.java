@@ -46,6 +46,10 @@ final class Orders {
             case Order.Refill o -> refill(o);
             case Order.Send o -> send(o);
             case Order.Recall o -> recall(o);
+            case Order.Buy o -> buy(o);
+            case Order.Renew o -> renew();
+            case Order.TakeGift o -> takeGift();
+            case Order.Claim o -> claim(o);
         };
     }
 
@@ -335,6 +339,38 @@ final class Orders {
         if (squad == null || squad.journey == null) return Reply.no("This squad is not on a mission.");
         if (squad.isRecalled) return Reply.no("This squad is on its way home.");
         realm.quests.recall(squad);
+        return Reply.OK;
+    }
+
+    private Reply buy(Order.Buy o) {
+        Ware ware = lord.wares.stream().filter(w -> w.id() == o.ware()).findFirst().orElse(null);
+        if (ware == null) return Reply.no("The merchant does not have this any more.");
+        String obstacle = realm.merchant.obstacle(lord, ware);
+        if (obstacle != null) return Reply.no(obstacle);
+        realm.merchant.sell(lord, ware);
+        return Reply.OK;
+    }
+
+    private Reply renew() {
+        if (lord.id != Realm.PLAYER) return Reply.no("The merchant is not in your town.");
+        if (lord.gems < Merchant.RENEW) return Reply.no("You need " + (Merchant.RENEW - lord.gems) + " more gems.");
+        lord.gems -= Merchant.RENEW;
+        realm.merchant.renew(lord);
+        return Reply.OK;
+    }
+
+    private Reply takeGift() {
+        if (!lord.isGiftReady) return Reply.no("The next gift comes tomorrow.");
+        realm.daily.give(lord);
+        return Reply.OK;
+    }
+
+    private Reply claim(Order.Claim o) {
+        if (o.errand() < 0 || o.errand() >= lord.errands.size()) return Reply.no("There is no such task.");
+        Errand errand = lord.errands.get(o.errand());
+        if (errand.isPaid()) return Reply.no("You have these gems already.");
+        if (!Daily.isDone(lord, errand)) return Reply.no("This task is not complete.");
+        realm.daily.pay(lord, o.errand());
         return Reply.OK;
     }
 

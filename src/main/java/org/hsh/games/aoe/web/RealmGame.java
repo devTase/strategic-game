@@ -14,6 +14,8 @@ import org.hsh.games.aoe.realm.Structure;
 import org.hsh.games.aoe.realm.Stuff;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,7 +75,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -99,6 +101,7 @@ final class RealmGame implements Page {
         long now = clock.getAsLong();
         long seconds = realm.leftAt() == 0 ? 0 : (now - realm.leftAt()) / 1000;
         realm.leaveAt(now);
+        realm.dawn(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay());
         if (seconds < MIN_REST) return;
         Away report = realm.rest(seconds);
         if (seconds < MIN_REPORT) return;
@@ -206,6 +209,10 @@ final class RealmGame implements Page {
             case "sellgear" -> new Order.SellGear(number(parts, 1));
             case "form" -> new Order.Form(number(parts, 1), parts.size() > 2 ? units(parts, 2) : List.of());
             case "refill" -> new Order.Refill(number(parts, 1));
+            case "purchase" -> new Order.Buy(number(parts, 1));
+            case "renew" -> new Order.Renew();
+            case "gift" -> new Order.TakeGift();
+            case "claim" -> new Order.Claim(number(parts, 1));
             case "recall" -> new Order.Recall(number(parts, 1));
             case "send" -> new Order.Send(number(parts, 1), number(parts, 2));
             default -> throw new IllegalArgumentException("Unknown order: " + parts.getFirst());

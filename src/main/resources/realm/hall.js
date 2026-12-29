@@ -7,7 +7,7 @@ const Hall = (() => {
   const signOf = slot => `sign:${SIGNS[slot]}`;
   let isOpen = false, hero = null, gear = null, last = 0, waiting = [], shown = null, shownAt = 0;
 
-  function open(id) { isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
+  function open(id) { Missions.close(); Merchant.close(); isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
   function close() { isOpen = false; $("hall").hidden = true; }
 
   const pic = (name, props) => Panel.picture(name, props);
@@ -73,13 +73,14 @@ const Hall = (() => {
   function show(p) {
     shown = p; shownAt = performance.now();
     if (p.offer) { showMission(p); return; }
+    if (p.title) { showGift(p); return; }
     const rule = p.hero && Realm.rules.heroes[p.hero], level = rule ? rule.rarity : p.gear.rarity, own = p.hero && Realm.state.heroes.find(x => x.id === p.hero);
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: `find ${level}`, onclick: () => { shown = null; $("prize").hidden = true; if (p.hero) open(p.hero); else { open(); gear = p.gear.id; draw(); } } },
       h("span", { class: "rays" }), pic(p.hero ? `hero:${p.hero}` : signOf(p.gear.slot)),
       h("span", { class: "words" }, h("small", {}, rarity(level)), h("b", {}, p.hero ? `${rule.label} ${rule.title}` : p.gear.name),
         h("span", {}, p.hero ? p.isNew ? "A new hero" : p.isStar ? "A new star" : own?.cardsNeeded ? `Card ${own.cards}/${own.cardsNeeded}` : "One more card" : p.gear.effect),
-        h("span", { class: "extra" }, pic("stuff:2"), `+${p.gold}`, pic("sign:gem"), `+${p.gems}`))));
+        p.gold > 0 && h("span", { class: "extra" }, pic("stuff:2"), `+${p.gold}`, pic("sign:gem"), `+${p.gems}`))));
     Sound.play(level === "COMMON" ? "ready" : "age");
   }
 
@@ -89,6 +90,14 @@ const Hall = (() => {
     patch($("prize"), h("button", { key: p.number, class: `find ${p.isLost ? "COMMON lost" : "RARE"}`, onclick: () => { shown = null; $("prize").hidden = true; Missions.open(); } },
       h("span", { class: "rays" }), pic(`mission:${p.offer.mission}`), h("span", { class: "words" }, h("small", {}, p.isLost ? "No success" : "Success"), h("b", {}, rule.label), p.isLost ? h("span", {}, lost) : Missions.loot(p.offer))));
     Sound.play(p.isLost ? "alarm" : "ready");
+  }
+
+  function showGift(p) {
+    const goods = p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0);
+    $("prize").hidden = false;
+    patch($("prize"), h("button", { key: p.number, class: "find RARE", onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(goods[0][1]),
+      h("span", { class: "words" }, h("b", {}, p.title), h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`))))));
+    Sound.play("ready");
   }
 
   return { open, close, draw, receive, signOf, get isOpen() { return isOpen; } };

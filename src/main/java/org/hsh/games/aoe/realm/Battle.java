@@ -160,6 +160,7 @@ final class Battle {
         if (enemy.owner >= 0) alarm(enemy.owner, enemy.kind == Kind.VILLAGER ? "A villager is under attack." : "Your soldiers fight.", enemy.x, enemy.y);
         if (enemy.hp <= 0) {
             realm.remove(enemy);
+            if (by != null && by.owner >= 0 && enemy.kind != Kind.DEER) realm.lords.get(by.owner).did(Duty.FIGHT, 1);
             teach(by, enemy.kind.lesson(), enemy.x, enemy.y);
             if (enemy.hero != null) loseHero(enemy, by);
             if (enemy.kind == Kind.DEER) butcher(enemy);

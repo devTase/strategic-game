@@ -82,6 +82,8 @@ public final class Realm implements Serializable {
     transient Might might;
     transient Fortune fortune;
     transient Quests quests;
+    transient Merchant merchant;
+    transient Daily daily;
     /** When the player looked at the town for the last time, in the milliseconds of the caller, or 0. */
     private long leftAt;
 
@@ -113,6 +115,8 @@ public final class Realm implements Serializable {
         might = new Might(this);
         fortune = new Fortune(this);
         quests = new Quests(this);
+        merchant = new Merchant(this);
+        daily = new Daily(this);
     }
 
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
@@ -166,9 +170,17 @@ public final class Realm implements Serializable {
         for (Hero hero : lord.heroes) hero.readyAt -= passed;
         for (Squad squad : lord.squads) squad.endsAt -= passed;
         lord.boardUntil -= passed;
+        lord.waresUntil -= passed;
         for (Unit unit : units.values()) if (unit.owner == PLAYER) unit.hp = unit.maxHp();
         quests.check(lord);
+        merchant.check(lord);
         return new Away(seconds, stock, prize);
+    }
+
+    /** A new real day brings a gift and three tasks. The engine has no clock, so the caller counts the days. */
+    public void dawn(long day) {
+        Lord lord = lords.getFirst();
+        if (!lord.isFallen) daily.dawn(lord, day);
     }
 
     public int ticks() {
@@ -198,6 +210,7 @@ public final class Realm implements Serializable {
             if (lord.isFallen) continue;
             lord.count();
             quests.check(lord);
+            merchant.check(lord);
         }
         checkGoal(lords.getFirst());
     }
@@ -225,6 +238,7 @@ public final class Realm implements Serializable {
         take(node);
         Lord lord = lords.get(unit.owner);
         lord.chests++;
+        lord.did(Duty.CHEST, 1);
         fortune.open(lord, false, unit.x, unit.y);
     }
 
@@ -479,6 +493,7 @@ public final class Realm implements Serializable {
         int tile = doorTo(site, aimX, aimY);
         Unit unit = add(site.owner, item.kind(), tile % size + .5, tile / size + .5);
         unit.squad = item.squad();
+        if (unit.kind.isSoldier()) lord.did(Duty.SOLDIERS, 1);
         Unit friend = unit.squad == 0 ? null : quests.units(lord, unit.squad).stream().filter(u -> u != unit && Math.hypot(u.x - unit.x, u.y - unit.y) < SQUAD_WAY).findFirst().orElse(null);
         if (friend != null) {
             send(List.of(unit), friend.x, friend.y);
