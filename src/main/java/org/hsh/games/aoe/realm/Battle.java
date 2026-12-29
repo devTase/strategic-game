@@ -18,6 +18,9 @@ final class Battle {
     private static final int TOWER_PAUSE = 20;
     private static final int ALARM_TICKS = 150;
     private static final int TENT_GOLD = 150;
+    private static final int HERO_GEMS = 5;
+    /** A hero learns from everything that its town defeats in this distance. */
+    private static final double LESSON_RANGE = 12;
 
     private final Realm realm;
 
@@ -28,7 +31,7 @@ final class Battle {
     /** A unit without a task. A soldier looks for enemies, and an animal walks around. */
     void watch(Unit unit) {
         if ((realm.ticks() + unit.id) % WATCH_TICKS != 0) return;
-        if (unit.kind.isSoldier()) {
+        if (unit.kind.isAlert()) {
             Unit enemy = nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight);
             if (enemy != null) {
                 defend(unit, enemy.id);
@@ -55,7 +58,7 @@ final class Battle {
 
     /** A unit on the march looks for enemies. True if it found one. */
     boolean meets(Unit unit) {
-        if ((realm.ticks() + unit.id) % WATCH_TICKS != 0) return false;
+        if ((realm.ticks() + unit.id) % WATCH_TICKS != 0 || !unit.kind.isAlert()) return false;
         Unit enemy = nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight);
         if (enemy != null) attack(unit, enemy.id);
         return enemy != null;
@@ -85,7 +88,7 @@ final class Battle {
             return;
         }
         double gap = enemy != null ? Math.hypot(enemy.x - unit.x, enemy.y - unit.y) : Realm.gap(unit, site.x, site.y, site.structure.size);
-        double reach = Math.max(unit.kind.reach, enemy != null ? ARM : 1);
+        double reach = Math.max(unit.reach(), enemy != null ? ARM : 1);
         // Villagers throw a spear at a deer, because it does not wait for them.
         if (enemy != null && enemy.kind == Kind.DEER) reach = Math.max(reach, 3);
         // Near enough, but on the place of a friend: go on, so a group makes a line and not a pile.
@@ -96,8 +99,8 @@ final class Battle {
         unit.stand();
         if (unit.wait > 0) return;
         unit.wait = unit.kind.pause;
-        if (reach >= 3) realm.shots.add(new Realm.Shot(realm.ticks(), unit.x, unit.y, enemy != null ? enemy.x : site.centreX(), enemy != null ? enemy.y : site.centreY()));
-        if (enemy != null) hit(enemy, Math.max(1, unit.kind.attack + unit.kind.bonusAgainst(enemy.kind) - enemy.kind.armour), unit);
+        if (reach >= 3) realm.shots.add(new Realm.Shot(realm.ticks(), unit.x, unit.y, enemy != null ? enemy.x : site.centreX(), enemy != null ? enemy.y : site.centreY(), unit.kind));
+        if (enemy != null) hit(enemy, realm.might.damage(unit, enemy), unit);
         else hit(site, unit);
     }
 
@@ -111,7 +114,7 @@ final class Battle {
 
     private void chase(Unit unit, Unit enemy, Site site) {
         if (unit.way == null || enemy != null && (realm.ticks() + unit.id) % CHASE_TICKS == 0) {
-            int near = Math.max(1, (int) (unit.kind.reach * .6));
+            int near = Math.max(1, (int) (unit.reach() * .6));
             boolean hasWay = enemy != null ? realm.route(unit, enemy.tileX(), enemy.tileY(), 1, near) : realm.route(unit, site.x, site.y, site.structure.size, near);
             if (!hasWay) {
                 stop(unit);
@@ -157,6 +160,8 @@ final class Battle {
         if (enemy.owner >= 0) alarm(enemy.owner, enemy.kind == Kind.VILLAGER ? "A villager is under attack." : "Your soldiers fight.", enemy.x, enemy.y);
         if (enemy.hp <= 0) {
             realm.remove(enemy);
+            teach(by, enemy.kind.lesson(), enemy.x, enemy.y);
+            if (enemy.hero != null) loseHero(enemy, by);
             if (enemy.kind == Kind.DEER) butcher(enemy);
             return;
         }
@@ -195,16 +200,38 @@ final class Battle {
     }
 
     private void hit(Site site, Unit by) {
-        // Arrows are bad against walls, but a tent is only cloth.
-        site.hp -= by.kind.reach > 0 && site.structure != Structure.TENT ? 1 : Math.max(1, by.kind.attack - site.structure.armour());
+        site.hp -= realm.might.damage(by, site);
         if (site.owner >= 0) alarm(site.owner, site.structure.label + " under attack.", site.centreX(), site.centreY());
         if (site.hp > 0) return;
         realm.remove(site);
         nextSite(site);
+        teach(by, site.structure == Structure.TENT ? 40 : site.structure.price.sum() / 5, site.centreX(), site.centreY());
         if (site.structure != Structure.TENT || by.owner == Realm.WILD) return;
         realm.lords.get(by.owner).tents++;
         realm.lords.get(by.owner).stock[Stuff.GOLD.ordinal()] += TENT_GOLD;
         realm.lords.get(by.owner).tell(Notice.Tone.GOOD, "You take " + TENT_GOLD + " gold from the tent.", site.centreX(), site.centreY());
+    }
+
+    /** Each hero near a victory of its town learns from it. */
+    private void teach(Unit by, int lesson, double x, double y) {
+        if (by == null || by.owner == Realm.WILD || lesson == 0) return;
+        Lord lord = realm.lords.get(by.owner);
+        for (Hero hero : lord.heroes) {
+            Unit unit = realm.units.get(hero.unit);
+            if (unit == null || Math.hypot(unit.x - x, unit.y - y) > LESSON_RANGE) continue;
+            int before = hero.hp();
+            if (!hero.learn(lesson)) continue;
+            unit.hp += hero.hp() - before;
+            lord.tell(Notice.Tone.GOOD, hero.champion.label + " is now level " + hero.level + ".", unit.x, unit.y);
+        }
+    }
+
+    private void loseHero(Unit unit, Unit by) {
+        String name = unit.hero.champion.label;
+        realm.lords.get(unit.owner).tell(Notice.Tone.ALARM, name + " has fallen and rests in the hall.", unit.x, unit.y);
+        if (by == null || by.owner == Realm.WILD) return;
+        realm.lords.get(by.owner).gems += HERO_GEMS;
+        realm.lords.get(by.owner).tell(Notice.Tone.GOOD, "You defeat " + name + " and take " + HERO_GEMS + " gems.", unit.x, unit.y);
     }
 
     /** The soldiers at a building that fell attack the next one of the same owner. */
@@ -235,7 +262,7 @@ final class Battle {
             return;
         }
         site.wait = TOWER_PAUSE;
-        realm.shots.add(new Realm.Shot(realm.ticks(), site.centreX(), site.centreY(), enemy.x, enemy.y));
-        hit(enemy, Math.max(1, site.structure.arrows() - enemy.kind.armour), null);
+        realm.shots.add(new Realm.Shot(realm.ticks(), site.centreX(), site.centreY(), enemy.x, enemy.y, null));
+        hit(enemy, realm.might.damage(site, enemy), null);
     }
 }

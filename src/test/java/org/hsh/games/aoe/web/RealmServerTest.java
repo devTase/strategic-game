@@ -7,12 +7,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -59,7 +61,7 @@ class RealmServerTest {
     @Test
     void thePageAndItsFilesAreInTheJar() throws Exception {
         assertTrue(send("GET", "/").body().contains("<title>Hearth and Crown</title>"));
-        for (String file : List.of("realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "main.js", "icon.svg")) {
+        for (String file : List.of("realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "main.js", "icon.svg")) {
             assertEquals(200, send("GET", "/" + file).statusCode(), file);
         }
         assertEquals(404, send("GET", "/tactical.js").statusCode(), "the files of the other game are not here");
@@ -80,7 +82,7 @@ class RealmServerTest {
         assertTrue(send("POST", "/api/train/" + center + "/VILLAGER").body().contains("\"ok\":true"));
         assertTrue(state("").contains("\"queue\":[\"VILLAGER\"]"));
         assertTrue(send("POST", "/api/train/" + center + "/ARCHER").body().contains("\"ok\":false"));
-        for (String bad : List.of("train/" + center + "/DRAGON", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3")) {
+        for (String bad : List.of("train/" + center + "/DRAGON", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "chest")) {
             assertEquals(400, send("POST", "/api/" + bad).statusCode(), bad);
         }
         assertEquals(404, send("GET", "/api/train/" + center + "/VILLAGER").statusCode(), "a link cannot give an order");
@@ -105,6 +107,24 @@ class RealmServerTest {
         String fresh = state("?" + find(old, "\"game\":(\\d+)") + "-" + find(old, "\"revision\":(\\d+)"));
         assertTrue(fresh.contains("\"rules\":{"), "the page must not keep the old valley");
         assertFalse(fresh.contains("\"queue\":"));
+    }
+
+    @Test
+    void aTownOfTheFirstVersionMovesToTheLargeLandWithAllThatItHas() throws Exception {
+        server.close();
+        try (InputStream save = getClass().getResourceAsStream("/saves/realm-v1.sav")) {
+            Files.copy(save, folder.resolve("realm.sav"), StandardCopyOption.REPLACE_EXISTING);
+        }
+        start();
+        String small = state("");
+        assertTrue(small.contains("\"isSmall\":true") && small.contains("\"size\":96"));
+        assertTrue(send("POST", "/api/widen").body().contains("\"ok\":true"));
+        String large = state("");
+        assertTrue(large.contains("\"isSmall\":false") && large.contains("\"size\":240"));
+        assertEquals(find(small, "\"people\":(\\d+)"), find(large, "\"people\":(\\d+)"));
+        assertTrue(send("POST", "/api/widen").body().contains("\"ok\":false"));
+        assertTrue(send("POST", "/api/new/2/EASY/320").body().contains("\"ok\":true"));
+        assertTrue(state("").contains("\"size\":320"));
     }
 
     @Test

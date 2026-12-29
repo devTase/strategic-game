@@ -268,6 +268,7 @@ final class MapMaker {
             for (int i = 0; i < 4; i++) realm.add(owner, Kind.VILLAGER, centre.x + .5 + i, centre.y + 5.5);
             realm.add(owner, Kind.SCOUT, centre.x + 5.5, centre.y + 1.5);
             herd(home[0] + Math.cos(angle + 3.4) * 9, home[1] + Math.sin(angle + 3.4) * 9, Kind.DEER, 4);
+            realm.fortune.hide(home[0] + Math.cos(angle + 2) * 16, home[1] + Math.sin(angle + 2) * 16);
         }
         double more = 1 + .5 * (area - 1);
         for (int i = 0; i < 6 * more; i++) wild(Kind.DEER, 4, 16);
@@ -280,6 +281,7 @@ final class MapMaker {
             realm.raise(Realm.WILD, Structure.TENT, cx - 1, cy + 2);
             herd(cx, cy, Kind.BANDIT, 6);
             herd(cx, cy - 1, Kind.BANDIT_ARCHER, 3);
+            realm.fortune.hide(cx, cy);
         }
     }
 

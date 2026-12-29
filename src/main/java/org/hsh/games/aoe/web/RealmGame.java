@@ -1,6 +1,8 @@
 package org.hsh.games.aoe.web;
 
 import org.hsh.games.aoe.Storage;
+import org.hsh.games.aoe.realm.Champion;
+import org.hsh.games.aoe.realm.Craft;
 import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.Level;
 import org.hsh.games.aoe.realm.Order;
@@ -8,6 +10,7 @@ import org.hsh.games.aoe.realm.Realm;
 import org.hsh.games.aoe.realm.RealmView;
 import org.hsh.games.aoe.realm.Reply;
 import org.hsh.games.aoe.realm.Structure;
+import org.hsh.games.aoe.realm.Stuff;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -19,6 +22,7 @@ import java.util.function.LongSupplier;
 /** The medieval game behind the page: its clock, its save and the orders of the player. */
 final class RealmGame implements Page {
     static final List<Integer> SPEEDS = List.of(0, 1, 2, 4);
+    private static final List<Integer> SIZES = List.of(Realm.SIZE, Realm.HUGE);
     /** Without a page that asks for the state, nobody plays. The clock then stops, so a closed window loses nothing. */
     private static final double SECONDS_ALONE = 2;
     private static final double SECONDS_BETWEEN_SAVES = 30;
@@ -54,7 +58,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -121,9 +125,19 @@ final class RealmGame implements Page {
             case "new" -> {
                 int rivals = parts.size() > 1 ? number(parts, 1) : Realm.MAX_RIVALS;
                 Level level = parts.size() > 2 ? Level.valueOf(parts.get(2)) : Level.NORMAL;
-                realm = new Realm(seeds.getAsLong(), Realm.SIZE, rivals, level);
+                int size = parts.size() > 3 ? number(parts, 3) : Realm.SIZE;
+                if (!SIZES.contains(size)) throw new IllegalArgumentException("Size " + size);
+                realm = new Realm(seeds.getAsLong(), size, rivals, level);
                 game++;
                 speed = 1;
+                save();
+                yield new Reply(true, "");
+            }
+            // The town of a small map goes to a large one and keeps all that it has.
+            case "widen" -> {
+                if (!realm.isSmall()) yield new Reply(false, "This land is large already.");
+                realm = realm.widen(seeds.getAsLong(), Realm.SIZE, Realm.MAX_RIVALS, Level.NORMAL);
+                game++;
                 save();
                 yield new Reply(true, "");
             }
@@ -148,6 +162,13 @@ final class RealmGame implements Page {
             case "cancel" -> new Order.Cancel(number(parts, 1), number(parts, 2));
             case "rally" -> new Order.Rally(number(parts, 1), decimal(parts, 2), decimal(parts, 3), number(parts, 4));
             case "remove" -> new Order.Remove(number(parts, 1));
+            case "research" -> new Order.Research(number(parts, 1), Craft.valueOf(part(parts, 2)));
+            case "buy" -> new Order.Trade(Stuff.valueOf(part(parts, 1)), false);
+            case "sell" -> new Order.Trade(Stuff.valueOf(part(parts, 1)), true);
+            case "chest" -> new Order.OpenChest(part(parts, 1).equals("royal"));
+            case "summon" -> new Order.Summon(Champion.valueOf(part(parts, 1)));
+            case "equip" -> new Order.Equip(Champion.valueOf(part(parts, 1)), number(parts, 2));
+            case "sellgear" -> new Order.SellGear(number(parts, 1));
             default -> throw new IllegalArgumentException("Unknown order: " + parts.getFirst());
         };
     }

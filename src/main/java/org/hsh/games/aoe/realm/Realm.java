@@ -21,17 +21,27 @@ public final class Realm implements Serializable {
     /** Tiles on each side of a normal map, and of the small valley without rivals. */
     public static final int SIZE = 240;
     public static final int SMALL = 96;
+    public static final int HUGE = 320;
     public static final int MAX_RIVALS = 3;
     public static final int TICKS_PER_SECOND = 10;
     public static final int PLAYER = 0;
     /** Owner of the animals and the bandits. */
     public static final int WILD = -1;
-    public static final int MAX_PEOPLE = 100;
+    /** Ticks between two new chests on the map. */
+    private static final int CHEST_TICKS = 1500;
+    /** One chest for this many tiles of the length of a side. */
+    private static final int CHEST_TILES = 8;
+    /** A hero who fell rests this long. */
+    private static final int REST_TICKS = 900;
+    /** Distance and strength of a church. A monk is the same for a smaller area. */
+    private static final double CHURCH_RANGE = 9;
+    private static final double MONK_RANGE = 5;
+    private static final int HEAL = 2;
     /** Ticks between two looks at what each player sees. */
     private static final int SIGHT_TICKS = 5;
 
-    /** An arrow in the air, for the page. */
-    public record Shot(int tick, double fromX, double fromY, double toX, double toY) implements Serializable {
+    /** An arrow, a stone or a ball in the air, for the page. {@code by} is null for a building. */
+    public record Shot(int tick, double fromX, double fromY, double toX, double toY, Kind by) implements Serializable {
     }
 
     /** A unit that fell, for the page. */
@@ -55,13 +65,15 @@ public final class Realm implements Serializable {
     long revision = 1;
     private final int[] nodeAt;
     private final int[] siteAt;
-    private int nextId = 1;
+    int nextId = 1;
     private int tick;
 
     private transient Paths paths;
     private transient int[] crowd;
     private transient Labour labour;
     private transient Battle battle;
+    transient Might might;
+    transient Fortune fortune;
 
     /** A small valley without rivals. */
     public Realm(long seed) {
@@ -79,6 +91,7 @@ public final class Realm implements Serializable {
         for (int id = 1; id <= rivals; id++) this.rivals.add(new Rival(id, level));
         prepare();
         new MapMaker(this).make();
+        fortune.hide(size / CHEST_TILES);
         look();
     }
 
@@ -87,6 +100,8 @@ public final class Realm implements Serializable {
         crowd = new int[size * size];
         labour = new Labour(this);
         battle = new Battle(this);
+        might = new Might(this);
+        fortune = new Fortune(this);
     }
 
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
@@ -94,12 +109,24 @@ public final class Realm implements Serializable {
         // The first version had one size and no rivals.
         if (size == 0) size = (int) Math.sqrt(land.length);
         if (rivals == null) rivals = new ArrayList<>();
+        boolean hasHeroes = lords.getFirst().heroes != null;
         for (Lord lord : lords) {
+            lord.update();
             if (lord.seen != null) continue;
             lord.seen = new LinkedHashSet<>();
             for (Site site : sites.values()) if (touches(lord.explored, site, size)) lord.seen.add(site.id);
         }
         prepare();
+        if (!hasHeroes) fortune.hide(size / CHEST_TILES);
+    }
+
+    /** The same town on a large map with rivals. This game must not go on after that. */
+    public Realm widen(long seed, int newSize, int newRivals, Level level) {
+        return Valley.widen(this, seed, newSize, newRivals, level);
+    }
+
+    public boolean isSmall() {
+        return size == SMALL && !lords.getFirst().isFallen;
     }
 
     public int ticks() {
@@ -123,11 +150,14 @@ public final class Realm implements Serializable {
         if (tick % SIGHT_TICKS == 0) look();
         if (tick % TICKS_PER_SECOND != 0) return;
         lords.forEach(this::checkTown);
+        heal();
+        if (tick % CHEST_TICKS == 0 && nodes.values().stream().filter(n -> n.growth == Growth.CHEST).count() < size / CHEST_TILES) fortune.hide(1);
         checkGoal(lords.getFirst());
     }
 
     private void act(Unit unit) {
         if (unit.wait > 0) unit.wait--;
+        if (unit.hero != null) open(unit);
         switch (unit.task) {
             case IDLE -> battle.watch(unit);
             case MOVE -> {
@@ -138,6 +168,35 @@ public final class Realm implements Serializable {
             case CARRY -> labour.carry(unit);
             case BUILD -> labour.build(unit);
             case FIGHT -> battle.fight(unit);
+        }
+    }
+
+    /** A hero opens the chest below its feet. */
+    private void open(Unit unit) {
+        Node node = nodeAt(unit.tileX(), unit.tileY());
+        if (node == null || node.growth != Growth.CHEST) return;
+        take(node);
+        Lord lord = lords.get(unit.owner);
+        lord.chests++;
+        fortune.open(lord, false, unit.x, unit.y);
+    }
+
+    /** Churches, monks and some heroes heal, and heroes also heal alone. */
+    private void heal() {
+        for (Site site : sites.values()) {
+            if (site.isReady && site.structure == Structure.CHURCH) heal(site.owner, site.centreX(), site.centreY(), CHURCH_RANGE);
+        }
+        for (Unit unit : units.values()) {
+            if (unit.kind == Kind.MONK) heal(unit.owner, unit.x, unit.y, MONK_RANGE);
+            if (unit.hero == null) continue;
+            if (unit.hero.champion.talent == Talent.HEALER) heal(unit.owner, unit.x, unit.y, Talent.RANGE);
+            if (unit.task != Task.FIGHT) unit.hp = Math.min(unit.maxHp(), unit.hp + 1 + unit.maxHp() / 100);
+        }
+    }
+
+    private void heal(int owner, double x, double y, double range) {
+        for (Unit unit : units.values()) {
+            if (unit.owner == owner && !unit.kind.isMachine() && unit.hp < unit.maxHp() && Math.hypot(unit.x - x, unit.y - y) <= range) unit.hp = Math.min(unit.maxHp(), unit.hp + HEAL);
         }
     }
 
@@ -192,10 +251,13 @@ public final class Realm implements Serializable {
     }
 
     Node grow(Growth growth, int x, int y) {
-        Node node = new Node(nextId++, growth, x, y);
+        return put(new Node(nextId++, growth, x, y));
+    }
+
+    Node put(Node node) {
         node.revision = ++revision;
         nodes.put(node.id, node);
-        nodeAt[y * size + x] = node.id;
+        nodeAt[node.y * size + node.x] = node.id;
         return node;
     }
 
@@ -223,10 +285,13 @@ public final class Realm implements Serializable {
 
     void take(Node node) {
         node.revision = ++revision;
-        if (--node.amount > 0) return;
+        if (--node.amount <= 0) remove(node);
+    }
+
+    void remove(Node node) {
         nodes.remove(node.id);
         nodeAt[node.y * size + node.x] = 0;
-        gone.put(node.id, revision);
+        gone.put(node.id, ++revision);
     }
 
     // --- Units and buildings
@@ -239,10 +304,13 @@ public final class Realm implements Serializable {
 
     /** A new building. */
     Site place(int owner, Structure structure, int x, int y) {
-        Site site = new Site(nextId++, owner, structure, x, y);
+        return put(new Site(nextId++, owner, structure, x, y));
+    }
+
+    Site put(Site site) {
         sites.put(site.id, site);
-        for (int ty = y; ty < y + structure.size; ty++) {
-            for (int tx = x; tx < x + structure.size; tx++) siteAt[ty * size + tx] = site.id;
+        for (int ty = site.y; ty < site.y + site.structure.size; ty++) {
+            for (int tx = site.x; tx < site.x + site.structure.size; tx++) siteAt[ty * size + tx] = site.id;
         }
         return site;
     }
@@ -267,14 +335,28 @@ public final class Realm implements Serializable {
         unit.hp = 0;
         units.remove(unit.id);
         fallen.add(new Fallen(tick, unit.id, unit.kind, unit.owner, unit.x, unit.y));
+        if (unit.hero == null) return;
+        unit.hero.unit = 0;
+        unit.hero.readyAt = tick + REST_TICKS;
     }
 
+    /** Puts a hero of the hall on the map. */
+    void summon(Hero hero, Site hall) {
+        int tile = doorTo(hall, hall.centreX(), hall.y + hall.structure.size + 1);
+        Unit unit = add(hall.owner, Kind.HERO, tile % size + .5, tile / size + .5);
+        unit.hero = hero;
+        unit.hp = hero.hp();
+        hero.unit = unit.id;
+        if (hall.rallyX >= 0) send(List.of(unit), hall.rallyX, hall.rallyY);
+    }
+
+    /** A hero needs no room. */
     int people(int owner) {
-        return (int) units.values().stream().filter(u -> u.owner == owner).count();
+        return (int) units.values().stream().filter(u -> u.owner == owner && u.hero == null).count();
     }
 
     int room(int owner) {
-        return Math.min(MAX_PEOPLE, sites.values().stream().filter(s -> s.owner == owner && s.isReady).mapToInt(s -> s.structure.room).sum());
+        return Math.min(lords.get(owner).age.people, sites.values().stream().filter(s -> s.owner == owner && s.isReady).mapToInt(s -> s.structure.room).sum());
     }
 
     private void train(Site site) {
@@ -293,8 +375,14 @@ public final class Realm implements Serializable {
         site.progress = 0;
         if (item.age() != null) {
             lord.age = item.age();
+            lord.ageAt = tick;
             lord.tell(Notice.Tone.GOOD, "You are now in the " + lord.age.label + ".", site.centreX(), site.centreY());
             for (Lord other : lords) if (other != lord && !other.isFallen) other.tell(Notice.Tone.NEWS, lord.name() + " is now in the " + lord.age.label + ".", -1, -1);
+            return;
+        }
+        if (item.craft() != null) {
+            lord.crafts[item.craft().ordinal()] = item.level();
+            lord.tell(Notice.Tone.GOOD, item.craft().label + " complete.", site.centreX(), site.centreY());
             return;
         }
         boolean hasRally = site.rallyX >= 0;
@@ -406,7 +494,7 @@ public final class Realm implements Serializable {
             unit.stand();
             return true;
         }
-        double left = unit.kind.speed * (land[unit.tileY() * size + unit.tileX()] == Terrain.FORD ? .6 : 1);
+        double left = might.speed(unit) * (land[unit.tileY() * size + unit.tileX()] == Terrain.FORD ? .6 : 1);
         while (left > 0 && unit.step < unit.way.length) {
             int tile = unit.way[unit.step];
             double dx = tile % size + .5 - unit.x;
@@ -486,6 +574,8 @@ public final class Realm implements Serializable {
             }
             return;
         }
+        lord.hasMonument = sites.values().stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.MONUMENT);
+        Rates.recover(lord.rates);
         if (sites.values().stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER)) return;
         lord.isFallen = true;
         units.values().removeIf(u -> u.owner == lord.id);
@@ -502,7 +592,9 @@ public final class Realm implements Serializable {
 
     /** What the units and the buildings of a town cost, divided by 10. */
     int score(Lord lord) {
-        double sum = lord.age.price.sum();
+        double sum = lord.age.cost();
+        for (Hero hero : lord.heroes) sum += 60 * hero.level;
+        for (Craft craft : Craft.values()) for (int level = 1; level <= lord.craft(craft); level++) sum += craft.price(level).sum();
         for (Unit unit : units.values()) if (unit.owner == lord.id) sum += unit.kind.price.sum();
         for (Site site : sites.values()) if (site.owner == lord.id && site.isReady) sum += site.structure.price.sum();
         return (int) (sum / 10);
@@ -524,7 +616,8 @@ public final class Realm implements Serializable {
         Goal[] goals = Goal.values();
         if (lord.goal >= goals.length || goals[lord.goal].done(this, lord) < goals[lord.goal].amount(this)) return;
         lord.goal++;
-        // Without rivals there is nothing after the bandits.
+        lord.gems += Goal.GEMS;
+        // Without rivals there is nothing after the monument.
         if (lord.goal < goals.length && goals[lord.goal].amount(this) == 0) lord.goal++;
         if (lord.goal == goals.length) lord.tell(Notice.Tone.GOOD, "The valley is yours.", -1, -1);
     }

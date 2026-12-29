@@ -303,11 +303,23 @@ class RealmTest {
     }
 
     @Test
-    void aSimplePlayerReachesAllGoals() {
+    void aSimplePlayerReachesTheGoalsOfTheFirstAges() {
         LongStream.of(1, 2, 7).parallel().forEach(seed -> {
             Steward player = new Steward(new Realm(seed));
             player.play(36_000);
-            assertEquals(Goal.values().length, player.lord().goal, "Map " + seed + ": " + player.log);
+            assertTrue(player.lord().goal >= Goal.GUILDS.ordinal(), "Map " + seed + ": " + player.log);
+        });
+    }
+
+    @Test
+    void aGoodPlayerReachesAllAgesAndAllGoals() {
+        LongStream.of(1, 4).parallel().forEach(seed -> {
+            Realm map = new Realm(seed);
+            Lord player = map.lords.getFirst();
+            map.rivals.add(new Rival(P, Level.HARD));
+            for (int minute = 0; minute < 130 && player.goal < Goal.values().length; minute++) for (int i = 0; i < 600; i++) map.advance();
+            assertEquals(Goal.values().length, player.goal, "Map " + seed + ", " + player.age);
+            assertEquals(Age.GOLDEN, player.age);
         });
     }
 
@@ -316,7 +328,9 @@ class RealmTest {
         Random random = new Random(5);
         Realm wild = new Realm(11);
         Lord rich = wild.lords.getFirst();
-        rich.age = Age.FEUDAL;
+        rich.age = Age.POWDER;
+        rich.gems = 5000;
+        for (Structure structure : new Structure[]{Structure.HERO_HALL, Structure.MARKET, Structure.BLACKSMITH}) wild.raise(P, structure, centre.x + 12 + 4 * structure.ordinal() % 12, centre.y + 10);
         for (int i = 0; i < 4000; i++) {
             if (i % 400 == 0) for (Stuff stuff : Stuff.values()) rich.stock[stuff.ordinal()] += 500;
             List<Integer> all = new ArrayList<>(wild.units.keySet());
@@ -328,7 +342,7 @@ class RealmTest {
             double y = random.nextDouble() * 100 - 2;
             int home = wild.sites.values().iterator().next().x;
             int homeY = wild.sites.values().iterator().next().y;
-            wild.execute(P, switch (random.nextInt(12)) {
+            wild.execute(P, switch (random.nextInt(18)) {
                 case 0 -> new Order.Move(group, x, y);
                 case 1 -> new Order.Gather(group, nodes.get(random.nextInt(nodes.size())));
                 case 2, 3 -> new Order.Build(group, Structure.values()[random.nextInt(Structure.values().length)], home + random.nextInt(24) - 12, homeY + random.nextInt(24) - 12);
@@ -337,13 +351,21 @@ class RealmTest {
                 case 6 -> new Order.Deliver(group, site);
                 case 7, 8 -> new Order.Train(site, Kind.values()[random.nextInt(Kind.values().length)]);
                 case 9 -> new Order.Cancel(site, random.nextInt(4) - 1);
+                case 11 -> new Order.Research(site, Craft.values()[random.nextInt(Craft.values().length)]);
+                case 12 -> new Order.Trade(Stuff.values()[random.nextInt(Stuff.values().length)], random.nextBoolean());
+                case 13 -> new Order.OpenChest(random.nextBoolean());
+                case 14 -> new Order.Summon(Champion.values()[random.nextInt(Champion.values().length)]);
+                case 15 -> new Order.Equip(Champion.values()[random.nextInt(Champion.values().length)], random.nextInt(60));
+                case 16 -> random.nextInt(4) == 0 ? new Order.SellGear(random.nextInt(60)) : new Order.March(group, x, y);
                 case 10 -> new Order.Rally(site, x, y, nodes.get(random.nextInt(nodes.size())));
                 default -> random.nextInt(8) == 0 ? new Order.Remove(random.nextBoolean() ? site : group.getFirst()) : new Order.Gather(group, site);
             });
             for (int t = 0; t < 5; t++) wild.advance();
             for (Stuff stuff : Stuff.values()) assertTrue(rich.stock[stuff.ordinal()] >= 0);
             for (Unit unit : wild.units.values()) assertTrue(unit.hp > 0 && wild.isInside(unit.tileX(), unit.tileY()));
-            assertTrue(wild.people(P) <= Realm.MAX_PEOPLE);
+            assertTrue(wild.people(P) <= rich.age.people);
+            assertTrue(rich.gems >= 0 && rich.bag.size() <= Fortune.BAG + Slot.values().length * rich.heroes.size());
+            assertTrue(rich.heroesOut() <= rich.age.heroes);
         }
         assertFalse(picture(wild).isEmpty());
     }

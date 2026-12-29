@@ -18,9 +18,25 @@ const Pictures = (() => {
     march() { stroke([[5, 27], [22, 8]], "#e3e6ea", 3.2); stroke([[5, 19], [13, 27]], "#b48a3a", 2.6); poly([[17, 18], [30, 21], [21, 30]], "#d8b25c"); },
     stop() { poly([[11, 5], [21, 5], [27, 11], [27, 21], [21, 27], [11, 27], [5, 21], [5, 11]], "#a5382a"); stroke([[11, 16], [21, 16]], "#f0e4c8", 3.4); },
     remove() { stroke([[9, 9], [23, 23]], "#d0553c", 4); stroke([[23, 9], [9, 23]], "#d0553c", 4); },
+    tools() { stroke([[7, 26], [20, 9]], "#7d5a36", 3); poly([[13, 8], [20, 2], [29, 10], [25, 14], [20, 10], [17, 13]], "#aeb4ba"); stroke([[25, 26], [12, 10]], "#96704a", 3); poly([[4, 9], [10, 4], [16, 10], [11, 15]], "#8f959b"); },
+    cart() { poly([[3, 10], [26, 10], [23, 20], [6, 20]], "#8a6238"); stroke([[3, 10], [26, 10]], "#b98048", 2.4); stroke([[26, 12], [31, 7]], "#7d5a36", 2.4); for (const x of [9, 20]) { oval(x, 23, 5, 5, "#4a3420"); oval(x, 23, 3, 3, "#a5774a"); } oval(10, 8, 4, 3.4, "#c9b58a"); oval(17, 7, 4.4, 3.8, "#b89e6c"); },
+    walls() { for (const [x, y, w] of [[3, 20, 12], [16, 20, 13], [3, 13, 6], [10, 13, 12], [23, 13, 6]]) { poly([[x, y], [x + w, y], [x + w, y + 6], [x, y + 6]], "#a7a69e"); poly([[x, y], [x + w, y], [x + w, y + 1.6], [x, y + 1.6]], "#cfcdc2"); } for (const x of [3, 12, 21]) poly([[x, 6], [x + 7, 6], [x + 7, 12], [x, 12]], "#b8b6ac"); },
+    gem() { poly([[8, 7], [24, 7], [30, 14], [16, 28], [2, 14]], "#3aa0b8"); poly([[8, 7], [16, 14], [2, 14]], "#8fe0ee"); poly([[8, 7], [24, 7], [16, 14]], "#c8f4fa"); poly([[2, 14], [16, 14], [16, 28]], "#54bdd2"); poly([[24, 7], [30, 14], [16, 14]], "#5fc4d8"); },
+    heart() { g.beginPath(); g.moveTo(16, 28); g.bezierCurveTo(-4, 14, 6, 0, 16, 10); g.bezierCurveTo(26, 0, 36, 14, 16, 28); g.fillStyle = "#c23a3a"; g.fill(); oval(10.5, 10.5, 2.6, 2.2, "#f09a90"); },
+    star() { poly(Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 6 : 14, a = i * Math.PI / 5 - Math.PI / 2; return [16 + Math.cos(a) * r, 17 + Math.sin(a) * r]; }), "#f0c850"); },
+    chest() { box("#8a5a2c", "#a56e38", "#e0b24a"); },
+    royal() { box("#6b3f86", "#8a58a8", "#f6d470"); poly([[10, 7], [9, 0], [13, 3.4], [16, -1], [19, 3.4], [23, 0], [22, 7]], "#f0c850"); },
+    weapon() { this.attack(); },
+    coat() { poly([[9, 5], [13, 8], [19, 8], [23, 5], [29, 11], [25, 16], [24, 28], [8, 28], [7, 16], [3, 11]], "#8f979f"); poly([[13, 8], [19, 8], [18, 28], [14, 28]], "#c3cad0"); stroke([[8, 21], [24, 21]], "#6d4a2a", 2.4); },
+    boots() { for (const x of [3, 16]) { poly([[x + 2, 5], [x + 9, 5], [x + 9, 19], [x + 14, 22], [x + 14, 27], [x + 1, 27]], "#7d5232"); poly([[x + 1, 5], [x + 10, 5], [x + 10, 9], [x + 1, 9]], "#b98048"); stroke([[x + 1, 27], [x + 14, 27]], "#3a2616", 2); } },
+    charm() { g.beginPath(); g.arc(16, 9, 9, .5, 2.6, true); g.strokeStyle = "#d8b25c"; g.lineWidth = 1.8; g.stroke(); oval(16, 20, 8, 8.6, "#c8952c"); oval(16, 20, 5.4, 6, "#b23a44"); oval(14, 17.6, 1.8, 1.8, "#f0a0a0"); },
     age() { poly([[5, 27], [5, 11], [9, 11], [9, 14], [13, 14], [13, 11], [19, 11], [19, 14], [23, 14], [23, 11], [27, 11], [27, 27]], "#c9bfa4"); poly([[13, 27], [13, 21], [16, 18], [19, 21], [19, 27]], "#3a2819"); stroke([[16, 11], [16, 2]], "#5a3a20", 1.6); poly([[16, 2], [24, 4.6], [16, 7]], "#d8b25c"); },
   };
   const STUFF = ["food", "wood", "gold", "stone"];
+  function box(front, lid, band) {
+    poly([[4, 15], [28, 15], [27, 28], [5, 28]], front); poly([[4, 15], [6, 7], [26, 7], [28, 15]], lid); stroke([[4, 15], [28, 15]], band, 2);
+    for (const x of [9, 23]) stroke([[x, 8], [x, 27]], band, 2); poly([[13.4, 12.6], [18.6, 12.6], [18.6, 19.4], [13.4, 19.4]], "#ffe08a"); poly([[15.3, 14.6], [16.7, 14.6], [16.7, 17.6], [15.3, 17.6]], "#4a2e16");
+  }
 
   function paint(canvas, picture) {
     const [type, name, more] = picture.split(":"), size = 128;
@@ -28,14 +44,19 @@ const Pictures = (() => {
     g = canvas.getContext("2d");
     if (type === "sign") { g.scale(size / 32, size / 32); SIGNS[name](); return; }
     if (type === "stuff") { g.scale(size / 32, size / 32); SIGNS[STUFF[name]](); return; }
+    if (type === "hero") {
+      g.translate(size * .44, size * .95); g.scale(3.35, 3.35);
+      Figures.draw(g, { kind: "HERO", hero: name, colour: colourOf(more || 0), heading: .6, step: null, act: null, load: null });
+      return;
+    }
     if (type === "unit") {
-      const isBeast = ["DEER", "WOLF", "SCOUT"].includes(name), scale = name === "SCOUT" ? 2.8 : isBeast ? 3.8 : 4;
-      g.translate(size / 2, size * (name === "SCOUT" ? .95 : isBeast ? .82 : .94)); g.scale(scale, scale);
+      const isRider = Figures.RIDERS.has(name), isMachine = Figures.MACHINES.has(name), isBeast = name === "DEER" || name === "WOLF", scale = isRider ? 2.5 : isMachine ? 2.7 : isBeast ? 3.8 : 3.8;
+      g.translate(size / 2, size * (isRider ? .95 : isMachine ? .8 : isBeast ? .82 : .96)); g.scale(scale, scale);
       Figures.draw(g, { kind: name, colour: colourOf(["DEER", "WOLF", "BANDIT", "BANDIT_ARCHER"].includes(name) ? -1 : more ?? 0), heading: .6, step: null, act: null, tool: name === "VILLAGER" ? "axe" : undefined, load: null });
       return;
     }
-    const p = type === "site" ? Art.building(name, Math.min(1, more ?? 0), 1, Realm.rules.structures[name].size) : Art.growth(name, 1);
-    const wide = type === "site" ? Realm.rules.structures[name].size * 64 : 56, tall = type === "site" ? p.extra.height + Realm.rules.structures[name].size * 32 : name === "TREE" ? 76 : 40;
+    const p = type === "site" ? Art.building(name, Number(more ?? 0), 1, Realm.rules.structures[name].size) : Art.growth(name, 1);
+    const wide = type === "site" ? Realm.rules.structures[name].size * 64 : 56, tall = type === "site" ? p.extra.height + Realm.rules.structures[name].size * 32 : name === "TREE" ? 76 : name === "CHEST" ? 48 : 40;
     const scale = size * .94 / Math.max(wide, tall), low = type === "site" ? Realm.rules.structures[name].size * 32 : name === "TREE" ? 10 : 16;
     g.translate(size / 2, size / 2 + (tall / 2 - low) * scale); g.scale(scale, scale); g.drawImage(p.canvas, p.x, p.y, p.width, p.height);
   }
@@ -45,11 +66,13 @@ const Pictures = (() => {
 const Panel = (() => {
   const $ = id => document.getElementById(id);
   const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"];
-  const HOMES = ["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "TOWN_CENTER"];
+  /** The buildings have two pages: for the town and for the war. */
+  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP"]];
+  const CRAFTS = { BLADES: "attack", POINTS: "reach", MAIL: "armour", TOOLS: "tools", CARTS: "cart", WALLS: "walls" };
   const STUFF = ["food", "wood", "gold", "stone"];
   const picture = (name, props) => h("canvas", { picture: name, "aria-hidden": "true", ...props });
-  let shown = [], tip = null;
-  const wish = { rivals: 3, level: "NORMAL" };
+  let shown = [], tip = null, page = 0;
+  const wish = { rivals: 3, level: "NORMAL", size: 240 };
 
   const canPay = price => price.every((p, i) => p <= Realm.state.stock[i]);
 
@@ -58,13 +81,25 @@ const Panel = (() => {
     patch($("top"),
       s.stock.map((amount, i) => h("div", { class: "stuff", title: `${STUFF[i][0].toUpperCase()}${STUFF[i].slice(1)}. Villagers: ${s.workers[i]}` }, picture(`stuff:${i}`), h("b", {}, amount), h("small", {}, s.workers[i] || ""))),
       h("div", { class: `stuff ${s.people >= s.room ? "short" : ""}`, title: "People and room for people" }, picture("sign:people"), h("b", {}, `${s.people}/${s.room}`)),
-      h("span", { class: "age" }, Realm.rules.ages[s.age].label),
+      h("button", { class: "stuff", key: "gems", title: "Gems. Open your heroes (Y)", onclick: () => Hall.open() }, picture("sign:gem"), h("b", {}, s.gems)),
+      h("span", { class: "age", title: `Age ${s.age + 1} of ${Realm.rules.ages.length}` }, Realm.rules.ages[s.age].label),
       idle > 0 && h("button", { class: "idle", key: "idle", title: "Next villager without work (.)", onclick: () => Main.nextIdle() }, picture("unit:VILLAGER"), h("b", {}, idle)),
       h("div", { class: "speeds", key: "speeds", role: "group", "aria-label": "Speed" }, [[0, "Pause"], [1, "1×"], [2, "2×"], [4, "4×"]].map(([speed, label]) =>
         h("button", { "aria-pressed": String(s.speed === speed), onclick: () => Main.order("speed", speed) }, label))),
       h("button", { class: "plain", key: "menu", onclick: () => menu(true) }, "Menu"));
     const goal = $("goal"); goal.hidden = !s.goal;
     if (s.goal) patch(goal, s.goal.label, s.goal.amount > 1 && h("b", {}, `${s.goal.done}/${s.goal.amount}`));
+  }
+
+  /** The heroes of the town, for a fast look and a fast click. */
+  function heroes() {
+    const s = Realm.state, box = $("heroes"), clock = ticks => { const all = Math.ceil(ticks / Realm.rules.ticksPerSecond); return `${Math.floor(all / 60)}:${String(all % 60).padStart(2, "0")}`; };
+    const hasHall = [...Realm.sites.values()].some(x => x.owner === 0 && x.structure === "HERO_HALL" && x.built === 1), places = Realm.rules.ages[s.age].heroes - s.heroes.filter(x => x.unit).length;
+    const list = s.heroes.filter(x => x.unit || x.rest > 0), ready = s.heroes.filter(x => !x.unit && !x.rest);
+    box.hidden = !list.length && !(hasHall && ready.length && places > 0);
+    patch(box, list.map(x => { const unit = Realm.units.get(x.unit), rule = Realm.rules.heroes[x.id]; return h("li", { key: x.id }, h("button", { class: `hero ${rule.rarity} ${x.unit ? "" : "resting"}`, title: `${rule.label} ${rule.title}`, onclick: () => x.unit ? Main.toHero(x.unit) : Hall.open(x.id), ondblclick: () => Hall.open(x.id) },
+      picture(`hero:${x.id}`), h("b", {}, x.level), x.unit ? h("i", { fill: `${unit ? unit.hp / unit.maxHp * 100 : 0}%` }) : h("small", {}, clock(x.rest)))); }),
+      hasHall && ready.length > 0 && places > 0 && h("li", { key: "call" }, h("button", { class: "call", onclick: () => Hall.open(ready[0].id) }, "Call a hero")));
   }
 
   /** Who is in this game, and how strong each town is. */
@@ -80,10 +115,11 @@ const Panel = (() => {
     const units = Main.chosenUnits(), site = Main.chosenSite(), age = Realm.state.age, list = [];
     const put = (slot, order) => list.push({ slot, ...order });
     if (units.some(u => u.kind === "VILLAGER")) {
-      HOMES.forEach((name, i) => {
+      HOMES[page].forEach((name, i) => {
         const rule = Realm.rules.structures[name];
         put(i, { picture: `site:${name}`, label: rule.label, price: rule.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, isOn: Realm.ghost?.structure === name, act: () => Main.place(name) });
       });
+      put(12, { picture: page ? "site:HOUSE" : "site:BARRACKS", label: page ? "Buildings for the town" : "Buildings for the war", act: () => { page = 1 - page; tip = null; Realm.ghost = null; drawOrders(); } });
     }
     if (units.length) put(10, { picture: "sign:stop", label: "Stop", act: () => Main.command("stop") });
     if (units.some(Main.isSoldier)) put(11, { picture: "sign:march", label: "March", text: "Walk to a place and fight every enemy on the way", isOn: Realm.isAiming, act: () => Main.aim() });
@@ -91,24 +127,54 @@ const Panel = (() => {
       Object.entries(Realm.rules.kinds).filter(([, k]) => k.home === site.structure).forEach(([name, kind], i) =>
         put(i, { picture: `unit:${name}`, label: kind.label, price: kind.price, lock: kind.age > age ? Realm.rules.ages[kind.age].label : null, stats: kind, act: isMany => Main.train(site, name, isMany ? 5 : 1) }));
       const next = Realm.rules.ages[age + 1];
-      if (site.structure === "TOWN_CENTER" && next) put(5, { picture: "sign:age", label: next.label, price: next.price, text: "New buildings and soldiers", act: () => Main.order("advance", site.id) });
+      if (site.structure === "TOWN_CENTER" && next) put(5, { picture: "sign:age", label: next.label, price: next.price, text: news(age + 1), needs: needs(age), act: () => Main.order("advance", site.id) });
     }
-    if (units.length || site) put(14, { picture: "sign:remove", label: "Delete", act: () => Main.remove() });
+    if (site?.built === 1 && site.structure === "BLACKSMITH") Object.entries(Realm.rules.crafts).forEach(([name, craft], i) => {
+      const level = Realm.state.crafts[i], step = craft.levels[level];
+      put(i, { picture: `sign:${CRAFTS[name]}`, label: craft.label, pips: [level, craft.levels.length], text: craft.effect, price: step?.price, lock: step && step.age > age ? Realm.rules.ages[step.age].label : null, isDone: !step, act: () => Main.order("research", site.id, name) });
+    });
+    if (site?.built === 1 && site.structure === "MARKET") [0, 1, 3].forEach((stuff, i) => {
+      const [cost, gain] = Realm.state.rates[stuff], name = STUFF[stuff], n = Realm.rules.trade;
+      put(i, { picture: `stuff:${stuff}`, mark: "+", label: `Buy ${n} ${name}`, price: [0, 0, cost, 0], act: isMany => Main.repeat(isMany ? 5 : 1, "buy", name.toUpperCase()) });
+      put(i + 5, { picture: `stuff:${stuff}`, mark: "−", label: `Sell ${n} ${name}`, price: [0, 1, 2, 3].map(k => k === stuff ? n : 0), text: `You get ${gain} gold`, act: isMany => Main.repeat(isMany ? 5 : 1, "sell", name.toUpperCase()) });
+    });
+    if (site?.built === 1 && site.structure === "HERO_HALL") {
+      put(0, { picture: `hero:${Realm.state.heroes[0]?.id ?? "ODO"}`, label: "Heroes", act: () => Hall.open() });
+      put(1, { picture: "sign:chest", label: "Chest", text: "A card of a hero or a thing for a hero", price: [0, 0, Realm.rules.chest.gold, 0], act: () => Main.order("chest", "normal") });
+      put(2, { picture: "sign:royal", label: "Royal chest", text: "Always rare or better", gems: Realm.rules.chest.gems, act: () => Main.order("chest", "royal") });
+    }
+    if (units.length || site) put(14, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
     return list;
+  }
+
+  /** What a new age brings. */
+  function news(age) {
+    const rule = Realm.rules.ages[age], before = Realm.rules.ages[age - 1], all = [...Object.values(Realm.rules.structures), ...Object.values(Realm.rules.kinds)].filter(x => x.age === age).map(x => x.label);
+    if (rule.bonus > before.bonus) all.push(`${rule.bonus - before.bonus}% more power for soldiers and villagers`);
+    if (rule.people > before.people) all.push(`up to ${rule.people} people`);
+    if (rule.heroes > before.heroes) all.push(`${rule.heroes} heroes at the same time`);
+    if (Object.values(Realm.rules.crafts)[0].levels.some(l => l.age === age && l !== Object.values(Realm.rules.crafts)[0].levels[0])) all.push("better work of the blacksmith");
+    return `New: ${all.join(", ")}`;
+  }
+  function needs(age) {
+    const { landmarks, landmarksNeeded } = Realm.rules.ages[age], own = new Set([...Realm.sites.values()].filter(x => x.owner === 0 && x.built === 1).map(x => Realm.rules.structures[x.structure].label));
+    if (landmarks.filter(l => own.has(l)).length >= landmarksNeeded) return null;
+    return landmarks.length > landmarksNeeded ? `Build two of these first: ${landmarks.join(", ")}` : `Build this first: ${landmarks.join(", ")}`;
   }
 
   function drawOrders() {
     shown = orders();
     const slots = Array.from({ length: 15 }, (_, i) => shown.find(o => o.slot === i));
     patch($("orders"), slots.map((order, i) => order
-      ? h("button", { key: order.picture, class: `order ${order.lock ? "locked" : order.price && !canPay(order.price) ? "poor" : ""}`, "aria-label": order.label, "aria-pressed": order.isOn == null ? null : String(order.isOn),
-        onclick: e => run(order, e.shiftKey), onpointerenter: () => { tip = order.slot; drawTip(); }, onpointerleave: () => { tip = null; drawTip(); }, onfocus: null }, picture(order.picture + (order.picture.startsWith("site") ? `:${Realm.state.age}` : "")), h("kbd", {}, KEYS[i]))
+      ? h("button", { key: order.picture + order.label, class: `order ${order.lock ? "locked" : order.isDone ? "done" : order.price && !canPay(order.price) || order.gems > Realm.state.gems || order.needs ? "poor" : ""}`, "aria-label": order.label, "aria-pressed": order.isOn == null ? null : String(order.isOn),
+        onclick: e => run(order, e.shiftKey), onpointerenter: () => { tip = order.slot; drawTip(); }, onpointerleave: () => { tip = null; drawTip(); }, onfocus: null }, picture(order.picture + (order.picture.startsWith("site") ? `:${Realm.state.age}` : "")), h("kbd", {}, KEYS[i]), order.mark && h("em", {}, order.mark), order.pips && h("span", { class: "pips" }, Array.from({ length: order.pips[1] }, (_, k) => h("i", { class: k < order.pips[0] ? "on" : null }))))
       : h("span", { key: `empty${i}` })));
     drawTip();
   }
 
   function run(order, isMany) {
     if (order.lock) { Main.refuse(`You need the ${order.lock}.`); return; }
+    if (order.isDone) { Main.refuse("This is the best level."); return; }
     order.act(isMany);
   }
 
@@ -116,11 +182,14 @@ const Panel = (() => {
     const order = shown.find(o => o.slot === tip), box = $("tip");
     box.hidden = !order;
     if (!order) return;
-    patch(box, h("h3", {}, order.label), order.price && h("ul", { class: "price" }, priceOf(order.price)), order.stats && facts(order.stats), order.text && h("p", {}, order.text), order.lock && h("p", { class: "warn" }, `Needs the ${order.lock}`));
+    patch(box, h("h3", {}, order.label), order.price && h("ul", { class: "price" }, priceOf(order.price)), order.gems && h("ul", { class: "price" }, h("li", { class: order.gems > Realm.state.gems ? "short" : null }, picture("sign:gem"), order.gems)), order.stats && facts(order.stats), order.text && h("p", {}, order.text), order.needs && h("p", { class: "warn" }, order.needs), order.lock && h("p", { class: "warn" }, `Needs the ${order.lock}`));
   }
   const priceOf = price => price.map((p, i) => p > 0 && h("li", { class: p > Realm.state.stock[i] ? "short" : null }, picture(`stuff:${i}`), p));
   const facts = kind => h("ul", { class: "stats" }, kind.attack > 0 && h("li", { title: "Attack" }, picture("sign:attack"), kind.attack), h("li", { title: "Armour" }, picture("sign:armour"), kind.armour), kind.reach > 0 && h("li", { title: "Range" }, picture("sign:reach"), kind.reach));
   const meter = (part, isGold) => h("div", { class: `meter ${isGold ? "gold" : ""}` }, h("i", { fill: `${Math.max(0, Math.min(1, part)) * 100}%` }));
+
+  const nameOf = u => u.hero ? Realm.rules.heroes[u.hero].label : Realm.rules.kinds[u.kind].label;
+  const faceOf = (u, owner = 0) => u.hero ? `hero:${u.hero}:${owner}` : `unit:${u.kind}:${owner}`;
 
   /** The name of a rival. The things of the player and of nobody need none. */
   const owner = thing => thing.owner > 0 && h("p", { class: "owner" }, h("i", { ink: colourOf(thing.owner) }), Realm.rules.names[thing.owner]);
@@ -128,13 +197,14 @@ const Panel = (() => {
   function chosen() {
     const box = $("chosen"), ids = [...Realm.selection], units = ids.map(id => Realm.units.get(id)).filter(Boolean);
     if (units.length > 1) {
-      patch(box, h("ul", { class: "crowd" }, units.slice(0, 60).map(u => h("li", { key: u.id }, h("button", { class: "mini", "aria-label": Realm.rules.kinds[u.kind].label, onclick: e => Main.choose(e.shiftKey ? ids.filter(id => id !== u.id) : [u.id]) }, picture(`unit:${u.kind}`), h("i", { fill: `${u.hp / Realm.rules.kinds[u.kind].hp * 100}%` }))))));
+      patch(box, h("ul", { class: "crowd" }, units.slice(0, 60).map(u => h("li", { key: u.id }, h("button", { class: "mini", "aria-label": nameOf(u), onclick: e => Main.choose(e.shiftKey ? ids.filter(id => id !== u.id) : [u.id]) }, picture(faceOf(u)), h("i", { fill: `${u.hp / u.maxHp * 100}%` }))))));
       return;
     }
     if (units.length === 1) {
-      const [u] = units, kind = Realm.rules.kinds[u.kind];
-      patch(box, picture(`unit:${u.kind}:${u.owner}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, kind.label), owner(u), meter(u.hp / kind.hp), h("p", {}, `${u.hp}/${kind.hp}`), u.kind !== "DEER" && facts(kind),
-        u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))));
+      const [u] = units, mine = u.owner === 0 && Realm.state.heroes.find(x => x.unit === u.id), kind = mine ? { ...mine, reach: Realm.rules.heroes[u.hero].reach } : Realm.rules.kinds[u.kind];
+      patch(box, picture(faceOf(u, u.owner), { class: "face" }), h("div", { class: "facts" }, h("h2", {}, nameOf(u)), owner(u), u.hero && h("p", {}, `Level ${u.level}`), meter(u.hp / u.maxHp), h("p", {}, `${u.hp}/${u.maxHp}`), u.kind !== "DEER" && (!u.hero || mine) && facts(kind),
+        u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))),
+        u.hero && h("div", { class: "facts wide" }, h("p", {}, Realm.rules.heroes[u.hero].talent), mine && h("ul", { class: "worn" }, mine.gear.map(x => h("li", { class: x.rarity, title: `${x.name}: ${x.effect}` }, picture(Hall.signOf(x.slot))))), mine && h("button", { class: "plain", onclick: () => Hall.open(u.hero) }, "Equipment")));
       return;
     }
     const site = Realm.sites.get(ids[0]), node = Realm.nodes.get(ids[0]);
@@ -144,14 +214,14 @@ const Panel = (() => {
         site.built < 1 && [h("p", {}, "Under construction"), meter(site.built, true)]), site.queue && queue(site));
     } else if (node) {
       const rule = Realm.rules.growths[node.growth];
-      patch(box, picture(`growth:${node.growth}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, rule.label), h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${rule.stuff}`), node.amount))));
+      patch(box, picture(`growth:${node.growth}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, rule.label), rule.stuff >= 0 ? h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${rule.stuff}`), node.amount)) : h("p", {}, "Send a hero to open it")));
     } else patch(box);
   }
 
   function queue(site) {
-    const isAge = name => !Realm.rules.kinds[name], label = name => Realm.rules.kinds[name]?.label ?? Realm.rules.ages[Realm.state.age + 1].label;
+    const { kinds, crafts, ages } = Realm.rules, label = name => (kinds[name] ?? crafts[name] ?? ages.find(a => a.id === name)).label;
     return h("div", { class: "queue" }, h("div", { class: "now" }, label(site.queue[0]), site.isWaiting ? h("span", { class: "warn" }, "No room: build a house") : meter(site.progress, true)),
-      h("ol", {}, site.queue.map((name, i) => h("li", {}, h("button", { class: "mini", title: `Cancel ${label(name)}`, onclick: () => Main.order("cancel", site.id, i) }, picture(isAge(name) ? "sign:age" : `unit:${name}`))))));
+      h("ol", {}, site.queue.map((name, i) => h("li", {}, h("button", { class: "mini", title: `Cancel ${label(name)}`, onclick: () => Main.order("cancel", site.id, i) }, picture(kinds[name] ? `unit:${name}` : crafts[name] ? `sign:${CRAFTS[name]}` : "sign:age"))))));
   }
 
   function notices(list) {
@@ -162,19 +232,28 @@ const Panel = (() => {
     const box = $("menu"); box.hidden = !isOpen;
     if (!isOpen) return;
     const HELP = [["Click", "Select. Drag for a group, two clicks for all of the same type"], ["Right click", "Order: walk, gather, build, attack. For a building: where new units go"], ["Drag with the right button", "Move the map. Also with the arrows or two fingers"], ["Wheel, pinch, + −", "Zoom"],
-      ["March, then click", "Soldiers fight every enemy on the way"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], [".", "Next villager without work"], ["Control + 1 to 9", "Remember a group. Its number selects it again"], ["P", "Pause"]];
+      ["March, then click", "Soldiers fight every enemy on the way"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], [".", "Next villager without work"], ["Control + 1 to 9", "Remember a group. Its number selects it again"], ["P", "Pause"]];
     patch(box, h("div", {}, h("h1", {}, "Hearth and Crown"), h("dl", {}, HELP.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { onclick: () => { Sound.toggle(); menu(true); } }, Sound.isOn ? "Sound on" : "Sound off"),
-        h("button", { onclick: ask }, "New game"))));
+        Realm.state.isSmall && h("button", { onclick: offer }, "Larger map"), h("button", { onclick: ask }, "New game"))));
     box.querySelector(".main").focus();
   }
+  /** A town from the first version can go to the large map with everything that it has. */
+  function offer() {
+    $("menu").hidden = false;
+    patch($("menu"), h("div", {}, h("h1", {}, "A larger land"), h("p", {}, "Your town is still in the first small valley. The large land has six times more ground, three rival towns and treasure chests."), h("p", {}, "Your people, buildings and resources come with you."),
+      h("div", { class: "row" }, h("button", { class: "main", onclick: async e => { e.currentTarget.disabled = true; await Main.order("widen"); menu(false); } }, "Move my town"), h("button", { onclick: () => menu(false) }, "Stay here"))));
+    $("menu").querySelector(".main").focus();
+  }
+
   function ask() {
     const choice = (name, list) => h("div", { class: "speeds", role: "group", "aria-label": name }, list.map(([value, label]) => h("button", { "aria-pressed": String(wish[name] === value), onclick: () => { wish[name] = value; ask(); } }, label)));
     const isOver = Realm.state.isWon || Realm.state.lords[0][2];
     patch($("menu"), h("div", {}, h("h1", {}, "New game"), h("dl", { class: "choices" }, h("dt", {}, "Rivals"), h("dd", {}, choice("rivals", [[0, "None"], [1, "1"], [2, "2"], [3, "3"]])),
+      h("dt", {}, "Map"), h("dd", {}, choice("size", [[240, "Large"], [320, "Huge"]])),
       wish.rivals > 0 && [h("dt", {}, "Level"), h("dd", {}, choice("level", [["EASY", "Easy"], ["NORMAL", "Normal"], ["HARD", "Hard"]]))]),
       !isOver && h("p", { class: "warn" }, "The town that you have now is lost."),
-      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); Main.order("new", wish.rivals, wish.level); } }, "Start"), h("button", { onclick: () => menu(true) }, "Back"))));
+      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); Main.order("new", wish.rivals, wish.level, wish.size); } }, "Start"), h("button", { onclick: () => menu(true) }, "Back"))));
   }
 
   /** The end of the war. The player can stay and look at the valley. */
@@ -187,7 +266,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); lords(); drawOrders(); chosen(); }, notices, menu, end,
+    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); }, notices, menu, end, offer, meter, picture,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

@@ -38,6 +38,8 @@ public final class Unit implements Serializable {
     double marchY;
     /** Fights because an enemy came near, and goes back to its place after that. */
     boolean isGuard;
+    /** Null for everybody who is not a hero. */
+    Hero hero;
 
     Unit(int id, int owner, Kind kind, double x, double y) {
         this.id = id;
@@ -60,6 +62,14 @@ public final class Unit implements Serializable {
 
     public int hp() {
         return hp;
+    }
+
+    public int maxHp() {
+        return hero != null ? hero.hp() : kind.hp;
+    }
+
+    double reach() {
+        return hero != null ? hero.champion.reach : kind.reach;
     }
 
     public Task task() {

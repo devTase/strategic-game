@@ -2,8 +2,11 @@ package org.hsh.games.aoe.realm;
 
 import java.io.Serializable;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /** What one player has and knows. */
@@ -15,7 +18,7 @@ final class Lord implements Serializable {
     final int id;
     final double[] stock = {200, 200, 100, 200};
     Age age = Age.DARK;
-    final boolean[] explored;
+    boolean[] explored;
     boolean[] visible;
     long exploredRevision = 1;
     /** Each goal that the player reached stays reached, also if the building falls later. */
@@ -29,10 +32,54 @@ final class Lord implements Serializable {
     /** The buildings of others that somebody of this town saw. */
     Set<Integer> seen = new LinkedHashSet<>();
 
+    /** Tick of the last new age. */
+    int ageAt;
+    List<Hero> heroes = new ArrayList<>();
+    List<Gear> bag = new ArrayList<>();
+    int lastGear;
+    int gems;
+    /** Chests that this town opened. */
+    int chests;
+    Deque<Prize> prizes = new ArrayDeque<>();
+    int prize;
+    /** The level of each {@link Craft}. */
+    int[] crafts = new int[Craft.values().length];
+    /** Gold for 100 pieces of each resource on the market. */
+    double[] rates = Rates.start();
+    boolean hasMonument;
+
     Lord(int id, int tiles) {
         this.id = id;
         explored = new boolean[tiles];
         visible = new boolean[tiles];
+    }
+
+    /** An old save has none of the fields for heroes and crafts. */
+    void update() {
+        if (heroes != null) return;
+        heroes = new ArrayList<>();
+        bag = new ArrayList<>();
+        prizes = new ArrayDeque<>();
+        crafts = new int[Craft.values().length];
+        rates = Rates.start();
+        goal = Math.min(goal, Goal.HALL.ordinal());
+    }
+
+    int craft(Craft craft) {
+        return crafts[craft.ordinal()];
+    }
+
+    int craftLevels() {
+        return Arrays.stream(crafts).sum();
+    }
+
+    /** Null if the town does not have this hero. */
+    Hero hero(Champion champion) {
+        return heroes.stream().filter(h -> h.champion == champion).findFirst().orElse(null);
+    }
+
+    long heroesOut() {
+        return heroes.stream().filter(h -> h.unit != 0).count();
     }
 
     String name() {

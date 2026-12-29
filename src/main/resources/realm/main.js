@@ -52,17 +52,17 @@ const Main = (() => {
     if (s.explored) for (let i = 0; i < s.explored.length; i++) { const four = parseInt(s.explored[i], 16); for (let k = 0; k < 4; k++) Realm.explored[i * 4 + k] = four >> k & 1; }
     for (const [id, growth, x, y, amount] of s.nodes) { Realm.nodes.set(id, { id, growth, x, y, amount }); Realm.tiles[y * Realm.rules.size + x] = id; }
     for (const id of s.gone) { const node = Realm.nodes.get(id); if (node) { Realm.tiles[node.y * Realm.rules.size + node.x] = 0; Realm.nodes.delete(id); } }
-    for (const [tick, id, kind, owner, x, y] of s.fallen) if (!Realm.fallen.has(id) && s.tick - tick < 8 && kind !== "DEER") Realm.fallen.set(id, { id, kind, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
+    for (const [tick, id, kind, owner, x, y] of s.fallen) if (!Realm.fallen.has(id) && s.tick - tick < 8 && kind !== "DEER") Realm.fallen.set(id, { id, kind, hero: Realm.units.get(id)?.hero, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
     const seen = new Set();
-    for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount] of s.units) {
+    for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount, hero, level, maxHp] of s.units) {
       seen.add(id);
       const unit = Realm.units.get(id) ?? { id, owner, kind, x, y, heading: (id * 1.7) % 6.28 - 3.14, toX: x, toY: y };
-      Object.assign(unit, { fromX: unit.x, fromY: unit.y, toX: x, toY: y, from: now, hp, task, isWalking: walks === 1, target, load, amount });
+      Object.assign(unit, { fromX: unit.x, fromY: unit.y, toX: x, toY: y, from: now, hp, task, isWalking: walks === 1, target, load, amount, hero, level, maxHp: maxHp ?? Realm.rules.kinds[kind].hp });
       Realm.units.set(id, unit);
     }
     for (const id of Realm.units.keys()) if (!seen.has(id)) Realm.units.delete(id);
     Realm.sites.clear(); for (const site of s.sites) Realm.sites.set(site.id, site);
-    for (const [tick, fromX, fromY, toX, toY] of s.shots) { const key = `${tick} ${fromX} ${fromY}`; if (!Realm.shots.has(key) && s.tick - tick < 6) Realm.shots.set(key, { key, fromX, fromY, toX, toY, at: now }); }
+    for (const [tick, fromX, fromY, toX, toY, by] of s.shots) { const key = `${tick} ${fromX} ${fromY}`; if (!Realm.shots.has(key) && s.tick - tick < 6) Realm.shots.set(key, { key, fromX, fromY, toX, toY, by, at: now }); }
     for (const id of Realm.selection) if (!Realm.units.has(id) && !Realm.sites.has(id) && !Realm.nodes.has(id)) Realm.selection.delete(id);
     look();
     for (const [number, tone, text, x, y] of s.notices) {
@@ -75,7 +75,8 @@ const Main = (() => {
     }
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     if (isStart) home();
-    showNotices(); Panel.draw();
+    showNotices(); Panel.draw(); Hall.receive(s.prizes, isStart);
+    if (isStart && s.isSmall) Panel.offer();
     const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
     // A victory from before does not come again each time that the page opens.
     if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Panel.end(end); }
@@ -135,6 +136,9 @@ const Main = (() => {
     return site;
   }
 
+  /** Selects a hero who is on the map, and shows the place. */
+  function toHero(id) { const unit = Realm.units.get(id); if (unit) { choose([id]); MapView.look(unit.x, unit.y); } }
+
   function nextIdle() {
     const idle = [...Realm.units.values()].filter(u => u.owner === 0 && u.kind === "VILLAGER" && u.task === "IDLE").sort((a, b) => a.id - b.id);
     const unit = idle.find(u => u.id > lastIdle) ?? idle[0];
@@ -142,6 +146,7 @@ const Main = (() => {
     lastIdle = unit.id; choose([unit.id]); MapView.look(unit.x, unit.y);
   }
 
+  async function repeat(count, ...parts) { for (let i = 0; i < count; i++) if (!await order(...parts)) return; }
   async function train(site, kind, count) { for (let i = 0; i < count; i++) if (!await order("train", site.id, kind)) return; }
 
   function remove() {
@@ -173,9 +178,15 @@ const Main = (() => {
     const thing = MapView.pick(sx, sy, t => !Realm.selection.has(t.id));
     if (!units.length) {
       if (!site || site.built < 1) return;
-      const isWork = thing?.growth || thing?.structure === "FARM" && thing.built === 1;
+      const isWork = thing?.growth && thing.growth !== "CHEST" || thing?.structure === "FARM" && thing.built === 1;
       const at = thing?.growth ? [thing.x + .5, thing.y + .5] : [x, y];
       order("rally", site.id, at[0].toFixed(2), at[1].toFixed(2), isWork ? thing.id : 0); MapView.mark(...at, "move"); Sound.play("order");
+      return;
+    }
+    if (thing?.growth === "CHEST") {
+      const heroes = units.filter(u => u.hero);
+      if (!heroes.length) { refuse("Only a hero can open a chest."); return; }
+      order("move", thing.x + .5, thing.y + .5, list(heroes.slice(0, 1))); MapView.mark(thing.x + .5, thing.y + .5, "move"); Sound.play("order");
       return;
     }
     const workers = units.filter(u => u.kind === "VILLAGER"), others = units.filter(isSoldier);
@@ -272,6 +283,7 @@ const Main = (() => {
 
   addEventListener("keydown", e => {
     if (!Realm.state || e.metaKey) return;
+    if (Hall.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "y") Hall.close(); return; }
     if (Panel.isMenuOpen) { if (e.key === "Escape") Panel.menu(false); return; }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
     if (digit) {
@@ -288,6 +300,7 @@ const Main = (() => {
     else if (e.key === ".") nextIdle();
     else if (e.repeat) return;
     else if (e.key.toLowerCase() === "p") order("speed", Realm.state.speed ? 0 : 1);
+    else if (e.key.toLowerCase() === "y") Hall.open();
     else if (e.key.toLowerCase() === "h") { const site = home(); if (site) choose([site.id]); }
     else Panel.key(e.key.toUpperCase(), e.shiftKey);
   });
@@ -326,5 +339,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle };
+  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle, toHero, repeat };
 })();

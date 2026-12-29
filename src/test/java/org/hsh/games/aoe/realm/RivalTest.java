@@ -13,6 +13,7 @@ import java.io.ObjectOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.zip.GZIPInputStream;
 import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -69,7 +70,7 @@ class RivalTest {
         run(realm, 12_000);
         for (int id = 1; id <= Realm.MAX_RIVALS; id++) {
             Lord lord = realm.lords.get(id);
-            assertEquals(Age.FEUDAL, lord.age, lord.name());
+            assertTrue(lord.age.compareTo(Age.FEUDAL) >= 0, lord.name());
             assertTrue(count(realm, id, Structure.HOUSE) >= 3 && count(realm, id, Structure.BARRACKS) >= 1 && count(realm, id, Structure.FARM) >= 2, lord.name());
             assertTrue(realm.people(id) >= 25, lord.name());
             for (double stock : lord.stock) assertTrue(stock >= 0);
@@ -184,6 +185,23 @@ class RivalTest {
         run(realm, 1500);
         assertEquals(home.structure.hp, home.hp);
         assertTrue(realm.units.values().stream().noneMatch(u -> u.task == Task.BUILD));
+    }
+
+    @Test
+    void aGameWithRivalsFromTheVersionWithTwoAgesContinues(@TempDir Path folder) throws IOException {
+        try (InputStream save = new GZIPInputStream(getClass().getResourceAsStream("/saves/realm-v2.sav.gz"))) {
+            Files.copy(save, folder.resolve("realm.sav"));
+        }
+        Realm realm = new Storage(folder).loadRealm().orElseThrow();
+        assertEquals(Realm.SIZE, realm.size);
+        int[] people = realm.lords.stream().mapToInt(l -> realm.people(l.id)).toArray();
+        run(realm, 6000);
+        for (Lord lord : realm.lords.subList(1, realm.lords.size())) {
+            assertTrue(lord.isFallen || people[lord.id] == 0 || realm.people(lord.id) > 5, lord.name());
+            assertNotNull(lord.heroes);
+        }
+        assertFalse(picture(realm).isEmpty());
+        assertFalse(realm.isSmall());
     }
 
     @Test

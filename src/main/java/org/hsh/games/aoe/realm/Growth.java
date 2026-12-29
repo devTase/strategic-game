@@ -6,12 +6,15 @@ public enum Growth {
     BERRIES("Berry Bush", Stuff.FOOD, 125, 27, true),
     MEAT("Venison", Stuff.FOOD, 140, 22, false),
     GOLD("Gold Mine", Stuff.GOLD, 400, 27, true),
-    STONE("Stone Mine", Stuff.STONE, 350, 29, true);
+    STONE("Stone Mine", Stuff.STONE, 350, 29, true),
+    /** Only a hero opens it. */
+    CHEST("Treasure Chest", null, 1, 1, false);
 
     /** Ticks for one piece of food from a farm. */
     static final int FARM_PACE = 30;
 
     public final String label;
+    /** Null if villagers cannot gather it. */
     public final Stuff stuff;
     public final int amount;
     public final int pace;

@@ -1,6 +1,6 @@
 # Hearth and Crown
 
-A medieval strategy game for the browser, in the style of the classic games of this type. You start with a town center, four villagers and a scout. Gather food, wood, gold and stone, build a town, train an army and reach the next age. Up to three rival towns do the same. The last town wins.
+A medieval strategy game for the browser, in the style of the classic games of this type. You start with a town center, four villagers and a scout. Gather food, wood, gold and stone, build a town, train an army, lead heroes and go through ten ages. Up to three rival towns do the same. The last town wins.
 
 The name is not final.
 
@@ -30,26 +30,30 @@ The game opens in your browser and works only on your computer. The card at the 
 | `X`, then click | March: the soldiers fight every enemy on the way |
 | `Q` to `B` | The orders at the bottom left |
 | `H` | Town center |
+| `Y` | Heroes, their things and the chests |
 | `.` | Next villager without work |
 | `P` | Pause |
 
-The game saves automatically in `~/.neon-rebellion/realm.sav`. It waits when you close the page. A town from the first version opens again in its small valley. For a large valley with rivals, use Menu, New game.
+The game saves automatically in `~/.neon-rebellion/realm.sav`. It waits when you close the page. A town from the first version opens again in its small valley. The game then offers to move it to the large land. Your people, buildings and resources come with you, and three rivals start there. You can also do this later with Menu, Larger map.
 
 ## Features
 
 - 0 to 3 rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
 - A town without a town center falls. You win when all rivals have fallen
-- A large valley with forests, lakes, a river with fords, deer, wolves and bandit camps. Each new game makes a different one
+- Two sizes of land, large and huge, with forests, lakes, a river with fords, deer, wolves, bandit camps and treasure chests. Each new game makes a different one
 - Land that you do not know is dark, and you see units only near your own. A building that you saw stays on your map
 - Villagers repair buildings, and soldiers go back to their place after a fight
-- 10 buildings, from the house to the watch tower
-- 5 types of people: villager, militia, spearman, archer and scout
-- 2 ages: Dark and Feudal. The town gets new roofs in the second one
-- 16 goals, from the first berries to the last rival
+- 10 ages, from the Dark Age to the Golden Age. Each one gives new buildings, new soldiers or more power, and the town gets a new look five times
+- 12 heroes to collect, in four rarities. They get levels in fights and stars from cards, each one has a talent, and a hero who falls comes back
+- A weapon, armour, boots and a charm for each hero, from chests on the land and in the hall of heroes. Gold and gems come only from the game
+- 17 buildings, from the house to the castle and the monument
+- 16 types of people and machines, from the villager to the royal knight and the cannon
+- A blacksmith with 6 crafts, and a market where prices move
+- 34 goals, from the first berries to the last rival
 
 ## Neon Rebellion
 
-The game that was here before. Some of its parts (heroes, squads, missions) move to the medieval game later.
+The game that was here before. Some of its parts (squads, missions) move to the medieval game later.
 
 A cyberpunk strategy game for the browser and the console. You lead a crew against rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
 

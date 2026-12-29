@@ -15,6 +15,13 @@ public enum Structure {
     ARCHERY_RANGE("Archery Range", Age.FEUDAL, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Trains archers"),
     STABLE("Stable", Age.FEUDAL, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Trains riders"),
     WATCH_TOWER("Watch Tower", Age.FEUDAL, 1, 600, 500, new Price(0, 25, 0, 125), 0, 10, "Shoots at enemies, sees far"),
+    HERO_HALL("Hall of Heroes", Age.DARK, 3, 900, 400, new Price(0, 150, 50, 0), 0, 6, "Home of your heroes, with chests for sale"),
+    MARKET("Market", Age.GUILDS, 3, 700, 450, new Price(0, 200, 0, 0), 0, 6, "Buys and sells resources"),
+    BLACKSMITH("Blacksmith", Age.GUILDS, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Better weapons, armour and tools"),
+    CASTLE("Castle", Age.CASTLES, 4, 2800, 1800, new Price(0, 0, 0, 400), 15, 11, "Strong walls, hard arrows, room for 15 people"),
+    CHURCH("Church", Age.FAITH, 3, 900, 600, new Price(0, 250, 50, 0), 0, 7, "Heals your people near it"),
+    SIEGE_WORKSHOP("Siege Workshop", Age.KNIGHTS, 3, 900, 600, new Price(0, 300, 0, 0), 0, 6, "Makes machines against buildings"),
+    MONUMENT("Monument", Age.GOLDEN, 4, 3200, 5000, new Price(1000, 1000, 1000, 1000), 0, 12, "Your people work and fight 10% better"),
     /** Only the bandits have it. */
     TENT("Bandit Tent", null, 2, 180, 1, Price.FREE, 0, 5, "");
 
@@ -54,11 +61,16 @@ public enum Structure {
 
     /** Takes this much from each hit of a weapon. Cloth has none. */
     int armour() {
-        return this == TENT ? 0 : this == TOWN_CENTER ? 4 : 2;
+        return this == TENT ? 0 : this == CASTLE ? 5 : this == TOWN_CENTER ? 4 : 2;
     }
 
     /** Damage of the arrows of this building. 0 if it does not shoot. */
     public int arrows() {
-        return this == WATCH_TOWER ? 8 : this == TOWN_CENTER ? 7 : 0;
+        return this == CASTLE ? 13 : this == WATCH_TOWER ? 8 : this == TOWN_CENTER ? 7 : 0;
+    }
+
+    /** A town needs some of these before its next age. */
+    boolean isLandmark() {
+        return this != HOUSE && this != FARM && this != TOWN_CENTER && this != HERO_HALL;
     }
 }

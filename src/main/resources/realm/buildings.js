@@ -5,8 +5,12 @@ const Art = (() => {
   const css = (c, light = 0, a = 1) => `rgb(${c[0] + light | 0} ${c[1] + light | 0} ${c[2] + light | 0} / ${a})`;
   const dark = (c, k) => c.map(v => v * k);
   const WOOD = [112, 78, 46], BEAM = [74, 50, 30], PLANK = [138, 102, 64], PLASTER = [214, 198, 162], STONE = [156, 150, 136];
-  const THATCH = [176, 146, 84], TILES = [160, 86, 56], SLATE = [98, 104, 116], EARTH = [140, 116, 78];
-  let g, random;
+  const THATCH = [176, 146, 84], TILES = [160, 86, 56], SLATE = [98, 104, 116], COPPER = [86, 134, 112], GILT = [198, 158, 74], BRICK = [158, 100, 76], MARBLE = [214, 208, 194], EARTH = [140, 116, 78];
+  /** The look of a town changes with its ages: wood and straw, plaster and tiles, stone and slate, brick and copper, marble and gold. */
+  const STYLES = 5, styleOf = age => Math.min(STYLES - 1, Math.ceil((age ?? 0) / 2));
+  const ROOFS = { tiles: TILES, slate: SLATE, copper: COPPER, gilt: GILT }, WALLS = { stone: STONE, brick: BRICK, marble: MARBLE };
+  const roofOf = style => ["thatch", "tiles", "slate", "copper", "gilt"][style], bodyOf = style => ["logs", "plaster", "stone", "brick", "marble"][style], baseOf = style => style > 3 ? "marble" : "stone";
+  let g, random, style = 0;
 
   // --- Tools. A point is [u, v, z]: two lengths in tiles and a height in pixels.
   const at = (u, v, z = 0) => [(u - v) * 32, (u + v) * 16 - z];
@@ -42,7 +46,7 @@ const Art = (() => {
 
   function wall(q, material, length, height, shade) {
     const tone = c => dark(c, shade);
-    if (material === "stone") pieces(q, tone(STONE), Math.max(2, Math.round(height / 4.5)), Math.max(2, Math.round(length * 5)), { jitter: 15 });
+    if (WALLS[material]) pieces(q, tone(WALLS[material]), Math.max(2, Math.round(height / 4.5)), Math.max(2, Math.round(length * 5)), { jitter: 15 });
     else if (material === "planks") pieces(q, tone(PLANK), 1, Math.max(3, Math.round(length * 9)), { jitter: 14, brick: false, gap: .6 });
     else if (material === "logs") pieces(q, tone(WOOD), Math.max(3, Math.round(height / 3.4)), 1, { jitter: 12, brick: false, gap: .8 });
     else {
@@ -74,7 +78,7 @@ const Art = (() => {
       }
       for (const t of [.34, .68]) line([inside(q, 0, t), inside(q, 1, t)], css(dark(THATCH, shade), -44, .5), 1);
     } else {
-      const colour = material === "slate" ? SLATE : TILES;
+      const colour = ROOFS[material];
       pieces(q, dark(colour, shade), Math.max(4, Math.round(long / 3.6)), Math.max(4, Math.round(length * 9)), { jitter: 17, gap: .5 });
     }
   }
@@ -92,7 +96,7 @@ const Art = (() => {
       line([at(b, vm, z + height), at(b, v0 - over, z - drop)], css(dark(BEAM, .9)), 2.2);
       line([at(b, vm, z + height), at(b, v1 + over, z - drop)], css(BEAM), 1.8);
       line([q[3], q[2]], css(material === "thatch" ? THATCH : BEAM, -50), 1.3);
-      line([q[0], q[1]], css(material === "thatch" ? dark(THATCH, .8) : material === "slate" ? SLATE : TILES, 18), 2.4);
+      line([q[0], q[1]], css(material === "thatch" ? dark(THATCH, .8) : ROOFS[material], 18), 2.4);
     } else {
       const a = v0 - over, b = v1 + over, drop = height * over / (u1 - um);
       shape([at(u0, v1, z), at(u1, v1, z), at(um, v1, z + height)], css(front === "planks" ? PLANK : PLASTER));
@@ -103,7 +107,7 @@ const Art = (() => {
       line([at(um, b, z + height), at(u0 - over, b, z - drop)], css(BEAM), 2.2);
       line([at(um, b, z + height), at(u1 + over, b, z - drop)], css(BEAM, -10), 1.8);
       line([q[3], q[2]], css(material === "thatch" ? THATCH : BEAM, -60), 1.3);
-      line([q[0], q[1]], css(material === "thatch" ? dark(THATCH, .8) : material === "slate" ? SLATE : TILES, 10), 2.4);
+      line([q[0], q[1]], css(material === "thatch" ? dark(THATCH, .8) : ROOFS[material], 10), 2.4);
     }
   }
 
@@ -113,7 +117,33 @@ const Art = (() => {
     roofArea([top, top, front, left], material, u1 - u0, 1);
     roofArea([top, top, right, front], material, v1 - v0, .72);
     line([top, front], css(BEAM, 0, .7), 1.2);
+    if (style > 2) knob(top);
   }
+  /** A ball of gold on the top of a roof. */
+  function knob([x, y]) { line([[x, y], [x, y - 7]], "#8a6a2a", 1.4); g.fillStyle = "#f0cc6a"; g.beginPath(); g.arc(x, y - 7, 2.6, 0, 7); g.fill(); g.fillStyle = "#fff3c0"; g.beginPath(); g.arc(x - .8, y - 7.8, .9, 0, 7); g.fill(); }
+  /** A round tower with a pointed roof, or with a wall on its top. */
+  function turret(u, v, r, z0, z1, material, roof) {
+    const [x, y] = at(u, v), rx = r * 45, ry = rx / 2, colour = WALLS[material] ?? STONE;
+    const light = g.createLinearGradient(x - rx, 0, x + rx, 0); light.addColorStop(0, css(colour, 14)); light.addColorStop(.45, css(colour, -4)); light.addColorStop(1, css(colour, -66));
+    g.fillStyle = light; g.beginPath(); g.ellipse(x, y - z0, rx, ry, 0, 0, Math.PI); g.lineTo(x - rx, y - z1); g.ellipse(x, y - z1, rx, ry, 0, Math.PI, 0, true); g.closePath(); g.fill();
+    for (let z = z0 + 5, k = 0; z < z1; z += 5, k++) { g.strokeStyle = css(colour, -56, .4); g.lineWidth = .6; g.beginPath(); g.ellipse(x, y - z, rx, ry, 0, 0, Math.PI); g.stroke(); for (let a = .3 + k % 2 * .25; a < 3.1; a += .5) line([[x + Math.cos(a) * rx, y - z + Math.sin(a) * ry], [x + Math.cos(a) * rx, y - z - 5 + Math.sin(a) * ry]], css(colour, -56, .35), .6); }
+    if (!roof) {
+      g.fillStyle = css(colour, -20); g.beginPath(); g.ellipse(x, y - z1, rx, ry, 0, 0, 7); g.fill();
+      for (let a = 0; a < 6.2; a += .63) { const px = x + Math.cos(a) * rx * .9, py = y - z1 + Math.sin(a) * ry * .9; g.fillStyle = css(colour, Math.cos(a) < 0 ? 16 : -30); g.fillRect(px - 1.8, py - 5, 3.6, 5); }
+      return;
+    }
+    const tall = rx * 2.1, c = roof === "thatch" ? THATCH : ROOFS[roof], cone = g.createLinearGradient(x - rx, 0, x + rx, 0); cone.addColorStop(0, css(c, 24)); cone.addColorStop(.5, css(c)); cone.addColorStop(1, css(c, -58));
+    g.fillStyle = cone; g.beginPath(); g.ellipse(x, y - z1, rx * 1.18, ry * 1.18, 0, 0, Math.PI); g.lineTo(x, y - z1 - tall); g.closePath(); g.fill();
+    for (let k = 1; k < 5; k++) { g.strokeStyle = css(c, -46, .5); g.lineWidth = .7; g.beginPath(); g.ellipse(x, y - z1 - tall * k / 5, rx * 1.18 * (1 - k / 5), ry * 1.18 * (1 - k / 5), 0, 0, Math.PI); g.stroke(); }
+    if (style > 2) knob([x, y - z1 - tall]);
+  }
+  /** A high window with a pointed top and coloured glass. */
+  function glass(side, a, b, fixed, z0, z1) {
+    const q = side === "left" ? wallLeft(a, b, fixed, z0, z1) : wallRight(fixed, a, b, z0, z1), tip = inside(q, .5, -.28);
+    shape([q[0], tip, q[1], q[2], q[3]], "#2a2018");
+    ["#c9853a", "#5f8f86", "#b9563f", "#d6b654"].forEach((c, i) => shape(part(q, i % 2 * .45 + .1, (i >> 1) * .5 + .04, i % 2 * .45 + .45, (i >> 1) * .5 + .46), side === "left" ? c : dimmed(c)));
+  }
+  const dimmed = c => `color-mix(in srgb, ${c} 72%, black)`;
 
   function door(side, a, b, fixed, height) {
     const q = side === "left" ? wallLeft(a, b, fixed, 0, height) : wallRight(fixed, a, b, 0, height);
@@ -191,16 +221,17 @@ const Art = (() => {
   // --- The buildings. {@code age} 0 has wood and straw, and 1 has stone and tiles. The result has places for things that move.
   const PLANS = {
     TOWN_CENTER(age) {
-      const roof = age ? "tiles" : "thatch", body = age ? "plaster" : "logs";
+      const roof = roofOf(age), body = bodyOf(age);
       yard(4); shadow(.5, .5, 3, 2.9, 74); shadow(.4, 2.9, 3.5, 3.4, 20);
       // The tower at the back.
-      box(.45, .45, 1.35, 1.35, 0, 92, age ? "stone" : "planks"); windowAt("left", .75, 1.02, 1.35, 70, 82); windowAt("right", .75, 1.02, 1.35, 70, 82);
+      box(.45, .45, 1.35, 1.35, 0, 92, age > 2 ? body : age ? "stone" : "planks"); windowAt("left", .75, 1.02, 1.35, 70, 82); windowAt("right", .75, 1.02, 1.35, 70, 82);
       pyramid(.45, .45, 1.35, 1.35, 92, 34, roof, .16);
       // The hall.
       box(.95, .95, 3, 2.85, 0, 12, "stone"); box(.95, .95, 3, 2.85, 12, 46, body);
       windowAt("left", 1.25, 1.5, 2.85, 24, 36); windowAt("left", 2.45, 2.7, 2.85, 24, 36); door("left", 1.75, 2.2, 2.85, 25);
       windowAt("right", 1.3, 1.55, 3, 24, 36); windowAt("right", 2.2, 2.45, 3, 24, 36);
       gable(.95, .95, 3, 2.85, 46, 46, "u", roof, age ? "plaster" : "planks", .18);
+      if (age > 1) { turret(3.05, 2.9, .3, 0, 64, age > 2 ? body : "stone", roof); turret(.95, 2.9, .24, 0, 58, age > 2 ? body : "stone", roof); }
       chimney(1.35, 1.55, 72, 100);
       // Open roofs on both sides, with goods below.
       crate(.6, 3.2); crate(.8, 3.25); crate(.68, 3.2, .16, 7); sack(1.2, 3.35); sack(1.32, 3.42, "#b89e6c"); barrel(2.65, 3.35); barrel(2.82, 3.3);
@@ -214,12 +245,13 @@ const Art = (() => {
       return { flags: [at(.9, .9, 126), at(3.05, 1.9, 92)], smoke: [at(1.43, 1.63, 102)], height: 140 };
     },
     HOUSE(age, look) {
-      const roof = age ? look % 2 ? "tiles" : "slate" : "thatch", body = age ? "plaster" : look % 2 ? "logs" : "plaster";
+      const roof = age === 1 && !(look % 2) ? "slate" : roofOf(age), body = age === 0 && !(look % 2) || age === 2 && look % 2 ? "plaster" : bodyOf(age);
       yard(2, EARTH, .6);
       if (look % 2) {
         shadow(.35, .4, 1.7, 1.55, 42); box(.35, .4, 1.7, 1.55, 0, 5, "stone"); box(.35, .4, 1.7, 1.55, 5, 24, body);
         door("left", .8, 1.08, 1.55, 17); windowAt("left", 1.25, 1.48, 1.55, 11, 19); windowAt("right", .8, 1.05, 1.7, 11, 19);
         chimney(.62, .72, 34, 58); gable(.35, .4, 1.7, 1.55, 24, 30, "u", roof, body === "logs" ? "planks" : "plaster");
+        if (age > 3) knob(at(1.84, .975, 54));
         barrel(1.82, 1.3); logs(.3, 1.68, "u", 2);
         return { smoke: [at(.7, .8, 60)], height: 70 };
       }
@@ -231,9 +263,9 @@ const Art = (() => {
     },
     MILL(age) {
       yard(2); shadow(.5, .5, 1.4, 1.4, 60);
-      box(.45, .45, 1.45, 1.45, 0, 14, "stone"); box(.5, .5, 1.4, 1.4, 14, 50, age ? "plaster" : "planks");
+      box(.45, .45, 1.45, 1.45, 0, 14, "stone"); box(.5, .5, 1.4, 1.4, 14, 50, age ? bodyOf(age) : "planks");
       door("left", .8, 1.08, 1.45, 18); windowAt("right", .85, 1.08, 1.4, 30, 40);
-      pyramid(.5, .5, 1.4, 1.4, 50, 24, age ? "tiles" : "thatch", .12);
+      pyramid(.5, .5, 1.4, 1.4, 50, 24, roofOf(age), .12);
       sack(1.72, .8); sack(1.78, .98, "#b89e6c"); sack(1.62, 1.7); sack(.6, 1.75);
       return { sails: at(.95, 1.47, 46), height: 80 };
     },
@@ -241,7 +273,7 @@ const Art = (() => {
       yard(2); shadow(.3, .3, 1.6, .95, 28);
       box(.3, .25, 1.6, .42, 0, 24, "planks"); logs(.45, .55, "u", 3);
       for (const u of [.32, .95, 1.6]) post(u, 1.02, 0, 21);
-      roofArea([at(.2, .25, 34), at(1.72, .25, 34), at(1.74, 1.15, 19), at(.18, 1.15, 19)], age ? "tiles" : "thatch", 1.5, 1);
+      roofArea([at(.2, .25, 34), at(1.72, .25, 34), at(1.74, 1.15, 19), at(.18, 1.15, 19)], roofOf(age), 1.5, 1);
       line([at(.18, 1.15, 19), at(1.74, 1.15, 19)], css(BEAM), 1.6);
       logs(.25, 1.4, "u", 3); logs(1.3, 1.25, "v", 2);
       const [x, y] = at(1.75, 1.75); g.fillStyle = "#6d4a2a"; g.fillRect(x - 4, y - 6, 8, 6); g.fillStyle = "#c9a06a"; g.beginPath(); g.ellipse(x, y - 6, 4, 2, 0, 0, 7); g.fill();
@@ -250,7 +282,7 @@ const Art = (() => {
     },
     MINING_CAMP(age) {
       yard(2, [128, 116, 98]); shadow(.3, .3, 1.35, 1.1, 34);
-      box(.3, .3, 1.35, 1.15, 0, 22, "planks"); door("left", .65, 1, 1.15, 17); gable(.3, .3, 1.35, 1.15, 22, 20, "u", age ? "slate" : "thatch");
+      box(.3, .3, 1.35, 1.15, 0, 22, "planks"); door("left", .65, 1, 1.15, 17); gable(.3, .3, 1.35, 1.15, 22, 20, "u", age === 1 ? "slate" : roofOf(age));
       for (const [u, v, c, r] of [[1.65, .6, [178, 172, 158], 5], [1.78, .8, [150, 146, 136], 4], [1.6, .85, [196, 190, 176], 4], [.5, 1.65, [214, 176, 62], 4.6], [.7, 1.72, [234, 200, 90], 3.8], [.58, 1.8, [190, 146, 44], 3.6]]) {
         const [x, y] = at(u, v); shape([[x - r, y], [x - r * .6, y - r], [x + r * .3, y - r * 1.25], [x + r, y - r * .4], [x + r * .7, y + r * .3]], css(c)); shape([[x + r * .3, y - r * 1.25], [x + r, y - r * .4], [x + r * .7, y + r * .3], [x, y - r * .3]], css(c, -40));
       }
@@ -278,12 +310,12 @@ const Art = (() => {
       return { height: 14, isFlat: true };
     },
     BARRACKS(age) {
-      const roof = age ? "tiles" : "thatch";
+      const roof = roofOf(age);
       yard(3); shadow(.3, .3, 2.7, 1.35, 52); shadow(.3, 1.3, 1.2, 2.6, 44);
-      box(.3, .3, 2.7, 1.35, 0, 10, "stone"); box(.3, .3, 2.7, 1.35, 10, 32, age ? "stone" : "logs");
+      box(.3, .3, 2.7, 1.35, 0, 10, "stone"); box(.3, .3, 2.7, 1.35, 10, 32, age ? age > 2 ? bodyOf(age) : "stone" : "logs");
       windowAt("left", 1.75, 1.95, 1.35, 16, 25); windowAt("left", 2.25, 2.45, 1.35, 16, 25); windowAt("right", .7, .95, 2.7, 16, 25);
       gable(.3, .3, 2.7, 1.35, 32, 27, "u", roof);
-      box(.3, 1.35, 1.25, 2.6, 0, 10, "stone"); box(.3, 1.35, 1.25, 2.6, 10, 30, age ? "stone" : "logs"); door("left", .6, .96, 2.6, 21); windowAt("right", 1.7, 1.95, 1.25, 14, 23);
+      box(.3, 1.35, 1.25, 2.6, 0, 10, "stone"); box(.3, 1.35, 1.25, 2.6, 10, 30, age ? age > 2 ? bodyOf(age) : "stone" : "logs"); door("left", .6, .96, 2.6, 21); windowAt("right", 1.7, 1.95, 1.25, 14, 23);
       gable(.3, 1.35, 1.25, 2.6, 30, 25, "v", roof);
       // Weapons and a straw man on the yard.
       line([at(1.65, 1.7, 9), at(2.35, 1.7, 9)], css(BEAM), 1.8); post(1.65, 1.7, 0, 11, 1.8); post(2.35, 1.7, 0, 11, 1.8);
@@ -294,7 +326,7 @@ const Art = (() => {
       return { flags: [at(2.72, .82, 60), at(.78, 2.65, 56)], height: 74 };
     },
     ARCHERY_RANGE(age) {
-      const roof = age ? "tiles" : "thatch";
+      const roof = roofOf(age);
       yard(3, [134, 126, 80]); shadow(.3, .3, 2.6, 1, 42);
       box(.3, .3, 2.6, .5, 0, 28, "planks"); for (const u of [.32, 1.05, 1.8, 2.58]) post(u, 1.1, 0, 25);
       box(.3, .3, .95, 1.1, 0, 28, "logs");
@@ -310,7 +342,7 @@ const Art = (() => {
       return { flags: [at(2.6, .4, 42)], height: 60 };
     },
     STABLE(age) {
-      const roof = age ? "tiles" : "thatch";
+      const roof = roofOf(age);
       yard(3); shadow(.3, .3, 2.7, 1.5, 50);
       box(.3, .3, 2.7, 1.5, 0, 28, "planks");
       for (let i = 0; i < 4; i++) { const u = .45 + i * .56; shape(wallLeft(u, u + .38, 1.5, 0, 22), "#2a1d12"); shape(wallLeft(u, u + .38, 1.5, 0, 10), css(WOOD, i * 4)); line([at(u, 1.5, 10), at(u + .38, 1.5, 0)], css(BEAM), 1); }
@@ -320,12 +352,107 @@ const Art = (() => {
       fence([[.05, 1.7], [.05, 2.92], [2.92, 2.92], [2.92, 1.6]]);
       return { flags: [at(2.72, .9, 62)], height: 74 };
     },
-    WATCH_TOWER() {
+    WATCH_TOWER(age) {
+      const body = age > 2 ? bodyOf(age) : "stone";
       yard(1, STONE, .6); shadow(.14, .14, .86, .86, 84);
-      box(.1, .1, .9, .9, 0, 8, "stone"); box(.16, .16, .84, .84, 8, 70, "stone"); door("left", .4, .62, .9, 16);
+      box(.1, .1, .9, .9, 0, 8, "stone"); box(.16, .16, .84, .84, 8, 70, body); door("left", .4, .62, .9, 16);
       windowAt("left", .44, .56, .84, 38, 50); windowAt("right", .44, .56, .84, 38, 50);
-      box(.06, .06, .94, .94, 70, 80, "stone"); top(.06, .06, .94, .94, 80, [128, 122, 110]); battlements(.06, .06, .94, .94, 80);
+      box(.06, .06, .94, .94, 70, 80, body); top(.06, .06, .94, .94, 80, [128, 122, 110]); battlements(.06, .06, .94, .94, 80);
       return { flags: [at(.5, .5, 84)], height: 104 };
+    },
+    HERO_HALL(age) {
+      const roof = roofOf(age), body = bodyOf(age);
+      yard(3); shadow(.4, .5, 2.6, 2.1, 66);
+      box(.3, .4, 2.6, 2.1, 0, 7, baseOf(age)); box(.4, .5, 2.5, 2, 7, 36, body);
+      for (let i = 0; i < 3; i++) box(1.05 - i * .04, 2.1 + i * .12, 1.85 + i * .04, 2.22 + i * .12, 0, 7 - i * 2.2, baseOf(age));
+      door("left", 1.22, 1.68, 2, 30); windowAt("left", .6, .84, 2, 18, 29); windowAt("left", 2.05, 2.29, 2, 18, 29); windowAt("right", .8, 1.05, 2.5, 18, 29); windowAt("right", 1.4, 1.65, 2.5, 18, 29);
+      gable(.4, .5, 2.5, 2, 36, 44, "u", roof, age ? "plaster" : "planks", .2);
+      // Crossed beams on the roof, shields on the wall and a fire on each side of the door.
+      for (const u of [.22, 2.7]) { line([at(u, 1.25, 78), at(u, .95, 94)], css(BEAM), 2.6); line([at(u, 1.25, 78), at(u, 1.55, 94)], css(BEAM, 14), 2.6); }
+      for (const [u, c] of [[.96, "#b8893a"], [1.92, "#8f979f"]]) { const [x, y] = at(u, 2.02, 24); g.fillStyle = "#3a2616"; g.beginPath(); g.ellipse(x, y, 5, 5.8, 0, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.ellipse(x, y, 3.8, 4.6, 0, 0, 7); g.fill(); g.fillStyle = "#f0e4c8"; g.beginPath(); g.arc(x, y, 1.3, 0, 7); g.fill(); }
+      for (const u of [.75, 2.2]) { post(u, 2.6, 0, 12, 2); const [x, y] = at(u, 2.6, 12); shape([[x - 4.4, y - 3], [x + 4.4, y - 3], [x + 2.6, y + 2], [x - 2.6, y + 2]], "#4c4640"); }
+      return { flags: [at(1.45, 2.05, 74)], fire: [at(.75, 2.6, 15), at(2.2, 2.6, 15)], height: 100 };
+    },
+    MARKET(age) {
+      yard(3, [150, 128, 92]); shadow(1.1, .3, 2.3, 1.3, 40);
+      box(1, .25, 2.4, 1.15, 0, 26, age ? bodyOf(age) : "planks"); door("left", 1.5, 1.85, 1.15, 19); windowAt("right", .55, .8, 2.4, 10, 19); gable(1, .25, 2.4, 1.15, 26, 24, "u", roofOf(age));
+      const stall = (u, v, c, goods) => {
+        for (const [a, b] of [[u, v], [u + .8, v], [u, v + .55], [u + .8, v + .55]]) post(a, b, 0, b > v ? 17 : 24, 1.6);
+        shape(wallLeft(u, u + .8, v + .55, 0, 8), css(PLANK, -6)); shape(wallRight(u + .8, v + .1, v + .55, 0, 8), css(PLANK, -44)); shape([at(u, v + .1, 8), at(u + .8, v + .1, 8), at(u + .8, v + .55, 8), at(u, v + .55, 8)], css(PLANK, 20));
+        for (let i = 0; i < 9; i++) { const [x, y] = at(u + .1 + i % 5 * .15, v + .24 + (i > 4 ? .16 : 0), 10); g.fillStyle = goods[i % goods.length]; g.beginPath(); g.arc(x, y, 2.3, 0, 7); g.fill(); }
+        const cloth = [at(u - .06, v - .05, 28), at(u + .86, v - .05, 28), at(u + .88, v + .68, 17), at(u - .08, v + .68, 17)];
+        for (let i = 0; i < 6; i++) shape(part(cloth, i / 6, 0, (i + 1) / 6, 1), i % 2 ? "#efe4c8" : c);
+      };
+      stall(.2, .5, "#c98a35", ["#a9282f", "#d86a4a"]); stall(.25, 1.7, "#a8552f", ["#d8c39c", "#c9a06a"]); stall(1.6, 1.75, "#6d8a3c", ["#eec24c", "#8aa04a", "#c05a6a"]);
+      barrel(2.7, 1.5); barrel(2.75, 1.68); crate(2.6, .5); crate(2.6, .75); crate(2.6, .6, .16, 7); sack(1.3, 2.6); sack(1.42, 2.72, "#b89e6c");
+      return { flags: [at(2.42, .7, 52)], height: 62 };
+    },
+    BLACKSMITH(age) {
+      const roof = roofOf(age);
+      yard(3, [112, 100, 86]); shadow(.3, .3, 1.7, 1.7, 50);
+      box(.3, .3, 1.7, 1.6, 0, 28, age ? age > 2 ? bodyOf(age) : "stone" : "logs"); windowAt("left", .55, .85, 1.6, 12, 22); door("left", 1.1, 1.42, 1.6, 20);
+      box(.55, .45, 1.05, .95, 28, 74, age > 2 ? "brick" : "stone"); top(.55, .45, 1.05, .95, 74, [40, 32, 28]); gable(.3, .3, 1.7, 1.6, 28, 28, "u", roof);
+      for (const [u, v] of [[1.8, .5], [2.7, .5], [2.7, 1.6], [1.8, 1.6]]) post(u, v, 0, 22, 2);
+      // The open part with the fire, the anvil and the water.
+      box(1.85, .5, 2.3, .8, 0, 10, "stone"); const [fx, fy] = at(2.08, .8, 10); g.fillStyle = "#e2641e"; g.beginPath(); g.ellipse(fx, fy, 8, 3.4, 0, 0, 7); g.fill(); g.fillStyle = "#ffd873"; g.beginPath(); g.ellipse(fx, fy, 4, 1.7, 0, 0, 7); g.fill();
+      const [ax, ay] = at(2.3, 1.35); g.fillStyle = "#5c4028"; g.fillRect(ax - 4, ay - 6, 8, 6); shape([[ax - 9, ay - 12], [ax + 6, ay - 12], [ax + 6, ay - 8], [ax + 3, ay - 6], [ax - 3, ay - 6], [ax - 4, ay - 9]], "#565b62"); line([[ax - 9, ay - 12], [ax + 6, ay - 12]], "#9aa0a6", 1.1);
+      roofArea([at(1.62, .35, 34), at(2.9, .35, 34), at(2.92, 1.72, 20), at(1.6, 1.72, 20)], roof, 1.3, 1); line([at(1.6, 1.72, 20), at(2.92, 1.72, 20)], css(BEAM), 1.8);
+      barrel(.45, 2); barrel(.62, 2.1); logs(.9, 2.2, "u", 2); line([at(2, 2.3, 11), at(2.7, 2.3, 11)], css(BEAM), 1.8); post(2, 2.3, 0, 12, 1.8); post(2.7, 2.3, 0, 12, 1.8);
+      for (let i = 0; i < 4; i++) { const u = 2.08 + i * .16; line([at(u, 2.38), at(u, 2.28, 17)], "#c3c8cc", 1.7); line([at(u - .03, 2.36, 4), at(u + .05, 2.36, 4)], "#b48a3a", 1.3); }
+      return { smoke: [at(.8, .7, 78)], fire: [[fx, fy - 1]], height: 84 };
+    },
+    CASTLE(age) {
+      const body = age > 2 ? bodyOf(age) : "stone", roof = age > 2 ? roofOf(age) : null;
+      yard(4, [140, 128, 106]); shadow(.4, .4, 3.6, 3.6, 90);
+      turret(.6, .6, .46, 0, 96, body, roof);
+      box(.6, .45, 3.4, .75, 0, 54, body); box(.45, .6, .75, 3.4, 0, 54, body);
+      // The keep in the middle.
+      box(1.05, 1.05, 2.55, 2.55, 0, 104, body); for (const u of [1.35, 1.95]) windowAt("left", u, u + .2, 2.55, 74, 90); for (const v of [1.35, 1.95]) windowAt("right", v, v + .2, 2.55, 74, 90);
+      top(1.05, 1.05, 2.55, 2.55, 104, [128, 122, 110]); battlements(1.05, 1.05, 2.55, 2.55, 104);
+      if (roof) pyramid(1.3, 1.3, 2.3, 2.3, 106, 34, roof, .05);
+      turret(3.4, .6, .46, 0, 82, body, roof); turret(.6, 3.4, .46, 0, 82, body, roof);
+      box(.75, 3.15, 3.3, 3.45, 0, 48, body); top(.75, 3.15, 3.3, 3.45, 48, [150, 143, 128]); box(3.15, .75, 3.45, 3.3, 0, 48, body); top(3.15, .75, 3.45, 3.3, 48, [140, 133, 118]);
+      for (let i = 0; i < 8; i++) { const u = .95 + i * .27; box(u, 3.36, u + .14, 3.45, 48, 54, body); box(3.36, u, 3.45, u + .14, 48, 54, body); }
+      // The gate.
+      const gate = wallLeft(1.65, 2.35, 3.46, 0, 30), arch = inside(gate, .5, -.2); shape([gate[0], arch, gate[1], gate[2], gate[3]], "#1d1510"); for (let i = 1; i < 6; i++) line([inside(gate, i / 6, 0), inside(gate, i / 6, 1)], "#6a5a48", 1.1); for (const t of [.25, .55, .85]) line([inside(gate, 0, t), inside(gate, 1, t)], "#6a5a48", 1.1);
+      shape(wallRight(3.46, 1.5, 1.62, 18, 34), "#1d1510"); shape(wallRight(3.46, 2.3, 2.42, 18, 34), "#1d1510");
+      turret(3.4, 3.4, .5, 0, 74, body, roof);
+      return { flags: [at(1.8, 1.8, roof ? 146 : 110), at(3.4, 3.4, roof ? 122 : 78)], height: 158 };
+    },
+    CHURCH(age) {
+      const body = age > 2 ? bodyOf(age) : "stone", roof = roofOf(age);
+      yard(3, [128, 132, 88], .6); shadow(.4, .6, 2.7, 1.9, 74);
+      box(.35, .75, 1.15, 1.65, 0, 84, body); glass("left", .62, .88, 1.65, 54, 72); glass("right", 1.05, 1.32, 1.15, 62, 76);
+      pyramid(.35, .75, 1.15, 1.65, 84, 52, roof, .08);
+      box(1.15, .65, 2.75, 1.85, 0, 34, body); for (const u of [1.35, 1.8, 2.25]) glass("left", u, u + .24, 1.85, 11, 26);
+      for (const u of [1.28, 1.72, 2.17, 2.62]) box(u - .05, 1.85, u + .05, 1.98, 0, 25, body);
+      const rose = at(2.76, 1.25, 38); door("right", 1.05, 1.45, 2.75, 22); gable(1.15, .65, 2.75, 1.85, 34, 40, "u", roof, "plaster", .12);
+      g.fillStyle = "#2a2018"; g.beginPath(); g.ellipse(...rose, 5, 7, 0, 0, 7); g.fill(); g.fillStyle = "#c9853a"; g.beginPath(); g.ellipse(...rose, 3.6, 5.4, 0, 0, 7); g.fill(); line([[rose[0], rose[1] - 6], [rose[0], rose[1] + 6]], "#2a2018", 1); line([[rose[0] - 4, rose[1]], [rose[0] + 4, rose[1]]], "#2a2018", 1);
+      const [cx, cy] = at(.75, 1.2, 136); line([[cx, cy + 2], [cx, cy - 13]], "#e8c766", 1.8); line([[cx - 4, cy - 8], [cx + 4, cy - 8]], "#e8c766", 1.8);
+      for (const [u, v] of [[.6, 2.4], [.95, 2.5], [1.3, 2.4]]) { const [x, y] = at(u, v); shape([[x - 3, y], [x - 3, y - 6], [x, y - 8.4], [x + 3, y - 6], [x + 3, y]], "#a7a69e"); shape([[x, y - 8.4], [x + 3, y - 6], [x + 3, y], [x + 1, y]], "#7d7c74"); }
+      return { height: 158 };
+    },
+    SIEGE_WORKSHOP(age) {
+      const roof = roofOf(age);
+      yard(3, [132, 112, 80]); shadow(.3, .3, 2.7, 1.4, 60);
+      box(.3, .3, 2.7, 1.4, 0, 38, "planks"); shape(wallLeft(.7, 1.6, 1.4, 0, 30), "#241810"); line([at(.7, 1.4, 30), at(1.6, 1.4, 30)], css(BEAM), 2.4); windowAt("left", 2, 2.3, 1.4, 16, 28); windowAt("right", .7, 1, 2.7, 16, 28);
+      gable(.3, .3, 2.7, 1.4, 38, 34, "u", roof);
+      // A machine that is not ready, and a crane.
+      const [x, y] = at(1.1, 2.15); line([[x - 16, y - 7], [x + 14, y - 7]], css(BEAM), 3.4); line([[x - 10, y - 7], [x + 2, y - 24], [x + 9, y - 7]], css(WOOD, 10), 2.6); line([[x - 8, y - 2], [x + 14, y - 30]], css(PLANK), 2.6); for (const w of [-11, 9]) { g.strokeStyle = css(BEAM, -14); g.lineWidth = 2; g.beginPath(); g.arc(x + w, y - 3, 5, 0, 7); g.stroke(); line([[x + w - 5, y - 3], [x + w + 5, y - 3]], css(BEAM), 1); line([[x + w, y - 8], [x + w, y + 2]], css(BEAM), 1); }
+      post(2.5, 1.9, 0, 52, 3); line([at(2.5, 1.9, 52), at(1.7, 1.9, 46)], css(BEAM), 2.6); line([at(1.7, 1.9, 46), at(1.7, 1.9, 22)], "#cbb98a", .9); crate(1.62, 1.82, .16, 15);
+      logs(2.05, 2.35, "u", 3); for (const [u, v] of [[.4, 2.3], [.52, 2.5], [.7, 2.62]]) { const [a, b] = at(u, v); g.fillStyle = "#8b8a84"; g.beginPath(); g.arc(a, b - 4, 4.6, 0, 7); g.fill(); g.fillStyle = "#c0beb4"; g.beginPath(); g.arc(a - 1.4, b - 5.6, 1.8, 0, 7); g.fill(); }
+      return { flags: [at(2.72, .85, 74)], height: 84 };
+    },
+    MONUMENT() {
+      yard(4, [188, 178, 154], .9); shadow(.7, .7, 3.3, 3.3, 120);
+      for (let i = 0; i < 4; i++) { const k = .3 + i * .22; box(k, k, 4 - k, 4 - k, i * 6, i * 6 + 6, "marble"); top(k, k, 4 - k, 4 - k, i * 6 + 6, dark(MARBLE, 1.03)); }
+      for (const [u, v] of [[1.1, 1.1], [2.9, 1.1], [1.1, 2.9]]) turret(u, v, .16, 24, 70, "marble", "gilt");
+      box(1.35, 1.35, 2.65, 2.65, 24, 72, "marble"); glass("left", 1.6, 1.85, 2.65, 38, 62); glass("left", 2.15, 2.4, 2.65, 38, 62); glass("right", 1.6, 1.85, 2.65, 38, 62); glass("right", 2.15, 2.4, 2.65, 38, 62);
+      turret(2, 2, .74, 72, 86, "marble"); const [x, y] = at(2, 2, 86), dome = g.createRadialGradient(x - 11, y - 26, 3, x, y - 8, 42); dome.addColorStop(0, "#fff1b8"); dome.addColorStop(.35, "#e6bb55"); dome.addColorStop(1, "#8a6424");
+      g.fillStyle = dome; g.beginPath(); g.moveTo(x - 31, y); g.bezierCurveTo(x - 33, y - 34, x - 12, y - 44, x, y - 50); g.bezierCurveTo(x + 12, y - 44, x + 33, y - 34, x + 31, y); g.ellipse(x, y, 31, 15, 0, 0, Math.PI); g.fill();
+      for (const k of [-.6, -.2, .2, .6]) { g.strokeStyle = "rgb(110 78 24 / .5)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x + k * 31, y + 11 * Math.sqrt(1 - k * k)); g.quadraticCurveTo(x + k * 32, y - 32, x, y - 50); g.stroke(); }
+      knob([x, y - 50]); turret(2.9, 2.9, .16, 24, 70, "marble", "gilt");
+      return { flags: [at(.45, 3.55, 26), at(3.55, 3.55, 26)], height: 152 };
     },
     TENT() {
       yard(2, [120, 98, 66]); shadow(.3, .3, 1.7, 1.6, 34);
@@ -351,11 +478,12 @@ const Art = (() => {
 
   /** The picture of a building: {canvas, x, y, width, height} from the first corner of its area, and the places that move. */
   function building(name, age, look, size) {
-    return once(`${name} ${age} ${look % 2}`, () => {
-      const width = size * 64 + 100, height = size * 32 + 170, x = -width / 2, y = -150;
+    const step = styleOf(age);
+    return once(`${name} ${step} ${look % 2}`, () => {
+      const width = size * 64 + 100, height = size * 32 + 200, x = -width / 2, y = -180; style = step;
       const [canvas, context] = canvasFor(width, height, -x, -y);
       g = context; random = randomOf(name.length * 31 + look % 2);
-      const extra = PLANS[name](age, look % 2);
+      const extra = PLANS[name](step, look % 2);
       return { canvas, x, y, width, height: height, extra };
     });
   }
@@ -400,6 +528,15 @@ const Art = (() => {
     },
     GOLD() { rocks([126, 112, 88], [240, 200, 80]); },
     STONE() { rocks([150, 150, 146], [196, 198, 196]); },
+    CHEST() {
+      g.fillStyle = "rgb(20 16 8 / .34)"; g.beginPath(); g.ellipse(3, 1, 17, 7, 0, 0, 7); g.fill();
+      const q = [[-13, -11], [2, -5], [2, 5], [-13, -1]], r = [[2, -5], [13, -10], [13, 0], [2, 5]];
+      shape(q, "#8a5a2c"); shape(r, "#603c1c"); for (const t of [.33, .66]) line([inside(q, 0, t), inside(q, 1, t)], "#4a2e16", .8);
+      shape([[-13, -11], [-11, -17], [4, -11.5], [2, -5]], "#a56e38"); shape([[-11, -17], [0, -21], [14, -15], [4, -11.5]], "#b98048"); shape([[4, -11.5], [14, -15], [13, -10], [2, -5]], "#6d4522");
+      for (const s of [.16, .84]) { line([inside(q, s, 0), inside(q, s, 1)], "#e0b24a", 2); } line([[-13, -11], [2, -5], [13, -10]], "#e0b24a", 1.8); line([[2, -5], [2, 5]], "#c8952c", 1.6);
+      g.fillStyle = "#ffe08a"; g.fillRect(-7.6, -9.6, 4.4, 5.4); g.fillStyle = "#4a2e16"; g.fillRect(-6, -7.8, 1.3, 2.4);
+      for (const [x, y, s] of [[-12, -24, 2.6], [9, -25, 2], [16, -8, 1.6]]) { line([[x - s, y], [x + s, y]], "#fff0b0", .9); line([[x, y - s], [x, y + s]], "#fff0b0", .9); }
+    },
     MEAT() {
       g.fillStyle = "rgb(20 16 8 / .3)"; g.beginPath(); g.ellipse(1, 0, 12, 5, 0, 0, 7); g.fill();
       g.fillStyle = "#9a6c42"; g.beginPath(); g.ellipse(0, -3, 10, 4.4, 0, 0, 7); g.fill(); g.fillStyle = "#b64a3c"; g.beginPath(); g.ellipse(2, -3, 5, 2.8, 0, 0, 7); g.fill();
@@ -432,5 +569,5 @@ const Art = (() => {
     });
   }
 
-  return { building, growth, at };
+  return { building, growth, at, styleOf };
 })();

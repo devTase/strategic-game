@@ -160,14 +160,14 @@ final class Labour {
             unit.amount = 0;
             unit.wait = pace;
         }
-        if (unit.amount >= LOAD) {
+        if (unit.amount >= realm.might.load(unit)) {
             if (!carryHome(unit)) end(unit);
             return false;
         }
         if (unit.wait > 0) return false;
-        unit.wait = pace;
+        unit.wait = realm.might.pace(unit, pace);
         unit.amount++;
-        if (unit.amount >= LOAD && !carryHome(unit)) end(unit);
+        if (unit.amount >= realm.might.load(unit) && !carryHome(unit)) end(unit);
         return true;
     }
 
@@ -252,6 +252,8 @@ final class Labour {
         site.hp = Math.min(site.structure.hp, site.hp + part * site.structure.hp * .9 / site.structure.work);
         if (site.work < site.structure.work) return;
         site.finish();
+        // The first hero comes with the hall.
+        if (site.structure == Structure.HERO_HALL && realm.lords.get(site.owner).heroes.isEmpty()) realm.fortune.card(realm.lords.get(site.owner), Rarity.COMMON, site.centreX(), site.centreY());
         realm.lords.get(site.owner).tell(Notice.Tone.NEWS, site.structure.label + " complete.", site.centreX(), site.centreY());
         after(unit, site);
     }

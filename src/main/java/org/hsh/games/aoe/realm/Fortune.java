@@ -1,0 +1,97 @@
+package org.hsh.games.aoe.realm;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+
+/** The chests of the game. */
+final class Fortune {
+    static final Price CHEST = new Price(0, 0, 400, 0);
+    static final int ROYAL_CHEST = 30;
+    static final int BAG = 24;
+    /** Parts of 100 for a card of a hero. The other chests have a thing. */
+    private static final int CARDS = 32;
+    private static final int MAX_PRIZES = 6;
+
+    private final Realm realm;
+    private final Random random;
+
+    Fortune(Realm realm) {
+        this.realm = realm;
+        this.random = realm.random;
+    }
+
+    void open(Lord lord, boolean isRoyal, double x, double y) {
+        Rarity rarity = rarity(isRoyal);
+        if (random.nextInt(100) < CARDS) card(lord, rarity, x, y);
+        else thing(lord, rarity, x, y);
+    }
+
+    private Rarity rarity(boolean isRoyal) {
+        int roll = random.nextInt(100);
+        for (Rarity rarity : Rarity.values()) {
+            roll -= isRoyal ? rarity.royal : rarity.normal;
+            if (roll < 0) return rarity;
+        }
+        return Rarity.COMMON;
+    }
+
+    /** One card of a hero. A town gets its first hero in this way. */
+    void card(Lord lord, Rarity rarity, double x, double y) {
+        List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity).toList();
+        Champion champion = all.get(random.nextInt(all.size()));
+        Hero hero = lord.hero(champion);
+        boolean isNew = hero == null;
+        boolean isStar = !isNew && hero.addCard();
+        if (isNew) lord.heroes.add(new Hero(champion));
+        give(lord, champion, isNew, isStar, null);
+        lord.tell(Notice.Tone.GOOD, isNew ? champion.label + " " + champion.title + " joins you." : isStar ? champion.label + " has a new star." : "A card of " + champion.label + ".", x, y);
+    }
+
+    private void thing(Lord lord, Rarity rarity, double x, double y) {
+        Slot slot = Slot.values()[random.nextInt(Slot.values().length)];
+        Gear gear = new Gear(++lord.lastGear, slot, rarity, rarity.power + random.nextInt(3));
+        if (lord.bag.size() < BAG) lord.bag.add(gear);
+        else lord.stock[Stuff.GOLD.ordinal()] += rarity.gold;
+        give(lord, null, false, false, gear);
+        lord.tell(Notice.Tone.GOOD, lord.bag.contains(gear) ? "You find: " + gear.name() + "." : "Your bag is full. You sell: " + gear.name() + ".", x, y);
+    }
+
+    private void give(Lord lord, Champion hero, boolean isNew, boolean isStar, Gear gear) {
+        int more = lord.heroes.stream().anyMatch(h -> h.unit != 0 && h.champion.talent == Talent.GOLDHAND) ? 2 : 1;
+        int gold = (20 + 5 * random.nextInt(9)) * more;
+        int gems = (1 + random.nextInt(4)) * more;
+        lord.stock[Stuff.GOLD.ordinal()] += gold;
+        lord.gems += gems;
+        lord.prizes.addLast(new Prize(++lord.prize, hero, isNew, isStar, gear, gold, gems));
+        while (lord.prizes.size() > MAX_PRIZES) lord.prizes.removeFirst();
+    }
+
+    /** New chests on open ground, far from the towns. */
+    void hide(int count) {
+        for (int i = 0; i < count; i++) {
+            for (int attempt = 0; attempt < 40; attempt++) {
+                int x = 4 + random.nextInt(realm.size - 8);
+                int y = 4 + random.nextInt(realm.size - 8);
+                if (!isFree(x, y) || realm.sites.values().stream().anyMatch(s -> s.owner >= 0 && Math.hypot(s.x - x, s.y - y) < 14)) continue;
+                realm.grow(Growth.CHEST, x, y);
+                break;
+            }
+        }
+    }
+
+    /** One chest near a point, for the first way of a new hero. */
+    void hide(double x, double y) {
+        for (int attempt = 0; attempt < 40; attempt++) {
+            int tx = (int) x + random.nextInt(7) - 3;
+            int ty = (int) y + random.nextInt(7) - 3;
+            if (!isFree(tx, ty)) continue;
+            realm.grow(Growth.CHEST, tx, ty);
+            return;
+        }
+    }
+
+    private boolean isFree(int x, int y) {
+        return realm.isOpen(x, y) && realm.terrain(x, y).canBuild && realm.nodeAt(x, y) == null && realm.siteAt(x, y) == null;
+    }
+}

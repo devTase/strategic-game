@@ -51,4 +51,27 @@ public sealed interface Order {
     /** Removes an own unit or building. A building that is not complete gives its price back. */
     record Remove(int id) implements Order {
     }
+
+    /** The next level of a craft in the blacksmith. */
+    record Research(int site, Craft craft) implements Order {
+    }
+
+    /** 100 pieces for gold, or gold for 100 pieces, on the market. */
+    record Trade(Stuff stuff, boolean isSale) implements Order {
+    }
+
+    /** Buys a chest in the hall of heroes: a normal one for gold, or a royal one for gems. */
+    record OpenChest(boolean isRoyal) implements Order {
+    }
+
+    /** Calls a hero from the hall to the map. */
+    record Summon(Champion hero) implements Order {
+    }
+
+    /** Gives a thing from the bag to a hero. What the hero had there goes back to the bag. */
+    record Equip(Champion hero, int gear) implements Order {
+    }
+
+    record SellGear(int gear) implements Order {
+    }
 }

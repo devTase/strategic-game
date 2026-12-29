@@ -13,7 +13,7 @@ const MapView = (() => {
   const EDGE = 4;
   const MIN_ZOOM = .55, MAX_ZOOM = 2.6;
   const TOOLS = { TREE: "axe", GOLD: "pick", STONE: "pick", BERRIES: "", MEAT: "" };
-  let width = 0, height = 0, ratio = 1, fog, fogG, fogImage, dim, base, marks = [], fogTime = 0, baseAt = -1e9;
+  let width = 0, height = 0, ratio = 1, fog, fogG, fogImage, dim, base, marks = [], chests = [], fogTime = 0, baseAt = -1e9;
 
   function resize() {
     ratio = Math.min(2, devicePixelRatio || 1); width = canvas.clientWidth; height = canvas.clientHeight;
@@ -132,16 +132,19 @@ const MapView = (() => {
       return { act: beat(node.growth === "BERRIES" || node.growth === "MEAT" ? 1500 : 1100), tool: TOOLS[node.growth], sound: { TREE: "chop", GOLD: "pick", STONE: "pick" }[node.growth] };
     }
     if (unit.task === "BUILD") return { act: beat(800), tool: "hammer", sound: "hammer" };
-    if (unit.task === "FIGHT") return { act: beat(1700), tool: unit.kind === "VILLAGER" ? "axe" : undefined, sound: unit.kind.includes("ARCHER") ? null : "clash" };
+    if (unit.task === "FIGHT") return { act: beat(1700), tool: unit.kind === "VILLAGER" ? "axe" : undefined, sound: reachOf(unit) > 0 ? null : "clash" };
     return null;
   }
 
+  const isRider = unit => Figures.RIDERS.has(unit.kind), isMachine = unit => Figures.MACHINES.has(unit.kind);
+  const reachOf = unit => unit.hero ? Realm.rules.heroes[unit.hero].reach : Realm.rules.kinds[unit.kind].reach;
+  const tallOf = unit => isRider(unit) ? 42 : unit.hero ? 41 : unit.kind === "WOLF" ? 18 : 33;
   function drawUnit(unit, now) {
-    const [x, y] = toPlane(unit.x, unit.y), work = handwork(unit, now), isHorse = unit.kind === "SCOUT";
+    const [x, y] = toPlane(unit.x, unit.y), work = handwork(unit, now), isHorse = isRider(unit), beat = isHorse ? 420 : isMachine(unit) ? 1500 : 640;
     if (work?.sound && work.act >= .78 && (unit.lastAct ?? 1) < .78) Sound.hit(work.sound, nearness(unit.x, unit.y) * Math.min(1, camera.zoom));
     unit.lastAct = work?.act;
     g.save(); g.translate(x, y);
-    Figures.draw(g, { kind: unit.kind, colour: colourOf(unit.owner), heading: unit.heading, step: unit.isWalking ? ((now + unit.id * 97) / (isHorse ? 420 : 640)) % 1 : null, act: work?.act ?? null, tool: work?.tool, load: unit.amount > 0 ? unit.load : null });
+    Figures.draw(g, { kind: unit.kind, hero: unit.hero, glow: unit.hero && Realm.rules.heroes[unit.hero].rarity, colour: colourOf(unit.owner), heading: unit.heading, step: unit.isWalking ? ((now + unit.id * 97) / beat) % 1 : null, act: work?.act ?? null, tool: work?.tool, load: unit.amount > 0 ? unit.load : null });
     g.restore();
   }
 
@@ -163,7 +166,7 @@ const MapView = (() => {
     // Rings are on the ground, below everything that stands.
     for (const id of Realm.selection) {
       const unit = Realm.units.get(id), site = Realm.sites.get(id), node = Realm.nodes.get(id);
-      if (unit) { const [x, y] = toPlane(unit.x, unit.y); ring(x, y, unit.kind === "SCOUT" ? 15 : 10, unit.owner === 0 ? "#f4ead0" : "#e0604a"); }
+      if (unit) { const [x, y] = toPlane(unit.x, unit.y); ring(x, y, isMachine(unit) ? 22 : isRider(unit) || unit.hero ? 15 : 10, unit.owner === 0 ? "#f4ead0" : "#e0604a"); }
       if (node) { const [x, y] = toPlane(node.x + .5, node.y + .5); ring(x, y, 24, "#f0cf62"); }
       if (site) {
         const s = Realm.rules.structures[site.structure].size, e = .08;
@@ -191,9 +194,10 @@ const MapView = (() => {
     drawFog(seconds);
 
     for (const thing of Realm.units.values()) {
-      const isChosen = Realm.selection.has(thing.id), most = Realm.rules.kinds[thing.kind].hp;
+      const isChosen = Realm.selection.has(thing.id), most = thing.maxHp;
+      if (thing.hero) drawRank(thing);
       if (!isChosen && (thing.hp >= most || thing.kind === "DEER")) continue;
-      const [x, y] = toPlane(thing.x, thing.y); if (isNear(x, y, 20)) bar(x, y - (thing.kind === "SCOUT" ? 42 : thing.owner < 0 && thing.kind === "WOLF" ? 18 : 33), 18, thing.hp / most);
+      const [x, y] = toPlane(thing.x, thing.y); if (isNear(x, y, 20)) bar(x, y - tallOf(thing), thing.hero ? 24 : 18, thing.hp / most);
     }
     for (const site of Realm.sites.values()) {
       const rule = Realm.rules.structures[site.structure], isWork = site.built < 1, [x, y] = toPlane(site.x + rule.size / 2, site.y + rule.size / 2);
@@ -202,6 +206,13 @@ const MapView = (() => {
     }
     drawMarks(now); drawGhost(); drawRally(now);
     drawSmall(now);
+  }
+
+  /** The level of a hero above its head. */
+  function drawRank(unit) {
+    const [px, py] = toPlane(unit.x, unit.y), x = px, y = py - tallOf(unit) - 8;
+    g.fillStyle = colourOf(unit.owner); g.strokeStyle = "#f0cc6a"; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, 6.2, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = unit.owner === 2 ? "#21160c" : "#fff"; g.font = "700 8px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(unit.level, x, y + .5);
   }
 
   /** All known nodes in a part of the plane. A large map has many more, so nothing looks at all of them. */
@@ -223,7 +234,7 @@ const MapView = (() => {
       if (t > 1) { Realm.fallen.delete(f.id); continue; }
       const [x, y] = toPlane(f.x, f.y);
       g.save(); g.globalAlpha = Math.min(1, (1 - t) * 1.6); g.translate(x, y); g.rotate(Math.min(1, t * 9) * (f.heading > 1.6 || f.heading < -1.6 ? -1.45 : 1.45));
-      Figures.draw(g, { kind: f.kind, colour: colourOf(f.owner), heading: f.heading, step: null, act: null, load: null });
+      Figures.draw(g, { kind: f.kind, hero: f.hero, colour: colourOf(f.owner), heading: f.heading, step: null, act: null, load: null });
       g.restore();
     }
   }
@@ -234,9 +245,19 @@ const MapView = (() => {
       if (t < 0 || t > 1.4) { if (t > 1.4) Realm.shots.delete(s.key); continue; }
       if (!s.isHeard) { s.isHeard = true; Sound.hit("arrow", nearness(s.fromX, s.fromY)); }
       const [ax, ay] = toPlane(s.fromX, s.fromY), [bx, by] = toPlane(s.toX, s.toY), k = Math.min(1, t);
-      const place = q => [ax + (bx - ax) * q, ay - 17 + (by - ay + 6) * q - Math.sin(q * 3.1416) * 22];
+      const isBall = s.by === "CATAPULT" || s.by === "CANNON", isShot = s.by === "GUNNER" || s.by === "CANNON", isStorm = s.by === "HERO";
+      if (isShot && t < .5) { g.fillStyle = `rgb(214 208 196 / ${.5 - t})`; g.beginPath(); g.arc(ax + (bx - ax) * .05, ay - 18 - t * 8, 4 + t * 12, 0, 7); g.fill(); }
+      const arc = s.by === "CATAPULT" ? 60 : isShot ? 3 : 22;
+      const place = q => [ax + (bx - ax) * q, ay - 17 + (by - ay + 6) * q - Math.sin(q * 3.1416) * arc];
       const [x, y] = place(k), [px, py] = place(Math.max(0, k - .09));
-      g.strokeStyle = "#3e2a18"; g.lineWidth = 1.3; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
+      if (isBall || isShot) {
+        const r = s.by === "CATAPULT" ? 3.4 : s.by === "CANNON" ? 2.8 : 1.3;
+        if (t <= 1) { g.fillStyle = s.by === "CATAPULT" ? "#8b8a84" : "#2a2c30"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+        else if (isBall) { g.fillStyle = `rgb(150 124 84 / ${1.4 - t})`; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(bx + Math.cos(i * 1.3) * (t - 1) * 34, by - 8 - Math.sin(i * 1.3) * (t - 1) * 16, 5, 0, 7); g.fill(); } }
+        continue;
+      }
+      if (isStorm) { g.strokeStyle = "rgb(255 238 170 / .4)"; g.lineWidth = 4; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); }
+      g.strokeStyle = isStorm ? "#fff3c0" : "#3e2a18"; g.lineWidth = 1.3; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
     }
   }
 
@@ -276,7 +297,7 @@ const MapView = (() => {
       trace([[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => toPlane(ghost.x + u + a, ghost.y + v + b)));
       g.fillStyle = Realm.isFree(ghost.x + u, ghost.y + v) ? "rgb(120 200 90 / .42)" : "rgb(214 60 40 / .55)"; g.fill();
     }
-    g.globalAlpha = .72; picture(Art.building(ghost.structure, Math.min(1, Realm.state.age), ghost.x * 7 + ghost.y * 3, size), x, y); g.globalAlpha = 1;
+    g.globalAlpha = .72; picture(Art.building(ghost.structure, Realm.state.age, ghost.x * 7 + ghost.y * 3, size), x, y); g.globalAlpha = 1;
   }
 
   function drawRally(now) {
@@ -294,8 +315,9 @@ const MapView = (() => {
     const n = Realm.rules.size, bg = base.getContext("2d"), image = bg.createImageData(n, n), data = image.data;
     const paint = (i, c, k = 1) => { data[i * 4] = c[0] * k; data[i * 4 + 1] = c[1] * k; data[i * 4 + 2] = c[2] * k; };
     for (let i = 0; i < n * n; i++) { data[i * 4 + 3] = 255; if (Realm.explored[i]) paint(i, LAND[Realm.rules.land[i]], Realm.visible[i] ? 1.1 : .72); else paint(i, [14, 11, 8]); }
-    const TINT = { TREE: [44, 70, 30], GOLD: [240, 200, 70], STONE: [190, 190, 186], BERRIES: [186, 60, 80], MEAT: [170, 80, 60] };
-    for (const node of Realm.nodes.values()) paint(node.y * n + node.x, TINT[node.growth]);
+    const TINT = { TREE: [44, 70, 30], GOLD: [240, 200, 70], STONE: [190, 190, 186], BERRIES: [186, 60, 80], MEAT: [170, 80, 60], CHEST: [255, 226, 120] };
+    chests = [];
+    for (const node of Realm.nodes.values()) { paint(node.y * n + node.x, TINT[node.growth]); if (node.growth === "CHEST") chests.push(node); }
     bg.putImageData(image, 0, 0);
   }
   function drawSmall(now) {
@@ -305,6 +327,8 @@ const MapView = (() => {
     sg.setTransform(k, k / 2, -k, k / 2, w / 2, 0); sg.imageSmoothingEnabled = true; sg.drawImage(base, 0, 0);
     for (const site of Realm.sites.values()) { const s = Realm.rules.structures[site.structure].size; const edge = Math.max(.3, (dot * 1.3 - s) / 2); sg.fillStyle = LIGHTS[site.owner]; sg.fillRect(site.x - edge, site.y - edge, s + edge * 2, s + edge * 2); }
     for (const unit of Realm.units.values()) { if (unit.kind === "DEER") continue; sg.fillStyle = unit.owner === 0 ? "#fff" : LIGHTS[unit.owner]; sg.fillRect(unit.x - dot / 2, unit.y - dot / 2, dot, dot); }
+    for (const c of chests) { sg.fillStyle = "#ffe27a"; sg.beginPath(); sg.arc(c.x + .5, c.y + .5, dot * .7, 0, 7); sg.fill(); }
+    for (const unit of Realm.units.values()) if (unit.hero) { sg.fillStyle = LIGHTS[unit.owner]; sg.strokeStyle = "#fff"; sg.lineWidth = dot * .35; sg.beginPath(); sg.arc(unit.x, unit.y, dot * 1.1, 0, 7); sg.fill(); sg.stroke(); }
     for (const p of Realm.pings) { const t = (now - p.at) / 2500; if (t > 1) continue; sg.strokeStyle = `rgb(255 90 60 / ${1 - t})`; sg.lineWidth = 1.4; sg.beginPath(); sg.arc(p.x, p.y, (2 + (t * 3 % 1) * 9) * dot / 1.5, 0, 7); sg.stroke(); }
     sg.setTransform(1, 0, 0, 1, 0, 0);
     const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([a, b]) => toMap(a, b)).map(([a, b]) => [w / 2 + (a - b) * k, (a + b) * k / 2]);
@@ -318,7 +342,7 @@ const MapView = (() => {
     let best = null, bestGap = 1e9;
     for (const unit of Realm.units.values()) {
       if (!accepts(unit)) continue;
-      const [x, y] = toPlane(unit.x, unit.y), isLow = unit.kind === "DEER" || unit.kind === "WOLF", tall = unit.kind === "SCOUT" ? 40 : isLow ? 22 : 28, wide = unit.kind === "SCOUT" || isLow ? 14 : 9;
+      const [x, y] = toPlane(unit.x, unit.y), isLow = unit.kind === "DEER" || unit.kind === "WOLF", isLarge = isRider(unit) || unit.hero, tall = isLarge ? 40 : isLow ? 22 : 28, wide = isMachine(unit) ? 18 : isLarge || isLow ? 14 : 9;
       if (Math.abs(px - x) > wide || py > y + 5 || py < y - tall) continue;
       const gap = Math.abs(px - x) + Math.abs(py - y + tall / 2) * .5;
       if (gap < bestGap) { best = unit; bestGap = gap; }
@@ -343,7 +367,7 @@ const MapView = (() => {
     const k = art.canvas.width / art.width, cx = Math.round((x - art.x) * k), cy = Math.round((y - art.y) * k);
     return cx >= 0 && cy >= 0 && cx < art.canvas.width && cy < art.canvas.height && art.canvas.getContext("2d").getImageData(cx, cy, 1, 1).data[3] > 170;
   }
-  const siteArt = site => Art.building(site.structure, Math.min(1, ageOf(site.owner)), site.x * 7 + site.y * 3, Realm.rules.structures[site.structure].size);
+  const siteArt = site => Art.building(site.structure, ageOf(site.owner), site.x * 7 + site.y * 3, Realm.rules.structures[site.structure].size);
   const ageOf = owner => Realm.state.lords[owner]?.[0] ?? 0;
   const nodeLook = node => node.x * 5 + node.y * 11;
   /** Trees do not stand exactly in the middle, so a forest has no lines. */

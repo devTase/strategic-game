@@ -2,12 +2,12 @@ package org.hsh.games.aoe.realm;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** Checks and does the orders of one player. An order examines everything first and changes the realm last. */
 final class Orders {
     private static final int MAX_QUEUE = 10;
-    /** Buildings that a town needs before the next age. */
-    private static final int BUILDINGS_FOR_AGE = 2;
+    private static final double MONK_GAP = 4;
 
     private final Realm realm;
     private final Lord lord;
@@ -34,6 +34,12 @@ final class Orders {
             case Order.Cancel o -> cancel(o);
             case Order.Rally o -> rally(o);
             case Order.Remove o -> remove(o);
+            case Order.Research o -> research(o);
+            case Order.Trade o -> trade(o);
+            case Order.OpenChest o -> openChest(o);
+            case Order.Summon o -> summon(o);
+            case Order.Equip o -> equip(o);
+            case Order.SellGear o -> sellGear(o);
         };
     }
 
@@ -84,6 +90,7 @@ final class Orders {
         }
         Node node = realm.nodes.get(o.target());
         if (node == null || !lord.explored[node.y * realm.size + node.x]) return Reply.no("Nothing to gather here.");
+        if (node.growth == Growth.CHEST) return Reply.no("Only a hero can open a chest.");
         boolean canWork = false;
         for (Unit unit : group) {
             boolean hasWork = labour.start(unit, node);
@@ -127,7 +134,16 @@ final class Orders {
         boolean isDeer = enemy != null && enemy.kind == Kind.DEER;
         List<Unit> group = isDeer ? villagers(o.units()) : own(o.units());
         if (group.isEmpty()) return Reply.no(isDeer ? "Only villagers hunt." : "Select units first.");
+        double x = enemy != null ? enemy.x : site.centreX();
+        double y = enemy != null ? enemy.y : site.centreY();
         for (Unit unit : group) {
+            if (unit.kind == Kind.MONK) {
+                // A monk does not fight, but it follows the soldiers.
+                double gap = Math.max(1, Math.hypot(x - unit.x, y - unit.y));
+                double part = Math.max(0, gap - MONK_GAP) / gap;
+                realm.send(List.of(unit), unit.x + (x - unit.x) * part, unit.y + (y - unit.y) * part);
+                continue;
+            }
             unit.rest();
             unit.job = 0;
             unit.task = Task.FIGHT;
@@ -155,7 +171,7 @@ final class Orders {
         Kind kind = o.kind();
         if (site == null || !site.isReady || kind.home != site.structure) return Reply.no("This building does not train that unit.");
         if (kind.age.compareTo(lord.age) > 0) return Reply.no("You need the " + kind.age.label + ".");
-        return enqueue(site, new Site.Item(kind, null));
+        return enqueue(site, Site.Item.of(kind));
     }
 
     private Reply advance(Order.Advance o) {
@@ -164,10 +180,97 @@ final class Orders {
         if (lord.age.isLast()) return Reply.no("This is the last age.");
         boolean isStarted = realm.sites.values().stream().anyMatch(s -> s.owner == lord.id && s.queue.stream().anyMatch(i -> i.age() != null));
         if (isStarted) return Reply.no("Your town prepares for the next age already.");
-        long kinds = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure.age == Age.DARK)
-                .map(s -> s.structure).filter(s -> s != Structure.HOUSE && s != Structure.FARM).distinct().count();
-        if (kinds < BUILDINGS_FOR_AGE) return Reply.no("You need two of these: mill, lumber camp, mining camp, barracks.");
-        return enqueue(site, new Site.Item(null, lord.age.next()));
+        List<Structure> landmarks = lord.age.landmarks();
+        long ready = landmarks.stream().filter(this::hasReady).count();
+        if (ready < lord.age.landmarksNeeded()) {
+            String names = landmarks.stream().map(s -> s.label.toLowerCase()).collect(Collectors.joining(", "));
+            return Reply.no(landmarks.size() > lord.age.landmarksNeeded() ? "You need two of these: " + names + "." : "Build this first: " + names + ".");
+        }
+        return enqueue(site, Site.Item.of(lord.age.next()));
+    }
+
+    private boolean hasReady(Structure structure) {
+        return realm.sites.values().stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == structure);
+    }
+
+    private Reply research(Order.Research o) {
+        Site site = ownSite(o.site());
+        if (site == null || !site.isReady || site.structure != Structure.BLACKSMITH) return Reply.no("Only a blacksmith can do this.");
+        int level = lord.craft(o.craft()) + 1;
+        if (level > Craft.LEVELS) return Reply.no("This is the best level.");
+        if (Craft.age(level).compareTo(lord.age) > 0) return Reply.no("You need the " + Craft.age(level).label + ".");
+        boolean isStarted = realm.sites.values().stream().anyMatch(s -> s.owner == lord.id && s.queue.stream().anyMatch(i -> i.craft() == o.craft()));
+        if (isStarted) return Reply.no("The blacksmith works on this already.");
+        return enqueue(site, Site.Item.of(o.craft(), level));
+    }
+
+    private Reply trade(Order.Trade o) {
+        if (!hasReady(Structure.MARKET)) return Reply.no("You need a market.");
+        if (o.stuff() == Stuff.GOLD) return Reply.no("You pay with gold.");
+        int index = o.stuff().ordinal();
+        int gold = Stuff.GOLD.ordinal();
+        if (o.isSale()) {
+            if (lord.stock[index] < Rates.AMOUNT) return Reply.no("You need " + Rates.AMOUNT + " " + o.stuff().label.toLowerCase() + ".");
+            lord.stock[index] -= Rates.AMOUNT;
+            lord.stock[gold] += Rates.sale(lord.rates, o.stuff());
+        } else {
+            Price price = new Price(0, 0, Rates.purchase(lord.rates, o.stuff()), 0);
+            if (!lord.canPay(price)) return Reply.no(lord.missing(price));
+            lord.pay(price);
+            lord.stock[index] += Rates.AMOUNT;
+        }
+        Rates.move(lord.rates, o.stuff(), o.isSale());
+        return Reply.OK;
+    }
+
+    private Reply openChest(Order.OpenChest o) {
+        if (!hasReady(Structure.HERO_HALL)) return Reply.no("You need a hall of heroes.");
+        if (o.isRoyal()) {
+            if (lord.gems < Fortune.ROYAL_CHEST) return Reply.no("You need " + (Fortune.ROYAL_CHEST - lord.gems) + " more gems.");
+            lord.gems -= Fortune.ROYAL_CHEST;
+        } else {
+            if (!lord.canPay(Fortune.CHEST)) return Reply.no(lord.missing(Fortune.CHEST));
+            lord.pay(Fortune.CHEST);
+        }
+        realm.fortune.open(lord, o.isRoyal(), -1, -1);
+        return Reply.OK;
+    }
+
+    private Reply summon(Order.Summon o) {
+        Hero hero = lord.hero(o.hero());
+        if (hero == null) return Reply.no("This hero is not in your town.");
+        Site hall = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.HERO_HALL).findFirst().orElse(null);
+        if (hall == null) return Reply.no("You need a hall of heroes.");
+        if (hero.unit != 0) return Reply.no("This hero is on the map already.");
+        if (hero.readyAt > realm.ticks()) return Reply.no("This hero still rests.");
+        if (lord.heroesOut() >= lord.age.heroes) return Reply.no("Your town can lead " + lord.age.heroes + (lord.age.heroes == 1 ? " hero" : " heroes") + " in this age.");
+        realm.summon(hero, hall);
+        return Reply.OK;
+    }
+
+    private Reply equip(Order.Equip o) {
+        Hero hero = lord.hero(o.hero());
+        Gear gear = gear(o.gear());
+        if (hero == null || gear == null) return Reply.no("This is not in your bag.");
+        int before = hero.hp();
+        lord.bag.remove(gear);
+        Gear old = hero.gear.put(gear.slot(), gear);
+        if (old != null) lord.bag.add(old);
+        Unit unit = realm.units.get(hero.unit);
+        if (unit != null) unit.hp = Math.clamp(unit.hp + hero.hp() - before, 1, hero.hp());
+        return Reply.OK;
+    }
+
+    private Reply sellGear(Order.SellGear o) {
+        Gear gear = gear(o.gear());
+        if (gear == null) return Reply.no("This is not in your bag.");
+        lord.bag.remove(gear);
+        lord.stock[Stuff.GOLD.ordinal()] += gear.rarity().gold;
+        return Reply.OK;
+    }
+
+    private Gear gear(int id) {
+        return lord.bag.stream().filter(g -> g.id() == id).findFirst().orElse(null);
     }
 
     private Reply enqueue(Site site, Site.Item item) {

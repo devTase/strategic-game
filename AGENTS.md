@@ -43,21 +43,27 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 
 ## Rules of Hearth and Crown
 
-- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, `Rival` the decisions of a computer player, and `MapMaker` the valley.
+- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, `Rival` the decisions of a computer player, `MapMaker` the valley, `Fortune` the chests, and `Valley` the move of a small town to a large land.
 - `Realm.execute(player, Order)` is the only way to act. It examines everything first. A refused order changes nothing, and its `Reply` tells the player why.
 - Owner 0 is the person, 1 to 3 are the rivals, and -1 is the wild (bandits and animals). A `Lord` has what one town owns and knows.
 - A `Rival` acts only with `Realm.execute()`. It uses only its own town, explored land, buildings in `Lord.seen` and units that `isVisible`. `Level` changes how fast and how large it thinks, never its resources.
-- Each game has its own `size` (`Realm.SIZE`, or `Realm.SMALL` without rivals and in old saves). Use `realm.size` in the logic. It must be a multiple of 8, because the page paints the ground in parts of 8 tiles.
-- The large map has 57,600 tiles and 12,000 nodes. Do not look at all of them for each unit or each frame: use `Realm.nodeAt()`, `siteAt()` and, on the page, `nodesIn()`.
+- `Might` calculates all damage, armour, speed and work. It adds the age, the crafts, the talents of heroes and the monument. Do not calculate them in a different place.
+- A step to the next age needs the `landmarks()` of the age before. A new `Structure` is a landmark of its age, if `isLandmark()` does not exclude it.
+- A `Hero` belongs to the `Lord` and stays when its unit falls. `Unit.hero` is null for all others. A hero needs no room.
+- Diamonds are for Neon Rebellion, gems for this game. Both come only from the game. Do not add real money or a payment.
+- Each game has its own `size` (`Realm.SIZE`, `Realm.HUGE`, or `Realm.SMALL` in saves of the first version). Use `realm.size` in the logic. It must be a multiple of 8, because the page paints the ground in parts of 8 tiles.
+- The large map has 57,600 tiles and 12,000 nodes, and the huge one 102,400 tiles. Do not look at all of them for each unit or each frame: use `Realm.nodeAt()`, `siteAt()` and, on the page, `nodesIn()`.
 - The engine has no threads, no clock and no output. All chance comes from the seeded `random`. The same seed must give the same game. Do not iterate over a `HashMap`.
-- Put numbers for the balance in `Structure`, `Kind`, `Growth`, `Age` or `Goal`, not in the logic.
-- Everything in a `Realm` is saved with Java serialization in `realm.sav`, and saves of older versions must open (`RivalTest` has a real one). Give a new field a value in `Realm.readObject`. Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value.
+- Put numbers for the balance in `Structure`, `Kind`, `Growth`, `Age`, `Craft`, `Champion`, `Rarity`, `Level` or `Goal`, not in the logic.
+- Everything in a `Realm` is saved with Java serialization in `realm.sav`, and saves of older versions must open (`RivalTest` has two real ones). Give a new field a value in `Realm.readObject` or `Lord.update`. Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value.
 - The page gets its data only from `RealmView`, and this shows only what the player can see. The page asks 10 times each second, so nodes and known land are in the answer only when they change. If you change a node, give it a new `revision`.
 - The page sends `POST /api/<order>/<parts>/<units>`, and `RealmGame` makes an `Order` from it.
-- Files of the page: `ground.js` (land), `buildings.js` (buildings, trees and stones), `figures.js` (people and animals), `map.js` (camera, fog, what is below the mouse), `panel.js` (bars and orders), `main.js` (data, mouse and keys). The pictures are code: there are no image files.
-- A click finds the pixel of the picture, not its tile. A new building or growth needs a picture in `Art`, and nothing else to be selected.
+- Files of the page: `ground.js` (land), `buildings.js` (buildings, trees and stones), `figures.js` (people and animals), `map.js` (camera, fog, what is below the mouse), `panel.js` (bars and orders), `hall.js` (heroes, bag, chests and prizes), `main.js` (data, mouse and keys). The pictures are code: there are no image files.
+- A click finds the pixel of the picture, not its tile. A new building or growth needs a picture in `Art`, and nothing else to be selected. A new `Kind` needs clothes in `figures.js`, and a new `Champion` in `HEROES` there.
+- The buildings have five looks for the ten ages (`styleOf` in `buildings.js`). Look at a new building in all five.
 - Blue shows the player, purple, yellow and teal the rivals, and red-brown the bandits. Do not use these colours of cloth for other things.
-- `Steward` (in the tests) is a simple player that reaches all goals. Use it to test a change of the balance, and to make a large town for a look at the page.
+- `Steward` (in the tests) is a simple player that reaches the goals of the first ages. For all ages, add a `Rival` for the player to `realm.rivals`. Use them to test a change of the balance, and to make a large town for a look at the page.
+- The balance to keep: easy rivals do not destroy a town that defends itself, the first attack comes after about 20 minutes or later, and hard rivals win more than normal ones.
 
 ## Rules of Neon Rebellion
 

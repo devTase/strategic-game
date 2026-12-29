@@ -35,7 +35,7 @@ final class Steward {
     }
 
     List<Unit> soldiers() {
-        return realm.units.values().stream().filter(u -> u.owner == P && u.kind.isSoldier() && u.kind != Kind.SCOUT).toList();
+        return realm.units.values().stream().filter(u -> u.owner == P && u.kind.isSoldier() && u.kind != Kind.SCOUT && u.kind != Kind.HERO).toList();
     }
 
     Site site(Structure structure) {
@@ -61,6 +61,7 @@ final class Steward {
             if (realm.people(P) + 4 > realm.room(P)) build(Structure.HOUSE, centre.x - 5, centre.y - 5);
             else if (count(Structure.LUMBER_CAMP) == 0 && tree != null) build(Structure.LUMBER_CAMP, tree.x, tree.y);
             else if (count(Structure.MILL) == 0 && berries != null) build(Structure.MILL, berries.x, berries.y);
+            else if (count(Structure.HERO_HALL) == 0 && villagers.size() >= 9) build(Structure.HERO_HALL, centre.x - 7, centre.y);
             else if (count(Structure.BARRACKS) == 0 && villagers.size() >= 10) build(Structure.BARRACKS, centre.x + 7, centre.y + 7);
             else if (count(Structure.MINING_CAMP) == 0 && gold != null && villagers.size() >= 11) build(Structure.MINING_CAMP, gold.x, gold.y);
             else if (count(Structure.FARM) < villagers.size() / 3 && villagers.size() >= 12) build(Structure.FARM, centre.x + 5, centre.y);
@@ -70,8 +71,17 @@ final class Steward {
         if (barracks != null && barracks.queue.isEmpty() && !wantsAge && soldiers().size() < 14) realm.execute(P, new Order.Train(barracks.id, Kind.MILITIA));
         Site range = site(Structure.ARCHERY_RANGE);
         if (range != null && range.queue.isEmpty() && soldiers().size() < 20) realm.execute(P, new Order.Train(range.id, Kind.ARCHER));
+        lead();
         scout();
         attack();
+    }
+
+    /** Calls a hero and sends it to the nearest chest. */
+    private void lead() {
+        if (lord().heroesOut() == 0) for (Hero hero : lord().heroes) realm.execute(P, new Order.Summon(hero.champion));
+        Unit hero = realm.units.values().stream().filter(u -> u.owner == P && u.hero != null && u.task == Task.IDLE).findFirst().orElse(null);
+        Node chest = nearest(Growth.CHEST);
+        if (hero != null && chest != null && lord().chests == 0) realm.execute(P, new Order.Move(List.of(hero.id), chest.x + .5, chest.y + .5));
     }
 
     /** Sends the scout to a place that nobody knows. */
