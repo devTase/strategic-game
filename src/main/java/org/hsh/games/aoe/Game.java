@@ -19,23 +19,22 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.LongSupplier;
 
 /** Entry point. Without arguments it opens the game. */
 public final class Game {
     private static final String USAGE = """
-            Neon Rebellion
-              (no arguments)     play
-              --web              show the city in the browser, with a match between bots
-                 --port N        port on this computer (7777)
-                 --no-open       do not open the browser
-              --plain            text input and output, for scripts (automatic without a terminal)
-              --seed N           fixed seed for new matches
-              --simulate         bots play without a screen
+            (no arguments)       play the medieval game in the browser
+              --console          play Neon Rebellion in this terminal
+              --web              play Neon Rebellion in the browser
+              --port N           port on this computer (7777)
+              --no-open          do not open the browser
+              --plain            Neon Rebellion with text input and output, for scripts (automatic without a terminal)
+              --seed N           fixed seed for a new game
+              --simulate         bots play Neon Rebellion without a screen
                  --bots N        2 to 5 (4)
                  --level L       easy, normal or hard (normal)
-                 --mode M        classic, warzone, gold_rush, chaos or hunted (classic)
-                 --ticks N       last tick of a match (12000)
+                 --mode M        classic, warzone, gold_rush, chaos, hunted or living (classic)
+                 --ticks N       last tick of a match (12000). A day of the living city has 17280
                  --matches N     number of matches (1)
             """;
 
@@ -48,8 +47,8 @@ public final class Game {
             Options options = Options.parse(args);
             if (options.help) out.print(USAGE);
             else if (options.simulate) new Simulation(options.bots, options.level, options.ticks, options.mode, out).run(options.seed(), options.matches);
-            else if (options.web) showCity(options, out);
-            else play(options, out);
+            else if (options.console || options.plain) play(options, out);
+            else playInBrowser(options, out);
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.err.print(USAGE);
@@ -57,23 +56,28 @@ public final class Game {
         }
     }
 
+    private static long today() {
+        return LocalDate.now().toEpochDay();
+    }
+
     private static void play(Options options, PrintStream out) throws IOException {
-        LongSupplier today = () -> LocalDate.now().toEpochDay();
         try (GameTerminal terminal = open(options, out)) {
-            new App(terminal, Storage.standard(), today, options::seed).run();
+            new App(terminal, Storage.standard(), Game::today, options::seed).run();
         }
     }
 
-    private static void showCity(Options options, PrintStream out) throws IOException {
+    private static void playInBrowser(Options options, PrintStream out) throws IOException {
         WebServer server;
         try {
-            server = new WebServer(options.port, options::seed);
+            server = options.web ? new WebServer(options.port, Storage.standard(), Game::today, options::seed, System::currentTimeMillis)
+                    : WebServer.realm(options.port, Storage.standard(), options::seed);
         } catch (BindException e) {
             throw new IllegalArgumentException("Port " + options.port + " is in use. Choose a different one with --port.");
         }
         server.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(server::close));
         String address = "http://localhost:" + server.port();
-        out.println("The city is at " + address + "  (Ctrl+C stops it)");
+        out.println("The game is at " + address + "  (Ctrl+C stops it)");
         if (options.open) openBrowser(address);
     }
 
@@ -99,6 +103,7 @@ public final class Game {
         private boolean plain;
         private boolean simulate;
         private boolean web;
+        private boolean console;
         private boolean open = true;
         private int port = WebServer.DEFAULT_PORT;
         private int bots = 4;
@@ -122,6 +127,7 @@ public final class Game {
                     case "--plain" -> options.plain = true;
                     case "--simulate" -> options.simulate = true;
                     case "--web" -> options.web = true;
+                    case "--console" -> options.console = true;
                     case "--no-open" -> options.open = false;
                     case "--port" -> options.port = (int) number(word, words, 0, 65_535);
                     case "--bots" -> options.bots = (int) number(word, words, 2, BotRoster.MAX_BOTS);

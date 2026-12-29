@@ -34,12 +34,12 @@ public final class Job implements Serializable {
         return new Job(Kind.BUILD, null, building, null, -1, ticks);
     }
 
-    static Job project(Megaproject project) {
-        return new Job(Kind.PROJECT, null, null, project, -1, project.ticks);
+    static Job project(Megaproject project, int ticks) {
+        return new Job(Kind.PROJECT, null, null, project, -1, ticks);
     }
 
-    static Job covert(boolean sabotage, int target) {
-        return new Job(sabotage ? Kind.SABOTAGE : Kind.SPY, null, null, null, target, Rules.SPY_TICKS);
+    static Job covert(boolean sabotage, int target, int ticks) {
+        return new Job(sabotage ? Kind.SABOTAGE : Kind.SPY, null, null, null, target, ticks);
     }
 
     public int remaining() {

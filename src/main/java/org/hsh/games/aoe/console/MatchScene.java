@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.console;
 
 import org.hsh.games.aoe.GameSession;
+import org.hsh.games.aoe.PlayedMatch;
 import org.hsh.games.aoe.engine.Command;
 import org.hsh.games.aoe.engine.Faction;
 import org.hsh.games.aoe.engine.Names;
@@ -10,7 +11,6 @@ import org.hsh.games.aoe.engine.Result;
 import org.hsh.games.aoe.engine.Rules;
 import org.hsh.games.aoe.engine.TechPhase;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -20,12 +20,11 @@ final class MatchScene implements Scene {
     private static final int HEADER = 3;
     private static final int FOOTER = 2;
     private static final int MESSAGE_FRAMES = 80;
-    private static final int AUTOSAVE_TICKS = 300;
     private static final int PROMPT_LENGTH = 60;
 
     final StrikeForce strike = new StrikeForce();
     private final App app;
-    private final GameSession session;
+    private final PlayedMatch match;
     private final List<Tab> tabs;
     private int tab;
     private int speed;
@@ -34,8 +33,6 @@ final class MatchScene implements Scene {
     private Result message;
     private int messageFrames;
     private Prompt prompt;
-    private boolean resultSaved;
-    private String career = "";
 
     /** Something that the player answers with Y or N. */
     private record Question(String text, int ticks, Command yes, Command no) {
@@ -46,13 +43,13 @@ final class MatchScene implements Scene {
 
     MatchScene(App app, GameSession session) {
         this.app = app;
-        this.session = session;
+        this.match = new PlayedMatch(session, app.storage, app.profile, app.isLive());
         this.tabs = List.of(new OverviewTab(this), new CrewTab(this), new BuildTab(this), new ArmyTab(this),
                 new RivalsTab(this), new CityTab(this), new MarketTab(this), new SkillsTab(this), new CellTab(this), new JobsTab(this), new OpsTab(this));
     }
 
     PlayerView view() {
-        return session.playerView();
+        return match.view();
     }
 
     void report(Result result) {
@@ -78,40 +75,25 @@ final class MatchScene implements Scene {
     }
 
     private void run(int ticks) {
-        for (int i = 0; i < ticks && view().victory() == null; i++) {
-            session.tick();
-            if (app.isLive() && view().tick() % AUTOSAVE_TICKS == 0) save();
-        }
-        if (view().victory() != null && !resultSaved) finish();
+        match.run(ticks);
+        reportProblem();
     }
 
-    private void finish() {
-        resultSaved = true;
-        int before = app.profile.level();
-        int xp = app.profile.record(session);
-        career = "+" + xp + " XP, level " + app.profile.level() + " " + app.profile.title() + (app.profile.level() > before ? ", level up!" : "");
-        app.saveProfile();
-        try {
-            app.storage.deleteMatch();
-        } catch (IOException e) {
-            report(new Result(false, "Could not delete the old save: " + e.getMessage()));
-        }
+    private void reportProblem() {
+        String problem = match.takeProblem();
+        if (problem != null) report(new Result(false, problem));
     }
 
     /** Returns true if the match is safe on the disk. */
     private boolean save() {
-        try {
-            app.storage.saveMatch(session);
-            return true;
-        } catch (IOException e) {
-            report(new Result(false, "Could not save: " + e.getMessage()));
-            return false;
-        }
+        boolean saved = match.save();
+        reportProblem();
+        return saved;
     }
 
     @Override
     public void onExit() {
-        if (app.isLive() && view().victory() == null) save();
+        match.leave();
     }
 
     // --- Keys ---
@@ -196,7 +178,7 @@ final class MatchScene implements Scene {
         Question question = view().victory() == null ? question() : null;
         Area body = new Area(0, HEADER, canvas.width(), canvas.height() - HEADER - FOOTER - (question == null ? 0 : 1));
         if (view().victory() != null) {
-            EndPanel.draw(canvas, body, view(), career);
+            EndPanel.draw(canvas, body, view(), match.career());
             canvas.text(1, canvas.height() - 1, "[Enter] Main menu", Tone.DIM);
             return;
         }

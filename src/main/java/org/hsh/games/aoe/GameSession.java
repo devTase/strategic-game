@@ -33,6 +33,13 @@ public final class GameSession implements Serializable {
         return session;
     }
 
+    /** A new match with the choices of the player. It continues the daily streak. */
+    public static GameSession withPlayer(Profile choice, long seed) {
+        GameSession session = withPlayer(choice.name, choice.origin, choice.bots, choice.difficulty, choice.length, choice.mode, seed);
+        session.world.restoreDailyDrop(PLAYER, choice.lastDropDay, choice.dropStreak);
+        return session;
+    }
+
     public static GameSession botsOnly(int bots, Difficulty difficulty, int endTick, Mode mode, long seed) {
         GameSession session = new GameSession(new World(seed, endTick, mode));
         session.addBots(bots, "", difficulty, new Random(seed + 1));

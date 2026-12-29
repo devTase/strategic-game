@@ -1,0 +1,44 @@
+"use strict";
+/* The panels are descriptions of elements. patch() changes only what is different, so a click never gets lost. */
+function h(tag, props, ...children) {
+  return { tag, props: props ?? {}, children };
+}
+
+function patch(parent, ...nodes) {
+  nodes = nodes.flat(9).filter(n => n != null && n !== false && n !== "");
+  nodes.forEach((node, i) => {
+    let element = parent.childNodes[i];
+    if (typeof node !== "object") {
+      if (element?.nodeType !== 3) { const text = document.createTextNode(node); element ? element.replaceWith(text) : parent.append(text); }
+      else if (element.data !== String(node)) element.data = node;
+      return;
+    }
+    if (element?.localName !== node.tag || element.key !== node.props.key) {
+      const fresh = document.createElement(node.tag);
+      element ? element.replaceWith(fresh) : parent.append(fresh);
+      element = fresh;
+    }
+    const before = element.known ?? {};
+    for (const name of Object.keys(before)) if (!(name in node.props)) assign(element, name, null);
+    for (const [name, value] of Object.entries(node.props)) if (before[name] !== value) assign(element, name, value);
+    element.known = node.props;
+    if (node.tag !== "canvas") patch(element, node.children);
+  });
+  while (parent.childNodes.length > nodes.length) parent.lastChild.remove();
+}
+
+function assign(element, name, value) {
+  if (name === "key" || name.startsWith("on")) element[name] = value;
+  else if (name === "fill") element.style.setProperty("--fill", value);
+  else if (name === "ink") element.style.setProperty("--ink", value);
+  else if (name === "picture") { if (value) Pictures.paint(element, value); }
+  else if (typeof value === "boolean" && !name.startsWith("aria-")) element.toggleAttribute(name, value);
+  else if (value == null) element.removeAttribute(name);
+  else element.setAttribute(name, value);
+}
+
+/** The same seed gives the same numbers, so a tree never changes its shape. */
+function randomOf(seed) {
+  let s = Math.imul(seed + 1, 2654435761) >>> 0;
+  return () => { s = s + 0x6D2B79F5 >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}

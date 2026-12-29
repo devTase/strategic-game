@@ -1,0 +1,83 @@
+package org.hsh.games.aoe.realm;
+
+import java.io.Serializable;
+import java.util.EnumMap;
+import java.util.Map;
+
+/** One hero of a town: the level, the stars and the things. {@code unit} is its place on the map. */
+final class Hero implements Serializable {
+    private static final long serialVersionUID = 1;
+    static final int MAX_LEVEL = 30;
+    /** Cards for each star. */
+    private static final int[] CARDS = {2, 3, 5, 8, 12};
+
+    final Champion champion;
+    int level = 1;
+    int experience;
+    /** Cards since the last star. The first card is the hero. */
+    int cards;
+    int stars;
+    final Map<Slot, Gear> gear = new EnumMap<>(Slot.class);
+    /** Number of the unit on the map, or 0 while the hero is in the hall. */
+    int unit;
+    /** The hero can leave the hall from this tick on. */
+    int readyAt;
+
+    Hero(Champion champion) {
+        this.champion = champion;
+    }
+
+    private double factor() {
+        return (1 + .07 * (level - 1)) * (1 + .15 * stars);
+    }
+
+    int hp() {
+        return (int) Math.round(champion.hp * factor()) + gear.values().stream().mapToInt(Gear::hp).sum();
+    }
+
+    int attack() {
+        Gear weapon = gear.get(Slot.WEAPON);
+        return (int) Math.round(champion.attack * factor()) + (weapon == null ? 0 : weapon.power());
+    }
+
+    int armour() {
+        return champion.armour + level / 8 + stars / 2;
+    }
+
+    double speed() {
+        Gear boots = gear.get(Slot.BOOTS);
+        return Kind.HERO.speed * (1 + (boots == null ? 0 : boots.percent()) / 100.0);
+    }
+
+    /** Experience for the next level. */
+    int needed() {
+        return 30 + 25 * level;
+    }
+
+    /** True if the hero has a new level. */
+    boolean learn(int lesson) {
+        if (level >= MAX_LEVEL) return false;
+        Gear charm = gear.get(Slot.CHARM);
+        experience += (int) Math.round(lesson * (1 + (charm == null ? 0 : charm.percent()) / 100.0));
+        int before = level;
+        while (level < MAX_LEVEL && experience >= needed()) {
+            experience -= needed();
+            level++;
+        }
+        if (level == MAX_LEVEL) experience = 0;
+        return level > before;
+    }
+
+    /** Cards for the next star, or 0 if there is none. */
+    int cardsNeeded() {
+        return stars < CARDS.length ? CARDS[stars] : 0;
+    }
+
+    /** One more card of a hero that the town has already. True if it gives a star. */
+    boolean addCard() {
+        if (cardsNeeded() == 0 || ++cards < cardsNeeded()) return false;
+        cards = 0;
+        stars++;
+        return true;
+    }
+}

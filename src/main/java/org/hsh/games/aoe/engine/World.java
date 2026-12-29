@@ -19,6 +19,7 @@ public final class World implements Serializable {
     private static final long serialVersionUID = -3963845741079425896L;
 
     private static final int LOG_SIZE = 400;
+    private static final int LIVING_LOG_SIZE = 1500;
     private static final int SCORE_SAMPLE_TICKS = 30;
 
     final Random random;
@@ -32,9 +33,14 @@ public final class World implements Serializable {
     final List<Truce> truces = new ArrayList<>();
     final Corporation corporation;
     final Mode mode;
+    /** Only in the living city, otherwise null. */
+    final Season season;
+    final Boss boss;
     private final Deque<LogEntry> log = new ArrayDeque<>();
     private final List<List<Integer>> scoreHistory = new ArrayList<>();
     private final int endTick;
+    /** Ticks from midnight to the start of the world. */
+    private int dayShift;
     private int tick;
     private int dominator = District.NEUTRAL;
     private int dominationTicks;
@@ -46,6 +52,13 @@ public final class World implements Serializable {
         this.mode = mode;
         this.corporation = new Corporation(mode);
         this.endTick = endTick;
+        this.season = mode == Mode.LIVING ? new Season() : null;
+        this.boss = mode == Mode.LIVING ? new Boss() : null;
+    }
+
+    /** Moves the start of the day, so that it is midnight for the player. */
+    public void setTimeOfDay(int ticksSinceMidnight) {
+        dayShift = Math.floorMod(ticksSinceMidnight - tick, Pace.DAY);
     }
 
     public int addPlayer(String name, boolean human, Origin origin) {
@@ -81,10 +94,15 @@ public final class World implements Serializable {
             Diplomacy.advance(this, faction);
         }
         War.advance(this);
-        corporation.advance(this);
+        if (mode == Mode.LIVING) {
+            season.advance(this);
+            boss.advance(this);
+        } else {
+            corporation.advance(this);
+        }
         truces.removeIf(t -> t.until() <= tick);
-        if (tick % SCORE_SAMPLE_TICKS == 0) factions.forEach(f -> scoreHistory.get(f.id()).add(score(f)));
-        checkVictory();
+        if (tick % (mode == Mode.LIVING ? 6 * Pace.HOUR : SCORE_SAMPLE_TICKS) == 0) factions.forEach(f -> scoreHistory.get(f.id()).add(score(f)));
+        if (mode != Mode.LIVING) checkVictory();
     }
 
     private void checkVictory() {
@@ -145,6 +163,7 @@ public final class World implements Serializable {
             case Command.AnswerTruce c -> Diplomacy.answerTruce(this, f, c.accept());
             case Command.Fortify c -> War.fortify(this, f, c);
             case Command.Say c -> Diplomacy.say(this, f, c);
+            case Command.Living c -> Living.execute(this, f, c);
         };
     }
 
@@ -156,6 +175,15 @@ public final class World implements Serializable {
 
     public int tick() {
         return tick;
+    }
+
+    /** Number of the day in the living city. */
+    int day() {
+        return (tick + dayShift) / Pace.DAY;
+    }
+
+    int ticksToMidnight() {
+        return Pace.DAY - (tick + dayShift) % Pace.DAY;
     }
 
     public int endTick() {
@@ -216,9 +244,9 @@ public final class World implements Serializable {
         return truces.stream().filter(t -> t.isBetween(a, b)).mapToInt(t -> t.until() - tick).findFirst().orElse(0);
     }
 
-    /** True if two players cannot attack each other: the same cell, or a truce. */
+    /** True if two players cannot attack each other: the same cell, or a truce. Nobody has peace with the player that controls the city. */
     boolean havePeace(int a, int b) {
-        return areAllies(a, b) || truceTicks(a, b) > 0;
+        return areAllies(a, b) && dominator != a && dominator != b || truceTicks(a, b) > 0;
     }
 
     int cellLevel(Faction f) {
@@ -250,7 +278,7 @@ public final class World implements Serializable {
 
     void tell(int factionId, LogEntry.Kind kind, String text) {
         log.addFirst(new LogEntry(tick, kind, text, factionId));
-        if (log.size() > LOG_SIZE) log.removeLast();
+        if (log.size() > (mode == Mode.LIVING ? LIVING_LOG_SIZE : LOG_SIZE)) log.removeLast();
     }
 
     /** News that a faction can see, the newest first. */

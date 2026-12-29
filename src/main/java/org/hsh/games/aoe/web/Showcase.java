@@ -5,15 +5,14 @@ import org.hsh.games.aoe.bots.Bot;
 import org.hsh.games.aoe.bots.Difficulty;
 import org.hsh.games.aoe.bots.Personality;
 import org.hsh.games.aoe.engine.Mode;
+import org.hsh.games.aoe.engine.PlayerView;
 
-import java.util.List;
-import java.util.Map;
 import java.util.function.LongSupplier;
 
-/** A match between bots for the city page, seen from the seat of one of them. It never touches the saved match. */
+/** A match between bots behind the menu, seen from the seat of one of them. It never touches the saved match. */
 final class Showcase {
-    static final List<Integer> SPEEDS = List.of(0, 1, 3, 10, 30);
     private static final int BOTS = 5;
+    private static final int SPEED = 3;
     /** The page opens in a city where the players already control some districts. */
     private static final int HEAD_START = 700;
     private static final double SECONDS_AFTER_THE_END = 20;
@@ -21,7 +20,6 @@ final class Showcase {
     private final LongSupplier seeds;
     private GameSession session;
     private int seat;
-    private int speed = 3;
     private double debt;
     private double secondsOver;
 
@@ -39,26 +37,17 @@ final class Showcase {
         debt = 0;
     }
 
-    synchronized void onTime(double seconds) {
+    void onTime(double seconds) {
         if (session.world().isOver()) {
             secondsOver += seconds;
             if (secondsOver > SECONDS_AFTER_THE_END) restart();
             return;
         }
-        debt += seconds * speed;
+        debt += seconds * SPEED;
         for (; debt >= 1 && !session.world().isOver(); debt--) session.tick();
     }
 
-    /** Returns false if the speed does not exist. */
-    synchronized boolean setSpeed(int wanted) {
-        if (!SPEEDS.contains(wanted)) return false;
-        speed = wanted;
-        return true;
-    }
-
-    synchronized String state() {
-        Map<String, Object> page = CityView.of(session.world().viewOf(seat));
-        page.put("speed", speed);
-        return Json.write(page);
+    PlayerView view() {
+        return session.world().viewOf(seat);
     }
 }

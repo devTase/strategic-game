@@ -1,0 +1,207 @@
+package org.hsh.games.aoe.realm;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Puts a town from a small map on a new large map, with all that it has and knows. The old land comes with it. */
+final class Valley {
+    /** The rivals play alone for this time before the town arrives. */
+    private static final int HEAD_START = 9000;
+    /** The rivals wait this long with their first attack. */
+    private static final int PEACE = 6000;
+    private static final int CARVED = 1;
+
+    private final Realm old;
+    private final Realm realm;
+    /** The place of the old map on the new one. */
+    private final int left;
+    private final int top;
+    /** All numbers of the old map become larger by this. */
+    private final int shift;
+
+    private Valley(Realm old, Realm realm) {
+        this.old = old;
+        this.realm = realm;
+        Site from = centre(old);
+        Site to = centre(realm);
+        left = Math.clamp(to.x - from.x, 0, realm.size - old.size);
+        top = Math.clamp(to.y - from.y, 0, realm.size - old.size);
+        shift = realm.nextId;
+        realm.nextId += old.nextId;
+    }
+
+    static Realm widen(Realm old, long seed, int size, int rivals, Level level) {
+        Realm realm = new Realm(seed, size, rivals, level);
+        for (int i = 0; i < HEAD_START; i++) realm.advance();
+        for (Rival rival : realm.rivals) rival.rest(PEACE);
+        new Valley(old, realm).move();
+        return realm;
+    }
+
+    private static Site centre(Realm realm) {
+        return realm.sites.values().stream().filter(s -> s.owner == Realm.PLAYER && s.structure == Structure.TOWN_CENTER).findFirst().orElseThrow();
+    }
+
+    private void move() {
+        clear();
+        land();
+        for (Node node : old.nodes.values()) if (isInside(node.x, node.y)) move(node);
+        for (Site site : old.sites.values()) move(site);
+        for (Unit unit : old.units.values()) move(unit);
+        lord();
+        for (Unit unit : List.copyOf(realm.units.values())) free(unit);
+        for (Site site : List.copyOf(realm.sites.values())) if (site.owner > 0 && site.structure == Structure.TOWN_CENTER) connect(site);
+    }
+
+    /** True for a tile of the old map that comes to the new one. The edge is not straight, so nobody sees a square. */
+    private boolean isInside(int x, int y) {
+        double edge = 3 + 1.6 * Math.sin(x * .31) + 1.2 * Math.sin(y * .37 + 1);
+        return x > edge && y > edge && x < old.size - 1 - edge && y < old.size - 1 - edge;
+    }
+
+    private boolean isMoved(int x, int y) {
+        return isInside(x - left, y - top);
+    }
+
+    /** Everything of the player and everything on the ground of the old map goes away. */
+    private void clear() {
+        for (Unit unit : List.copyOf(realm.units.values())) {
+            boolean isWildHere = unit.owner == Realm.WILD && isMoved(unit.tileX(), unit.tileY());
+            if (unit.owner == Realm.PLAYER || isWildHere) realm.units.remove(unit.id);
+        }
+        for (Site site : List.copyOf(realm.sites.values())) {
+            boolean isHere = isMoved(site.x, site.y) || isMoved(site.x + site.structure.size - 1, site.y + site.structure.size - 1);
+            if (site.owner == Realm.PLAYER || isHere) realm.remove(site);
+        }
+        for (Node node : List.copyOf(realm.nodes.values())) if (isMoved(node.x, node.y)) realm.remove(node);
+    }
+
+    private void land() {
+        for (int y = 0; y < old.size; y++) {
+            for (int x = 0; x < old.size; x++) if (isInside(x, y)) realm.land[(y + top) * realm.size + x + left] = old.terrain(x, y);
+        }
+        // A river that ends here becomes a lake with a beach.
+        for (int y = Math.max(1, top); y < Math.min(realm.size - 1, top + old.size); y++) {
+            for (int x = Math.max(1, left); x < Math.min(realm.size - 1, left + old.size); x++) {
+                boolean isBeach = realm.terrain(x, y) == Terrain.GRASS && (isWater(x - 1, y) || isWater(x + 1, y) || isWater(x, y - 1) || isWater(x, y + 1));
+                if (isBeach) realm.land[y * realm.size + x] = Terrain.SAND;
+            }
+        }
+    }
+
+    private boolean isWater(int x, int y) {
+        return realm.terrain(x, y) == Terrain.WATER;
+    }
+
+    private void move(Node node) {
+        Node copy = new Node(node.id + shift, node.growth, node.x + left, node.y + top);
+        copy.amount = node.amount;
+        copy.revision = ++realm.revision;
+        realm.put(copy);
+    }
+
+    private void move(Site site) {
+        for (int y = site.y; y < site.y + site.structure.size; y++) {
+            for (int x = site.x; x < site.x + site.structure.size; x++) {
+                Node node = realm.nodeAt(x + left, y + top);
+                if (node != null) realm.remove(node);
+                realm.land[(y + top) * realm.size + x + left] = old.terrain(x, y);
+            }
+        }
+        Site copy = new Site(site.id + shift, site.owner, site.structure, site.x + left, site.y + top);
+        copy.hp = site.hp;
+        copy.work = site.work;
+        copy.isReady = site.isReady;
+        copy.queue.addAll(site.queue);
+        copy.progress = site.progress;
+        if (site.rallyX >= 0) {
+            copy.rallyX = site.rallyX + left;
+            copy.rallyY = site.rallyY + top;
+        }
+        if (site.rallyNode != 0) copy.rallyNode = site.rallyNode + shift;
+        realm.put(copy);
+    }
+
+    private void move(Unit unit) {
+        Unit copy = new Unit(unit.id + shift, unit.owner, unit.kind, unit.x + left, unit.y + top);
+        copy.hp = unit.hp;
+        copy.homeX = unit.homeX + left;
+        copy.homeY = unit.homeY + top;
+        copy.load = unit.load;
+        copy.amount = unit.amount;
+        boolean isWork = unit.task == Task.GATHER || unit.task == Task.CARRY || unit.task == Task.BUILD;
+        if (isWork) {
+            copy.task = unit.task;
+            copy.target = unit.target + shift;
+        }
+        if (unit.job != 0) {
+            copy.job = unit.job + shift;
+            copy.jobGrowth = unit.jobGrowth;
+            copy.jobX = unit.jobX + left;
+            copy.jobY = unit.jobY + top;
+            if (!isWork) {
+                copy.task = Task.GATHER;
+                copy.target = copy.job;
+            }
+        }
+        copy.hero = unit.hero;
+        if (unit.hero != null) unit.hero.unit = copy.id;
+        realm.units.put(copy.id, copy);
+    }
+
+    private void lord() {
+        Lord lord = old.lords.getFirst();
+        boolean[] explored = new boolean[realm.size * realm.size];
+        for (int y = 0; y < old.size; y++) for (int x = 0; x < old.size; x++) explored[(y + top) * realm.size + x + left] = lord.explored[y * old.size + x];
+        lord.explored = explored;
+        lord.visible = new boolean[explored.length];
+        lord.exploredRevision = ++realm.revision;
+        lord.lastAlarm = realm.ticks();
+        lord.ageAt = realm.ticks();
+        lord.notices.clear();
+        for (Hero hero : lord.heroes) hero.readyAt = 0;
+        Set<Integer> seen = new LinkedHashSet<>();
+        for (int id : lord.seen) seen.add(id + shift);
+        lord.seen = seen;
+        for (int i = 0; i < lord.heroes.size(); i++) if (realm.units.get(lord.heroes.get(i).unit) == null) lord.heroes.get(i).unit = 0;
+        realm.lords.set(Realm.PLAYER, lord);
+        for (Lord other : realm.lords.subList(1, realm.lords.size())) other.seen.removeIf(id -> !realm.sites.containsKey(id));
+        lord.tell(Notice.Tone.GOOD, "Your valley is part of a larger land now. Other towns live here too.", -1, -1);
+    }
+
+    /** Nobody can stand in the water or in a tree of the other map. */
+    private void free(Unit unit) {
+        if (realm.isOpen(unit.tileX(), unit.tileY())) return;
+        int tile = realm.freeTile(Math.clamp(unit.tileX(), 0, realm.size - 1), Math.clamp(unit.tileY(), 0, realm.size - 1));
+        unit.x = tile % realm.size + .5;
+        unit.y = tile / realm.size + .5;
+        unit.stand();
+    }
+
+    /** Makes a way to a rival if there is none. */
+    private void connect(Site town) {
+        Site home = centre(realm);
+        Unit walker = new Unit(0, Realm.PLAYER, Kind.SCOUT, 0, 0);
+        int tile = realm.freeTile(home.x - 1, home.y + home.structure.size + 1);
+        walker.x = tile % realm.size + .5;
+        walker.y = tile / realm.size + .5;
+        if (realm.route(walker, town.x, town.y, town.structure.size, 1)) return;
+        double length = Math.hypot(town.x - walker.x, town.y - walker.y);
+        List<Node> trees = new ArrayList<>();
+        for (double t = 0; t <= length; t += .5) {
+            int cx = (int) (walker.x + (town.x - walker.x) * t / length);
+            int cy = (int) (walker.y + (town.y - walker.y) * t / length);
+            for (int y = cy - CARVED; y <= cy + CARVED; y++) {
+                for (int x = cx - CARVED; x <= cx + CARVED; x++) {
+                    if (!realm.isInside(x, y)) continue;
+                    if (isWater(x, y)) realm.land[y * realm.size + x] = Terrain.FORD;
+                    Node node = realm.nodeAt(x, y);
+                    if (node != null && node.growth == Growth.TREE) trees.add(node);
+                }
+            }
+        }
+        for (Node tree : trees) if (realm.nodes.containsKey(tree.id)) realm.remove(tree);
+    }
+}

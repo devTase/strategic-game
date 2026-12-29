@@ -44,9 +44,10 @@ public final class Market implements Serializable {
         return (int) Math.floor(amount * price(sell) * (1 - fee) / price(buy));
     }
 
-    void record(ResourceType sell, int amount, ResourceType buy, int received) {
-        shift(sell, -amount * sell.baseValue / DEPTH);
-        shift(buy, received * buy.baseValue / DEPTH);
+    /** @param wealth how rich the player is. A trade that is normal for that player moves the price a normal amount. */
+    void record(ResourceType sell, int amount, ResourceType buy, int received, double wealth) {
+        shift(sell, -amount * sell.baseValue / DEPTH / wealth);
+        shift(buy, received * buy.baseValue / DEPTH / wealth);
     }
 
     void shift(ResourceType type, double change) {

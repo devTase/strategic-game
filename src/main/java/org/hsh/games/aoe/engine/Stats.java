@@ -22,6 +22,12 @@ public final class Stats implements Serializable {
     int contracts;
     int programs;
     int strikesRepelled;
+    int stagesWon;
+    int heroLevels;
+    int cachesOpened;
+    int expeditions;
+    int marches;
+    int bossDamage;
 
     void addGathered(ResourceType type, int amount) {
         gathered.merge(type, amount, Integer::sum);

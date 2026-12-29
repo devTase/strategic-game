@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.console;
 
 import org.hsh.games.aoe.engine.Command;
+import org.hsh.games.aoe.engine.Odds;
 import org.hsh.games.aoe.engine.PlayerView;
 import org.hsh.games.aoe.engine.Rules;
 
@@ -53,8 +54,8 @@ final class CityTab extends Tab {
                     place.mine() ? Tone.PINK : place.peace() ? Tone.GREEN : place.owner().isEmpty() ? Tone.DIM : Tone.ORANGE, 15);
             canvas.cellRight(list, line, 49, String.valueOf(place.defence()), Tone.TEXT, 7);
             if (!place.mine() && !place.peace()) {
-                StrikeForce.Odds odds = StrikeForce.Odds.of(power, place.defence());
-                canvas.cell(list, line, 59, odds.label, odds.tone, 10);
+                Odds odds = Odds.of(power, place.defence());
+                canvas.cell(list, line, 59, odds.label, StrikeForce.tone(odds), 10);
             }
             canvas.cell(list, line, 70, "■".repeat(place.district().fort()), Tone.BLUE, 6);
             if (i == row) canvas.highlight(list, line);
@@ -65,7 +66,7 @@ final class CityTab extends Tab {
         else if (chosen.district().fort() >= Rules.MAX_FORT) canvas.line(table, last, "All walls complete", Tone.DIM);
         else {
             canvas.cell(table, last, 0, "Next wall, +" + Rules.FORT_DEFENCE + " defence", Tone.TEXT, 30);
-            cost(canvas, table, last, 32, Rules.fortCost(chosen.district()));
+            cost(canvas, table, last, 32, Rules.fortCost(me(), chosen.district()));
         }
     }
 

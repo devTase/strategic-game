@@ -2,6 +2,7 @@ package org.hsh.games.aoe.engine;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * What one player can see and do. The console and the bots get only this object, never the
@@ -10,7 +11,8 @@ import java.util.List;
 public final class PlayerView {
     /** Public facts about another player. */
     public record Rival(int id, String name, boolean human, TechPhase phase, int score, int districts,
-                        String cell, boolean ally, int shieldTicks, int weakTicks, int truceTicks, Origin origin, int bounty) {
+                        String cell, boolean ally, int shieldTicks, int weakTicks, int truceTicks, Origin origin, int bounty,
+                        boolean online, int awayTicks, int stars, int points) {
     }
 
     /** An army that comes for this player. The size of a player's army is unknown (-1). */
@@ -100,13 +102,15 @@ public final class PlayerView {
         Cell cell = world.cellOf(f.id());
         return new Rival(f.id(), f.name(), f.isHuman(), f.phase(), world.score(f), world.districtsOf(f.id()),
                 cell == null ? "" : cell.name(), world.areAllies(id, f.id()) && f.id() != id,
-                Math.max(0, f.shieldUntil() - world.tick()), Math.max(0, f.weakUntil() - world.tick()), world.truceTicks(id, f.id()), f.origin(), f.bounty());
+                Math.max(0, f.shieldUntil() - world.tick()), Math.max(0, f.weakUntil() - world.tick()), world.truceTicks(id, f.id()), f.origin(), f.bounty(),
+                !f.isLiving() || f.account.isHere(), !f.isLiving() || f.account.isHere() ? 0 : world.tick() - f.account.leftAt,
+                f.isLiving() ? f.account.stars : 0, f.isLiving() ? f.account.points : 0);
     }
 
     /** The last spy report about a rival, or null if there is none or it is too old. */
     public Intel intelOn(int factionId) {
         Intel intel = me().intelOn(factionId);
-        return intel == null || world.tick() - intel.tick() > Rules.INTEL_TICKS ? null : intel;
+        return intel == null || world.tick() - intel.tick() > me().pace().intel ? null : intel;
     }
 
     /** Defence that my army meets at a rival if it leaves now, or -1 without a report. */
@@ -118,6 +122,86 @@ public final class PlayerView {
 
     public List<Integer> scoreHistory(int factionId) {
         return world.scoreHistory(factionId);
+    }
+
+    // --- The living city. These work only in that mode. ---
+
+    public Season season() {
+        return world.season;
+    }
+
+    public Boss boss() {
+        return world.boss;
+    }
+
+    /** Hour of the day, from 0 to 23. */
+    public int hour() {
+        return 23 - (world.ticksToMidnight() - 1) / Pace.HOUR;
+    }
+
+    public int ticksToMidnight() {
+        return world.ticksToMidnight();
+    }
+
+    public boolean isGiftReady() {
+        return me().account.lastGiftDay < world.day();
+    }
+
+    /** The seven gifts of a week. */
+    public List<List<Prize>> gifts() {
+        return Living.GIFTS;
+    }
+
+    public List<Prize> dayPrizes() {
+        return Living.DAY_PRIZES;
+    }
+
+    public boolean isDrawFree() {
+        return world.tick() >= me().account.nextFreeDraw;
+    }
+
+    /** Prices and chances of a draw. The player can always see them. */
+    public record DrawRules(int price, int tenPrice, double legendary, double epic, int legendAfter) {
+    }
+
+    public DrawRules drawRules() {
+        return new DrawRules(Barracks.DRAW_PRICE, Barracks.TEN_DRAWS_PRICE, Barracks.LEGEND_CHANCE, Barracks.EPIC_CHANCE, Barracks.LEGEND_AFTER);
+    }
+
+    /** Damage of a player against the boss of now, or the last one. */
+    public int bossDamage(int id) {
+        return world.faction(id).stats().bossDamage;
+    }
+
+    public int heroLevelCap() {
+        return Barracks.levelCap(me());
+    }
+
+    public int squadsOpen() {
+        return Barracks.squadsOpen(me());
+    }
+
+    /** Attack of a squad with the units that it takes now. */
+    public double squadAttack(int index) {
+        return Barracks.attack(me(), me().account.squads.get(index).heroes, Barracks.escort(me()));
+    }
+
+    /** Units that go with the next squad. */
+    public Map<UnitType, Integer> escort() {
+        return Barracks.escort(me());
+    }
+
+    public double goldPerHour() {
+        return Campaign.goldPerHour(world, me());
+    }
+
+    public double spoilHours() {
+        return Campaign.spoilHours(world, me());
+    }
+
+    /** The reason why the player cannot begin a new city, or null. */
+    public String ascendProblem() {
+        return Living.ascendProblem(me());
     }
 
     // --- The city ---

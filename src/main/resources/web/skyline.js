@@ -357,7 +357,7 @@ const Skyline = (() => {
     tower(g, x - 48, y, 26, 18 + base.phase * 1.8, o, 3);
     tower(g, x - 18, y, 36, h, o, 0);
     container(g, x + 25, y - 10.4, o, 22); container(g, x + 28, y - 21, o, 20);
-    rect(g, x - 54, y - 1, 108, 7, "#3b3f4e"); rect(g, x - 54, y - 1.6, 108, 2.2, css(c));
+    rect(g, x - 54, y - 1, 108, 7, "#3b3f4e"); rect(g, x - 54, y - 1.6, 108, base.selected ? 3.6 : 2.2, css(base.selected ? [255, 255, 255] : c));
     rect(g, x - 1, y - h - 15, 1.2, 13, "#9aa2b4"); moving.beacons.push([x - .4, y - h - 16]);
     sign(g, x - 13, y - h + 5, 26, 7.4, o);
   }
@@ -456,7 +456,7 @@ const Skyline = (() => {
   function flight(army, now) {
     const place = id => { const b = look.bases.find(b => b.id === id); return b && [SLOTS[b.slot] * C, H * .935 - 40]; };
     const spot = i => { const p = ground(i); return [p.x + p.w / 2, p.y - 52]; };
-    const to = army.district >= 0 ? spot(army.district) : place(army.player);
+    const to = army.boss ? [C * .74, 74] : army.district >= 0 ? spot(army.district) : place(army.player);
     const from = army.from < 0 ? [W * .97, -20] : place(army.from);
     if (!to || !from) return;
     const colour = army.from < 0 ? [255, 255, 255] : look.colours[army.from];
@@ -501,7 +501,7 @@ const Skyline = (() => {
     ratio = Math.min(2, devicePixelRatio || 1);
     canvas.width = w * ratio; canvas.height = h * ratio;
     k = Math.min(h / 800, w / 1000); W = w / k; H = h / k;
-    C = w > 760 ? W - 252 / k : W; // The panels stand on the right, next to the city.
+    C = W - Number(canvas.dataset.side ?? 0) / k; // The panels stand on the right, next to the city.
     if (look.owners.length) paint();
   }
 
@@ -520,7 +520,9 @@ const Skyline = (() => {
     },
     fly(next) { armies = next.map(a => ({ ...a, shown: armies.find(b => b.key === a.key)?.shown ?? a.progress })); },
     labelOf: i => { const p = ground(i); return [(p.x + p.w / 2) * k, (p.y + 5) * k]; },
+    placeOfBoss: () => [C * .74 * k, 74 * k],
     labelOfBase: slot => [SLOTS[slot] * C * k, (H * .935 + 17) * k],
+    hitBase: (x, y) => SLOTS.findIndex(slot => Math.abs(x / k - slot * C) < 58 && Math.abs(y / k - H * .935 + 22) < 40),
     hit(x, y) { return look.owners.findIndex((_, i) => { const p = ground(i); return x / k > p.x - 9 && x / k < p.x + p.w + 9 && y / k < p.y + DECK_HEIGHT && y / k > p.y - 150; }); },
   };
 })();

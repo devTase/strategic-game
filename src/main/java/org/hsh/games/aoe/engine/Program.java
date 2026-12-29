@@ -39,11 +39,11 @@ public enum Program {
         };
         if (problem != null) return Result.no(problem);
         f.pay(cost);
-        f.startCooldown(program, world.tick() + program.cooldown);
+        f.startCooldown(program, world.tick() + program.cooldown * f.pace().cooldown);
         f.stats().programs++;
         switch (program) {
-            case OVERCLOCK -> f.overclockUntil = world.tick() + EFFECT_TICKS;
-            case SMOKESCREEN -> f.shieldUntil = Math.max(f.shieldUntil, world.tick() + EFFECT_TICKS);
+            case OVERCLOCK -> f.overclockUntil = world.tick() + f.pace().effect;
+            case SMOKESCREEN -> f.shieldUntil = Math.max(f.shieldUntil, world.tick() + f.pace().effect);
             case BLITZ -> world.raids.stream().filter(r -> r.attacker() == f.id()).forEach(r -> r.remaining = Math.max(1, r.remaining / 3));
             case EMP -> War.emp(world, f);
             case OVERTIME -> f.operatives.stream().filter(Program::isConstruction).forEach(o -> o.job.remaining = Math.max(1, o.job.remaining / 2));

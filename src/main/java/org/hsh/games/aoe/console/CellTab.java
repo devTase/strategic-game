@@ -27,7 +27,7 @@ final class CellTab extends Tab {
         Cell cell = view().cell();
         if (cell == null) {
             Area panel = canvas.panel(area, "NO CELL", Tone.GREEN);
-            canvas.line(panel, 0, "Members cannot attack each other, and each member adds 10% to the defence of the others.", Tone.TEXT);
+            canvas.line(panel, 0, "Members have peace until one controls the city. Each adds 10% to the defence of the others.", Tone.TEXT);
             canvas.line(panel, 1, "Gifts to the vault raise the cell level: +" + percent(1) + " income for all members per level.", Tone.TEXT);
             if (me().phase().level() < Rules.CELL_PHASE) {
                 canvas.line(panel, 3, "Cells unlock in phase " + Rules.CELL_PHASE + ".", Tone.DIM);
@@ -42,7 +42,7 @@ final class CellTab extends Tab {
             canvas.cell(members, line++, 34, "gave " + compact(cell.givenBy(id)), Tone.DIM, 20);
         }
         boolean top = cell.level() >= Rules.CELL_MAX_LEVEL;
-        int needed = Rules.cellLevelValue(cell.level());
+        int needed = Rules.cellLevelValue(me(), cell.level());
         canvas.cell(members, 4, 0, "Level " + cell.level() + "  +" + percent(cell.level()) + " income", Tone.GREEN, 24);
         canvas.bar(members, 5, 0, 40, top ? 1 : (double) cell.vault() / needed, Tone.GREEN);
         canvas.cell(members, 5, 42, top ? "maximum level" : compact(cell.vault()) + "/" + compact(needed), Tone.DIM, 20);

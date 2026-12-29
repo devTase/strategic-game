@@ -79,7 +79,7 @@ public final class Profile {
         return gained;
     }
 
-    public int record(GameSession session) {
+    int record(GameSession session) {
         return record(session.playerView(), session.difficulty());
     }
 

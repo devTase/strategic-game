@@ -2,6 +2,7 @@ package org.hsh.games.aoe.console;
 
 import org.hsh.games.aoe.engine.Command;
 import org.hsh.games.aoe.engine.Intel;
+import org.hsh.games.aoe.engine.Odds;
 import org.hsh.games.aoe.engine.PlayerView;
 import org.hsh.games.aoe.engine.ResourceType;
 import org.hsh.games.aoe.engine.Rules;
@@ -87,9 +88,9 @@ final class RivalsTab extends Tab {
         }
         int power = match.strike.power(me());
         int defence = view().expectedDefence(rival);
-        StrikeForce.Odds odds = StrikeForce.Odds.of(power, defence);
+        Odds odds = Odds.of(power, defence);
         canvas.cell(area, 0, 0, "Defence " + defence + "   Your strike force " + power + "   Odds", Tone.TEXT, 50);
-        canvas.cell(area, 0, 52, odds.label, odds.tone, 12);
+        canvas.cell(area, 0, 52, odds.label, StrikeForce.tone(odds), 12);
         int line = 1;
         canvas.cell(area, line, 0, "UNITS " + clock(view().tick() - intel.tick()) + " AGO", Tone.DIM, 20);
         canvas.cell(area, line, 46, "STOCK", Tone.DIM, 20);

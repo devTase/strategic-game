@@ -2,9 +2,36 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "realm",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "NEON_HOME=target/realm-home",
+        "java",
+        "-jar",
+        "target/neon-rebellion.jar",
+        "--no-open",
+        "--port",
+        "7790",
+        "--seed",
+        "7"
+      ],
+      "port": 7790
+    },
+    {
       "name": "city",
-      "runtimeExecutable": "java",
-      "runtimeArgs": ["-jar", "target/neon-rebellion.jar", "--web", "--no-open", "--port", "7788", "--seed", "7"],
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "NEON_HOME=target/web-home",
+        "java",
+        "-jar",
+        "target/neon-rebellion.jar",
+        "--web",
+        "--no-open",
+        "--port",
+        "7788",
+        "--seed",
+        "7"
+      ],
       "port": 7788
     }
   ]

@@ -29,6 +29,13 @@ public final class Rules {
     public static final int CELL_MAX_MEMBERS = 3;
     public static final int CELL_MAX_LEVEL = 5;
     public static final int CELL_PHASE = 2;
+    /** Constructions at the same time in the living city. */
+    public static final int BUILDING_TEAMS = 2;
+    static final int ACHIEVEMENT_DIAMONDS = 25;
+    private static final double LIVING_START = 0.3;
+    private static final double LIVING_GROWTH = 2.4;
+    private static final double LIVING_BUILD_TIME = 2.7;
+    private static final int LIVING_LONGEST_BUILD = 12 * Pace.HOUR;
     private static final double COST_GROWTH = 1.62;
     private static final double OPERATIVE_ENERGY = 0.12;
     private static final double ARMY_ENERGY = 0.09;
@@ -37,15 +44,29 @@ public final class Rules {
     private Rules() {
     }
 
+    // --- The living city ---
+
+    /** Factor for prices and gifts. In a match it is 1. In the living city it starts low and then grows with each step. */
+    static double scale(Faction f, double step) {
+        return f.isLiving() ? LIVING_START * Math.pow(LIVING_GROWTH, step) : 1;
+    }
+
+    /** The scale that fits the phase of a player. */
+    static double wealth(Faction f) {
+        return scale(f, f.phase().level() - 1);
+    }
+
     // --- Construction ---
 
     public static Cost buildCost(Faction f, BuildingType type) {
         double growth = Math.pow(COST_GROWTH, f.level(type));
-        return type.baseCost.times(growth * (1 - f.skillBonus(SkillType.CONSTRUCTION_COST) - f.origin().buildCost));
+        return type.baseCost.times(growth * scale(f, f.level(type)) * (1 - f.skillBonus(SkillType.CONSTRUCTION_COST) - f.origin().buildCost - f.perk(Perk.BUILD_COST)));
     }
 
     public static int buildTicks(Faction f, BuildingType type) {
-        double ticks = type.baseTicks * (1 + 0.35 * f.level(type)) * (1 - f.skillBonus(SkillType.CONSTRUCTION_SPEED));
+        double growth = f.isLiving() ? 2 * Math.pow(LIVING_BUILD_TIME, f.level(type)) : 1 + 0.35 * f.level(type);
+        double ticks = type.baseTicks * growth * (1 - f.skillBonus(SkillType.CONSTRUCTION_SPEED));
+        if (f.isLiving()) ticks = Math.min(LIVING_LONGEST_BUILD, ticks) / (1 + f.perk(Perk.BUILD_SPEED));
         return Math.max(1, (int) Math.round(ticks));
     }
 
@@ -58,12 +79,14 @@ public final class Rules {
 
     public static int storageCap(Faction f) {
         int depot = f.level(BuildingType.RESOURCE_DEPOT);
+        // Enough for a night, so a player who sleeps loses almost nothing.
+        if (f.isLiving()) return (int) (3000 * Math.pow(2.6, depot));
         return 600 + 400 * depot + 40 * depot * depot;
     }
 
     /** Stock that raiders cannot take, for each resource. */
     public static int safeStock(Faction f) {
-        return 40 + 25 * f.level(BuildingType.RESOURCE_DEPOT);
+        return f.isLiving() ? storageCap(f) / 4 : 40 + 25 * f.level(BuildingType.RESOURCE_DEPOT);
     }
 
     public static int operativeSlots(Faction f) {
@@ -72,7 +95,7 @@ public final class Rules {
 
     public static Cost recruitCost(Faction f) {
         int extra = Math.max(0, f.operatives().size() - START_OPERATIVES);
-        return Cost.of(ResourceType.ENERGY, 60 + 35 * extra).and(ResourceType.DATA, 50 + 30 * extra);
+        return Cost.of(ResourceType.ENERGY, 60 + 35 * extra).and(ResourceType.DATA, 50 + 30 * extra).times(scale(f, extra + 1));
     }
 
     /** Grows with the price of the levels, so that a high level still pays for itself during a match. */
@@ -104,7 +127,7 @@ public final class Rules {
     }
 
     public static double incomeMultiplier(Faction f, int cellLevel) {
-        return (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (1 + cellBonus(cellLevel)) * (f.owns(Megaproject.DATA_HAVEN) ? 1.15 : 1);
+        return (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (1 + cellBonus(cellLevel)) * (f.owns(Megaproject.DATA_HAVEN) ? 1.15 : 1) * (1 + f.perk(Perk.INCOME));
     }
 
     public static double upkeepPerTick(Faction f) {
@@ -113,7 +136,7 @@ public final class Rules {
 
     public static double gatherFactor(Faction f) {
         return (1 + 0.22 * (f.phase().level() - 1))
-                * (1 + f.skillBonus(SkillType.HARVESTING) + f.origin().gathering)
+                * (1 + f.skillBonus(SkillType.HARVESTING) + f.origin().gathering + f.perk(Perk.GATHER))
                 * (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (f.owns(Megaproject.MIND_VAULT) ? 1.2 : 1);
     }
 
@@ -121,11 +144,11 @@ public final class Rules {
 
     public static Cost skillCost(Faction f, SkillType skill) {
         double growth = Math.pow(1.7, f.skill(skill));
-        return Cost.of(ResourceType.DATA, 90).and(ResourceType.ENERGY, 60).times(growth);
+        return Cost.of(ResourceType.DATA, 90).and(ResourceType.ENERGY, 60).times(growth * scale(f, 1.6 * f.skill(skill) + 1));
     }
 
     public static int skillTicks(Faction f, SkillType skill) {
-        return 30 * (f.skill(skill) + 1);
+        return f.isLiving() ? (int) (60 * Math.pow(3, f.skill(skill))) : 30 * (f.skill(skill) + 1);
     }
 
     public static int skillCap(Faction f) {
@@ -145,6 +168,14 @@ public final class Rules {
         return used + (f.training() == null ? 0 : f.training().unit().room * f.training().count());
     }
 
+    public static Cost unitCost(Faction f, UnitType unit) {
+        return f.isLiving() ? unit.cost.times(wealth(f)) : unit.cost;
+    }
+
+    public static int unitTicks(Faction f, UnitType unit) {
+        return unit.trainTicks * f.pace().training;
+    }
+
     public static double attackPower(Faction f, Map<UnitType, Integer> army) {
         double power = 0;
         for (var e : army.entrySet()) power += e.getKey().attack * e.getValue();
@@ -154,6 +185,7 @@ public final class Rules {
     public static double defencePower(Faction f, int cellMates) {
         double power = 10 * f.phase().level() + 7 * f.level(BuildingType.COMMAND_CENTER);
         for (UnitType unit : UnitType.values()) power += unit.defence * f.unitsHome(unit);
+        if (f.isLiving()) power = (power + f.account.guardPower()) * (1 + f.perk(Perk.DEFENCE));
         return power * (1 + 0.03 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + 0.10 * cellMates) * (f.owns(Megaproject.BLACK_ICE) ? 1.3 : 1);
     }
 
@@ -170,11 +202,11 @@ public final class Rules {
     /** Scrap that a won raid always gives, also when the target has an empty store. */
     public static Cost scrap(Faction target) {
         int phase = target.phase().level();
-        return Cost.of(ResourceType.COMPONENTS, 80 * phase).and(ResourceType.CIRCUITS, 32 * phase).and(ResourceType.DATA, 80 * phase);
+        return Cost.of(ResourceType.COMPONENTS, 80 * phase).and(ResourceType.CIRCUITS, 32 * phase).and(ResourceType.DATA, 80 * phase).times(wealth(target));
     }
 
     public static int raidTicks(Faction f) {
-        return (int) Math.round(RAID_TICKS * (1 - 0.05 * f.level(BuildingType.LAUNCH_PAD)));
+        return (int) Math.round(f.pace().raid * (1 - 0.05 * f.level(BuildingType.LAUNCH_PAD)));
     }
 
     public static double spyChance(Faction spy, Faction target, boolean sabotage, WorldEvent event) {
@@ -186,18 +218,18 @@ public final class Rules {
         return Math.clamp(chance, 0.10, 0.95);
     }
 
-    /** Data from a spy mission against a player that the spy did not visit for {@link #SECRETS_TICKS}. */
-    static int secrets(Faction target) {
-        return 110 * target.phase().level();
+    /** Data from a spy mission against a player that the spy did not visit for {@link Pace#secrets}. */
+    static int secrets(Faction f, Faction target) {
+        return (int) (110 * target.phase().level() * wealth(f));
     }
 
     /** Price that a player adds to the head of a rival with one command. */
     public static int bountyStep(Faction f) {
-        return 60 * f.phase().level();
+        return (int) (60 * f.phase().level() * Math.max(1, wealth(f)));
     }
 
-    public static Cost fortCost(District district) {
-        return Cost.of(ResourceType.COMPONENTS, (60 + district.garrison()) * (district.fort() + 1));
+    public static Cost fortCost(Faction f, District district) {
+        return Cost.of(ResourceType.COMPONENTS, (60 + district.garrison()) * (district.fort() + 1)).times(wealth(f));
     }
 
     /** Normal strength of a corporate strike force: a base without an army cannot stop it. */
@@ -206,7 +238,7 @@ public final class Rules {
     }
 
     public static Cost programCost(Faction f, Program program) {
-        return Cost.of(ResourceType.DATA, program.dataPerPhase * f.phase().level());
+        return Cost.of(ResourceType.DATA, program.dataPerPhase * f.phase().level()).times(wealth(f));
     }
 
     // --- Contracts ---
@@ -236,14 +268,18 @@ public final class Rules {
     }
 
     /** Vault value that a cell needs for its next level. */
-    public static int cellLevelValue(int level) {
-        return 2000 * (level + 1) * (level + 1);
+    public static int cellLevelValue(Faction f, int level) {
+        return (int) (2000 * (level + 1) * (level + 1) * scale(f, 1.4 * level + 2.5));
     }
 
     public static int score(Faction f, int districts) {
         int score = 100 * f.phase().level();
         for (BuildingType type : BuildingType.values()) score += 10 * f.level(type);
         for (UnitType unit : UnitType.values()) score += (unit.attack + unit.defence) * (f.unitsHome(unit) + f.unitsAway(unit)) / 5;
+        if (f.isLiving()) {
+            Account a = f.account;
+            score += 1000 * a.stars + 5 * a.stage + a.heroes().values().stream().mapToInt(a::power).sum() / 2;
+        }
         return score + 80 * f.projects().size() + 60 * districts + 15 * f.skillLevels() + 15 * f.achievements().size();
     }
 }

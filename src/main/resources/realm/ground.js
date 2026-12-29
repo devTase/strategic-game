@@ -1,0 +1,160 @@
+"use strict";
+/* The ground: each pixel mixes the terrain of the tiles around it, so rivers and paths have natural edges. */
+const TILE_W = 64, TILE_H = 32;
+/** From tiles to points on the plane of the map, and back. */
+const toPlane = (x, y) => [(x - y) * TILE_W / 2, (x + y) * TILE_H / 2];
+const toTile = (px, py) => [(px / (TILE_W / 2) + py / (TILE_H / 2)) / 2, (py / (TILE_H / 2) - px / (TILE_W / 2)) / 2];
+
+const Noise = (() => {
+  const SIZE = 256, table = new Float32Array(SIZE * SIZE), random = randomOf(77);
+  for (let i = 0; i < table.length; i++) table[i] = random();
+  return (x, y) => {
+    const cx = Math.floor(x), cy = Math.floor(y), fx = x - cx, fy = y - cy;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const x0 = cx & 255, x1 = cx + 1 & 255, y0 = (cy & 255) * SIZE, y1 = (cy + 1 & 255) * SIZE;
+    const top = table[y0 + x0] + (table[y0 + x1] - table[y0 + x0]) * u, low = table[y1 + x0] + (table[y1 + x1] - table[y1 + x0]) * u;
+    return top + (low - top) * v;
+  };
+})();
+
+const Ground = (() => {
+  const PART = 8, FINE = 2, ROUGH = .5, KEPT = 56;
+  /** Finished parts, and rough ones that show at once while the map moves. */
+  const parts = new Map(), rough = new Map();
+  let seenX = 0, seenY = 0;
+  let size = 0, land = "", water, sand, dry, ford;
+
+  function start(rules) {
+    size = rules.size; land = rules.land; parts.clear(); rough.clear();
+    const layer = codes => Float32Array.from(land, c => codes.includes(c) ? 1 : 0);
+    water = layer("wf"); sand = layer("s"); dry = layer("d"); ford = layer("f");
+  }
+
+  /** The value between the centres of four tiles. */
+  function smooth(layer, x, y) {
+    x = Math.max(0, Math.min(size - 1.001, x - .5)); y = Math.max(0, Math.min(size - 1.001, y - .5));
+    const cx = x | 0, cy = y | 0, fx = x - cx, fy = y - cy, i = cy * size + cx;
+    const top = layer[i] + (layer[i + 1] - layer[i]) * fx, low = layer[i + size] + (layer[i + size + 1] - layer[i + size]) * fx;
+    return top + (low - top) * fy;
+  }
+
+  const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  function paint(cx, cy, SCALE) {
+    const width = PART * TILE_W * SCALE, height = PART * TILE_H * SCALE;
+    const canvas = document.createElement("canvas");
+    canvas.width = width + 4; canvas.height = height + 4;
+    const g = canvas.getContext("2d"), image = g.createImageData(width + 4, height + 4), data = image.data;
+    const [ox, oy] = toPlane(cx * PART, cy * PART);
+    for (let py = 0; py < height + 4; py++) {
+      const wy = oy + (py - 2) / SCALE, half = (1 - Math.abs((py - 2) / height * 2 - 1)) * width / 2 + 3;
+      const from = Math.max(0, Math.floor(width / 2 + 2 - half)), to = Math.min(width + 4, Math.ceil(width / 2 + 2 + half));
+      for (let px = from; px < to; px++) {
+        const wx = ox + (px - 2 - width / 2) / SCALE;
+        const x = (wx / 32 + wy / 16) / 2, y = (wy / 16 - wx / 32) / 2;
+        const bend = Noise(x * 1.7 + 9, y * 1.7) - .5, fine = Noise(x * 9, y * 9 + 31), grain = Noise(wx * .9 + 400, wy * 1.6);
+        const bx = x + bend * .9, by = y + (Noise(x * 1.7, y * 1.7 + 60) - .5) * .9;
+        const wet = smooth(water, bx, by), beach = smooth(sand, bx, by), dust = step(.25, .75, smooth(dry, bx, by) + (fine - .5) * .5);
+        const wide = Noise(x * .23 + 80, y * .23), patch = Noise(x * .8, y * .8 + 150);
+        // Grass, with darker and yellow areas, and short blades.
+        const blade = (grain - .5) * 26 + (fine - .5) * 20;
+        let r = 92 + wide * 38 + (patch - .5) * 26 + blade, gr = 116 + wide * 22 + (patch - .5) * 20 + blade, b = 46 + wide * 12 + (patch - .5) * 10 + blade * .6;
+        r += (156 + blade * .8 + patch * 14 - r) * dust * .85; gr += (132 + blade * .8 + patch * 10 - gr) * dust * .85; b += (82 + blade * .6 - b) * dust * .85;
+        const shore = Math.max(step(.2, .75, beach + (fine - .5) * .35), step(.08, .4, wet));
+        r += (198 + (grain - .5) * 22 - r) * shore; gr += (176 + (grain - .5) * 20 - gr) * shore; b += (126 + (grain - .5) * 16 - b) * shore;
+        if (wet > .3) {
+          const shallow = smooth(ford, bx, by), deep = step(.42, 1, wet) * (1 - shallow * .8), cover = step(.36, .47, wet);
+          const pebble = shallow > .2 && fine > .62 ? 26 * shallow : 0, wave = (Noise(x * 2.2 + 7, y * 5) - .5) * 14;
+          const wr = 112 - 74 * deep + wave + pebble, wg = 146 - 54 * deep + wave + pebble, wb = 138 - 12 * deep + wave + pebble * .8;
+          const edge = 1 - step(.3, .4, wet); // wet sand
+          r *= .82 + edge * .18; gr *= .82 + edge * .18; b *= .84 + edge * .16;
+          r += (wr - r) * cover; gr += (wg - gr) * cover; b += (wb - b) * cover;
+        }
+        const i = (py * (width + 4) + px) * 4;
+        data[i] = r; data[i + 1] = gr; data[i + 2] = b; data[i + 3] = 255;
+      }
+    }
+    g.putImageData(image, 0, 0);
+    g.translate(width / 2 + 2 - ox * SCALE, 2 - oy * SCALE);
+    g.scale(SCALE, SCALE);
+    if (SCALE === FINE) for (let y = cy * PART; y < (cy + 1) * PART; y++) for (let x = cx * PART; x < (cx + 1) * PART; x++) decorate(g, x, y);
+    return canvas;
+  }
+
+  /** Grass, flowers and small stones. They stay inside their tile, so no part of the ground cuts them. */
+  function decorate(g, x, y) {
+    const code = land[y * size + x], random = randomOf(y * size + x);
+    if (code === "w") return;
+    const count = code === "g" ? 5 : code === "d" ? 3 : 1;
+    for (let i = 0; i < count; i++) {
+      const [px, py] = toPlane(x + .2 + random() * .6, y + .2 + random() * .6), what = random();
+      if (code === "f" || code === "s" || what > .93) {
+        if (random() > .4) continue;
+        const r = .8 + random() * 1.3;
+        g.fillStyle = "rgb(60 50 35 / .3)"; g.beginPath(); g.ellipse(px + .7, py + .5, r * 1.3, r * .7, 0, 0, 7); g.fill();
+        g.fillStyle = `rgb(${150 + random() * 40} ${146 + random() * 30} ${132 + random() * 20})`; g.beginPath(); g.ellipse(px, py, r * 1.2, r * .8, 0, 0, 7); g.fill();
+      } else if (what > .86 && code === "g") {
+        g.fillStyle = ["#e9dfc0", "#d9b74a", "#c9785a", "#b9a3d0"][random() * 4 | 0];
+        for (let k = 0; k < 4; k++) g.fillRect(px + random() * 7 - 3, py + random() * 4 - 2, .9, .9);
+      } else {
+        g.lineWidth = .6; g.strokeStyle = code === "d" ? "rgb(122 108 52 / .75)" : random() > .5 ? "rgb(62 88 30 / .8)" : "rgb(150 164 84 / .7)";
+        g.beginPath();
+        for (let k = -2; k <= 2; k++) { g.moveTo(px + k * .7, py); g.quadraticCurveTo(px + k * .8, py - 2, px + k * 1.5, py - 2.6 - random() * 2); }
+        g.stroke();
+      }
+    }
+  }
+
+  /** Draws all parts in the view. It makes only some new ones for each frame. */
+  function draw(g, view) {
+    const last = size / PART;
+    // A finished part takes some time to paint, so none is made while the map moves fast.
+    const isFast = Math.hypot(view.left - seenX, view.top - seenY) > 6; seenX = view.left; seenY = view.top;
+    let budget = parts.size < 12 ? 4 : isFast ? 0 : 1, used = 0;
+    const corners = [[view.left, view.top], [view.right, view.top], [view.left, view.bottom], [view.right, view.bottom]].map(([a, b]) => toTile(a, b));
+    const low = i => Math.max(0, Math.floor(Math.min(...corners.map(c => c[i])) / PART)), high = i => Math.min(last - 1, Math.floor(Math.max(...corners.map(c => c[i])) / PART));
+    let missing = 0;
+    for (let cy = low(1); cy <= high(1); cy++) {
+      for (let cx = low(0); cx <= high(0); cx++) {
+        const [px, py] = toPlane(cx * PART, cy * PART), half = PART * TILE_W / 2;
+        if (px + half < view.left || px - half > view.right || py > view.bottom || py + PART * TILE_H < view.top) continue;
+        const key = cy * last + cx;
+        let part = parts.get(key), SCALE = FINE;
+        if (!part && budget-- > 0) part = paint(cx, cy, FINE);
+        if (part) { parts.delete(key); parts.set(key, part); used++; rough.delete(key); } // the last used ones are at the end
+        else {
+          missing++; SCALE = ROUGH; part = rough.get(key) ?? paint(cx, cy, ROUGH);
+          rough.delete(key); rough.set(key, part);
+        }
+        g.drawImage(part, px - half - 2 / SCALE, py - 2 / SCALE, part.width / SCALE, part.height / SCALE);
+      }
+    }
+    while (parts.size > Math.max(KEPT, used + 8)) parts.delete(parts.keys().next().value);
+    while (rough.size > 200) rough.delete(rough.keys().next().value);
+    return missing;
+  }
+
+  /** Light that moves on the water. */
+  function glitter(g, view, now) {
+    const [cx, cy] = toTile((view.left + view.right) / 2, (view.top + view.bottom) / 2);
+    const reach = ((view.right - view.left) / TILE_W + (view.bottom - view.top) / TILE_H) / 1.4 + 2 | 0;
+    g.lineWidth = .8; g.lineCap = "round";
+    for (let y = Math.max(0, cy - reach | 0); y < Math.min(size, cy + reach); y++) {
+      for (let x = Math.max(0, cx - reach | 0); x < Math.min(size, cx + reach); x++) {
+        const i = y * size + x;
+        if (!water[i]) continue;
+        const [px, py] = toPlane(x + .5, y + .5);
+        if (px < view.left - 40 || px > view.right + 40 || py < view.top - 20 || py > view.bottom + 20) continue;
+        for (let k = 0; k < 2; k++) {
+          const seed = i * 1.7 + k * 3.1, wave = Math.sin(now / 900 + seed * 2.4);
+          if (wave < .1) continue;
+          const ox = Math.sin(seed * 12.9) * 20 + now / 400 % 6, oy = Math.sin(seed * 7.3) * 8, length = 3 + wave * 5;
+          g.strokeStyle = `rgb(214 236 232 / ${.3 * wave * (ford[i] ? .7 : 1)})`;
+          g.beginPath(); g.moveTo(px + ox - length, py + oy); g.quadraticCurveTo(px + ox, py + oy - 1.6, px + ox + length, py + oy); g.stroke();
+        }
+      }
+    }
+  }
+
+  return { start, draw, glitter, get size() { return size; }, codeAt: (x, y) => land[y * size + x] };
+})();

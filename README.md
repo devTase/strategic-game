@@ -1,10 +1,12 @@
-# Neon Rebellion
+# Hearth and Crown
 
-A cyberpunk strategy game for the console. You lead a crew against 2 to 5 rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
+A medieval strategy game for the browser, in the style of the classic games of this type. You start with a town center, four villagers and a scout. Gather food, wood, gold and stone, build a town, train an army, lead heroes and go through ten ages. Up to three rival towns do the same. The last town wins.
+
+The name is not final.
 
 ## Play
 
-You need Java 21 or later and Maven, and a terminal of 80x24 or more.
+You need Java 21 or later and Maven.
 
 ```bash
 ./play
@@ -17,25 +19,102 @@ mvn -DskipTests clean package
 java -jar target/neon-rebellion.jar
 ```
 
-Move with the arrow keys, confirm with Enter, and change the page with the number keys and `O`. `Y` and `N` answer a question. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
+The game opens in your browser and works only on your computer. The card at the top left shows the next goal.
 
-The game saves the match automatically in `~/.neon-rebellion`. A new version of the game opens the saves of older versions.
+| Control | Result |
+|---|---|
+| Click | Selects. Drag for a group, two clicks for all of the same type |
+| Right click | Order: walk, gather, build, attack. For a building: where new units go |
+| Drag with the right button, arrow keys, two fingers | Move the map |
+| Wheel, pinch, `+` and `-` | Zoom |
+| `X`, then click | March: the soldiers fight every enemy on the way |
+| `Q` to `B` | The orders at the bottom left |
+| `H` | Town center |
+| `Y` | Heroes, their things and the chests |
+| `.` | Next villager without work |
+| `P` | Pause |
 
-## See the city in the browser
+The game saves automatically in `~/.neon-rebellion/realm.sav`. It waits when you close the page. A town from the first version opens again in its small valley. The game then offers to move it to the large land. Your people, buildings and resources come with you, and three rivals start there. You can also do this later with Menu, Larger map.
+
+## Features
+
+- 0 to 3 rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
+- A town without a town center falls. You win when all rivals have fallen
+- Two sizes of land, large and huge, with forests, lakes, a river with fords, deer, wolves, bandit camps and treasure chests. Each new game makes a different one
+- Land that you do not know is dark, and you see units only near your own. A building that you saw stays on your map
+- Villagers repair buildings, and soldiers go back to their place after a fight
+- 10 ages, from the Dark Age to the Golden Age. Each one gives new buildings, new soldiers or more power, and the town gets a new look five times
+- 12 heroes to collect, in four rarities. They get levels in fights and stars from cards, each one has a talent, and a hero who falls comes back
+- A weapon, armour, boots and a charm for each hero, from chests on the land and in the hall of heroes. Gold and gems come only from the game
+- 17 buildings, from the house to the castle and the monument
+- 16 types of people and machines, from the villager to the royal knight and the cannon
+- A blacksmith with 6 crafts, and a market where prices move
+- 34 goals, from the first berries to the last rival
+
+## Neon Rebellion
+
+The game that was here before. Some of its parts (squads, missions) move to the medieval game later.
+
+A cyberpunk strategy game for the browser and the console. You lead a crew against rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
+
+There are two ways to play:
+
+- **Living city** (browser): one city without an end, for some minutes at a time. You collect heroes, dress them and send out squads. The city follows the real clock and continues while the game is closed.
+- **Quick match** (browser and console): a race of 30 to 90 minutes, or without a time limit, against 1 to 5 rivals.
+
+### Play
+
+You need Java 21 or later and Maven.
 
 ```bash
 ./play --web
 ```
 
-This is the first screen of the browser version: the city with the resources of one player. It has two maps: Tactical shows the city from above, and Skyline shows it from the front. Change the map with the buttons at the top right, or with the `M` key. Bots play the match, and it does not touch your saved match. The page works only on your computer. To play, use the console.
+The game opens in your browser and works only on your computer.
 
-## Win
+- **Living city:** choose a name and an origin and press Begin. The card on the map shows the next goal. `1` to `8` open the panels, and `M` changes the map.
+- **Quick match:** choose your match and press Start: the tips on the map show the first steps. `1` to `9` open the panels, `P` pauses, `+` and `-` change the speed, and `M` changes the map. The match waits when you close the page.
+
+Click on a district or a base to attack it.
+
+To play in a terminal of 80x24 or more:
+
+```bash
+./play --console
+```
+
+On Windows, use the same options:
+
+```bash
+mvn -DskipTests clean package
+java -jar target/neon-rebellion.jar --web
+```
+
+In the terminal, move with the arrow keys, confirm with Enter, and change the page with the number keys and `O`. `Y` and `N` answer a question. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
+
+The game saves the match (`match.sav`) and the living city (`city.sav`) automatically in `~/.neon-rebellion`. The browser and the console use the same match, so do not open both at the same time. A new version of the game opens the saves of older versions.
+
+### Living city
+
+- 16 heroes in three rarities, with levels, stars, a talent and four pieces of equipment each
+- One city hero that makes a part of your city better
+- Up to 4 squads for districts, rivals, the boss and expeditions of 1, 4 or 8 hours
+- Missions without end, and spoils that grow for 12 hours
+- A bag with caches, equipment and boosters
+- A shop with offers that change. You get diamonds only from the game: there is no real money
+- Goals for each day, a story with 33 goals, gifts, and seasons of 14 days with a ranking
+- A boss that all players fight together
+- A plan that the city builds alone
+- Five rivals that come and go, sleep at night, chat and offer trades. They are bots: the game has no network play
+- A new city after phase 9, with a star that makes you stronger for ever
+
+### Win a quick match
 
 - **Ascension:** be the first to reach phase 9, Exo-Reality.
 - **Domination:** hold 7 of the 12 city districts for 4 minutes.
 - **Score:** have the best score when a Blitz (30 minutes) or Standard (90 minutes) match ends. An Endless match has no time limit.
 
-## Features
+### Features of both
 
 - 9 tech phases, 16 buildings, 7 resources and 6 skills
 - Operatives with orders that repeat until you change them
@@ -54,9 +133,9 @@ This is the first screen of the browser version: the city with the resources of 
 - 5 game modes: classic, war zone, gold rush, chaos and hunted
 - Random events, 21 achievements and a daily drop with a streak
 - A career with levels, titles and records over all matches
-- A city map in a window of 118 columns or more
+- Two maps of the city in the browser, and one in a console window of 118 columns or more
 
-## Rivals
+### Rivals
 
 | Style | Plan |
 |---|---|

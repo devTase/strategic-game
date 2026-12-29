@@ -48,6 +48,8 @@ public final class Bot implements Serializable {
     private int nextChat;
     private int nextSpy;
     private int lastNewsTick;
+    /** Only in the living city, otherwise null. */
+    private OnlineLife life;
 
     public Bot(int factionId, Personality personality, Difficulty difficulty, long seed) {
         this.factionId = factionId;
@@ -71,6 +73,10 @@ public final class Bot implements Serializable {
 
     /** Called on each tick. The bot acts only when its time to think has passed. */
     public void act(PlayerView view) {
+        if (view.me().isLiving()) {
+            visit(view);
+            return;
+        }
         if (view.tick() < nextTurn) return;
         nextTurn = view.tick() + Math.max(1, difficulty.thinkTicks / 2 + random.nextInt(difficulty.thinkTicks));
         readNews(view);
@@ -90,6 +96,30 @@ public final class Bot implements Serializable {
         fortify(view, goal);
         makeTruce(view);
         socialize(view, goal);
+    }
+
+    private void visit(PlayerView view) {
+        if (life == null) life = new OnlineLife(new Random(random.nextLong()));
+        if (!life.isTurn(view)) return;
+        int since = lastNewsTick;
+        readNews(view);
+        life.collect(view);
+        life.trainHeroes(view);
+        answer(view);
+        life.answerSwap(view);
+        Cost goal = develop(view);
+        life.build(view, wishList(view.me()));
+        runPrograms(view, goal);
+        trade(view, goal);
+        learn(view, goal);
+        train(view, goal);
+        spy(view);
+        life.march(view, personality.aggression, difficulty.caution);
+        fortify(view, goal);
+        makeTruce(view);
+        socialize(view, goal);
+        life.offerSwap(view);
+        life.talk(view, since);
     }
 
     // --- Memory and talk ---
@@ -284,7 +314,7 @@ public final class Bot implements Serializable {
                 case OVERCLOCK -> leaves(me, Rules.programCost(me, program), goal) || random.nextInt(4) == 0;
                 case EMP -> !view.threats().isEmpty();
                 case SMOKESCREEN -> view.threats().stream().anyMatch(t -> t.againstBase()
-                        && t.ticks() < Program.EFFECT_TICKS && (t.power() < 0 || t.power() > view.defence())) && personality != Personality.WARLORD;
+                        && t.ticks() < me.pace().effect && (t.power() < 0 || t.power() > view.defence())) && personality != Personality.WARLORD;
                 case BLITZ -> view.myRaids().stream().anyMatch(r -> !r.isReturning() && r.remaining() > 20);
                 case OVERTIME -> me.operatives().stream().filter(o -> isLong(o.job())).count() >= 2;
             };
@@ -321,7 +351,7 @@ public final class Bot implements Serializable {
         choices.add(UnitType.RUNNER);
         for (UnitType unit : choices) {
             for (int count = Math.min(12, wanted / unit.room); count > 0; count /= 2) {
-                if (affordable(me, unit.cost.times(count), goal)
+                if (affordable(me, Rules.unitCost(me, unit).times(count), goal)
                         && view.execute(new Command.Train(unit, count)).ok()) return;
             }
         }
@@ -335,7 +365,7 @@ public final class Bot implements Serializable {
         if (busy) return;
         pickVictim(view).ifPresent(rival -> {
             Intel report = view.intelOn(rival.id());
-            boolean old = report == null || personality == Personality.GHOST && view.tick() - report.tick() > Rules.SECRETS_TICKS;
+            boolean old = report == null || personality == Personality.GHOST && view.tick() - report.tick() > view.me().pace().secrets;
             if (old || personality.aggression > 0.8 && random.nextInt(3) > 0) view.execute(new Command.Spy(rival.id()));
             else if (personality == Personality.GHOST || grudge(rival) > 2) view.execute(new Command.Sabotage(rival.id()));
         });
@@ -377,14 +407,18 @@ public final class Bot implements Serializable {
                 .ifPresent(p -> view.execute(new Command.SeizeDistrict(p.district().id(), army)));
     }
 
-    /** Value of a district. To stop a player that dominates the city comes first. */
+    /** Value of a district. To stop a player that dominates the city comes first, and then one that is near to it. */
     private double prize(PlayerView view, PlayerView.Place place) {
         double income = place.district().perTick() * place.district().resource().baseValue;
-        return income + (isUrgent(view, place) ? 100 : 2 * grudges.getOrDefault(place.owner(), 0));
+        return income + (isUrgent(view, place) ? 100 : isLeader(view, place) ? 40 : 2 * grudges.getOrDefault(place.owner(), 0));
     }
 
     private static boolean isUrgent(PlayerView view, PlayerView.Place place) {
         return !place.owner().isEmpty() && place.owner().equals(view.dominator());
+    }
+
+    private static boolean isLeader(PlayerView view, PlayerView.Place place) {
+        return view.rivals().stream().anyMatch(r -> r.id() == place.district().owner() && r.districts() >= Rules.DISTRICTS_TO_DOMINATE - 2);
     }
 
     private boolean raid(PlayerView view, Map<UnitType, Integer> army, double power) {
@@ -407,7 +441,7 @@ public final class Bot implements Serializable {
         if (random.nextInt(6) > 0) return;
         Faction me = view.me();
         view.places().stream()
-                .filter(p -> p.mine() && p.district().fort() < Rules.MAX_FORT && leaves(me, Rules.fortCost(p.district()).times(2), goal))
+                .filter(p -> p.mine() && p.district().fort() < Rules.MAX_FORT && leaves(me, Rules.fortCost(me, p.district()).times(2), goal))
                 .max(Comparator.comparingDouble(p -> prize(view, p)))
                 .ifPresent(p -> view.execute(new Command.Fortify(p.district().id())));
     }

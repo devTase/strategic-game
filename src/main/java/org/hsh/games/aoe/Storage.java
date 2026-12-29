@@ -1,6 +1,9 @@
 package org.hsh.games.aoe;
 
+import org.hsh.games.aoe.realm.Realm;
+
 import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputFilter;
@@ -12,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.function.LongSupplier;
 
 /** The saved match and the player profile, in one folder on this computer. */
 public final class Storage {
@@ -35,6 +39,44 @@ public final class Storage {
         return folder.resolve("match.sav");
     }
 
+    private Path city() {
+        return folder.resolve("city.sav");
+    }
+
+    public boolean hasCity() {
+        return Files.isRegularFile(city());
+    }
+
+    void saveCity(LivingCity.Save city) throws IOException {
+        write(city(), city);
+    }
+
+    public Optional<LivingCity> loadCity(LongSupplier now) {
+        return read(city(), LivingCity.Save.class).map(s -> LivingCity.open(s, this, now));
+    }
+
+    /** A city is the work of months. A file that does not open gets a different name, and nobody deletes it. */
+    public void keepBrokenCity() throws IOException {
+        if (hasCity()) Files.move(city(), folder.resolve("city-" + System.currentTimeMillis() + ".broken"));
+    }
+
+    private Path realm() {
+        return folder.resolve("realm.sav");
+    }
+
+    public void saveRealm(Realm realm) throws IOException {
+        write(realm(), realm);
+    }
+
+    public Optional<Realm> loadRealm() {
+        return read(realm(), Realm.class);
+    }
+
+    /** As for the city: nobody deletes a save that does not open. */
+    public void keepBrokenRealm() throws IOException {
+        if (Files.isRegularFile(realm())) Files.move(realm(), folder.resolve("realm-" + System.currentTimeMillis() + ".broken"));
+    }
+
     private Path profile() {
         return folder.resolve("profile.properties");
     }
@@ -44,20 +86,28 @@ public final class Storage {
     }
 
     public void saveMatch(GameSession session) throws IOException {
-        replace(match(), out -> {
-            ObjectOutputStream objects = new ObjectOutputStream(out);
-            objects.writeObject(session);
+        write(match(), session);
+    }
+
+    private void write(Path target, Object content) throws IOException {
+        replace(target, out -> {
+            ObjectOutputStream objects = new ObjectOutputStream(new BufferedOutputStream(out));
+            objects.writeObject(content);
             objects.flush();
         });
     }
 
     /** Empty if there is no save, or if it is damaged or comes from a different version of the game. */
     public Optional<GameSession> loadMatch() {
-        if (!hasMatch()) return Optional.empty();
-        try (InputStream file = new BufferedInputStream(Files.newInputStream(match()));
+        return read(match(), GameSession.class);
+    }
+
+    private static <T> Optional<T> read(Path source, Class<T> type) {
+        if (!Files.isRegularFile(source)) return Optional.empty();
+        try (InputStream file = new BufferedInputStream(Files.newInputStream(source));
              ObjectInputStream objects = new ObjectInputStream(file)) {
             objects.setObjectInputFilter(FILTER);
-            return Optional.of((GameSession) objects.readObject());
+            return Optional.of(type.cast(objects.readObject()));
         } catch (IOException | ClassNotFoundException | RuntimeException e) {
             return Optional.empty();
         }

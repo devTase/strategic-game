@@ -1,6 +1,9 @@
-# Neon Rebellion
+# Hearth and Crown, and Neon Rebellion
 
-A strategy game for the console, in Java 21: one human against 2 to 5 bots. The language of the game, the code and the documents is English.
+Two strategy games in one jar, in Java 21. The language of the games, the code and the documents is English.
+
+- **Hearth and Crown** is the main game: a medieval game in real time for the browser, in the style of Age of Empires. It is in the package `realm`. All new work goes here. Draw everything yourself: do not copy pictures, names or sounds of a different game.
+- **Neon Rebellion** is the game from before: one human against bots, in the browser and the console. A quick match has an end. The living city (`Mode.LIVING`, browser only) has no end and follows the real clock. It stays until its good parts (heroes, squads, missions) are in the main game. Do not add to it.
 
 ## Commands
 
@@ -8,10 +11,13 @@ A strategy game for the console, in Java 21: one human against 2 to 5 bots. The 
 |---|---|
 | Build and run all tests | `mvn -B package` |
 | Run one test class | `mvn -B test -Dtest=WarTest` |
-| Play in a terminal | `./play` (builds the jar again if a source is newer) |
-| Play as an agent | `NEON_HOME=<temporary folder> ./play --plain --seed 7` |
-| Show the city page | `./play --web --no-open --port 7788 --seed 7` |
+| Play | `./play` (builds the jar again if a source is newer) |
+| Play for a test | `NEON_HOME=<temporary folder> ./play --no-open --port 7790 --seed 7` |
+| Neon Rebellion in a terminal | `./play --console` |
+| Neon Rebellion as an agent | `NEON_HOME=<temporary folder> ./play --plain --seed 7` |
+| Neon Rebellion in the browser | `NEON_HOME=<temporary folder> ./play --web --no-open --port 7788 --seed 7` |
 | Examine the balance | `./play --simulate --level hard --matches 60 --seed 1` (`--mode chaos` for a different mode) |
+| Examine the pace of the living city | `./play --simulate --mode living --ticks 241920 --seed 3` (14 days, some seconds) |
 
 - In plain mode, write one line of words to the standard input. `wait 60` moves the clock, `up down left right enter esc tab back` are keys, and other words are typed letter by letter. The screen prints after each line, and `>` shows the selected row.
 - A line with `?` at the bottom is an open question. `y` and `n` answer it.
@@ -22,32 +28,68 @@ A strategy game for the console, in Java 21: one human against 2 to 5 bots. The 
 
 | Package | Task | Can use |
 |---|---|---|
-| `engine` | All rules of the game | nothing else |
+| `realm` | All rules of Hearth and Crown | nothing else |
+| `engine` | All rules of Neon Rebellion | nothing else |
 | `bots` | Decisions of the computer players | `engine` |
 | `console` | Screens and keys | `engine`, `bots`, root |
-| `web` | Local server and data for the browser page | `engine`, `bots`, root |
+| `web` | Local server, data and orders for the browser page | `engine`, `bots`, root |
 | root | Start, match session, simulation, saves | all |
 
+- `WebServer` serves one `Page`: `RealmGame` (files in `src/main/resources/realm`) or `WebGame` (files in `src/main/resources/web`).
 - `World.advance()` moves the game one tick: one minute in the game, one second at speed 1x.
+- In the living city one tick is 5 real seconds. `LivingCity` compares the ticks with the clock and does the missing ones, also after some days. `Pace` has the times of both games.
+- `Account` has what only the living city has: heroes, squads, bag, coins, goals and shop. Its commands are the `Command.Living` records, and `Living` executes them. A match refuses them.
 - `World.execute()` is the only way to act. The human and the bots send the same `Command` records and see the same `PlayerView`.
 
-## Rules
+## Rules of Hearth and Crown
 
-- The engine and the bots have no threads, no clock and no output. All chance comes from `world.random` or from the seeded `random` of the bot. The same seed must give the same match.
+- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, `Rival` the decisions of a computer player, `MapMaker` the valley, `Fortune` the chests, and `Valley` the move of a small town to a large land.
+- `Realm.execute(player, Order)` is the only way to act. It examines everything first. A refused order changes nothing, and its `Reply` tells the player why.
+- Owner 0 is the person, 1 to 3 are the rivals, and -1 is the wild (bandits and animals). A `Lord` has what one town owns and knows.
+- A `Rival` acts only with `Realm.execute()`. It uses only its own town, explored land, buildings in `Lord.seen` and units that `isVisible`. `Level` changes how fast and how large it thinks, never its resources.
+- `Might` calculates all damage, armour, speed and work. It adds the age, the crafts, the talents of heroes and the monument. Do not calculate them in a different place.
+- A step to the next age needs the `landmarks()` of the age before. A new `Structure` is a landmark of its age, if `isLandmark()` does not exclude it.
+- A `Hero` belongs to the `Lord` and stays when its unit falls. `Unit.hero` is null for all others. A hero needs no room.
+- Diamonds are for Neon Rebellion, gems for this game. Both come only from the game. Do not add real money or a payment.
+- Each game has its own `size` (`Realm.SIZE`, `Realm.HUGE`, or `Realm.SMALL` in saves of the first version). Use `realm.size` in the logic. It must be a multiple of 8, because the page paints the ground in parts of 8 tiles.
+- The large map has 57,600 tiles and 12,000 nodes, and the huge one 102,400 tiles. Do not look at all of them for each unit or each frame: use `Realm.nodeAt()`, `siteAt()` and, on the page, `nodesIn()`.
+- The engine has no threads, no clock and no output. All chance comes from the seeded `random`. The same seed must give the same game. Do not iterate over a `HashMap`.
+- Put numbers for the balance in `Structure`, `Kind`, `Growth`, `Age`, `Craft`, `Champion`, `Rarity`, `Level` or `Goal`, not in the logic.
+- Everything in a `Realm` is saved with Java serialization in `realm.sav`, and saves of older versions must open (`RivalTest` has two real ones). Give a new field a value in `Realm.readObject` or `Lord.update`. Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value.
+- The page gets its data only from `RealmView`, and this shows only what the player can see. The page asks 10 times each second, so nodes and known land are in the answer only when they change. If you change a node, give it a new `revision`.
+- The page sends `POST /api/<order>/<parts>/<units>`, and `RealmGame` makes an `Order` from it.
+- Files of the page: `ground.js` (land), `buildings.js` (buildings, trees and stones), `figures.js` (people and animals), `map.js` (camera, fog, what is below the mouse), `panel.js` (bars and orders), `hall.js` (heroes, bag, chests and prizes), `main.js` (data, mouse and keys). The pictures are code: there are no image files.
+- A click finds the pixel of the picture, not its tile. A new building or growth needs a picture in `Art`, and nothing else to be selected. A new `Kind` needs clothes in `figures.js`, and a new `Champion` in `HEROES` there.
+- The buildings have five looks for the ten ages (`styleOf` in `buildings.js`). Look at a new building in all five.
+- Blue shows the player, purple, yellow and teal the rivals, and red-brown the bandits. Do not use these colours of cloth for other things.
+- `Steward` (in the tests) is a simple player that reaches the goals of the first ages. For all ages, add a `Rival` for the player to `realm.rivals`. Use them to test a change of the balance, and to make a large town for a look at the page.
+- The balance to keep: easy rivals do not destroy a town that defends itself, the first attack comes after about 20 minutes or later, and hard rivals win more than normal ones.
+
+## Rules of Neon Rebellion
+
+- The engine and the bots have no threads, no clock and no output. All chance comes from `world.random` or from the seeded `random` of the bot. The same seed must give the same match. A change for the living city must not change a quick match: compare the simulation before and after.
 - Do not iterate over `Map.of`, `Map.copyOf` or `HashMap` in the engine or the bots: their order changes between runs. Use `EnumMap` or a list.
 - A bot never gets a `World` or a `Faction` of a rival. If a bot needs a fact, a human must be able to see it too. Difficulty changes how well a bot thinks, never its resources.
 - A command examines everything first and changes the state last. A refused command changes nothing, and its message tells the player what is missing.
 - Put numbers for the balance in `Rules` or in the enum of the item, not in the logic.
 - Everything in a `World` is saved with Java serialization, and saves of older versions must open (`StorageTest` has a real one). Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value. A new field is 0 or null in an old save: give it a value in `readObject` if that is not correct.
-- The page in `src/main/resources/web` gets its data only from `CityView`, and `CityView` only from a `PlayerView`. It has no libraries and loads nothing from the internet.
-- The page has two maps on one canvas: `tactical.js` (the main one) and `skyline.js`. Both have the same functions, and `app.js` does not know which one it uses. If you add something to one map, add it to the other one too.
-- On the maps of the page, a neon colour shows which player controls something. Do not use it for other things.
+- The page in `src/main/resources/web` gets its data only from `CityView`, `BaseView` and `CityLife`, and these only from a `PlayerView`. It has no libraries and loads nothing from the internet.
+- The page sends each order as `POST /api/<order>/<parts>`, and `Actions` makes a `Command` from it. A new `Command` needs a line in `Actions`, a place in a panel, and a key in the console.
+- The page describes its elements with `h()`, and `patch()` changes only what is different. Do not use `innerHTML`: it destroys a slider while the player moves it, and names come from players.
+- `PlayedMatch` saves and ends the match of a person for the console and for the page. `WebGame` stops the clock when no page asks for the state.
+- The panels of the living city are in `living.js`, the drawings of heroes and things in `heroes.js`, and the prizes, the fight and the return in `show.js`. The page shows each new `reveal` number one time.
+- A length of time on the page goes through `clock()` or `left()`, a time in the news through `when()`, and an income through `rate()`. They know which of the two games runs.
+- Diamonds come only from the game. Do not add real money or a payment.
+- The page has two maps on one canvas: `tactical.js` (the main one) and `skyline.js`. Both have the same functions (`hit` for a district, `hitBase` for a base, `placeOfBoss` for the boss), and `app.js` does not know which one it uses. If you add something to one map, add it to the other one too.
+- On the maps of the page, a neon colour shows which player controls something. Do not use it for other things. The colours of rarity are only for panels and prizes.
 - Draw only with `Canvas`, and only with characters that are one column wide. Emoji break the alignment.
 - Each page must work at 80x24. Use the additional space of a larger window, but do not need it.
 - Do not add a text that repeats what the screen already shows.
 
 ## Before you finish
 
+- If you changed Hearth and Crown, play it in a browser at 1440x900 and 1024x768 with real clicks: gather, build, train, march and fight. A drag with the right button must not give an order.
 - Run `mvn -B package`. The tests press random keys and send random commands, so a new page or command is partly covered, but add a test for its rule.
-- If you changed a page, look at it in plain mode.
-- If you changed a number, a rule or a bot, run the simulation on all three levels and compare the wins of each style before and after. Known weakness: Warlord on normal and Ghost on hard win less than the others (about 1 of 10 and 1 of 13 matches with 4 bots).
+- If you changed a page of the console, look at it in plain mode. If you changed the browser page, look at it in a browser at 1440x900 and 1024x768, with both maps, in a match and in the living city.
+- Do not build in `target` while a game runs from its jar: the game then breaks. Copy the repository to a different folder and build there.
+- If you changed a number, a rule or a bot, run the simulation on all three levels and compare the wins of each style before and after. Known weakness: Warlord on normal wins about 1 of 14 matches with 4 bots, and Ghost on hard 1 of 7. Architect wins the most (4 to 5 of 10).

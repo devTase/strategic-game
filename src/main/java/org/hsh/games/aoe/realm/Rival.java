@@ -1,0 +1,532 @@
+package org.hsh.games.aoe.realm;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * A computer player. It gives the same orders as a person, pays the same prices, and uses only what a person at its
+ * place can see: its own town, the land that it explored, and the units in the sight of its people.
+ */
+final class Rival implements Serializable {
+    private static final long serialVersionUID = 1;
+    /** Enemies in this distance from a building are a danger. */
+    private static final double DANGER = 13;
+    /** An army at this distance from its goal is there. */
+    private static final double ARRIVED = 11;
+    private static final int WORK_RADIUS = 45;
+    /** The scout looks at one place in each square of this size. */
+    private static final int CELL = 12;
+    /** A hero goes to a chest in this distance from the town. */
+    private static final double CHEST_RANGE = 60;
+    /** Soldiers go to a camp of bandits in this distance from the town. */
+    private static final double CAMP_RANGE = 75;
+    private static final int CAMP_ARMY = 14;
+    /** More than this of one resource is for the market. */
+    private static final int SURPLUS = 700;
+    private static final int MACHINES = 5;
+    private static final int MONKS = 3;
+    /** Buildings that each town has one time, in the order of their use. */
+    private static final List<Structure> PLAN = List.of(Structure.ARCHERY_RANGE, Structure.HERO_HALL, Structure.STABLE, Structure.BLACKSMITH, Structure.MARKET,
+            Structure.CASTLE, Structure.CHURCH, Structure.SIEGE_WORKSHOP, Structure.MONUMENT);
+
+    private final int id;
+    private final Level level;
+    private int thoughts;
+    /** Trees and mines that nobody can reach. */
+    private final Set<Integer> closed = new LinkedHashSet<>();
+    /** The soldiers who are away for an attack. */
+    private final List<Integer> wave = new ArrayList<>();
+    private int waveSize;
+    private int waves;
+    private int waveGoal;
+    private boolean isAtCamp;
+    private int nextWave;
+    /** What it wants to build or to become next. Soldiers cost only what is left. */
+    private Price saving = Price.FREE;
+
+    // What it knows in this thought.
+    private transient Realm realm;
+    private transient Lord lord;
+    private transient Site centre;
+    private transient List<Unit> villagers;
+    private transient List<Unit> soldiers;
+    private transient List<Site> sites;
+    private transient List<Unit> dangers;
+    private transient Map<Growth, Node> nearest;
+
+    Rival(int id, Level level) {
+        this.id = id;
+        this.level = level;
+        nextWave = level.firstAttack;
+    }
+
+    /** No new attack for this time. */
+    void rest(int ticks) {
+        nextWave = Math.max(nextWave, 0) + ticks;
+    }
+
+    void think(Realm realm) {
+        if ((realm.ticks() + id * 3) % level.pause != 0) return;
+        this.realm = realm;
+        lord = realm.lords.get(id);
+        if (lord.isFallen || !look()) return;
+        thoughts++;
+        saving = Price.FREE;
+        grow();
+        build();
+        work();
+        train();
+        heroes();
+        craft();
+        trade();
+        explore();
+        defend();
+        attack();
+    }
+
+    private boolean look() {
+        villagers = new ArrayList<>();
+        soldiers = new ArrayList<>();
+        sites = new ArrayList<>();
+        dangers = new ArrayList<>();
+        nearest = new EnumMap<>(Growth.class);
+        centre = null;
+        for (Site site : realm.sites.values()) {
+            if (site.owner != id) continue;
+            sites.add(site);
+            if (centre == null && site.structure == Structure.TOWN_CENTER && site.isReady) centre = site;
+        }
+        for (Unit unit : realm.units.values()) {
+            if (unit.owner == id) (unit.kind == Kind.VILLAGER ? villagers : soldiers).add(unit);
+            else if (unit.kind.isSoldier() && realm.isVisible(id, unit.x, unit.y) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < DANGER)) dangers.add(unit);
+        }
+        return centre != null;
+    }
+
+    private Reply give(Order order) {
+        return realm.execute(id, order);
+    }
+
+    private int count(Structure structure) {
+        return (int) sites.stream().filter(s -> s.structure == structure).count();
+    }
+
+    private Site ready(Structure structure) {
+        return sites.stream().filter(s -> s.structure == structure && s.isReady).findFirst().orElse(null);
+    }
+
+    private static double gap(Unit unit, Site site) {
+        return Realm.gap(unit, site.x, site.y, site.structure.size);
+    }
+
+    private static List<Integer> ids(List<Unit> units) {
+        return units.stream().map(u -> u.id).toList();
+    }
+
+    // --- The town
+
+    private boolean wantsAge() {
+        return !lord.age.isLast() && villagers.size() >= level.villagersForAge && (lord.age == Age.DARK || realm.ticks() - lord.ageAt >= level.ticksInAge)
+                && lord.age.landmarks().stream().filter(s -> ready(s) != null).count() >= lord.age.landmarksNeeded() && centre.queue.stream().noneMatch(i -> i.age() != null);
+    }
+
+    private void grow() {
+        if (wantsAge()) {
+            saving = lord.age.next().price;
+            give(new Order.Advance(centre.id));
+        } else if (centre.queue.isEmpty() && villagers.size() < level.villagers + lord.age.ordinal()) give(new Order.Train(centre.id, Kind.VILLAGER));
+    }
+
+    private void build() {
+        Site open = sites.stream().filter(s -> !s.isReady).findFirst().orElse(null);
+        if (open == null && dangers.isEmpty()) open = sites.stream().filter(s -> s.isReady && s.hp < s.structure.hp * .7).findFirst().orElse(null);
+        if (open != null) {
+            Site site = open;
+            if (villagers.stream().noneMatch(u -> u.task == Task.BUILD && u.target == site.id)) give(new Order.Help(builders(site.x, site.y, 2), site.id));
+            return;
+        }
+        int people = realm.people(id);
+        int room = realm.room(id);
+        int farms = count(Structure.FARM);
+        Node tree = nearest(Growth.TREE);
+        Node berries = nearest(Growth.BERRIES);
+        Node gold = nearest(Growth.GOLD);
+        boolean isFeudal = lord.age != Age.DARK;
+        Structure next = nextOfPlan();
+        if (room < lord.age.people && people + 3 + count(Structure.BARRACKS) + count(Structure.ARCHERY_RANGE) + count(Structure.STABLE) > room) near(Structure.HOUSE, 10);
+        else if (tree != null && carry(tree) > 6 && villagers.size() >= 5) at(Structure.LUMBER_CAMP, tree);
+        else if (berries != null && carry(berries) > 4 && count(Structure.MILL) < 3 && villagers.size() >= 7) at(Structure.MILL, berries);
+        else if (count(Structure.BARRACKS) == 0 && villagers.size() >= 11) near(Structure.BARRACKS, 12);
+        else if (gold != null && carry(gold) > 4 && villagers.size() >= 12) at(Structure.MINING_CAMP, gold);
+        else if (villagers.size() >= 12 && farms < villagers.size() * (berries == null ? .5 : .33)) near(Structure.FARM, 4);
+        else if (next != null) near(next, 13);
+        else if (isFeudal && count(Structure.WATCH_TOWER) < level.towers) near(Structure.WATCH_TOWER, 9);
+        else if (isFeudal && level != Level.EASY && villagers.size() >= 24 && count(Structure.BARRACKS) < 2) near(Structure.BARRACKS, 13);
+        else if (level == Level.HARD && isFeudal && villagers.size() >= 32 && count(Structure.ARCHERY_RANGE) < 2) near(Structure.ARCHERY_RANGE, 13);
+    }
+
+    /** The next building that the town does not have, or null. A town saves for the monument only behind a strong army. */
+    private Structure nextOfPlan() {
+        if (villagers.size() < 13) return null;
+        return PLAN.stream().filter(s -> s.age.compareTo(lord.age) <= 0 && count(s) == 0)
+                .filter(s -> s != Structure.MONUMENT || soldiers.size() >= level.army * 2 / 3 || lord.canPay(s.price)).findFirst().orElse(null);
+    }
+
+    /** Around the town center. The direction changes, so a town grows to all sides. */
+    private void near(Structure structure, double distance) {
+        double turn = (sites.size() * 2.4 + id) % (2 * Math.PI);
+        double far = structure == Structure.FARM ? 0 : distance;
+        place(structure, (int) (centre.centreX() + Math.cos(turn) * far - structure.size / 2.0), (int) (centre.centreY() + Math.sin(turn) * far - structure.size / 2.0));
+    }
+
+    private void at(Structure structure, Node node) {
+        place(structure, node.x, node.y);
+    }
+
+    /** At the free place that is nearest to a point. */
+    private void place(Structure structure, int x, int y) {
+        if (saving == Price.FREE) saving = structure.price;
+        if (!lord.canPay(structure.price)) return;
+        for (int radius = 0; radius < 16; radius++) {
+            for (int ty = y - radius; ty <= y + radius; ty++) {
+                for (int tx = x - radius; tx <= x + radius; tx++) {
+                    if (Math.max(Math.abs(tx - x), Math.abs(ty - y)) != radius || !isGood(structure, tx, ty)) continue;
+                    give(new Order.Build(builders(tx, ty, structure.size > 2 && structure != Structure.FARM ? 3 : structure == Structure.FARM ? 1 : 2), structure, tx, ty));
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Free ground, and a street around it, so no building closes a way. */
+    private boolean isGood(Structure structure, int x, int y) {
+        if (realm.obstacle(lord, structure, x, y) != null) return false;
+        if (structure == Structure.FARM) return true;
+        for (int ty = y - 1; ty <= y + structure.size; ty++) {
+            for (int tx = x - 1; tx <= x + structure.size; tx++) if (realm.siteAt(tx, ty) != null) return false;
+        }
+        return true;
+    }
+
+    private List<Integer> builders(int x, int y, int count) {
+        return villagers.stream().filter(u -> u.task != Task.BUILD)
+                .sorted(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y) + (u.task == Task.IDLE ? -20 : 0))).limit(count).map(u -> u.id).toList();
+    }
+
+    // --- Work
+
+    /** Distance from a node to the nearest building that takes it. */
+    private double carry(Node node) {
+        return carry(node, places(node.growth));
+    }
+
+    private List<Site> places(Growth growth) {
+        return sites.stream().filter(s -> s.structure.takes().contains(growth.stuff)).toList();
+    }
+
+    private static double carry(Node node, List<Site> places) {
+        double least = 1e9;
+        for (Site s : places) least = Math.min(least, Math.hypot(node.x + .5 - s.centreX(), node.y + .5 - s.centreY()) - s.structure.size / 2.0);
+        return least;
+    }
+
+    /** The known node with the shortest way to carry, or null. */
+    private Node nearest(Growth growth) {
+        if (nearest.containsKey(growth)) return nearest.get(growth);
+        List<Site> places = places(growth);
+        Node best = null;
+        double bestGap = 1e9;
+        for (int y = centre.y - WORK_RADIUS; y <= centre.y + WORK_RADIUS; y++) {
+            for (int x = centre.x - WORK_RADIUS; x <= centre.x + WORK_RADIUS; x++) {
+                Node node = realm.nodeAt(x, y);
+                if (node == null || node.growth != growth || !lord.explored[y * realm.size + x] || closed.contains(node.id)) continue;
+                double gap = carry(node, places) + .15 * Math.hypot(x - centre.x, y - centre.y);
+                if (gap < bestGap) {
+                    bestGap = gap;
+                    best = node;
+                }
+            }
+        }
+        nearest.put(growth, best);
+        return best;
+    }
+
+    private void work() {
+        double[] wishes = {5, 3.6, villagers.size() < 10 ? 0 : lord.age == Age.DARK ? 1.6 : lord.age.compareTo(Age.GUILDS) <= 0 ? 3.2 : 4, stoneWish()};
+        for (int i = 0; i < 4; i++) if (lord.stock[i] > 600) wishes[i] *= .3;
+        double[] workers = new double[4];
+        for (Unit unit : villagers) if (unit.job != 0) workers[stuffOf(unit)]++;
+        for (Unit unit : villagers) {
+            if (unit.task == Task.IDLE) employ(unit, wishes, workers);
+        }
+        // From time to time one villager changes to the work that needs it most.
+        if (thoughts % 12 != 0) return;
+        int most = 0;
+        int least = 0;
+        for (int i = 0; i < 4; i++) {
+            if (workers[i] / Math.max(.01, wishes[i]) > workers[most] / Math.max(.01, wishes[most])) most = i;
+            if (wishes[i] > 0 && workers[i] / wishes[i] < workers[least] / wishes[least]) least = i;
+        }
+        if (most == least || workers[most] < 2) return;
+        int from = most;
+        villagers.stream().filter(u -> u.job != 0 && u.task == Task.GATHER && u.amount == 0 && stuffOf(u) == from).findFirst().ifPresent(u -> employ(u, wishes, workers));
+    }
+
+    private double stoneWish() {
+        if (lord.age.compareTo(Age.GUILDS) >= 0 && count(Structure.CASTLE) == 0) return 1.6;
+        return villagers.size() < 20 || level.towers == 0 ? 0 : .5;
+    }
+
+    private static int stuffOf(Unit unit) {
+        return unit.jobGrowth == null ? Stuff.FOOD.ordinal() : unit.jobGrowth.stuff.ordinal();
+    }
+
+    private void employ(Unit unit, double[] wishes, double[] workers) {
+        List<Stuff> order = new ArrayList<>(List.of(Stuff.values()));
+        order.sort(Comparator.comparingDouble(s -> wishes[s.ordinal()] == 0 ? 1e9 : workers[s.ordinal()] / wishes[s.ordinal()]));
+        for (Stuff stuff : order) {
+            boolean hasWork = switch (stuff) {
+                case FOOD -> gather(unit, Growth.MEAT) || gather(unit, Growth.BERRIES) || farm(unit);
+                case WOOD -> gather(unit, Growth.TREE);
+                case GOLD -> gather(unit, Growth.GOLD);
+                case STONE -> gather(unit, Growth.STONE);
+            };
+            if (!hasWork) continue;
+            workers[stuff.ordinal()]++;
+            return;
+        }
+    }
+
+    private boolean gather(Unit unit, Growth growth) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            Node node = nearest(growth);
+            if (node == null || carry(node) > 16) return false;
+            if (give(new Order.Gather(List.of(unit.id), node.id)).ok()) return true;
+            closed.add(node.id);
+            nearest.remove(growth);
+        }
+        return false;
+    }
+
+    private boolean farm(Unit unit) {
+        for (Site site : sites) {
+            if (site.structure != Structure.FARM || !site.isReady || villagers.stream().anyMatch(u -> u.job == site.id)) continue;
+            return give(new Order.Gather(List.of(unit.id), site.id)).ok();
+        }
+        return false;
+    }
+
+    // --- Soldiers
+
+    private void train() {
+        if (soldiers.size() >= level.army) return;
+        for (Site site : sites) {
+            if (!site.isReady || !site.queue.isEmpty()) continue;
+            Kind kind = switch (site.structure) {
+                case BARRACKS -> thoughts % 3 != 0 ? best(Kind.HALBERDIER, Kind.SWORDSMAN, Kind.MILITIA) : best(Kind.HALBERDIER, Kind.SPEARMAN, Kind.MILITIA);
+                case ARCHERY_RANGE -> best(Kind.GUNNER, Kind.CROSSBOWMAN, Kind.ARCHER);
+                case STABLE -> number(Kind.SCOUT) == 0 ? Kind.SCOUT : best(Kind.ROYAL_KNIGHT, Kind.KNIGHT, number(Kind.SCOUT) < 5 ? Kind.SCOUT : null);
+                case CASTLE -> best(Kind.ROYAL_GUARD);
+                case CHURCH -> number(Kind.MONK) < MONKS ? best(Kind.MONK) : null;
+                case SIEGE_WORKSHOP -> soldiers.stream().filter(u -> u.kind.isMachine()).count() < MACHINES ? best(Kind.CANNON, thoughts % 2 == 0 ? Kind.CATAPULT : Kind.RAM, Kind.RAM) : null;
+                default -> null;
+            };
+            if (kind == null) continue;
+            // Before the next age, only some guards.
+            if (lord.age == Age.DARK && soldiers.size() > 5) continue;
+            // A town with few soldiers does not save for something else.
+            boolean isWeak = lord.age != Age.DARK && soldiers.size() < level.army / 3;
+            if (isWeak ? lord.canPay(kind.price) : canSpare(kind.price)) give(new Order.Train(site.id, kind));
+        }
+    }
+
+    /** True if the town can pay this and still has what it saves. */
+    private boolean canSpare(Price price) {
+        for (Stuff stuff : Stuff.values()) {
+            if (price.of(stuff) > 0 && lord.stock[stuff.ordinal()] - saving.of(stuff) < price.of(stuff)) return false;
+        }
+        return true;
+    }
+
+    private long number(Kind kind) {
+        return soldiers.stream().filter(u -> u.kind == kind).count();
+    }
+
+    /** The first of these that this age has, or null. */
+    private Kind best(Kind... kinds) {
+        return Arrays.stream(kinds).filter(k -> k != null && k.age.compareTo(lord.age) <= 0).findFirst().orElse(null);
+    }
+
+    // --- Heroes, blacksmith and market
+
+    private void heroes() {
+        if (ready(Structure.HERO_HALL) == null) return;
+        if (lord.age != Age.DARK && canSpare(Fortune.CHEST) && lord.stock[Stuff.GOLD.ordinal()] > saving.gold() + 2 * Fortune.CHEST.gold()) give(new Order.OpenChest(false));
+        if (lord.gems >= Fortune.ROYAL_CHEST) give(new Order.OpenChest(true));
+        if (lord.heroesOut() < lord.age.heroes) {
+            lord.heroes.stream().filter(h -> h.unit == 0 && h.readyAt <= realm.ticks()).max(Comparator.comparingInt(Rival::worth)).ifPresent(h -> give(new Order.Summon(h.champion)));
+        }
+        for (Hero hero : lord.heroes) {
+            Unit unit = realm.units.get(hero.unit);
+            if (unit == null) continue;
+            Gear better = lord.bag.stream().filter(g -> !hero.gear.containsKey(g.slot()) || hero.gear.get(g.slot()).power() < g.power()).findFirst().orElse(null);
+            if (better != null) give(new Order.Equip(hero.champion, better.id()));
+            if (unit.task == Task.IDLE && !wave.contains(unit.id) && dangers.isEmpty() && unit.hp > unit.maxHp() * .7) fetch(unit);
+        }
+        if (lord.bag.size() > Fortune.BAG / 2) give(new Order.SellGear(lord.bag.stream().min(Comparator.comparingInt(Gear::power)).orElseThrow().id()));
+    }
+
+    private static int worth(Hero hero) {
+        return hero.hp() + 10 * hero.attack();
+    }
+
+    /** Sends a hero to the nearest chest that the town knows. */
+    private void fetch(Unit unit) {
+        realm.nodes.values().stream().filter(n -> n.growth == Growth.CHEST && lord.explored[n.y * realm.size + n.x] && !closed.contains(n.id))
+                .filter(n -> Math.hypot(n.x - centre.x, n.y - centre.y) < CHEST_RANGE)
+                .min(Comparator.comparingDouble(n -> Math.hypot(n.x - unit.x, n.y - unit.y)))
+                .ifPresent(n -> {
+                    closed.add(n.id);
+                    give(new Order.Move(List.of(unit.id), n.x + .5, n.y + .5));
+                });
+    }
+
+    private void craft() {
+        Site smith = ready(Structure.BLACKSMITH);
+        if (smith == null || !smith.queue.isEmpty()) return;
+        for (Craft craft : Craft.values()) {
+            int level = lord.craft(craft) + 1;
+            if (level > Craft.LEVELS || Craft.age(level).compareTo(lord.age) > 0 || !canSpare(craft.price(level))) continue;
+            give(new Order.Research(smith.id, craft));
+            return;
+        }
+    }
+
+    /** Sells what it has too much of, and buys what it needs for the thing that it saves for. */
+    private void trade() {
+        if (ready(Structure.MARKET) == null || thoughts % 4 != 0) return;
+        double gold = lord.stock[Stuff.GOLD.ordinal()];
+        for (Stuff stuff : List.of(Stuff.FOOD, Stuff.WOOD, Stuff.STONE)) {
+            double left = lord.stock[stuff.ordinal()] - saving.of(stuff);
+            if (left > SURPLUS && gold < saving.gold() + SURPLUS) give(new Order.Trade(stuff, true));
+            else if (left < 0 && gold > saving.gold() + 200) give(new Order.Trade(stuff, false));
+        }
+    }
+
+    /** The scout goes to the nearest place that nobody knows. Without a scout a soldier does it, until a rival is found. */
+    private void explore() {
+        Unit scout = soldiers.stream().filter(u -> u.kind == Kind.SCOUT && !wave.contains(u.id)).findFirst().orElse(null);
+        if (scout == null && enemySites().isEmpty()) scout = soldiers.stream().filter(u -> !wave.contains(u.id)).findFirst().orElse(null);
+        if (scout == null || scout.task != Task.IDLE) return;
+        int best = -1;
+        double bestGap = 1e9;
+        for (int y = CELL / 2; y < realm.size; y += CELL) {
+            for (int x = CELL / 2; x < realm.size; x += CELL) {
+                int tile = y * realm.size + x;
+                double gap = Math.hypot(x - scout.x, y - scout.y) + .3 * Math.hypot(x - centre.x, y - centre.y);
+                if (lord.explored[tile] || gap >= bestGap || closed.contains(-tile)) continue;
+                bestGap = gap;
+                best = tile;
+            }
+        }
+        if (best < 0) return;
+        // If this place is inside a forest or a lake, the scout stops beside it and then looks for a different one.
+        closed.add(-best);
+        give(new Order.Move(List.of(scout.id), best % realm.size + .5, best / realm.size + .5));
+    }
+
+    private void defend() {
+        if (dangers.isEmpty()) return;
+        for (Unit soldier : soldiers) {
+            if (wave.contains(soldier.id) || soldier.task == Task.FIGHT) continue;
+            dangers.stream().min(Comparator.comparingDouble(d -> Math.hypot(d.x - soldier.x, d.y - soldier.y)))
+                    .filter(d -> Math.hypot(d.x - soldier.x, d.y - soldier.y) < 45)
+                    .ifPresent(d -> give(new Order.Attack(List.of(soldier.id), d.id)));
+        }
+    }
+
+    private List<Site> enemySites() {
+        return realm.sites.values().stream().filter(s -> s.owner >= 0 && s.owner != id && !realm.lords.get(s.owner).isFallen && realm.knows(lord, s)).toList();
+    }
+
+    private void attack() {
+        wave.removeIf(u -> !realm.units.containsKey(u));
+        if (wave.isEmpty()) {
+            List<Unit> home = soldiers.stream().filter(u -> u.kind != Kind.SCOUT || soldiers.stream().filter(s -> s.kind == Kind.SCOUT).count() > 1).toList();
+            int need = Math.min(level.army * 3 / 4, level.firstWave + waves * level.firstWave / 3);
+            if (!dangers.isEmpty()) return;
+            Site goal = realm.ticks() < nextWave || home.size() < need ? null : nearestTown(centre.centreX(), centre.centreY());
+            boolean isCamp = goal == null;
+            // Bandits are for the time between two attacks, or for a town that knows no other town.
+            if (isCamp && home.size() >= CAMP_ARMY && (realm.ticks() < nextWave || enemySites().isEmpty())) goal = nearestCamp();
+            if (goal == null) return;
+            // Some stay and guard the town.
+            wave.addAll(ids(home.subList(home.size() / 6, home.size())));
+            waveSize = wave.size();
+            if (!isCamp) waves++;
+            march(goal);
+            return;
+        }
+        List<Unit> army = wave.stream().map(realm.units::get).toList();
+        Unit first = army.getFirst();
+        Site goal = realm.sites.get(waveGoal);
+        if (goal == null && isAtCamp) goal = nextTent(first);
+        else if (goal == null || goal.owner >= 0 && realm.lords.get(goal.owner).isFallen) goal = nearestTown(first.x, first.y);
+        if (goal == null || wave.size() < waveSize * .3) {
+            nextWave = isAtCamp ? nextWave : realm.ticks() + level.ticksBetweenAttacks;
+            give(new Order.Move(ids(army), centre.centreX(), centre.y + 6));
+            wave.clear();
+            return;
+        }
+        if (goal.id != waveGoal) {
+            march(goal);
+            return;
+        }
+        for (Unit unit : army) {
+            if (unit.task == Task.FIGHT && realm.units.containsKey(unit.target)) continue;
+            // Who has soldiers beside him does not hit a wall.
+            Unit enemy = realm.units.values().stream().filter(u -> u.owner != id && u.kind.isSoldier() && Math.hypot(u.x - unit.x, u.y - unit.y) < 5 && realm.isVisible(id, u.x, u.y))
+                    .min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).orElse(null);
+            if (enemy != null) give(new Order.Attack(List.of(unit.id), enemy.id));
+            else if (unit.task != Task.IDLE) continue;
+            else if (gap(unit, goal) < ARRIVED) give(new Order.Attack(List.of(unit.id), goal.id));
+            else give(new Order.March(List.of(unit.id), goal.centreX(), goal.y + goal.structure.size + 1));
+        }
+    }
+
+    private void march(Site goal) {
+        waveGoal = goal.id;
+        isAtCamp = goal.structure == Structure.TENT;
+        give(new Order.March(wave, goal.centreX(), goal.y + goal.structure.size + 1));
+    }
+
+    /** The nearest tent that it knows, if it is not too far. */
+    private Site nearestCamp() {
+        return tents().filter(s -> gap(s, centre.centreX(), centre.centreY()) < CAMP_RANGE).min(Comparator.comparingDouble(s -> gap(s, centre.centreX(), centre.centreY()))).orElse(null);
+    }
+
+    private Site nextTent(Unit unit) {
+        return tents().filter(s -> gap(s, unit.x, unit.y) < 2 * ARRIVED).findFirst().orElse(null);
+    }
+
+    private Stream<Site> tents() {
+        return realm.sites.values().stream().filter(s -> s.structure == Structure.TENT && realm.knows(lord, s));
+    }
+
+    private static double gap(Site site, double x, double y) {
+        return Math.hypot(site.centreX() - x, site.centreY() - y);
+    }
+
+    /** The nearest town center that it knows, or else the nearest building. */
+    private Site nearestTown(double x, double y) {
+        return enemySites().stream().min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - x, s.centreY() - y) + (s.structure == Structure.TOWN_CENTER ? 0 : 1000))).orElse(null);
+    }
+}

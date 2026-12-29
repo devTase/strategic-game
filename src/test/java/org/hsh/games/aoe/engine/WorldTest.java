@@ -153,7 +153,7 @@ class WorldTest {
             });
             for (int step = 0; step < 2500 && !world.isOver(); step++) {
                 if (step % 3 == 0) world.factions.forEach(f -> f.add(ResourceType.values()[random.nextInt(7)], 60));
-                world.execute(random.nextInt(4), anyCommand(random));
+                world.execute(random.nextInt(4), world.mode == Mode.LIVING && random.nextInt(3) > 0 ? anyLivingCommand(random) : anyCommand(random));
                 world.advance();
                 for (Faction f : world.factions) checkSane(f);
             }
@@ -166,6 +166,61 @@ class WorldTest {
             assertTrue(f.unitsHome(unit) >= 0 && f.unitsAway(unit) >= 0, f.name() + " " + unit);
         }
         assertTrue(f.operatives().size() >= Rules.MIN_OPERATIVES);
+        if (!f.isLiving()) return;
+        Account a = f.account;
+        assertTrue(a.gold >= 0 && a.diamonds >= 0 && a.tickets >= 0, f.name());
+        for (Cache cache : Cache.values()) assertTrue(a.count(cache) >= 0);
+        for (Booster booster : Booster.values()) assertTrue(a.count(booster) >= 0);
+        List<HeroType> team = a.squads.stream().flatMap(s -> s.heroes.stream()).toList();
+        assertEquals(team.size(), team.stream().distinct().count(), "a hero is in one squad only");
+        for (HeroType type : HeroType.values()) for (Slot slot : Slot.values()) {
+            assertTrue(a.gear.stream().filter(g -> g.wornBy == type && g.slot() == slot).count() <= 1, "one piece in each slot");
+        }
+    }
+
+    /** The living city has many more commands, and the walk through the modes gives it only three seeds. */
+    @Test
+    void randomCommandsNeverBreakTheLivingCity() {
+        for (int seed = 0; seed < 8; seed++) {
+            Random random = new Random(seed);
+            World world = new World(seed, 0, Mode.LIVING);
+            for (int i = 0; i < 4; i++) world.addPlayer("Player" + i, false, Origin.values()[i]);
+            for (Faction f : world.factions) {
+                f.phase = TechPhase.values()[random.nextInt(9)];
+                for (BuildingType type : BuildingType.values()) if (random.nextBoolean()) f.raiseLevel(type);
+                for (Rarity rarity : Rarity.values()) f.account.gear.add(new Gear(f.account.nextGear++, Slot.WEAPON, rarity));
+                f.account.tickets = 30;
+                f.account.diamonds = 5000;
+                f.account.gold = 100_000;
+            }
+            for (int step = 0; step < 6000; step++) {
+                Faction f = world.factions.get(random.nextInt(4));
+                long[] before = {f.account.gold, f.account.diamonds, f.account.tickets, f.account.gear.size(), f.account.stars};
+                Result result = world.execute(f.id(), random.nextInt(4) == 0 ? anyCommand(random) : anyLivingCommand(random));
+                if (!result.ok()) assertArrayEquals(before, new long[]{f.account.gold, f.account.diamonds, f.account.tickets, f.account.gear.size(), f.account.stars}, result.message());
+                for (int i = 0; i < 5; i++) world.advance();
+                for (Faction each : world.factions) checkSane(each);
+            }
+        }
+    }
+
+    private static Command anyLivingCommand(Random r) {
+        HeroType hero = HeroType.values()[r.nextInt(HeroType.values().length)];
+        Booster booster = Booster.values()[r.nextInt(Booster.values().length)];
+        int squad = r.nextInt(6) - 1, gear = r.nextInt(12);
+        ResourceType give = ResourceType.values()[r.nextInt(7)], want = ResourceType.values()[r.nextInt(7)];
+        List<Command> all = List.of(
+                new Command.Presence(r.nextBoolean()), new Command.CloseReport(), new Command.Plan(BuildingType.values()[r.nextInt(16)]), new Command.Unplan(r.nextInt(6) - 1),
+                new Command.AutoCrew(r.nextBoolean()), new Command.Hurry(Command.Work.values()[r.nextInt(3)], r.nextInt(6), r.nextBoolean() ? null : booster),
+                new Command.Draw(r.nextInt(3) == 0 ? 10 : r.nextInt(3)), new Command.LevelHero(hero, r.nextInt(12) - 1), new Command.StarHero(hero), new Command.CityHero(hero),
+                new Command.Equip(hero, gear), new Command.Unequip(gear), new Command.AutoEquip(), new Command.UpgradeGear(gear), new Command.ScrapGear(gear), new Command.ScrapAll(Rarity.values()[r.nextInt(4)]),
+                new Command.SetSquad(squad, List.of(hero, HeroType.values()[r.nextInt(3)])), new Command.AutoSquads(), new Command.March(squad, Command.Goal.values()[r.nextInt(3)], r.nextInt(14) - 1),
+                new Command.Expedition(squad, r.nextInt(9)), new Command.EndExpedition(squad), new Command.Fight(squad), new Command.CollectSpoils(),
+                new Command.OpenCache(Cache.values()[r.nextInt(4)], r.nextInt(4) - 1), new Command.UseBooster(booster), new Command.ClaimFreeCache(), new Command.ClaimGift(),
+                new Command.ClaimQuest(r.nextInt(6) - 1), new Command.ClaimDay(), new Command.ClaimStory(), new Command.ClaimSeason(), new Command.BuyDeal(r.nextInt(6) - 2),
+                new Command.Buy(Shop.Item.values()[r.nextInt(Shop.Item.values().length)]), new Command.OfferSwap(r.nextInt(6) - 1, give, r.nextInt(90) - 5, want, r.nextInt(90) - 5),
+                new Command.AnswerSwap(r.nextBoolean()), new Command.Ascend());
+        return all.get(r.nextInt(all.size()));
     }
 
     private static Command anyCommand(Random r) {

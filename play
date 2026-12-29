@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 jar=target/neon-rebellion.jar
 if [ ! -f "$jar" ] || [ -n "$(find pom.xml src/main -newer "$jar" -type f | head -1)" ]; then
     echo "Building..." >&2
-    mvn -q -B -DskipTests clean package >&2
+    # Not "clean": test games can keep their saves in target.
+    rm -rf target/classes target/test-classes target/maven-status "$jar"
+    mvn -q -B -DskipTests package >&2
 fi
 exec java -jar "$jar" "$@"

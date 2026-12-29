@@ -28,7 +28,11 @@ public enum Megaproject {
 
     /** Each megaproject that a player owns makes the next one 60% more expensive. */
     public Cost cost(Faction f) {
-        return cost.times(1 + 0.6 * f.projects.size());
+        return cost.times((1 + 0.6 * f.projects.size()) * Rules.scale(f, unlockPhase));
+    }
+
+    public int ticks(Faction f) {
+        return ticks * f.pace().project;
     }
 
     static Result start(World world, Faction f, Megaproject project) {
@@ -41,7 +45,7 @@ public enum Megaproject {
         var worker = Crew.freeOperative(f);
         if (worker.isEmpty()) return Result.no("All operatives are busy.");
         f.pay(cost);
-        worker.get().job = Job.project(project);
+        worker.get().job = Job.project(project, project.ticks(f));
         world.say(LogEntry.Kind.EVENT, f.name() + " starts to build " + project.label + ".");
         return Result.ok(worker.get().name() + " builds " + project.label + ".");
     }

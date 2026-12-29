@@ -1,0 +1,218 @@
+"use strict";
+/* People and animals. They are drawn again in each frame, so they can walk and work. The feet are at (0, 0). */
+const Figures = (() => {
+  const SKIN = "#d9a877", SKIN_DARK = "#b98656", LINE = "rgb(28 18 10 / .55)";
+  let g;
+
+  const limb = (points, colour, width) => { g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = colour; g.lineWidth = width; g.lineCap = "round"; g.lineJoin = "round"; g.stroke(); };
+  const area = (points, colour) => { g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = colour; g.fill(); };
+  const oval = (x, y, rx, ry, colour, turn = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, turn, 0, 7); g.fillStyle = colour; g.fill(); };
+
+  /** The arm goes up slowly and comes down fast. */
+  const strike = phase => phase < .6 ? -2.3 * (phase / .6) : -2.3 + 3 * Math.min(1, (phase - .6) / .18);
+
+  const OUTFITS = {
+    VILLAGER: { tunic: "#b99a68", shade: "#8f7347", hat: "hair", hair: "#5a3a20" },
+    MILITIA: { tunic: "owner", shade: null, hat: "helmet", mail: true, shield: "round", weapon: "sword" },
+    SPEARMAN: { tunic: "owner", shade: null, hat: "cap", shield: "tall", weapon: "spear" },
+    ARCHER: { tunic: "#5d7040", shade: "#43542c", hat: "hood", weapon: "bow" },
+    SWORDSMAN: { tunic: "owner", hat: "helmet", mail: true, sleeves: true, shield: "tall", weapon: "sword" },
+    HALBERDIER: { tunic: "owner", hat: "kettle", mail: true, sleeves: true, weapon: "halberd" },
+    CROSSBOWMAN: { tunic: "#7a5b36", shade: "#5a4226", hat: "kettle", weapon: "crossbow", sash: true },
+    GUNNER: { tunic: "owner", hat: "feather", hair: "#3a2a1c", weapon: "gun", sash: "#e8dcb8" },
+    ROYAL_GUARD: { tunic: "owner", hat: "plume", mail: true, sleeves: true, shield: "round", weapon: "sword", trim: "#e8c766" },
+    MONK: { tunic: "#6d5236", shade: "#513b26", hat: "bald", hair: "#5a3a20", weapon: "staff", long: true, sash: true },
+    KNIGHT: { tunic: "owner", hat: "plume", mail: true, sleeves: true, weapon: "lance" },
+    ROYAL_KNIGHT: { tunic: "owner", hat: "crown", mail: true, sleeves: true, weapon: "lance", trim: "#e8c766" },
+    BANDIT: { tunic: "#5b3f35", shade: "#402a22", hat: "mask", weapon: "axe", hair: "#2a1c14" },
+    BANDIT_ARCHER: { tunic: "#4d4a3c", shade: "#36342a", hat: "mask", weapon: "bow", hair: "#2a1c14" },
+  };
+
+  /** Each hero has its own clothes. The cape has the colour of the town. */
+  const HEROES = {
+    ODO: { tunic: "#6f7a3c", shade: "#525a2a", hat: "feather", hair: "#8a8478", weapon: "sword" },
+    BERTA: { tunic: "#8a5432", shade: "#663c22", hat: "hair", hair: "#b5512a", weapon: "maul", sleeves: false },
+    WYNN: { tunic: "#8fa05a", shade: "#6d7c42", hat: "hair", hair: "#e0bc62", weapon: "bow" },
+    HILDA: { tunic: "#ddd2b6", shade: "#b7aa8c", hat: "scarf", hair: "#c9703c", weapon: "spear", long: true },
+    GARRICK: { tunic: "#8d959d", shade: "#666d75", hat: "helmet", mail: true, sleeves: true, shield: "tall", weapon: "sword" },
+    ROWENA: { tunic: "#4b4238", shade: "#352e26", hat: "hood", cap: "#8c2f2a", weapon: "bow" },
+    TANCRED: { tunic: "#cf9f3a", shade: "#a47b26", hat: "feather", hair: "#3a2a1c", weapon: "axe", trim: "#fff0b0" },
+    ANSELM: { tunic: "#7a5b3a", shade: "#5a4128", hat: "bald", hair: "#c9c2b4", weapon: "staff", long: true, beard: "#d8d2c4" },
+    ISOLDE: { tunic: "#e4e6ea", shade: "#b4bac4", hat: "circlet", hair: "#cfd6dc", weapon: "crystal", long: true, trim: "#9fd4e0" },
+    ULRIC: { tunic: "#6a4a34", shade: "#4c3322", hat: "helmet", hair: "#a3622e", weapon: "maul", beard: "#a3622e", sleeves: true },
+    MAERWYN: { tunic: "#f0e8d6", shade: "#c8bca0", hat: "crown", hair: "#7a3a1e", mail: true, weapon: "bright", trim: "#e8c766", long: true },
+    CEDRIC: { tunic: "#c3cad2", shade: "#8b949e", hat: "crown", hair: "#d9b45a", mail: true, sleeves: true, weapon: "bright", shield: "round", trim: "#e8c766" },
+  };
+  const GLOW = { COMMON: "214 200 170", RARE: "126 190 214", EPIC: "190 140 224", LEGENDARY: "246 196 84" };
+  const RIDERS = new Set(["SCOUT", "KNIGHT", "ROYAL_KNIGHT"]), MACHINES = new Set(["RAM", "CATAPULT", "CANNON"]);
+
+  function tool(name, x, y, angle) {
+    g.save(); g.translate(x, y); g.rotate(angle);
+    if (name === "sword") { limb([[0, 1], [0, -11]], "#e3e6ea", 1.7); limb([[-2, 0], [2, 0]], "#b48a3a", 1.4); limb([[0, 0], [0, 2.4]], "#5a3a20", 1.6); }
+    else if (name === "spear") { limb([[0, 9], [0, -15]], "#7d5a36", 1.2); area([[-1.5, -14], [0, -19.5], [1.5, -14]], "#dfe3e7"); }
+    else if (name === "axe") { limb([[0, 2], [0, -9.5]], "#7d5a36", 1.3); area([[-.4, -10], [4.6, -11.4], [4.6, -5.8], [-.4, -7]], "#c6cacf"); }
+    else if (name === "pick") { limb([[0, 2], [0, -9.5]], "#7d5a36", 1.3); g.beginPath(); g.moveTo(-5, -7.4); g.quadraticCurveTo(0, -12, 5.4, -7.4); g.strokeStyle = "#aeb4ba"; g.lineWidth = 1.6; g.stroke(); }
+    else if (name === "hammer") { limb([[0, 2], [0, -8]], "#7d5a36", 1.3); area([[-3, -10], [3, -10], [3, -6.6], [-3, -6.6]], "#8f959b"); }
+    else if (name === "hoe") { limb([[0, 4], [0, -13]], "#7d5a36", 1.2); area([[0, -13], [5, -12], [4.6, -9.6], [0, -11.6]], "#aeb4ba"); }
+    else if (name === "halberd") { limb([[0, 10], [0, -18]], "#7d5a36", 1.3); area([[-1.2, -18], [0, -24], [1.2, -18]], "#dfe3e7"); area([[.4, -18], [5.6, -19.4], [5.8, -12.6], [.4, -14]], "#c6cacf"); limb([[-.4, -16], [-3, -16.6]], "#aeb4ba", 1.4); }
+    else if (name === "lance") { limb([[0, 9], [0, -25]], "#8a6a40", 1.5); area([[-1.3, -24], [0, -29.5], [1.3, -24]], "#dfe3e7"); }
+    else if (name === "staff") { limb([[0, 10], [0, -15]], "#7d5a36", 1.5); g.beginPath(); g.arc(2, -15.4, 2.4, Math.PI, 5.4); g.strokeStyle = "#7d5a36"; g.lineWidth = 1.5; g.stroke(); }
+    else if (name === "crystal") { limb([[0, 10], [0, -14]], "#cfd6dc", 1.4); oval(0, -17, 4.4, 4.4, "rgb(150 226 240 / .35)"); area([[0, -21], [2.3, -17], [0, -13], [-2.3, -17]], "#aeeaf4"); }
+    else if (name === "maul") { limb([[0, 4], [0, -12]], "#7d5a36", 1.8); area([[-4.4, -16], [4.4, -16], [4.4, -10], [-4.4, -10]], "#8f959b"); area([[.8, -16], [4.4, -16], [4.4, -10], [.8, -10]], "#6b7077"); }
+    else if (name === "bright") { limb([[0, 1], [0, -14.5]], "rgb(255 232 150 / .45)", 4.6); limb([[0, 1], [0, -14]], "#fffbe6", 2); limb([[-2.8, 0], [2.8, 0]], "#e8b83a", 1.7); limb([[0, 0], [0, 2.8]], "#5a3a20", 1.8); }
+    else if (name === "crossbow" || name === "gun") { g.rotate(-angle); if (name === "gun") { limb([[-6, 1.4], [2, 0]], "#7d5a36", 2.6); limb([[0, -.4], [12, -1.4]], "#6b7077", 1.9); } else { limb([[-5, 1], [7, 0]], "#7d5a36", 2.2); g.beginPath(); g.moveTo(5, -6.4); g.quadraticCurveTo(9.4, 0, 5, 6.4); g.strokeStyle = "#565b62"; g.lineWidth = 1.6; g.stroke(); limb([[5, -6.4], [1, 0], [5, 6.4]], "#e6dcc2", .5); } }
+    else if (name === "bow") { g.beginPath(); g.arc(-3, 0, 8.4, -1.15, 1.15); g.strokeStyle = "#6d4524"; g.lineWidth = 1.5; g.stroke(); limb([[.4, -7.6], [.4, 7.6]], "#e6dcc2", .5); }
+    g.restore();
+  }
+
+  function burden(load, x, y) {
+    if (load === 1) for (let i = 0; i < 3; i++) { limb([[x - 6, y - i * 1.9], [x + 5, y - 2.4 - i * 1.9]], ["#6d4a2a", "#7d5835", "#8d6640"][i], 2.2); oval(x + 5.2, y - 2.4 - i * 1.9, 1, 1.1, "#d0a870"); }
+    else if (load === 0) { oval(x, y - 1, 4.2, 3.6, "#94683a"); for (let i = 0; i < 5; i++) oval(x - 2.6 + i * 1.3, y - 3.4 - i % 2, 1.2, 1.2, "#b23a44"); }
+    else { oval(x, y - 1, 4.2, 3.6, "#7d6a4c"); for (let i = 0; i < 4; i++) oval(x - 2.3 + i * 1.5, y - 3.6 - i % 2, 1.4, 1.2, load === 2 ? "#eec24c" : "#bfc0bc"); }
+  }
+
+  /** @param o {kind, owner colour, heading, step, act, tool, load} — step and act are phases from 0 to 1, or null */
+  function person(o) {
+    const look = HEROES[o.hero] ?? OUTFITS[o.kind] ?? OUTFITS.VILLAGER, isBack = Math.sin(o.heading) < -.3;
+    const tunic = look.tunic === "owner" ? o.colour : look.tunic, shade = look.shade ?? "rgb(0 0 0 / .28)";
+    const swing = o.step == null ? 0 : Math.sin(o.step * 6.283), bob = o.step == null ? 0 : Math.abs(Math.cos(o.step * 6.283)) * 1.1;
+    const lean = o.act == null ? 0 : o.tool === "bow" ? 0 : .1 + Math.max(0, Math.sin(o.act * 6.283)) * .12;
+    g.scale(Math.cos(o.heading) < 0 ? -1 : 1, 1);
+    // Legs.
+    limb([[-1.3, -9], [-1.6 - swing * 3.2, -4.4], [-1.8 - swing * 4.4, -.6 - Math.max(0, -swing) * 1.6]], "#4a3826", 2.6);
+    limb([[1.3, -9], [1.6 + swing * 3.2, -4.4], [1.8 + swing * 4.4, -.6 - Math.max(0, swing) * 1.6]], "#5d4730", 2.6);
+    g.translate(0, -bob); g.rotate(lean);
+    if (o.hero && !isBack) cape(o.colour, swing);
+    if (o.load != null && !isBack) burden(o.load, -5.4, -15.5);
+    // The arm behind the body.
+    const free = o.act != null && o.tool !== "bow" ? strike(o.act) * .8 : -swing * .7;
+    limb([[-2.6, -17], [-2.6 + Math.sin(-free) * 5, -17 + Math.cos(free) * 6]], look.sleeves ? "#7f868d" : SKIN_DARK, 2);
+    // Body.
+    area([[-3.9, -18.6], [3.9, -18.6], [4.5, -12], [5.1, -7], [-5.1, -7], [-4.5, -12]], tunic);
+    area([[.6, -18.6], [3.9, -18.6], [4.5, -12], [5.1, -7], [1.4, -7]], shade);
+    if (look.long) { area([[-5, -8], [5, -8], [5.8, -1.6], [-5.8, -1.6]], tunic); area([[1.4, -8], [5, -8], [5.8, -1.6], [1.8, -1.6]], shade); }
+    if (look.mail) { area([[-3.9, -18.6], [3.9, -18.6], [4.2, -15.4], [-4.2, -15.4]], "#9aa0a6"); }
+    if (o.kind === "VILLAGER") area([[-3.9, -18.6], [-1.6, -18.6], [2.4, -11.6], [-.2, -11.6]], o.colour); // a sash in the colour of the player
+    limb([[-4.5, -11.4], [4.5, -11.4]], "#4a3018", 1.3);
+    if (look.trim) { limb([[-4.8, -7.3], [4.8, -7.3]], look.trim, 1.1); limb([[0, -18], [0, -8]], look.trim, .9); }
+    if (look.sash) limb([[-3.4, -18], [3.6, -11.6]], look.sash === true ? o.colour : look.sash, 1.8);
+    if (o.hero && isBack) cape(o.colour, swing);
+    if (o.kind === "ARCHER") limb([[-3.4, -18], [3.6, -11.6]], o.colour, 1.8);
+    if (o.load != null && isBack) burden(o.load, 0, -15);
+    // Head.
+    oval(.5, -21.8, 3.1, 3.4, isBack ? look.hair ?? "#5a3a20" : SKIN);
+    if (!isBack) { oval(2, -21.9, .45, .55, "#2a1a10"); oval(-.6, -21.9, .4, .5, "#2a1a10"); }
+    if (look.hat === "hair") area([[-2.9, -21.4], [-2.6, -24.6], [0, -25.9], [3, -24.9], [3.6, -22.9], [.4, -23.6], [-1.2, -21.4]], look.hair);
+    else if (look.hat === "helmet") { area([[-3, -22], [-2.6, -25], [.5, -27.2], [3.6, -25], [4, -22.4]], "#b6bcc2"); area([[.5, -27.2], [3.6, -25], [4, -22.4], [1.4, -22.2]], "#878e96"); if (!isBack) limb([[1.8, -23.4], [1.8, -20.8]], "#9aa0a6", .9); }
+    else if (look.hat === "cap") { area([[-3.2, -22.4], [-2, -25.6], [2.6, -25.6], [4.2, -22.4]], "#8a6a40"); limb([[-3.4, -22.4], [4.4, -22.4]], "#6a4c2a", 1.2); }
+    else if (look.hat === "hood") area([[-3.4, -19], [-3.4, -23.6], [0, -26.4], [3.4, -24.6], [3.2, -23.2], [0, -23.8], [-1.4, -19]], look.cap ?? "#43542c");
+    else if (look.hat === "kettle") { area([[-2.8, -23], [-1.8, -26.2], [2.6, -26.2], [3.7, -23]], "#aeb4ba"); limb([[-4.6, -22.8], [5.4, -22.8]], "#8f979f", 1.5); }
+    else if (look.hat === "plume" || look.hat === "crown") {
+      if (look.hair) area([[-3.4, -17], [-3.4, -23], [-1, -25], [3, -25], [3.4, -22.8], [-1.2, -22.6], [-1.6, -17]], look.hair);
+      else { area([[-3, -20.6], [-2.8, -25], [.5, -27.2], [3.8, -25], [4, -22.4]], "#c3cad0"); area([[.5, -27.2], [3.8, -25], [4, -22.4], [1.4, -22.2]], "#949ba3"); }
+      if (look.hat === "plume") { g.beginPath(); g.moveTo(.6, -27); g.quadraticCurveTo(-3, -34, -7.4, -28); g.quadraticCurveTo(-3.4, -29, .6, -27); g.fillStyle = o.colour; g.fill(); }
+      else area([[-3.2, -24], [-3.4, -28.4], [-1.4, -26.4], [.5, -29.4], [2.4, -26.4], [4.4, -28.4], [4, -24]], "#f0c850");
+    }
+    else if (look.hat === "feather") { area([[-3, -21.6], [-2.8, -24], [3.4, -24], [3.6, -22.8], [-1, -22.8], [-1.4, -20.4]], look.hair); area([[-4.4, -23.6], [-2, -26.8], [3, -26.6], [5.6, -23.6]], shade); g.beginPath(); g.moveTo(-1, -25); g.quadraticCurveTo(-5, -31, -9, -28.6); g.strokeStyle = "#f0e4c8"; g.lineWidth = 1.7; g.stroke(); }
+    else if (look.hat === "scarf") { area([[-3.6, -18.6], [-3.4, -23.6], [0, -26], [3.6, -24], [3.6, -22.8], [0, -23.2], [-1.4, -18.6]], "#a8552f"); }
+    else if (look.hat === "circlet") { area([[-3.8, -14], [-3.4, -23.4], [0, -26], [3.4, -24.4], [3.2, -22.8], [-.6, -23], [-1.4, -14]], look.hair); limb([[-3, -23.6], [3.6, -23.6]], "#9fd4e0", 1.1); oval(1.8, -23.6, .9, .9, "#e8fbff"); }
+    else if (look.hat === "bald") { limb([[-2.9, -21.6], [-2.2, -23.6]], look.hair, 1.9); if (isBack) limb([[-2.6, -21], [3.4, -21]], look.hair, 2); }
+    else if (look.hat === "mask") { area([[-2.8, -22.6], [-2, -25.4], [2.6, -25.4], [3.7, -22.8]], look.hair); if (!isBack) area([[-2.4, -21.2], [3.6, -21.2], [2.6, -18.4], [-1.4, -18.4]], "#6b2f28"); }
+    if (look.beard && !isBack) area([[-1.4, -20.8], [3.6, -20.8], [2.6, -15.6], [.8, -14.4], [-.8, -16]], look.beard);
+    // Shield on the far arm, weapon in the near one.
+    if (look.shield === "round") { oval(-3.4, -13.4, 4.1, 4.6, "#6d4a2a"); oval(-3.4, -13.4, 3.3, 3.8, o.colour); oval(-3.4, -13.4, 1.2, 1.3, "#d6d9dc"); }
+    if (look.shield === "tall") { area([[-7, -17.4], [-.6, -17.4], [-.8, -11], [-3.8, -7], [-6.8, -11]], "#6d4a2a"); area([[-6.2, -16.6], [-1.4, -16.6], [-1.6, -11.2], [-3.8, -8.2], [-6, -11.2]], o.colour); limb([[-3.8, -16.6], [-3.8, -8.4]], "#e8dcb8", .9); }
+    const held = o.tool ?? look.weapon;
+    let angle = o.act != null ? strike(o.act) : LONG.has(held) ? -.5 : -.3 + swing * .5;
+    if (held === "bow") {
+      limb([[2.6, -17], [8, -17]], SKIN, 2.1); tool("bow", 9.6, -17, 0);
+      if (o.act != null && o.act < .6) { limb([[-2.4, -17], [1.4 - o.act * 5, -17]], SKIN_DARK, 2); limb([[1 - o.act * 5, -17], [12, -17]], "#d9c9a0", .8); }
+      return;
+    }
+    if (held === "crossbow" || held === "gun") {
+      const kick = o.act != null && o.act > .6 && o.act < .75 ? -1.8 : 0;
+      tool(held, 6 + kick, -16.4, 0); limb([[-2, -17], [5 + kick, -15.6]], SKIN_DARK, 2); limb([[2.8, -17], [1 + kick, -14.6]], SKIN, 2);
+      if (held === "gun" && o.act != null && o.act > .6 && o.act < .7) oval(20, -18, 3.4, 2.6, "#ffd873");
+      return;
+    }
+    const hx = 2.8 + Math.sin(-angle + .5) * 6, hy = -17 + Math.cos(angle - .5) * 6;
+    limb([[2.8, -17], [hx, hy]], look.sleeves ? "#9aa0a6" : SKIN, 2.2);
+    if (held) tool(held, hx, hy, LONG.has(held) && o.act == null ? .06 : held === "lance" ? 1.35 : held === "spear" ? 1.4 : angle + 1.2 + (o.act == null ? -.9 : 0));
+  }
+
+  const LONG = new Set(["spear", "halberd", "lance", "staff", "crystal"]);
+  function cape(colour, swing) {
+    area([[-4, -18.8], [3, -18.8], [1.4, -6], [-1.4 - swing, -2.4], [-7.6 - swing * 1.6, -3.2], [-5.6, -11]], colour);
+    area([[-4, -18.8], [-1, -18.8], [-3.4, -10], [-5 - swing, -2.8], [-7.6 - swing * 1.6, -3.2], [-5.6, -11]], "rgb(0 0 0 / .2)");
+  }
+
+  /** Rams, catapults and cannons. The wheels turn while the machine moves. */
+  function machine(o) {
+    g.scale(Math.cos(o.heading) < 0 ? -1 : 1, 1);
+    const turn = o.step == null ? .4 : o.step * 6.283, hit = o.act == null ? 0 : o.act < .7 ? -o.act * .5 : 1 - (o.act - .7) * 3;
+    const wheel = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = "#4a3420"; g.fill(); g.beginPath(); g.arc(x, y, r * .72, 0, 7); g.fillStyle = "#8a6238"; g.fill(); for (let i = 0; i < 4; i++) limb([[x - Math.cos(turn + i * .785) * r * .8, y - Math.sin(turn + i * .785) * r * .8], [x + Math.cos(turn + i * .785) * r * .8, y + Math.sin(turn + i * .785) * r * .8]], "#4a3420", 1); oval(x, y, 1.2, 1.2, "#c6cacf"); };
+    if (o.kind === "RAM") {
+      wheel(-9, -6, 4.4); wheel(10, -6, 4.4);
+      limb([[-16 + hit * 7, -11], [17 + hit * 7, -11]], "#6d4a2a", 5); area([[16 + hit * 7, -14.4], [23 + hit * 7, -11], [16 + hit * 7, -7.6]], "#9aa0a6");
+      for (const x of [-14, 13]) limb([[x, -7], [x, -24]], "#5a4028", 2.2); wheel(-12, -3, 4.8); wheel(7, -3, 4.8); limb([[-15, -8], [14, -8]], "#7d5a36", 3);
+      area([[-18, -22], [-12, -31], [13, -31], [18, -22]], "#8a6a42"); area([[-18, -22], [18, -22], [17, -18.6], [-17, -18.6]], "#6a4e2e"); for (let x = -12; x < 16; x += 6) limb([[x, -30.6], [x + 1.6, -19]], "rgb(50 32 16 / .5)", .9); area([[-3, -31], [5, -31], [6.4, -19], [-3.6, -19]], o.colour);
+      return;
+    }
+    if (o.kind === "CATAPULT") {
+      wheel(-10, -7, 4.6); wheel(11, -7, 4.6); limb([[-16, -9], [16, -9]], "#6d4a2a", 3.6); limb([[-8, -9], [0, -27], [8, -9]], "#5a4028", 2.8); limb([[0, -27], [0, -9]], "#5a4028", 1.8);
+      const a = o.act == null ? 2.75 : o.act < .7 ? 2.75 : 2.75 - Math.min(1, (o.act - .7) * 8) * 1.9, x = Math.cos(a) * 24, y = -19 - Math.sin(a) * 24;
+      limb([[-x * .3, -19 + Math.sin(a) * 7], [x, y]], "#96704a", 2.8); oval(-x * .32, -18 + Math.sin(a) * 7, 4, 4, "#77706a"); oval(x, y, 3.6, 2.6, "#4a3420"); if (o.act == null || o.act < .72) oval(x, y - 2.4, 2.7, 2.7, "#a7a69e");
+      wheel(-11, -3.4, 5); wheel(9, -3.4, 5); limb([[-17, -8], [15, -8]], "#7d5a36", 3.4); area([[1, -27], [11, -24.6], [1, -21]], o.colour);
+      return;
+    }
+    const kick = o.act != null && o.act > .7 ? -(1 - (o.act - .7) / .3) * 4 : 0; g.translate(kick, 0);
+    wheel(2, -8, 6.6); limb([[-18, -2], [0, -9]], "#6d4a2a", 4); area([[-9, -16.6], [16, -19.4], [16.6, -12.4], [-8, -7.4]], "#4d5258"); area([[-9, -16.6], [16, -19.4], [16.2, -17], [-8.8, -13.6]], "#7f868d"); oval(16.4, -15.9, 1.6, 3.9, "#2a2c30"); oval(-9.4, -12, 4, 4.8, "#4d5258"); limb([[2, -18.6], [2.6, -9]], "#b48a3a", 1.8); limb([[11, -19], [11.6, -11.6]], "#b48a3a", 1.8);
+    wheel(0, -5.4, 7); area([[-17, -3], [-17, -14], [-10, -11.6], [-17, -9]], o.colour);
+    if (o.act != null && o.act > .7 && o.act < .82) { oval(22, -17, 6, 4.6, "#ffd873"); oval(27, -18, 6, 5, "rgb(220 214 204 / .7)"); }
+  }
+
+  /** An animal with four legs. */
+  function beast(o, { long, tall, body, belly, legs, neck, head, width = 1 }) {
+    const phase = o.step == null ? 0 : o.step * 6.283, bob = o.step == null ? 0 : Math.abs(Math.sin(phase)) * 1.2;
+    g.scale(Math.cos(o.heading) < 0 ? -1 : 1, 1);
+    for (const [x, shift, colour] of [[-long * .8, 0, legs[1]], [long * .7, 2.6, legs[1]], [-long * .6, 3.1, legs[0]], [long * .86, 5.7, legs[0]]]) {
+      const s = o.step == null ? 0 : Math.sin(phase + shift) * tall * .42;
+      limb([[x, -tall], [x + s * .4 + .4, -tall * .5], [x + s, -.4]], colour, 1.7 * width);
+    }
+    g.translate(0, -bob);
+    oval(0, -tall - long * .16, long * 1.06, long * .44, body); oval(-long * .1, -tall + long * .06, long * .8, long * .2, belly);
+    const reach = o.act != null ? Math.sin(o.act * 6.283) * 2.4 : o.step == null ? 0 : Math.sin(phase) * .6;
+    limb([[long * .74, -tall - long * .2], [long * neck[0] + reach, -tall - long * neck[1]]], body, long * .42);
+    head(long * neck[0] + reach, -tall - long * neck[1]);
+  }
+
+  function draw(context, o) {
+    g = context;
+    g.save();
+    const isRider = RIDERS.has(o.kind), isMachine = MACHINES.has(o.kind), isBeast = o.kind === "DEER" || o.kind === "WOLF" || isRider;
+    if (o.hero && o.glow) { g.strokeStyle = `rgb(${GLOW[o.glow]} / .85)`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, 12, 6, 0, 0, 7); g.fillStyle = `rgb(${GLOW[o.glow]} / .2)`; g.fill(); g.stroke(); }
+    oval(isBeast ? 3 : 2.4, .3, isMachine ? 20 : isRider ? 15 : isBeast ? 12 : 7, isMachine ? 7 : isBeast ? 4 : 2.8, "rgb(16 16 6 / .32)");
+    if (o.hero) g.scale(1.22, 1.22);
+    if (o.kind === "DEER") beast(o, { long: 8, tall: 9, body: "#a87a4a", belly: "#dcc39a", legs: ["#8a6038", "#6f4c2c"], neck: [1.2, 1.05], head(x, y) {
+      oval(x + 1.6, y, 2.9, 1.9, "#a87a4a", .3); oval(x + 3.8, y + .7, 1, .8, "#4a3220"); limb([[x - .4, y - 1.4], [x - 1.6, y - 5.4], [x + .6, y - 8]], "#d8c39c", 1); limb([[x + .8, y - 1.6], [x + 1.4, y - 5.8], [x + 4, y - 7.6]], "#d8c39c", 1); limb([[x - 1.4, y - 5], [x - 3.6, y - 6.8]], "#d8c39c", .9);
+      oval(-9, -11, 1.6, 1.2, "#efe2c6"); } });
+    else if (o.kind === "WOLF") beast(o, { long: 7.5, tall: 6.5, body: "#6f7178", belly: "#a5a49e", legs: ["#5c5e66", "#45474e"], neck: [1.15, .62], head(x, y) {
+      oval(x + 1.4, y, 2.9, 2.2, "#6f7178"); area([[x + 2.6, y - 1.1], [x + 6.4, y + .5], [x + 2.4, y + 1.6]], "#8d8d90"); oval(x + 6.2, y + .4, .7, .6, "#1c1a1a"); area([[x - .4, y - 1.4], [x + .3, y - 4.6], [x + 1.6, y - 1.9]], "#55575e"); oval(x + 2.4, y - .6, .5, .5, "#f0c040");
+      limb([[-7, -8.6], [-12, -6.8], [-13.4, -4.2]], "#5c5e66", 2.4); } });
+    else if (isMachine) machine(o);
+    else if (isRider) {
+      const isKnight = o.kind !== "SCOUT", coat = { SCOUT: ["#8a5a34", "#744a2a", "#6f4626", "#54351d"], KNIGHT: ["#5a4436", "#463428", "#4a372c", "#33251c"], ROYAL_KNIGHT: ["#e2dccc", "#c2baa6", "#cbc3b0", "#9f9784"] }[o.kind];
+      g.save();
+      beast(o, { long: 12, tall: 13.5, width: 1.4, body: coat[0], belly: coat[1], legs: [coat[2], coat[3]], neck: [1.12, 1], head(x, y) {
+        if (isKnight) { area([[-13, -20], [9, -20], [12, -13], [10, -4.4], [4, -7], [-2, -4.4], [-8, -7], [-13, -4.4]], o.colour); limb([[10, -4.6], [4, -7.2], [-2, -4.6], [-8, -7.2], [-13, -4.6]], o.kind === "KNIGHT" ? "#e8dcb8" : "#f0c850", 1.2); }
+        oval(x + 2, y, 4, 2.2, coat[0], .55); if (isKnight) area([[x - 1, y - 2.6], [x + 3.4, y - 1.8], [x + 5.4, y + 1.4], [x + 1, y - .2]], "#b6bcc2"); area([[x - 1.6, y - 2], [x - .6, y - 5], [x + .6, y - 2.2]], coat[1]); limb([[x - 2, y - 2], [x - 5, y + 5]], "#2e1c10", 2.4); limb([[-12, -17], [-16, -12], [-16.4, -5]], "#2e1c10", 2.8);
+        area([[-5, -21.6], [4, -21.6], [5, -11.4], [-6, -11.4]], o.colour); limb([[0, -20], [2, -10.4]], "#4a3826", 2.6); } });
+      g.restore();
+      g.translate(-1, -13.5); g.scale(.86, .86); const isRiding = { ...o, kind: isKnight ? o.kind : "MILITIA", step: null };
+      g.beginPath(); g.rect(-40, -60, 90, 52); g.clip(); person(isRiding);
+    } else person(o);
+    g.restore();
+  }
+
+  return { draw, RIDERS, MACHINES, HEROES };
+})();
