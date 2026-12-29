@@ -102,6 +102,14 @@ public sealed interface Order {
     record Claim(int errand) implements Order {
     }
 
+    /** Soldiers on foot go up on a tower and guard it. */
+    record Enter(List<Integer> units, int site) implements Order {
+    }
+
+    /** A guard comes down from a tower. {@code unit} is 0 for all of them. */
+    record Leave(int site, int unit) implements Order {
+    }
+
     /** Ends the mission of a squad without a prize. */
     record Recall(int squad) implements Order {
     }

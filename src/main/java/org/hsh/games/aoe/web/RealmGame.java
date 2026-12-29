@@ -194,6 +194,8 @@ final class RealmGame implements Page {
             case "help" -> new Order.Help(units(parts, 2), number(parts, 1));
             case "attack" -> new Order.Attack(units(parts, 2), number(parts, 1));
             case "deliver" -> new Order.Deliver(units(parts, 2), number(parts, 1));
+            case "enter" -> new Order.Enter(units(parts, 2), number(parts, 1));
+            case "leave" -> new Order.Leave(number(parts, 1), number(parts, 2));
             case "stop" -> new Order.Stop(units(parts, 1));
             case "train" -> new Order.Train(number(parts, 1), Kind.valueOf(part(parts, 2)));
             case "advance" -> new Order.Advance(number(parts, 1));

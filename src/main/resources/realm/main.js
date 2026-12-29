@@ -1,7 +1,7 @@
 "use strict";
 /* The state of the game on this page, the connection to the server, and the mouse and the keys. */
 const Realm = {
-  rules: null, state: null, units: new Map(), sites: new Map(), nodes: new Map(), shots: new Map(), fallen: new Map(), pings: [],
+  rules: null, state: null, units: new Map(), sites: new Map(), nodes: new Map(), shots: new Map(), fallen: new Map(), pings: [], dust: [], gains: [],
   /** True if the next click sends the soldiers on a march. */
   isAiming: false,
   selection: new Set(), ghost: null, explored: null, visible: null, tiles: null,
@@ -43,19 +43,23 @@ const Main = (() => {
     if (isStart) {
       Realm.rules = s.rules;
       for (const map of [Realm.units, Realm.sites, Realm.nodes, Realm.shots, Realm.fallen]) map.clear();
-      Realm.selection.clear(); Realm.ghost = null; Realm.isAiming = false; notices = []; lastNotice = 0;
+      Realm.dust = []; Realm.gains = []; Realm.selection.clear(); Realm.ghost = null; Realm.isAiming = false; notices = []; lastNotice = 0;
       const tiles = s.rules.size ** 2; Realm.explored = new Uint8Array(tiles); Realm.visible = new Uint8Array(tiles); Realm.tiles = new Int32Array(tiles);
       MapView.start();
     }
-    const oldAge = Realm.state?.age;
+    const oldAge = Realm.state?.age, oldBosses = new Set(Realm.state?.bosses.map(b => b[0]));
     Realm.state = s; game = s.game; revision = s.revision;
     if (s.explored) for (let i = 0; i < s.explored.length; i++) { const four = parseInt(s.explored[i], 16); for (let k = 0; k < 4; k++) Realm.explored[i * 4 + k] = four >> k & 1; }
     for (const [id, growth, x, y, amount] of s.nodes) { Realm.nodes.set(id, { id, growth, x, y, amount }); Realm.tiles[y * Realm.rules.size + x] = id; }
     for (const id of s.gone) { const node = Realm.nodes.get(id); if (node) { Realm.tiles[node.y * Realm.rules.size + node.x] = 0; Realm.nodes.delete(id); } }
-    for (const [tick, id, kind, owner, x, y] of s.fallen) if (!Realm.fallen.has(id) && s.tick - tick < 8 && kind !== "DEER") Realm.fallen.set(id, { id, kind, hero: Realm.units.get(id)?.hero, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
+    for (const [tick, id, kind, owner, x, y, gold] of s.fallen) if (!Realm.fallen.has(id) && s.tick - tick < 8 && kind !== "DEER") {
+      if (gold) Realm.gains.push({ x, y, gold, at: now });
+      Realm.fallen.set(id, { id, kind, hero: Realm.units.get(id)?.hero, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
+    }
     const seen = new Set();
     for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount, hero, level, maxHp] of s.units) {
       seen.add(id);
+      if (!isStart && owner < 0 && !Realm.units.has(id) && isInSight(x, y)) Realm.dust.push({ x, y, at: now });
       const unit = Realm.units.get(id) ?? { id, owner, kind, x, y, heading: (id * 1.7) % 6.28 - 3.14, toX: x, toY: y };
       Object.assign(unit, { fromX: unit.x, fromY: unit.y, toX: x, toY: y, from: now, hp, task, isWalking: walks === 1, target, load, amount, hero, level, maxHp: maxHp ?? Realm.rules.kinds[kind].hp });
       Realm.units.set(id, unit);
@@ -74,6 +78,7 @@ const Main = (() => {
       Sound.play(tone === "ALARM" ? "alarm" : "ready");
     }
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
+    if (!isStart && s.bosses.some(b => !oldBosses.has(b[0]))) Sound.play("boss");
     if (isStart) home();
     showNotices(); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
@@ -82,6 +87,12 @@ const Main = (() => {
     // A victory from before does not come again each time that the page opens.
     if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Merchant.close(); Panel.end(end); }
     ended = end;
+  }
+
+  /** True if the player saw this place and the ground around it already, so who is new here did not walk in. */
+  function isInSight(x, y) {
+    const n = Realm.rules.size;
+    return [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].every(([dx, dy]) => Realm.visible[(y + dy | 0) * n + (x + dx | 0)]);
   }
 
   /** The same circles as on the server. */
@@ -169,6 +180,15 @@ const Main = (() => {
     lastIdle = unit.id; choose([unit.id]); MapView.look(unit.x, unit.y);
   }
 
+  /** Sends the nearest free soldier on foot to a tower. */
+  function sendGuard(site) {
+    const free = [...Realm.units.values()].filter(u => u.owner === 0 && u.task === "IDLE" && canGuard(u)).sort((a, b) => Math.hypot(a.x - site.x, a.y - site.y) - Math.hypot(b.x - site.x, b.y - site.y));
+    if (free.length) order("enter", site.id, free[0].id); else refuse("You have no free soldier on foot.");
+  }
+  const canGuard = u => Realm.rules.kinds[u.kind].canGuard;
+  /** Shows a boss, or the place where it lives. An army that waits for its order stays selected. */
+  function toBoss([id, , x, y]) { const unit = Realm.units.get(id); if (unit && !chosenUnits().length) choose([id]); MapView.look(unit?.x ?? x, unit?.y ?? y); }
+
   async function repeat(count, ...parts) { for (let i = 0; i < count; i++) if (!await order(...parts)) return; }
   async function train(site, kind, count) { for (let i = 0; i < count; i++) if (!await order("train", site.id, kind)) return; }
 
@@ -218,7 +238,10 @@ const Main = (() => {
     if (isEnemy) {
       const isDeer = thing.kind === "DEER", hunters = isDeer ? workers : units;
       if (hunters.length) { order("attack", thing.id, list(hunters)); const s = Realm.rules.structures[thing.structure]?.size ?? 0; MapView.mark(thing.x + s / 2, thing.y + s / 2, "attack"); return; }
-    } else if (thing && workers.length) {
+    }
+    const guards = thing?.structure && thing.built === 1 && Realm.rules.structures[thing.structure].guards ? units.filter(canGuard) : [];
+    if (guards.length && !isEnemy) { order("enter", thing.id, list(guards)); MapView.mark(thing.x + .5, thing.y + .5, "move"); return; }
+    if (!isEnemy && thing && workers.length) {
       let name = null;
       if (thing.growth || thing.structure === "FARM" && thing.built === 1) name = "gather";
       else if (thing.structure && thing.built < 1) name = "help";
@@ -367,5 +390,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen };
+  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss };
 })();

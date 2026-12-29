@@ -335,7 +335,7 @@ class RealmTest {
         Lord rich = wild.lords.getFirst();
         rich.age = Age.POWDER;
         rich.gems = 5000;
-        for (Structure structure : new Structure[]{Structure.HERO_HALL, Structure.MARKET, Structure.BLACKSMITH}) wild.raise(P, structure, centre.x + 12 + 4 * structure.ordinal() % 12, centre.y + 10);
+        for (Structure structure : new Structure[]{Structure.HERO_HALL, Structure.MARKET, Structure.BLACKSMITH, Structure.WATCH_TOWER}) wild.raise(P, structure, centre.x + 12 + 4 * structure.ordinal() % 12, centre.y + 10);
         for (int i = 0; i < 4000; i++) {
             if (i % 400 == 0) wild.dawn(i / 400 + 1);
             if (i % 400 == 0) for (Stuff stuff : Stuff.values()) rich.stock[stuff.ordinal()] += 500;
@@ -348,7 +348,7 @@ class RealmTest {
             double y = random.nextDouble() * 100 - 2;
             int home = wild.sites.values().iterator().next().x;
             int homeY = wild.sites.values().iterator().next().y;
-            wild.execute(P, switch (random.nextInt(24)) {
+            wild.execute(P, switch (random.nextInt(26)) {
                 case 0 -> new Order.Move(group, x, y);
                 case 1 -> new Order.Gather(group, nodes.get(random.nextInt(nodes.size())));
                 case 2, 3 -> new Order.Build(group, Structure.values()[random.nextInt(Structure.values().length)], home + random.nextInt(24) - 12, homeY + random.nextInt(24) - 12);
@@ -369,6 +369,8 @@ class RealmTest {
                 case 20 -> new Order.Send(random.nextInt(6), rich.lastOffer - random.nextInt(4));
                 case 22 -> new Order.Buy(rich.lastWare - random.nextInt(6));
                 case 23 -> random.nextBoolean() ? new Order.Claim(random.nextInt(5) - 1) : random.nextBoolean() ? new Order.Renew() : new Order.TakeGift();
+                case 24 -> new Order.Enter(all, places.get(random.nextInt(places.size())));
+                case 25 -> new Order.Leave(site, random.nextInt(3) == 0 ? group.getFirst() : 0);
                 case 10 -> new Order.Rally(site, x, y, nodes.get(random.nextInt(nodes.size())));
                 default -> random.nextInt(8) == 0 ? new Order.Remove(random.nextBoolean() ? site : group.getFirst()) : new Order.Gather(group, site);
             });

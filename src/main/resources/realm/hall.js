@@ -94,10 +94,11 @@ const Hall = (() => {
 
   function showGift(p) {
     const goods = p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0);
+    const boss = Object.keys(Realm.rules.bosses).find(kind => p.title.endsWith(Realm.rules.kinds[kind].label));
     $("prize").hidden = false;
-    patch($("prize"), h("button", { key: p.number, class: "find RARE", onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(goods[0][1]),
+    patch($("prize"), h("button", { key: p.number, class: `find ${boss ? "LEGENDARY" : "RARE"}`, onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(boss ? `unit:${boss}` : goods[0][1]),
       h("span", { class: "words" }, h("b", {}, p.title), h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`))))));
-    Sound.play("ready");
+    Sound.play(boss ? "age" : "ready");
   }
 
   return { open, close, draw, receive, signOf, get isOpen() { return isOpen; } };

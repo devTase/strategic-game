@@ -12,6 +12,8 @@ const MapView = (() => {
   /** The fog is this many tiles larger than the map, because trees at the edge stand above it. */
   const EDGE = 4;
   const MIN_ZOOM = .55, MAX_ZOOM = 2.6;
+  /** Height of the floor on top of a watch tower. */
+  const TOWER = 80;
   const TOOLS = { TREE: "axe", GOLD: "pick", STONE: "pick", BERRIES: "", MEAT: "" };
   let width = 0, height = 0, ratio = 1, fog, fogG, fogImage, dim, base, marks = [], chests = [], fogTime = 0, baseAt = -1e9;
 
@@ -64,7 +66,22 @@ const MapView = (() => {
     for (const [sx, sy] of smoke) puff(x + sx, y + sy, now + site.id * 977);
     for (const [fx, fy] of fire) flame(x + fx, y + fy, now);
     if (sails) drawSails(x + sails[0], y + sails[1], now);
+    if (rule.guards && site.guards) drawGuards(site, x, y + 16 - TOWER, now);
     if (site.hp < rule.hp * .5) flame(x, y + rule.size * 14 - 20, now + site.id);
+  }
+
+  /** The guards stand on top of their tower and look at what they shoot at. */
+  function drawGuards(site, x, y, now) {
+    const [cx, cy] = [site.x + .5, site.y + .5];
+    let shot = null;
+    for (const s of Realm.shots.values()) if (!s.by && Math.abs(s.fromX - cx) < .1 && Math.abs(s.fromY - cy) < .1 && now - s.at < 900 && (!shot || s.at > shot.at)) shot = s;
+    let heading = .6 + Math.sin(now / 4000 + site.id) * 2;
+    if (shot) { const [dx, dy] = toPlane(shot.toX - cx, shot.toY - cy); heading = Math.atan2(dy * 1.6, dx); }
+    [[0, -4], [-8, 2], [8, 2]].slice(0, site.guards.length).forEach(([dx, dy], i) => {
+      g.save(); g.translate(x + dx, y + dy); g.scale(.86, .86);
+      Figures.draw(g, { kind: site.guards[i][1], colour: colourOf(site.owner), heading, step: null, act: shot ? Math.min(.99, (now - shot.at) / 900) : null, tool: "bow", load: null });
+      g.restore();
+    });
   }
 
   /** The building grows out of its ground, between poles. */
@@ -138,9 +155,10 @@ const MapView = (() => {
 
   const isRider = unit => Figures.RIDERS.has(unit.kind), isMachine = unit => Figures.MACHINES.has(unit.kind);
   const reachOf = unit => unit.hero ? Realm.rules.heroes[unit.hero].reach : Realm.rules.kinds[unit.kind].reach;
-  const tallOf = unit => isRider(unit) ? 42 : unit.hero ? 41 : unit.kind === "WOLF" ? 18 : 33;
+  const isBoss = unit => Boolean(Realm.rules.bosses[unit.kind]);
+  const tallOf = unit => Figures.BODIES[unit.kind]?.tall ?? (isRider(unit) ? 42 : unit.hero ? 41 : 33);
   function drawUnit(unit, now) {
-    const [x, y] = toPlane(unit.x, unit.y), work = handwork(unit, now), isHorse = isRider(unit), beat = isHorse ? 420 : isMachine(unit) ? 1500 : 640;
+    const [x, y] = toPlane(unit.x, unit.y), work = handwork(unit, now), isHorse = isRider(unit), beat = isHorse ? 420 : isMachine(unit) ? 1500 : tallOf(unit) > 48 ? 1000 : 640;
     if (work?.sound && work.act >= .78 && (unit.lastAct ?? 1) < .78) Sound.hit(work.sound, nearness(unit.x, unit.y) * Math.min(1, camera.zoom));
     unit.lastAct = work?.act;
     g.save(); g.translate(x, y);
@@ -166,12 +184,13 @@ const MapView = (() => {
     // Rings are on the ground, below everything that stands.
     for (const id of Realm.selection) {
       const unit = Realm.units.get(id), site = Realm.sites.get(id), node = Realm.nodes.get(id);
-      if (unit) { const [x, y] = toPlane(unit.x, unit.y); ring(x, y, isMachine(unit) ? 22 : isRider(unit) || unit.hero ? 15 : 10, unit.owner === 0 ? "#f4ead0" : "#e0604a"); }
+      if (unit) { const [x, y] = toPlane(unit.x, unit.y); ring(x, y, Figures.BODIES[unit.kind]?.wide ?? (isMachine(unit) ? 22 : isRider(unit) || unit.hero ? 15 : 10), unit.owner === 0 ? "#f4ead0" : "#e0604a"); }
       if (node) { const [x, y] = toPlane(node.x + .5, node.y + .5); ring(x, y, 24, "#f0cf62"); }
       if (site) {
         const s = Realm.rules.structures[site.structure].size, e = .08;
         trace([[site.x - e, site.y - e], [site.x + s + e, site.y - e], [site.x + s + e, site.y + s + e], [site.x - e, site.y + s + e]].map(([a, b]) => toPlane(a, b)));
         g.strokeStyle = site.owner === 0 ? "#f4ead0" : "#e0604a"; g.lineWidth = 1.6; g.stroke();
+        if (site.built === 1) reachRing(site.structure, site.x, site.y, site.owner === 0);
       }
     }
 
@@ -190,22 +209,74 @@ const MapView = (() => {
       else if (type === 1) picture(Art.growth(thing.growth, nodeLook(thing)), ...nodePlace(thing));
       else drawUnit(thing, now);
     }
-    drawArrows(now);
+    drawArrows(now); drawDust(now);
     drawFog(seconds);
+    drawLairs(now); drawGains(now);
 
     for (const thing of Realm.units.values()) {
       const isChosen = Realm.selection.has(thing.id), most = thing.maxHp;
       if (thing.hero) drawRank(thing);
+      if (isBoss(thing)) { drawBossName(thing); continue; }
       if (!isChosen && (thing.hp >= most || thing.kind === "DEER")) continue;
       const [x, y] = toPlane(thing.x, thing.y); if (isNear(x, y, 20)) bar(x, y - tallOf(thing), thing.hero ? 24 : 18, thing.hp / most);
     }
     for (const site of Realm.sites.values()) {
       const rule = Realm.rules.structures[site.structure], isWork = site.built < 1, [x, y] = toPlane(site.x + rule.size / 2, site.y + rule.size / 2);
+      if (rule.guards && site.owner === 0 && !isWork && !site.guards.length && isNear(x, y, 130)) badge("sign:noguard", x, y - 122 + Math.sin(now / 400) * 2, 12);
       if (!isNear(x, y, 100) || !isWork && !Realm.selection.has(site.id) && site.hp >= rule.hp) continue;
       bar(x, y - Math.min(70, rule.size * 22) - 14, rule.size * 18, isWork ? site.built : site.hp / rule.hp);
     }
     drawMarks(now); drawGhost(); drawRally(now);
     drawSmall(now);
+  }
+
+  /** How far a building shoots. A circle on the ground is an ellipse in the picture. */
+  function reachRing(structure, x, y, isOwn = true) {
+    const { range, size } = Realm.rules.structures[structure];
+    if (!range) return;
+    const [cx, cy] = toPlane(x + size / 2, y + size / 2), r = range * 32 * Math.SQRT2;
+    g.beginPath(); g.ellipse(cx, cy, r, r / 2, 0, 0, 7); g.fillStyle = isOwn ? "rgb(244 234 208 / .07)" : "rgb(224 96 74 / .1)"; g.fill();
+    g.setLineDash([9, 7]); g.strokeStyle = isOwn ? "rgb(244 234 208 / .7)" : "rgb(224 96 74 / .8)"; g.lineWidth = 1.6; g.stroke(); g.setLineDash([]);
+  }
+
+  const signs = {};
+  /** A round sign on the map. */
+  function badge(picture, x, y, r) {
+    if (!signs[picture]) { signs[picture] = document.createElement("canvas"); Pictures.paint(signs[picture], picture); }
+    g.fillStyle = "rgb(24 15 9 / .88)"; g.strokeStyle = "#d8b25c"; g.lineWidth = r * .1; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+    g.drawImage(signs[picture], x - r * .74, y - r * .74, r * 1.48, r * 1.48);
+  }
+
+  /** The place of each boss that nobody sees now. */
+  function drawLairs(now) {
+    for (const [id, , x, y] of Realm.state.bosses) if (!Realm.units.has(id)) { const [px, py] = toPlane(x, y), k = 1 / camera.zoom; badge("sign:skull", px, py - 14 * k + Math.sin(now / 600 + id) * 2, 17 * k); }
+  }
+
+  function drawBossName(unit) {
+    const [x, py] = toPlane(unit.x, unit.y), y = py - tallOf(unit) - 14;
+    bar(x, y, 78, unit.hp / unit.maxHp);
+    g.font = "600 13px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineWidth = 3; g.lineJoin = "round"; g.strokeStyle = "rgb(16 10 6 / .85)"; g.fillStyle = "#ffd9a8";
+    const name = Realm.rules.kinds[unit.kind].label.split(",")[0]; g.strokeText(name, x, y - 5); g.fillText(name, x, y - 5);
+  }
+
+  /** Dust where an enemy came out of the ground. */
+  function drawDust(now) {
+    Realm.dust = Realm.dust.filter(d => now - d.at < 1100);
+    for (const d of Realm.dust) {
+      const t = (now - d.at) / 1100, [x, y] = toPlane(d.x, d.y);
+      for (let i = 0; i < 8; i++) { const a = i * .785; g.fillStyle = `rgb(150 124 92 / ${.6 * (1 - t)})`; g.beginPath(); g.arc(x + Math.cos(a) * (6 + t * 20), y - 4 - t * 9 + Math.sin(a) * (3 + t * 9), 3 + t * 7, 0, 7); g.fill(); }
+    }
+  }
+
+  /** The gold for an enemy that fell. */
+  function drawGains(now) {
+    Realm.gains = Realm.gains.filter(d => now - d.at < 1500);
+    g.font = "700 14px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineWidth = 3; g.lineJoin = "round";
+    for (const d of Realm.gains) {
+      const t = (now - d.at) / 1500, [x, y] = toPlane(d.x, d.y); g.globalAlpha = Math.min(1, (1 - t) * 2);
+      g.strokeStyle = "rgb(16 10 6 / .85)"; g.fillStyle = "#ffd873"; g.strokeText(`+${d.gold}`, x, y - 30 - t * 26); g.fillText(`+${d.gold}`, x, y - 30 - t * 26);
+    }
+    g.globalAlpha = 1;
   }
 
   /** The level of a hero above its head. */
@@ -246,9 +317,12 @@ const MapView = (() => {
       if (!s.isHeard) { s.isHeard = true; Sound.hit("arrow", nearness(s.fromX, s.fromY)); }
       const [ax, ay] = toPlane(s.fromX, s.fromY), [bx, by] = toPlane(s.toX, s.toY), k = Math.min(1, t);
       const isBall = s.by === "CATAPULT" || s.by === "CANNON", isShot = s.by === "GUNNER" || s.by === "CANNON", isStorm = s.by === "HERO";
+      if (s.by === "DRAGON") { breathe(ax, ay, bx, by, t); continue; }
+      if (s.by === "STONE_GIANT") { quake(bx, by, t); continue; }
       if (isShot && t < .5) { g.fillStyle = `rgb(214 208 196 / ${.5 - t})`; g.beginPath(); g.arc(ax + (bx - ax) * .05, ay - 18 - t * 8, 4 + t * 12, 0, 7); g.fill(); }
       const arc = s.by === "CATAPULT" ? 60 : isShot ? 3 : 22;
-      const place = q => [ax + (bx - ax) * q, ay - 17 + (by - ay + 6) * q - Math.sin(q * 3.1416) * arc];
+      const from = ay - (s.by ? 17 : TOWER);
+      const place = q => [ax + (bx - ax) * q, from + (by - 11 - from) * q - Math.sin(q * 3.1416) * arc];
       const [x, y] = place(k), [px, py] = place(Math.max(0, k - .09));
       if (isBall || isShot) {
         const r = s.by === "CATAPULT" ? 3.4 : s.by === "CANNON" ? 2.8 : 1.3;
@@ -259,6 +333,19 @@ const MapView = (() => {
       if (isStorm) { g.strokeStyle = "rgb(255 238 170 / .4)"; g.lineWidth = 4; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); }
       g.strokeStyle = isStorm ? "#fff3c0" : "#3e2a18"; g.lineWidth = 1.3; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
     }
+  }
+
+  function breathe(ax, ay, bx, by, t) {
+    const mouth = [ax + Math.sign(bx - ax) * 46, ay - 44], fade = Math.min(1, (1.4 - t) * 1.6);
+    for (let i = 0; i < 14; i++) {
+      const q = i / 13; if (q > t * 1.6) break;
+      const wide = 4 + q * 17, wave = Math.sin(t * 22 + i * 1.9) * q * 7;
+      g.fillStyle = `rgb(${255} ${Math.round(210 - q * 120)} ${Math.round(90 - q * 60)} / ${.62 * fade})`; g.beginPath(); g.arc(mouth[0] + (bx - mouth[0]) * q, mouth[1] + (by - 8 - mouth[1]) * q + wave, wide, 0, 7); g.fill();
+    }
+  }
+  function quake(x, y, t) {
+    const k = Math.min(1, t / 1.1); g.strokeStyle = `rgb(196 170 124 / ${1 - k})`; g.lineWidth = 5 * (1 - k) + 1; g.beginPath(); g.ellipse(x, y, 14 + k * 74, 7 + k * 37, 0, 0, 7); g.stroke();
+    for (let i = 0; i < 7; i++) { const a = i * .9; g.fillStyle = `rgb(126 118 104 / ${1 - k})`; g.beginPath(); g.arc(x + Math.cos(a) * k * 52, y + Math.sin(a) * k * 24 - Math.sin(k * 3.14) * 22, 2.6, 0, 7); g.fill(); }
   }
 
   /** One pixel for each tile. The browser makes it smooth when it draws it large. */
@@ -293,6 +380,7 @@ const MapView = (() => {
     const ghost = Realm.ghost;
     if (!ghost?.structure || ghost.x == null) return;
     const size = Realm.rules.structures[ghost.structure].size, [x, y] = toPlane(ghost.x, ghost.y);
+    reachRing(ghost.structure, ghost.x, ghost.y);
     for (let v = 0; v < size; v++) for (let u = 0; u < size; u++) {
       trace([[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => toPlane(ghost.x + u + a, ghost.y + v + b)));
       g.fillStyle = Realm.isFree(ghost.x + u, ghost.y + v) ? "rgb(120 200 90 / .42)" : "rgb(214 60 40 / .55)"; g.fill();
@@ -331,8 +419,13 @@ const MapView = (() => {
     for (const unit of Realm.units.values()) if (unit.hero) { sg.fillStyle = LIGHTS[unit.owner]; sg.strokeStyle = "#fff"; sg.lineWidth = dot * .35; sg.beginPath(); sg.arc(unit.x, unit.y, dot * 1.1, 0, 7); sg.fill(); sg.stroke(); }
     for (const p of Realm.pings) { const t = (now - p.at) / 2500; if (t > 1) continue; sg.strokeStyle = `rgb(255 90 60 / ${1 - t})`; sg.lineWidth = 1.4; sg.beginPath(); sg.arc(p.x, p.y, (2 + (t * 3 % 1) * 9) * dot / 1.5, 0, 7); sg.stroke(); }
     sg.setTransform(1, 0, 0, 1, 0, 0);
+    for (const [, , x, y] of Realm.state.bosses) skull(w / 2 + (x - y) * k, (x + y) * k / 2, 5 * ratio);
     const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([a, b]) => toMap(a, b)).map(([a, b]) => [w / 2 + (a - b) * k, (a + b) * k / 2]);
     sg.strokeStyle = "#f4ead0"; sg.lineWidth = ratio; sg.beginPath(); corners.forEach(([a, b], i) => i ? sg.lineTo(a, b) : sg.moveTo(a, b)); sg.closePath(); sg.stroke();
+  }
+  function skull(x, y, r) {
+    sg.fillStyle = "#1d1008"; sg.beginPath(); sg.arc(x, y, r * 1.25, 0, 7); sg.fill(); sg.fillStyle = "#ffe9cf"; sg.beginPath(); sg.arc(x, y - r * .15, r * .85, 0, 7); sg.fill(); sg.fillRect(x - r * .45, y + r * .3, r * .9, r * .6);
+    sg.fillStyle = "#b3261a"; for (const e of [-.36, .36]) { sg.beginPath(); sg.arc(x + e * r, y - r * .1, r * .24, 0, 7); sg.fill(); }
   }
   function smallToMap(sx, sy) { const k = small.clientWidth / 2 / Realm.rules.size, a = (sx - small.clientWidth / 2) / k, b = sy / k * 2; return [(a + b) / 2, (b - a) / 2]; }
 
@@ -342,7 +435,7 @@ const MapView = (() => {
     let best = null, bestGap = 1e9;
     for (const unit of Realm.units.values()) {
       if (!accepts(unit)) continue;
-      const [x, y] = toPlane(unit.x, unit.y), isLow = unit.kind === "DEER" || unit.kind === "WOLF", isLarge = isRider(unit) || unit.hero, tall = isLarge ? 40 : isLow ? 22 : 28, wide = isMachine(unit) ? 18 : isLarge || isLow ? 14 : 9;
+      const [x, y] = toPlane(unit.x, unit.y), body = Figures.BODIES[unit.kind], isLarge = isRider(unit) || unit.hero, tall = body ? body.tall + 3 : isLarge ? 40 : 28, wide = body?.wide ?? (isMachine(unit) ? 18 : isLarge ? 14 : 9);
       if (Math.abs(px - x) > wide || py > y + 5 || py < y - tall) continue;
       const gap = Math.abs(px - x) + Math.abs(py - y + tall / 2) * .5;
       if (gap < bestGap) { best = unit; bestGap = gap; }

@@ -55,6 +55,8 @@ public final class Site implements Serializable {
     double rallyY = -1;
     int rallyNode;
     int wait;
+    /** Soldiers who stand on it. They are not on the map. */
+    List<Unit> guards = new ArrayList<>();
 
     Site(int id, int owner, Structure structure, int x, int y) {
         this.id = id;
@@ -81,6 +83,11 @@ public final class Site implements Serializable {
 
     public List<Item> queue() {
         return List.copyOf(queue);
+    }
+
+    /** False for a tower without guards, too. */
+    boolean canShoot() {
+        return structure.arrows() > 0 && (structure.guards() == 0 || !guards.isEmpty());
     }
 
     boolean isDamaged() {

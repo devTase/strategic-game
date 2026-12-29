@@ -31,6 +31,8 @@ final class Orders {
             case Order.Attack o -> attack(o);
             case Order.Deliver o -> deliver(o);
             case Order.Stop o -> stop(o);
+            case Order.Enter o -> enter(o);
+            case Order.Leave o -> leave(o);
             case Order.Train o -> train(o);
             case Order.Advance o -> advance(o);
             case Order.Cancel o -> cancel(o);
@@ -179,6 +181,31 @@ final class Orders {
 
     private Reply stop(Order.Stop o) {
         own(o.units()).forEach(labour::end);
+        return Reply.OK;
+    }
+
+    private Reply enter(Order.Enter o) {
+        Site site = ownSite(o.site());
+        if (site == null || site.structure.guards() == 0) return Reply.no("Nobody can guard this building.");
+        if (!site.isReady) return Reply.no("This building is not complete.");
+        List<Unit> group = own(o.units()).stream().filter(u -> u.kind.canGuard()).toList();
+        if (group.isEmpty()) return Reply.no("Only soldiers on foot can guard a tower.");
+        long coming = realm.units.values().stream().filter(u -> u.task == Task.ENTER && u.target == site.id && !group.contains(u)).count();
+        long free = site.structure.guards() - site.guards.size() - coming;
+        if (free <= 0) return Reply.no("This tower has all its guards.");
+        group.stream().sorted(Comparator.comparingDouble(u -> Math.hypot(u.x - site.centreX(), u.y - site.centreY()))).limit(free).forEach(u -> {
+            u.rest();
+            u.task = Task.ENTER;
+            u.target = site.id;
+        });
+        return Reply.OK;
+    }
+
+    private Reply leave(Order.Leave o) {
+        Site site = ownSite(o.site());
+        List<Unit> group = site == null ? List.of() : site.guards.stream().filter(u -> o.unit() == 0 || u.id == o.unit()).toList();
+        if (group.isEmpty()) return Reply.no("Nobody is on this tower.");
+        realm.leave(site, group);
         return Reply.OK;
     }
 

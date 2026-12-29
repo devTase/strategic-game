@@ -84,6 +84,7 @@ final class Rival implements Serializable {
         build();
         work();
         train();
+        guard();
         heroes();
         craft();
         trade();
@@ -106,9 +107,15 @@ final class Rival implements Serializable {
         }
         for (Unit unit : realm.units.values()) {
             if (unit.owner == id) (unit.kind == Kind.VILLAGER ? villagers : soldiers).add(unit);
-            else if (unit.kind.isSoldier() && realm.isVisible(id, unit.x, unit.y) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < DANGER)) dangers.add(unit);
+            else if (unit.kind.isSoldier() && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < DANGER)) dangers.add(unit);
         }
         return centre != null;
+    }
+
+    /** A town does not send some soldiers against a boss. */
+    private boolean canBeat(Unit unit) {
+        Boss boss = Boss.of(unit.kind);
+        return boss == null || realm.units.values().stream().filter(u -> u.owner == id && u.kind.isSoldier()).count() >= boss.army;
     }
 
     private Reply give(Order order) {
@@ -345,6 +352,16 @@ final class Rival implements Serializable {
             // A town with few soldiers does not save for something else.
             boolean isWeak = lord.age != Age.DARK && soldiers.size() < level.army / 3;
             if (isWeak ? lord.canPay(kind.price) : canSpare(kind.price)) give(new Order.Train(site.id, kind));
+        }
+    }
+
+    /** Each tower gets as many guards as the town wants towers. */
+    private void guard() {
+        for (Site site : sites) {
+            if (site.structure != Structure.WATCH_TOWER || !site.isReady || site.guards.size() >= Math.max(1, level.towers)) continue;
+            if (soldiers.stream().anyMatch(u -> u.task == Task.ENTER && u.target == site.id)) continue;
+            soldiers.stream().filter(u -> u.kind.canGuard() && u.task == Task.IDLE && !wave.contains(u.id))
+                    .min(Comparator.comparingDouble(u -> (u.kind.reach > 0 ? 0 : 1000) + gap(u, site))).ifPresent(u -> give(new Order.Enter(List.of(u.id), site.id)));
         }
     }
 

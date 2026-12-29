@@ -2,7 +2,7 @@
 /* Short sounds without files. Tools and weapons are noise, and messages are notes. */
 const Sound = (() => {
   const NOTES = { select: [[392, 0, .05]], order: [[330, 0, .05], [440, .05, .06]], refused: [[150, 0, .12]], coin: [[988, 0, .06], [1319, .06, .16]], ready: [[523, 0, .09], [659, .08, .14]],
-    alarm: [[440, 0, .16], [349, .18, .16], [440, .36, .22]], age: [[262, 0, .22], [330, .2, .22], [392, .4, .22], [523, .6, .6]] };
+    boss: [[82, 0, .7], [87, .12, .8], [62, .5, 1.1]], alarm: [[440, 0, .16], [349, .18, .16], [440, .36, .22]], age: [[262, 0, .22], [330, .2, .22], [392, .4, .22], [523, .6, .6]] };
   const HITS = { chop: [900, .06, .16], pick: [2600, .05, .1], hammer: [1300, .05, .12], clash: [3400, .09, .13], arrow: [5200, .12, .05] };
   const last = {};
   let context, noise, isOn = localStorage.getItem("realm-sound") !== "off";
@@ -28,7 +28,7 @@ const Sound = (() => {
     if (!wake()) return;
     for (const [pitch, from, length] of NOTES[name]) {
       const tone = context.createOscillator(), at = context.currentTime + from;
-      tone.type = name === "age" || name === "alarm" ? "sawtooth" : "triangle"; tone.frequency.value = pitch;
+      tone.type = name === "age" || name === "alarm" || name === "boss" ? "sawtooth" : "triangle"; tone.frequency.value = pitch;
       tone.connect(volume(tone.type === "sawtooth" ? .035 : .08, at, length)); tone.start(at); tone.stop(at + length);
     }
   }

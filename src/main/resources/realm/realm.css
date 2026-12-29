@@ -254,6 +254,10 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 #visit .hero { border-color: var(--line); }
 #visit .hero.calls { border-color: var(--gold); box-shadow: 0 0 18px -2px var(--gold); }
 #visit .hero b { background: var(--alarm); min-width: 22px; border-radius: 0 0 0 6px; }
+#visit .boss { width: 46px; height: 46px; border-color: #8c3a2c; }
+#visit .boss canvas { width: 42px; height: 42px; }
+#visit .boss:hover { border-color: var(--alarm); }
+.spoils { flex-wrap: wrap; row-gap: 4px; }
 .help { display: flex; align-items: center; gap: 5px; padding: 2px 9px 2px 4px; background: rgb(30 20 12 / .86); border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums; }
 .help canvas { width: 26px; height: 26px; }
 

@@ -121,6 +121,11 @@ final class Valley {
             copy.rallyY = site.rallyY + top;
         }
         if (site.rallyNode != 0) copy.rallyNode = site.rallyNode + shift;
+        for (Unit guard : site.guards) {
+            Unit soldier = new Unit(guard.id + shift, guard.owner, guard.kind, guard.x + left, guard.y + top);
+            soldier.hp = guard.hp;
+            copy.guards.add(soldier);
+        }
         realm.put(copy);
     }
 
@@ -147,6 +152,7 @@ final class Valley {
             }
         }
         copy.squad = unit.squad;
+        copy.isRoaming = unit.isRoaming;
         copy.hero = unit.hero;
         if (unit.hero != null) unit.hero.unit = copy.id;
         realm.units.put(copy.id, copy);

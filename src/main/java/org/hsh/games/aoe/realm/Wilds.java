@@ -1,0 +1,142 @@
+package org.hsh.games.aoe.realm;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+
+/** Enemies and bosses that appear on the map during the game, everywhere but in the heart of a town. */
+final class Wilds {
+    /** No enemy appears nearer to a town center than this. */
+    static final double HEART = 14;
+    /** A boss follows people for some way, so it needs more distance. */
+    static final double BOSS_HEART = 27;
+    private static final int FIRST_PACK = 1800;
+    private static final int PACK_TICKS = 250;
+    private static final int BOSS_TICKS = 4200;
+    /** One enemy for this many tiles of the map. */
+    private static final int TILES = 1000;
+    /** One boss for this many tiles of the length of a side. */
+    private static final int BOSS_TILES = 60;
+    /** One of so many groups appears near a town, not farther away than this. */
+    private static final int NEAR = 3;
+    private static final double NEAR_RANGE = 38;
+    /** Nobody appears beside a person. */
+    private static final double GAP = 6;
+    private static final int TRIES = 60;
+    /** A boss that does not fight gets this part of its health back in each second. */
+    private static final double REST = .01;
+
+    private final Realm realm;
+
+    Wilds(Realm realm) {
+        this.realm = realm;
+    }
+
+    /** One time each second. */
+    void advance() {
+        int tick = realm.ticks();
+        if (tick >= FIRST_PACK && tick % PACK_TICKS == 0 && count() < realm.size * realm.size / TILES) appear();
+        if (tick % BOSS_TICKS == 0) wake();
+        for (Unit boss : bosses()) if (boss.task != Task.FIGHT) boss.hp = Math.min(boss.maxHp(), boss.hp + (int) (boss.maxHp() * REST));
+    }
+
+    List<Unit> bosses() {
+        return realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).toList();
+    }
+
+    private long count() {
+        return realm.units.values().stream().filter(u -> u.isRoaming).count();
+    }
+
+    private List<Site> centres() {
+        return realm.sites.values().stream().filter(s -> s.owner >= 0 && s.isReady && s.structure == Structure.TOWN_CENTER).toList();
+    }
+
+    private void appear() {
+        Random random = realm.wildLuck;
+        List<Site> centres = centres();
+        if (centres.isEmpty()) return;
+        Site near = random.nextInt(NEAR) == 0 ? centres.get(random.nextInt(centres.size())) : null;
+        int tile = place(centres, near, HEART);
+        if (tile < 0) return;
+        Age age = age(centres, tile);
+        List<Pack> packs = Pack.in(age);
+        Pack pack = packs.get(random.nextInt(packs.size()));
+        // A town in its first age has no army, so an enemy near it comes alone.
+        boolean isAlone = age == Age.DARK && gap(centres, tile) < NEAR_RANGE;
+        int count = isAlone ? 1 : pack.least + random.nextInt(pack.most - pack.least + 1) + pack.more(age);
+        put(pack.kind, count, tile);
+    }
+
+    private void wake() {
+        List<Site> centres = centres();
+        if (centres.isEmpty()) return;
+        int tile = place(centres, null, BOSS_HEART);
+        if (tile < 0) return;
+        List<Boss> free = Boss.in(age(centres, tile)).stream().filter(b -> bosses().stream().noneMatch(u -> u.kind == b.kind)).toList();
+        if (free.isEmpty() || !realm.hasWay(centres.getFirst(), tile)) return;
+        Boss boss = free.get(realm.wildLuck.nextInt(free.size()));
+        if (!hasPlace(boss)) return;
+        Unit unit = realm.add(Realm.WILD, boss.kind, tile % realm.size + .5, tile / realm.size + .5);
+        if (boss.guard != null) put(boss.guard, boss.guards, tile);
+        for (Lord lord : realm.lords) lord.tell(Notice.Tone.NEWS, boss.kind.label + " is in this land.", unit.x, unit.y);
+    }
+
+    /** If the map has all its bosses, a weak one that nobody sees goes away for a stronger one. */
+    private boolean hasPlace(Boss boss) {
+        List<Unit> all = bosses();
+        if (all.size() < Math.max(1, realm.size / BOSS_TILES)) return true;
+        Unit weakest = all.stream().min(Comparator.comparing(u -> Boss.of(u.kind))).orElseThrow();
+        boolean isSeen = realm.lords.stream().anyMatch(l -> !l.isFallen && realm.isVisible(l.id, weakest.x, weakest.y));
+        if (isSeen || weakest.task == Task.FIGHT || Boss.of(weakest.kind).compareTo(boss) >= 0) return false;
+        realm.units.remove(weakest.id);
+        return true;
+    }
+
+    private void put(Kind kind, int count, int tile) {
+        for (int i = 0; i < count; i++) {
+            int x = tile % realm.size + realm.wildLuck.nextInt(5) - 2;
+            int y = tile / realm.size + realm.wildLuck.nextInt(5) - 2;
+            int free = realm.freeTile(x, y);
+            realm.add(Realm.WILD, kind, free % realm.size + .5, free / realm.size + .5).isRoaming = true;
+        }
+    }
+
+    /** An open tile outside the heart of each town, or -1. With {@code near} it is not far from this town center. */
+    private int place(List<Site> centres, Site near, double heart) {
+        Random random = realm.wildLuck;
+        for (int i = 0; i < TRIES; i++) {
+            int x = 4 + random.nextInt(realm.size - 8);
+            int y = 4 + random.nextInt(realm.size - 8);
+            if (near != null) {
+                double turn = random.nextDouble() * 2 * Math.PI;
+                double far = heart + 1 + random.nextDouble() * (NEAR_RANGE - heart - 1);
+                x = (int) (near.centreX() + Math.cos(turn) * far);
+                y = (int) (near.centreY() + Math.sin(turn) * far);
+            }
+            // Some tiles around it, because a group stands around its place.
+            if (isFree(x, y) && gap(centres, y * realm.size + x) > heart + 3) return y * realm.size + x;
+        }
+        return -1;
+    }
+
+    private boolean isFree(int x, int y) {
+        for (int ty = y - 1; ty <= y + 1; ty++) for (int tx = x - 1; tx <= x + 1; tx++) if (!realm.isOpen(tx, ty) || realm.siteAt(tx, ty) != null) return false;
+        return realm.units.values().stream().noneMatch(u -> u.owner >= 0 && Math.hypot(u.x - x, u.y - y) < GAP);
+    }
+
+    private double gap(List<Site> centres, int tile) {
+        return centres.stream().mapToDouble(s -> gap(s, tile)).min().orElse(1e9);
+    }
+
+    private double gap(Site site, int tile) {
+        return Math.hypot(site.centreX() - tile % realm.size - .5, site.centreY() - tile / realm.size - .5);
+    }
+
+    /** The age of the nearest town. */
+    private Age age(List<Site> centres, int tile) {
+        Site nearest = centres.getFirst();
+        for (Site site : centres) if (gap(site, tile) < gap(nearest, tile)) nearest = site;
+        return realm.lords.get(nearest.owner).age;
+    }
+}

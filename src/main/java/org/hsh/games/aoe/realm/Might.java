@@ -11,6 +11,8 @@ final class Might {
     private static final double SWIFT = .2;
     private static final double TOOLS = .1;
     private static final int CART = 4;
+    /** An archer on a tower shoots this much harder than a guard with a sword. */
+    private static final double ARCHER = 4;
 
     private final Realm realm;
 
@@ -76,7 +78,8 @@ final class Might {
 
     int damage(Site site, Unit enemy) {
         Lord lord = realm.lords.get(site.owner);
-        return Math.max(1, (int) Math.round((site.structure.arrows() + 2 * lord.craft(Craft.WALLS)) * (1 + bonus(lord))) - armour(enemy));
+        double archers = site.guards.isEmpty() ? 0 : ARCHER * site.guards.stream().filter(u -> u.kind.reach > 0).count() / site.guards.size();
+        return Math.max(1, (int) Math.round((site.structure.arrows() + archers + 2 * lord.craft(Craft.WALLS)) * (1 + bonus(lord))) - armour(enemy));
     }
 
     double speed(Unit unit) {

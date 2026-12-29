@@ -17,7 +17,7 @@ const Merchant = (() => {
     const s = Realm.state, count = s.daily.isGiftReady + s.daily.errands.filter(isDone).length;
     visit.hidden = Boolean(s.lords[0][2]);
     patch(visit, h("button", { class: `hero ${count ? "calls" : ""}`, title: "Merchant (O)", "aria-label": count ? `Merchant, ${count} for you` : "Merchant", onclick: open }, pic("sign:merchant"), count > 0 && h("b", {}, count)),
-      [["feast", "FEAST"], ["drums", "DRUMS"]].map(([key, name]) => s.merchant[key] > 0 && h("span", { key, class: "help", title: Realm.rules.goods[name].text }, pic(`sign:${key}`), clock(s.merchant[key]))));
+      [["feast", "FEAST"], ["drums", "DRUMS"]].map(([key, name]) => s.merchant[key] > 0 && h("span", { key, class: "help", title: Realm.rules.goods[name].text }, pic(`sign:${key}`), clock(s.merchant[key]))), Panel.bosses());
   }
 
   function draw() {

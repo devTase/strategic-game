@@ -26,7 +26,19 @@ public enum Kind {
     DEER("Deer", null, null, Price.FREE, 0, 6, 0, 0, 0, 20, .06, 0),
     WOLF("Wolf", null, null, Price.FREE, 0, 22, 3, 0, 0, 18, .115, 4),
     BANDIT("Bandit", null, null, Price.FREE, 0, 40, 5, 0, 0, 20, .10, 6),
-    BANDIT_ARCHER("Bandit Archer", null, null, Price.FREE, 0, 28, 4, 0, 4, 24, .10, 6);
+    BANDIT_ARCHER("Bandit Archer", null, null, Price.FREE, 0, 28, 4, 0, 4, 24, .10, 6),
+    BOAR("Boar", null, null, Price.FREE, 0, 38, 4, 0, 0, 21, .09, 4),
+    BEAR("Bear", null, null, Price.FREE, 0, 110, 9, 1, 0, 24, .095, 5),
+    SKELETON("Skeleton", null, null, Price.FREE, 0, 45, 6, 0, 0, 18, .09, 6),
+    SKELETON_ARCHER("Skeleton Archer", null, null, Price.FREE, 0, 32, 5, 0, 4.5, 24, .09, 6),
+    SPIDER("Giant Spider", null, null, Price.FREE, 0, 55, 8, 0, 0, 16, .14, 6),
+    TROLL("Troll", null, null, Price.FREE, 0, 240, 18, 2, 0, 30, .075, 6),
+    /** The bosses. {@link Boss} has the rest of their numbers. */
+    GREAT_BEAR("Grimpaw, the Great Bear", null, null, Price.FREE, 0, 450, 14, 2, 0, 22, .10, 7),
+    BANDIT_QUEEN("Red Marta, the Bandit Queen", null, null, Price.FREE, 0, 520, 13, 1, 0, 17, .105, 7),
+    BONE_KING("The Bone King", null, null, Price.FREE, 0, 1000, 18, 2, 0, 20, .09, 8),
+    STONE_GIANT("Mossback, the Stone Giant", null, null, Price.FREE, 0, 1700, 22, 3, 0, 36, .07, 8),
+    DRAGON("Cinderwing, the Dragon", null, null, Price.FREE, 0, 2600, 18, 3, 4, 30, .13, 9);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -70,6 +82,15 @@ public enum Kind {
         return this == RAM || this == CATAPULT || this == CANNON;
     }
 
+    /** Fights on foot with its own hands, so it can stand on a tower. */
+    public boolean canGuard() {
+        return home != null && isSoldier() && !isRider() && !isMachine();
+    }
+
+    private boolean isBeast() {
+        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == GREAT_BEAR || this == DRAGON;
+    }
+
     /** Looks for enemies without an order. A ram is only for buildings. */
     boolean isAlert() {
         return isSoldier() && this != RAM;
@@ -77,7 +98,7 @@ public enum Kind {
 
     /** Spears are for animals and riders. */
     int bonusAgainst(Kind enemy) {
-        boolean isTarget = enemy.isRider() || enemy == WOLF;
+        boolean isTarget = enemy.isRider() || enemy.isBeast();
         return !isTarget ? 0 : this == SPEARMAN ? 10 : this == HALBERDIER ? 20 : 0;
     }
 
@@ -90,10 +111,24 @@ public enum Kind {
     int lesson() {
         return switch (this) {
             case DEER -> 0;
-            case WOLF -> 8;
-            case BANDIT, BANDIT_ARCHER -> 14;
+            case WOLF, BOAR -> 8;
+            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER -> 14;
+            case BEAR, SPIDER -> 20;
+            case TROLL -> 45;
+            case GREAT_BEAR, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON -> 150;
             case HERO -> 80;
             default -> price.sum() / 6;
+        };
+    }
+
+    /** The gold that a town gets for this enemy. A boss has its own loot. */
+    int bounty() {
+        return switch (this) {
+            case WOLF, BOAR -> 5;
+            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER -> 8;
+            case BEAR, SPIDER -> 12;
+            case TROLL -> 30;
+            default -> 0;
         };
     }
 }

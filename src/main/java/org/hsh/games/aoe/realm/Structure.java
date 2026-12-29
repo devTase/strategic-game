@@ -14,7 +14,7 @@ public enum Structure {
     BARRACKS("Barracks", Age.DARK, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Trains foot soldiers"),
     ARCHERY_RANGE("Archery Range", Age.FEUDAL, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Trains archers"),
     STABLE("Stable", Age.FEUDAL, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Trains riders"),
-    WATCH_TOWER("Watch Tower", Age.FEUDAL, 1, 600, 500, new Price(0, 25, 0, 125), 0, 10, "Shoots at enemies, sees far"),
+    WATCH_TOWER("Watch Tower", Age.FEUDAL, 1, 600, 500, new Price(0, 25, 0, 125), 0, 10, "Its guards shoot at every enemy near it"),
     HERO_HALL("Hall of Heroes", Age.DARK, 3, 900, 400, new Price(0, 150, 50, 0), 0, 6, "Home of your heroes, with chests for sale"),
     MARKET("Market", Age.GUILDS, 3, 700, 450, new Price(0, 200, 0, 0), 0, 6, "Buys and sells resources"),
     BLACKSMITH("Blacksmith", Age.GUILDS, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Better weapons, armour and tools"),
@@ -67,6 +67,16 @@ public enum Structure {
     /** Damage of the arrows of this building. 0 if it does not shoot. */
     public int arrows() {
         return this == CASTLE ? 13 : this == WATCH_TOWER ? 8 : this == TOWN_CENTER ? 7 : 0;
+    }
+
+    /** Distance in tiles from the middle of the building. */
+    public double range() {
+        return this == WATCH_TOWER ? 9 : 8;
+    }
+
+    /** Soldiers that can stand on it. Without a guard such a building does not shoot, and each guard makes it faster. */
+    public int guards() {
+        return this == WATCH_TOWER ? 3 : 0;
     }
 
     /** A town needs some of these before its next age. */

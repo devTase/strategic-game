@@ -44,6 +44,8 @@ public final class Unit implements Serializable {
     int squad;
     /** The speed of the slowest one while a squad walks together, or 0. */
     double pace;
+    /** An enemy that appeared during the game. */
+    boolean isRoaming;
 
     Unit(int id, int owner, Kind kind, double x, double y) {
         this.id = id;

@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.realm;
 
 import java.util.Comparator;
+import java.util.List;
 
 /** Fights between units, and between units and buildings. */
 final class Battle {
@@ -14,7 +15,6 @@ final class Battle {
     private static final double GUARD_LEASH = 13;
     /** Soldiers who destroyed a building go on with the next one in this distance. */
     private static final double NEXT_SITE = 9;
-    private static final double TOWER_RANGE = 8;
     private static final int TOWER_PAUSE = 20;
     private static final int ALARM_TICKS = 150;
     private static final int TENT_GOLD = 150;
@@ -99,9 +99,17 @@ final class Battle {
         unit.stand();
         if (unit.wait > 0) return;
         unit.wait = unit.kind.pause;
-        if (reach >= 3) realm.shots.add(new Realm.Shot(realm.ticks(), unit.x, unit.y, enemy != null ? enemy.x : site.centreX(), enemy != null ? enemy.y : site.centreY(), unit.kind));
-        if (enemy != null) hit(enemy, realm.might.damage(unit, enemy), unit);
-        else hit(site, unit);
+        Boss boss = Boss.of(unit.kind);
+        double blast = boss == null ? 0 : boss.blast;
+        if (reach >= 3 || blast > 0) realm.shots.add(new Realm.Shot(realm.ticks(), unit.x, unit.y, enemy != null ? enemy.x : site.centreX(), enemy != null ? enemy.y : site.centreY(), unit.kind));
+        if (enemy == null) {
+            hit(site, unit);
+            return;
+        }
+        List<Unit> others = blast == 0 ? List.of() : realm.units.values().stream()
+                .filter(u -> u != enemy && u.owner != unit.owner && Math.hypot(u.x - enemy.x, u.y - enemy.y) <= blast).toList();
+        hit(enemy, realm.might.damage(unit, enemy), unit);
+        for (Unit other : others) hit(other, realm.might.damage(unit, other), unit);
     }
 
     private boolean isOnFriend(Unit unit) {
@@ -156,11 +164,21 @@ final class Battle {
     }
 
     private void hit(Unit enemy, int damage, Unit by) {
+        hit(enemy, damage, by, by.owner, by.id);
+    }
+
+    /** @param by null for the arrow of a building. {@code from} is the number of the unit or the building */
+    private void hit(Unit enemy, int damage, Unit by, int owner, int from) {
         enemy.hp -= damage;
         if (enemy.owner >= 0) alarm(enemy.owner, enemy.kind == Kind.VILLAGER ? "A villager is under attack." : "Your soldiers fight.", enemy.x, enemy.y);
         if (enemy.hp <= 0) {
-            realm.remove(enemy);
-            if (by != null && by.owner >= 0 && enemy.kind != Kind.DEER) realm.lords.get(by.owner).did(Duty.FIGHT, 1);
+            int gold = owner >= 0 ? enemy.kind.bounty() : 0;
+            realm.remove(enemy, owner, gold);
+            if (owner >= 0 && enemy.kind != Kind.DEER) {
+                realm.lords.get(owner).did(Duty.FIGHT, 1);
+                realm.lords.get(owner).stock[Stuff.GOLD.ordinal()] += gold;
+            }
+            if (owner >= 0 && Boss.of(enemy.kind) != null) defeat(Boss.of(enemy.kind), owner, enemy);
             teach(by, enemy.kind.lesson(), enemy.x, enemy.y);
             if (enemy.hero != null) loseHero(enemy, by);
             if (enemy.kind == Kind.DEER) butcher(enemy);
@@ -172,7 +190,19 @@ final class Battle {
         }
         // Who gets a hit hits back, but an order of the player to move is stronger.
         boolean isFree = enemy.task == Task.IDLE || enemy.task == Task.GATHER || enemy.task == Task.CARRY || enemy.task == Task.BUILD;
-        if (by != null && isFree && enemy.kind.attack > 0) defend(enemy, by.id);
+        // An enemy from the wild also goes to a tower that shoots at it, but a person is more important.
+        boolean isAtWall = enemy.owner == Realm.WILD && enemy.task == Task.FIGHT && realm.sites.containsKey(enemy.target);
+        boolean hitsBack = by != null ? isFree || isAtWall : isFree && enemy.owner == Realm.WILD;
+        if (hitsBack && enemy.kind.attack > 0) defend(enemy, from);
+    }
+
+    private void defeat(Boss boss, int owner, Unit unit) {
+        Lord winner = realm.lords.get(owner);
+        winner.refund(boss.loot);
+        winner.gems += boss.gems;
+        realm.fortune.show(winner, "You defeat " + boss.kind.label, boss.loot, boss.gems);
+        realm.fortune.open(winner, boss.isRoyal, unit.x, unit.y);
+        for (Lord lord : realm.lords) if (lord != winner) lord.tell(Notice.Tone.NEWS, winner.name() + " defeats " + boss.kind.label + ".", -1, -1);
     }
 
     private void flee(Unit deer, Unit from) {
@@ -257,13 +287,13 @@ final class Battle {
             site.wait--;
             return;
         }
-        Unit enemy = nearestEnemy(site.owner, site.centreX(), site.centreY(), TOWER_RANGE);
+        Unit enemy = nearestEnemy(site.owner, site.centreX(), site.centreY(), site.structure.range());
         if (enemy == null) {
             site.wait = WATCH_TICKS;
             return;
         }
-        site.wait = TOWER_PAUSE;
+        site.wait = TOWER_PAUSE / Math.max(1, site.guards.size());
         realm.shots.add(new Realm.Shot(realm.ticks(), site.centreX(), site.centreY(), enemy.x, enemy.y, null));
-        hit(enemy, realm.might.damage(site, enemy), null);
+        hit(enemy, realm.might.damage(site, enemy), null, site.owner, site.id);
     }
 }
