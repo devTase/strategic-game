@@ -75,6 +75,9 @@ public final class RealmView {
         rules.put("slots", Arrays.stream(Slot.values()).map(s -> Map.of("id", s, "label", s.label)).toList());
         rules.put("chest", Map.of("gold", Fortune.CHEST.gold(), "gems", Fortune.ROYAL_CHEST));
         rules.put("trade", Rates.AMOUNT);
+        Map<String, Object> missions = new LinkedHashMap<>();
+        for (Mission m : Mission.values()) missions.put(m.name(), Map.of("label", m.label, "text", m.text, "ticks", m.length.ticks, "chest", !m.hasChest ? "" : m.isLong() ? "royal" : "chest"));
+        rules.put("missions", missions);
         rules.put("land", land);
         return rules;
     }
@@ -100,6 +103,8 @@ public final class RealmView {
         view.put("heroes", lord.heroes.stream().map(h -> hero(realm, h)).toList());
         view.put("bag", lord.bag.stream().map(RealmView::gear).toList());
         view.put("prizes", lord.prizes.stream().map(RealmView::prize).toList());
+        view.put("squads", lord.squads.stream().map(s -> squad(realm, lord, s)).toList());
+        view.put("offers", lord.offers.stream().map(o -> offer(realm, lord, o)).toList());
         view.put("isSmall", realm.isSmall());
         view.put("goal", goal(realm, lord));
         view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0)).toList());
@@ -155,6 +160,43 @@ public final class RealmView {
         return one;
     }
 
+    private static Map<String, Object> squad(Realm realm, Lord lord, Squad s) {
+        List<Unit> units = realm.quests.units(lord, s.number);
+        List<Unit> all = s.journey == null ? units : s.journey.people();
+        Unit leader = Quests.leader(all);
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("number", s.number);
+        one.put("units", units.stream().map(u -> u.id).toList());
+        one.put("count", all.size());
+        one.put("leader", leader == null ? null : leader.hero.champion);
+        one.put("face", all.isEmpty() ? null : all.getFirst().kind);
+        one.put("hp", all.isEmpty() ? 0 : round(all.stream().mapToDouble(u -> (double) u.hp / u.maxHp()).average().orElse(0)));
+        one.put("strength", realm.quests.strength(lord, all));
+        one.put("isHome", s.journey == null && realm.quests.isHome(lord, units));
+        Map<Kind, Integer> missing = realm.missing(lord, s);
+        one.put("missing", missing.values().stream().mapToInt(Integer::intValue).sum());
+        double[] price = new double[Stuff.values().length];
+        missing.forEach((kind, count) -> Arrays.stream(Stuff.values()).forEach(stuff -> price[stuff.ordinal()] += kind.price.of(stuff) * count));
+        one.put("price", Arrays.stream(price).mapToObj(p -> (int) p).toList());
+        if (s.journey != null) {
+            one.put("mission", s.journey.offer().mission());
+            one.put("chance", s.journey.chance());
+            one.put("isRecalled", s.isRecalled);
+            one.put("left", Math.max(0, s.endsAt - realm.ticks()));
+        }
+        return one;
+    }
+
+    private static Map<String, Object> offer(Realm realm, Lord lord, Offer o) {
+        Map<String, Object> one = new LinkedHashMap<>(offer(o));
+        one.put("chances", lord.squads.stream().map(s -> Quests.chance(realm.quests.strength(lord, realm.quests.units(lord, s.number)), o)).toList());
+        return one;
+    }
+
+    private static Map<String, Object> offer(Offer o) {
+        return Map.of("id", o.id(), "mission", o.mission(), "need", o.need(), "loot", price(o.loot()), "gems", o.gems(), "lesson", o.lesson());
+    }
+
     private static Map<String, Object> gear(Gear g) {
         return Map.of("id", g.id(), "slot", g.slot(), "rarity", g.rarity(), "name", g.name(), "effect", g.effect(), "power", g.power(), "gold", g.rarity().gold);
     }
@@ -168,6 +210,9 @@ public final class RealmView {
         one.put("gear", p.gear() == null ? null : gear(p.gear()));
         one.put("gold", p.gold());
         one.put("gems", p.gems());
+        one.put("offer", p.offer() == null ? null : offer(p.offer()));
+        one.put("isLost", p.isLost());
+        one.put("fallen", p.fallen());
         return one;
     }
 

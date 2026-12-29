@@ -4,6 +4,8 @@ package org.hsh.games.aoe.realm;
 final class Might {
     private static final int MONUMENT_BONUS = 10;
     private static final double BANNER = .2;
+    /** For a soldier near a hero of the same squad. */
+    private static final double LED = .1;
     private static final int SHIELD = 2;
     private static final double STEWARD = .3;
     private static final double SWIFT = .2;
@@ -27,9 +29,18 @@ final class Might {
     /** True if a hero with this talent is near the unit. A hero is near itself. */
     private boolean has(Lord lord, Talent talent, Unit unit) {
         for (Hero hero : lord.heroes) {
-            if (hero.unit == 0 || hero.champion.talent != talent) continue;
+            if (hero.unit <= 0 || hero.champion.talent != talent) continue;
             Unit place = realm.units.get(hero.unit);
             if (place != null && Math.hypot(place.x - unit.x, place.y - unit.y) <= Talent.RANGE) return true;
+        }
+        return false;
+    }
+
+    private boolean isLed(Lord lord, Unit unit) {
+        if (unit.squad == 0 || unit.hero != null) return false;
+        for (Hero hero : lord.heroes) {
+            Unit place = hero.unit > 0 ? realm.units.get(hero.unit) : null;
+            if (place != null && place.squad == unit.squad && Math.hypot(place.x - unit.x, place.y - unit.y) <= Talent.RANGE) return true;
         }
         return false;
     }
@@ -39,7 +50,7 @@ final class Might {
         double base = unit.hero != null ? unit.hero.attack() : unit.kind.attack;
         if (lord == null || !unit.kind.isSoldier()) return base;
         base += lord.craft(unit.reach() > 0 ? Craft.POINTS : Craft.BLADES);
-        return base * (1 + bonus(lord) + (has(lord, Talent.BANNER, unit) ? BANNER : 0));
+        return base * (1 + bonus(lord) + (has(lord, Talent.BANNER, unit) ? BANNER : 0) + (isLed(lord, unit) ? LED : 0));
     }
 
     int armour(Unit unit) {

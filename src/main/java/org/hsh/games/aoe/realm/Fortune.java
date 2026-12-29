@@ -11,7 +11,7 @@ final class Fortune {
     static final int BAG = 24;
     /** Parts of 100 for a card of a hero. The other chests have a thing. */
     private static final int CARDS = 32;
-    private static final int MAX_PRIZES = 6;
+    private static final int MAX_PRIZES = 12;
 
     private final Realm realm;
     private final Random random;
@@ -58,12 +58,25 @@ final class Fortune {
     }
 
     private void give(Lord lord, Champion hero, boolean isNew, boolean isStar, Gear gear) {
-        int more = lord.heroes.stream().anyMatch(h -> h.unit != 0 && h.champion.talent == Talent.GOLDHAND) ? 2 : 1;
+        int more = lord.heroes.stream().anyMatch(h -> h.unit > 0 && h.champion.talent == Talent.GOLDHAND) ? 2 : 1;
         int gold = (20 + 5 * random.nextInt(9)) * more;
         int gems = (1 + random.nextInt(4)) * more;
         lord.stock[Stuff.GOLD.ordinal()] += gold;
         lord.gems += gems;
-        lord.prizes.addLast(new Prize(++lord.prize, hero, isNew, isStar, gear, gold, gems));
+        show(lord, new Prize(++lord.prize, hero, isNew, isStar, gear, gold, gems, null, false, 0));
+    }
+
+    /** What a squad brings from a mission. */
+    void reward(Lord lord, Offer offer, boolean isLost, int fallen) {
+        if (!isLost) {
+            lord.refund(offer.loot());
+            lord.gems += offer.gems();
+        }
+        show(lord, new Prize(++lord.prize, null, false, false, null, 0, 0, offer, isLost, fallen));
+    }
+
+    private static void show(Lord lord, Prize prize) {
+        lord.prizes.addLast(prize);
         while (lord.prizes.size() > MAX_PRIZES) lord.prizes.removeFirst();
     }
 

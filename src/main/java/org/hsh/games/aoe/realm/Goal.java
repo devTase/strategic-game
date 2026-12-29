@@ -1,5 +1,6 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.List;
 import java.util.function.Predicate;
 
 /** The next step for the player. They come one after the other, and each one gives some gems. */
@@ -19,6 +20,9 @@ public enum Goal {
     MINING_CAMP("Build a mining camp next to the gold", 1),
     FARMS("Build farms", 3),
     SOLDIERS("Train soldiers", 5),
+    /** Saves from before the squads continue here in the same way. */
+    SQUAD("Put a hero and 4 soldiers in one squad", 1),
+    MISSION("Send a squad on a mission", 1),
     FEUDAL("Advance to the Feudal Age", 1),
     RANGE("Build an archery range", 1),
     ARMY("Have an army", 12),
@@ -69,8 +73,10 @@ public enum Goal {
             case BARRACKS -> ready(realm, lord, Structure.BARRACKS);
             case MINING_CAMP -> ready(realm, lord, Structure.MINING_CAMP);
             case FARMS -> ready(realm, lord, Structure.FARM);
+            case SQUAD -> lord.squads.stream().anyMatch(s -> isLed(realm.quests.units(lord, s.number)) || s.journey != null) ? 1 : 0;
+            case MISSION -> lord.missions;
             case RANGE -> ready(realm, lord, Structure.ARCHERY_RANGE);
-            case SOLDIERS, ARMY -> units(realm, lord, u -> u.kind.isSoldier() && u.kind != Kind.SCOUT);
+            case SOLDIERS, ARMY -> away(lord) + units(realm, lord, u -> u.kind.isSoldier() && u.kind != Kind.SCOUT);
             case FEUDAL, GUILDS, CASTLES, FAITH, KNIGHTS, CROWN, STEEL, POWDER, GOLDEN -> lord.age.compareTo(Age.valueOf(name())) >= 0 ? 1 : 0;
             case CAMP -> realm.sites.values().stream().noneMatch(s -> s.structure == Structure.TENT) ? amount : lord.tents;
             case BLACKSMITH -> ready(realm, lord, Structure.BLACKSMITH);
@@ -81,6 +87,15 @@ public enum Goal {
             case MONUMENT -> ready(realm, lord, Structure.MONUMENT);
             case RIVALS -> realm.lords.size() - 1 - realm.rivalsLeft(lord);
         };
+    }
+
+    /** Soldiers on a mission still belong to the army. */
+    private static int away(Lord lord) {
+        return lord.squads.stream().filter(s -> s.journey != null).mapToInt(s -> s.journey.people().size()).sum();
+    }
+
+    private static boolean isLed(List<Unit> units) {
+        return units.size() > 4 && Quests.leader(units) != null;
     }
 
     private static int units(Realm realm, Lord lord, Predicate<Unit> isWanted) {

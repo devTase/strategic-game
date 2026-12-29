@@ -1,6 +1,8 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -40,6 +42,10 @@ final class Orders {
             case Order.Summon o -> summon(o);
             case Order.Equip o -> equip(o);
             case Order.SellGear o -> sellGear(o);
+            case Order.Form o -> form(o);
+            case Order.Refill o -> refill(o);
+            case Order.Send o -> send(o);
+            case Order.Recall o -> recall(o);
         };
     }
 
@@ -62,6 +68,12 @@ final class Orders {
         if (group.isEmpty()) return Reply.no("Select units first.");
         if (!realm.isInside((int) o.x(), (int) o.y())) return Reply.no("That is outside the map.");
         realm.send(group, o.x(), o.y());
+        // A complete squad stays together, so all have the speed of the slowest one.
+        int squad = group.getFirst().squad;
+        if (squad != 0 && group.size() > 1 && group.stream().allMatch(u -> u.squad == squad)) {
+            double pace = group.stream().mapToDouble(realm.might::speed).min().orElse(0);
+            group.forEach(u -> u.pace = pace);
+        }
         return Reply.OK;
     }
 
@@ -266,6 +278,63 @@ final class Orders {
         if (gear == null) return Reply.no("This is not in your bag.");
         lord.bag.remove(gear);
         lord.stock[Stuff.GOLD.ordinal()] += gear.rarity().gold;
+        return Reply.OK;
+    }
+
+    private Reply form(Order.Form o) {
+        Squad squad = lord.squad(o.squad());
+        if (squad == null) return Reply.no("There is no such squad.");
+        if (squad.journey != null) return Reply.no("This squad is on a mission.");
+        List<Unit> group = own(o.units()).stream().filter(u -> u.kind != Kind.VILLAGER).toList();
+        if (group.isEmpty() && !o.units().isEmpty()) return Reply.no("Only soldiers and heroes can be in a squad.");
+        for (Unit unit : realm.quests.units(lord, squad.number)) unit.squad = 0;
+        for (Hero hero : lord.heroes) if (hero.squad == squad.number) hero.squad = 0;
+        squad.wish.clear();
+        for (Unit unit : group) {
+            if (unit.squad != 0) lord.squad(unit.squad).want(unit.kind, -1);
+            unit.squad = squad.number;
+            squad.want(unit.kind, 1);
+        }
+        return Reply.OK;
+    }
+
+    private Reply refill(Order.Refill o) {
+        Squad squad = lord.squad(o.squad());
+        if (squad == null) return Reply.no("There is no such squad.");
+        Reply reply = Reply.no("Nobody is missing in this squad.");
+        boolean isStarted = false;
+        for (Map.Entry<Kind, Integer> missing : realm.missing(lord, squad).entrySet()) {
+            Kind kind = missing.getKey();
+            for (int i = 0; i < missing.getValue(); i++) {
+                Site site = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == kind.home).min(Comparator.comparingInt(s -> s.queue.size())).orElse(null);
+                reply = site == null ? Reply.no("You need this building: " + kind.home.label.toLowerCase() + ".") : enqueue(site, Site.Item.of(kind, squad.number));
+                if (!reply.ok()) break;
+                isStarted = true;
+            }
+        }
+        return isStarted ? Reply.OK : reply;
+    }
+
+    private Reply send(Order.Send o) {
+        Squad squad = lord.squad(o.squad());
+        Offer offer = lord.offers.stream().filter(x -> x.id() == o.offer()).findFirst().orElse(null);
+        if (squad == null) return Reply.no("There is no such squad.");
+        if (offer == null) return Reply.no("This mission is not there any more.");
+        if (squad.journey != null) return Reply.no("This squad is on a mission.");
+        List<Unit> people = realm.quests.units(lord, squad.number);
+        if (Quests.leader(people) == null) return Reply.no("A hero must lead the squad.");
+        if (people.stream().anyMatch(u -> u.task == Task.FIGHT)) return Reply.no("This squad fights now.");
+        if (!realm.quests.isHome(lord, people)) return Reply.no("Bring the squad to your town first.");
+        if (Quests.chance(realm.quests.strength(lord, people), offer) < Quests.MIN_CHANCE) return Reply.no("This squad is too weak for the mission.");
+        realm.quests.send(lord, squad, offer);
+        return Reply.OK;
+    }
+
+    private Reply recall(Order.Recall o) {
+        Squad squad = lord.squad(o.squad());
+        if (squad == null || squad.journey == null) return Reply.no("This squad is not on a mission.");
+        if (squad.isRecalled) return Reply.no("This squad is on its way home.");
+        realm.quests.recall(squad);
         return Reply.OK;
     }
 

@@ -12,7 +12,6 @@ const Hall = (() => {
 
   const pic = (name, props) => Panel.picture(name, props);
   const stars = own => h("span", { class: "stars", "aria-label": `${own.stars} stars` }, Array.from({ length: 5 }, (_, i) => h("i", { class: i < own.stars ? "on" : null }, "★")));
-  const clock = ticks => { const all = Math.ceil(ticks / Realm.rules.ticksPerSecond); return `${Math.floor(all / 60)}:${String(all % 60).padStart(2, "0")}`; };
   const rarity = name => Realm.rules.rarities[["COMMON", "RARE", "EPIC", "LEGENDARY"].indexOf(name)];
 
   function draw() {
@@ -41,7 +40,7 @@ const Hall = (() => {
         h("ul", { class: "stats" }, h("li", { title: "Health" }, pic("sign:heart"), x.hp), h("li", { title: "Attack" }, pic("sign:attack"), x.attack), h("li", { title: "Armour" }, pic("sign:armour"), x.armour), rule.reach > 0 && h("li", { title: "Range" }, pic("sign:reach"), rule.reach)),
         h("p", { class: "talent" }, rule.talent)),
       h("ul", { class: "slots" }, Realm.rules.slots.map(slot => { const worn = x.gear.find(g => g.slot === slot.id); return h("li", { key: slot.id, class: worn?.rarity }, pic(signOf(slot.id), { class: worn ? null : "none" }), h("span", {}, worn ? [h("b", {}, worn.name), h("small", {}, worn.effect)] : h("small", {}, slot.label))); })),
-      h("div", { class: "do" }, x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
+      h("div", { class: "do" }, x.unit < 0 ? h("button", { class: "main", onclick: () => { close(); Missions.open(); } }, "On a mission") : x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
         : x.rest > 0 ? h("p", {}, `Rests for ${clock(x.rest)}`)
         : hasHall && h("button", { class: "main", onclick: async () => { if (await Main.order("summon", x.id)) close(); } }, "Call to the map"),
         h("p", {}, `${Realm.state.heroes.filter(y => y.unit).length} of ${places} on the map`)));
@@ -63,8 +62,8 @@ const Hall = (() => {
   }
 
   /** New prizes come one after the other. Those from before the page opened do not come again. */
-  function receive(prizes, isStart) {
-    if (isStart) { last = Math.max(0, ...prizes.map(p => p.number)); waiting = []; shown = null; $("prize").hidden = true; return; }
+  function receive(prizes, isStart, away) {
+    if (isStart) { last = away ? away.prize : Math.max(0, ...prizes.map(p => p.number)); waiting = []; shown = null; $("prize").hidden = true; if (!away) return; }
     for (const p of prizes) if (p.number > last) { last = p.number; waiting.push(p); }
     if (shown && performance.now() - shownAt > (waiting.length ? SHOW_TIME / 2 : SHOW_TIME)) shown = null;
     if (shown || !waiting.length) { if (!shown) $("prize").hidden = true; return; }
@@ -73,6 +72,7 @@ const Hall = (() => {
 
   function show(p) {
     shown = p; shownAt = performance.now();
+    if (p.offer) { showMission(p); return; }
     const rule = p.hero && Realm.rules.heroes[p.hero], level = rule ? rule.rarity : p.gear.rarity, own = p.hero && Realm.state.heroes.find(x => x.id === p.hero);
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: `find ${level}`, onclick: () => { shown = null; $("prize").hidden = true; if (p.hero) open(p.hero); else { open(); gear = p.gear.id; draw(); } } },
@@ -81,6 +81,14 @@ const Hall = (() => {
         h("span", {}, p.hero ? p.isNew ? "A new hero" : p.isStar ? "A new star" : own?.cardsNeeded ? `Card ${own.cards}/${own.cardsNeeded}` : "One more card" : p.gear.effect),
         h("span", { class: "extra" }, pic("stuff:2"), `+${p.gold}`, pic("sign:gem"), `+${p.gems}`))));
     Sound.play(level === "COMMON" ? "ready" : "age");
+  }
+
+  function showMission(p) {
+    const rule = Realm.rules.missions[p.offer.mission], lost = p.fallen ? `${p.fallen} ${p.fallen === 1 ? "soldier" : "soldiers"} did not come back` : "Everybody is back";
+    $("prize").hidden = false;
+    patch($("prize"), h("button", { key: p.number, class: `find ${p.isLost ? "COMMON lost" : "RARE"}`, onclick: () => { shown = null; $("prize").hidden = true; Missions.open(); } },
+      h("span", { class: "rays" }), pic(`mission:${p.offer.mission}`), h("span", { class: "words" }, h("small", {}, p.isLost ? "No success" : "Success"), h("b", {}, rule.label), p.isLost ? h("span", {}, lost) : Missions.loot(p.offer))));
+    Sound.play(p.isLost ? "alarm" : "ready");
   }
 
   return { open, close, draw, receive, signOf, get isOpen() { return isOpen; } };

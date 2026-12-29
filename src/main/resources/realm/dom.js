@@ -37,6 +37,18 @@ function assign(element, name, value) {
   else element.setAttribute(name, value);
 }
 
+/** 3:05 or 2:10:00 */
+function clock(ticks) {
+  const all = Math.ceil(ticks / Realm.rules.ticksPerSecond), two = n => String(n).padStart(2, "0");
+  return all < 3600 ? `${Math.floor(all / 60)}:${two(all % 60)}` : `${Math.floor(all / 3600)}:${two(Math.floor(all / 60) % 60)}:${two(all % 60)}`;
+}
+
+/** 12 min or 3 h 5 min */
+function span(ticks) {
+  const all = Math.round(ticks / Realm.rules.ticksPerSecond / 60), hours = Math.floor(all / 60), minutes = all % 60;
+  return [hours && `${hours} h`, (minutes || !hours) && `${minutes} min`].filter(Boolean).join(" ");
+}
+
 /** The same seed gives the same numbers, so a tree never changes its shape. */
 function randomOf(seed) {
   let s = Math.imul(seed + 1, 2654435761) >>> 0;

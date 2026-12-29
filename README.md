@@ -31,10 +31,13 @@ The game opens in your browser and works only on your computer. The card at the 
 | `Q` to `B` | The orders at the bottom left |
 | `H` | Town center |
 | `Y` | Heroes, their things and the chests |
+| `Control` + `1` to `4` | The selected soldiers and heroes are now this squad |
+| `1` to `4` | Select the squad. Press again to see its place |
+| `M` | Missions |
 | `.` | Next villager without work |
 | `P` | Pause |
 
-The game saves automatically in `~/.neon-rebellion/realm.sav`. It waits when you close the page. A town from the first version opens again in its small valley. The game then offers to move it to the large land. Your people, buildings and resources come with you, and three rivals start there. You can also do this later with Menu, Larger map.
+The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close the page, the town continues slowly: your villagers bring some resources for a maximum of 8 hours, squads continue their missions, and nobody attacks you. A town from the first version opens again in its small valley. The game then offers to move it to the large land. Your people, buildings and resources come with you, and three rivals start there. You can also do this later with Menu, Larger map.
 
 ## Features
 
@@ -46,14 +49,16 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. It waits when you
 - 10 ages, from the Dark Age to the Golden Age. Each one gives new buildings, new soldiers or more power, and the town gets a new look five times
 - 12 heroes to collect, in four rarities. They get levels in fights and stars from cards, each one has a talent, and a hero who falls comes back
 - A weapon, armour, boots and a charm for each hero, from chests on the land and in the hall of heroes. Gold and gems come only from the game
+- 4 squads. A hero makes the soldiers of its squad stronger, they walk together, and one click trains the soldiers that are missing
+- 9 missions for squads with a hero. They take 3 minutes, 12 minutes or 3 hours, and bring resources, gems, experience and chests
 - 17 buildings, from the house to the castle and the monument
 - 16 types of people and machines, from the villager to the royal knight and the cannon
 - A blacksmith with 6 crafts, and a market where prices move
-- 34 goals, from the first berries to the last rival
+- 36 goals, from the first berries to the last rival
 
 ## Neon Rebellion
 
-The game that was here before. Some of its parts (squads, missions) move to the medieval game later.
+The game that was here before. Its best parts (heroes, squads, missions) are now in the medieval game too.
 
 A cyberpunk strategy game for the browser and the console. You lead a crew against rival bosses that the computer plays. They build, trade, spy, raid and make alliances with the same rules as you.
 

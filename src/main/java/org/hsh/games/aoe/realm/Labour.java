@@ -200,6 +200,7 @@ final class Labour {
             return;
         }
         realm.lords.get(unit.owner).stock[unit.load.ordinal()] += unit.amount;
+        realm.lords.get(unit.owner).brought[unit.load.ordinal()] += unit.amount;
         unit.amount = 0;
         unit.load = null;
         unit.stand();

@@ -1,0 +1,46 @@
+package org.hsh.games.aoe.web;
+
+import org.hsh.games.aoe.Storage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The time without the player. */
+class RealmGameTest {
+    @TempDir
+    private Path folder;
+    private long now = 1_700_000_000_000L;
+
+    private RealmGame start() {
+        return new RealmGame(new Storage(folder), () -> 7, () -> now);
+    }
+
+    @Test
+    void theTownTellsWhatItDidWhileTheGameWasClosed() {
+        RealmGame game = start();
+        assertFalse(game.state("").contains("\"away\""), "a new town was never alone");
+        game.close();
+        now += 7_200_000;
+        game = start();
+        assertTrue(game.state("").contains("\"seconds\":7200"));
+        assertTrue(game.state("").contains("\"seconds\":7200"), "it stays until the player has read it");
+        game.act(List.of("welcome"));
+        assertFalse(game.state("").contains("\"away\""));
+    }
+
+    @Test
+    void aShortBreakIsNoReport() {
+        RealmGame game = start();
+        game.state("");
+        now += 60_000;
+        assertFalse(game.state("").contains("\"away\""));
+        now -= 90_000_000;
+        assertFalse(game.state("").contains("\"away\""), "a clock can go back");
+        now += 600_000;
+        assertTrue(game.state("").contains("\"seconds\":600"), "a closed page is a break too");
+    }
+}

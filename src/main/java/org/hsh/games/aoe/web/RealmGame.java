@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.web;
 
 import org.hsh.games.aoe.Storage;
+import org.hsh.games.aoe.realm.Away;
 import org.hsh.games.aoe.realm.Champion;
 import org.hsh.games.aoe.realm.Craft;
 import org.hsh.games.aoe.realm.Kind;
@@ -26,9 +27,15 @@ final class RealmGame implements Page {
     /** Without a page that asks for the state, nobody plays. The clock then stops, so a closed window loses nothing. */
     private static final double SECONDS_ALONE = 2;
     private static final double SECONDS_BETWEEN_SAVES = 30;
+    /** After a shorter time without the page the town did not rest. */
+    private static final long MIN_REST = 10;
+    /** The page tells about a longer time than this. */
+    private static final long MIN_REPORT = 300;
 
     private final Storage storage;
     private final LongSupplier seeds;
+    /** The time in milliseconds. */
+    private final LongSupplier clock;
     private Realm realm;
     /** A different number for each valley, so the page knows when it must start from zero. */
     private int game = 1;
@@ -37,10 +44,18 @@ final class RealmGame implements Page {
     private double pending;
     private double unsaved;
     private boolean isSaveBroken;
+    /** What the town did without the player, until the player has read it. */
+    private Away away;
+    private int absences;
 
     RealmGame(Storage storage, LongSupplier seeds) {
+        this(storage, seeds, System::currentTimeMillis);
+    }
+
+    RealmGame(Storage storage, LongSupplier seeds, LongSupplier clock) {
         this.storage = storage;
         this.seeds = seeds;
+        this.clock = clock;
         realm = storage.loadRealm().orElse(null);
         if (realm != null) return;
         try {
@@ -58,7 +73,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -77,6 +92,19 @@ final class RealmGame implements Page {
         for (; pending >= 1; pending--) realm.advance();
         unsaved += seconds;
         if (unsaved > SECONDS_BETWEEN_SAVES) save();
+    }
+
+    /** A closed page or a closed game: the town goes on without its player. */
+    private void rest() {
+        long now = clock.getAsLong();
+        long seconds = realm.leftAt() == 0 ? 0 : (now - realm.leftAt()) / 1000;
+        realm.leaveAt(now);
+        if (seconds < MIN_REST) return;
+        Away report = realm.rest(seconds);
+        if (seconds < MIN_REPORT) return;
+        away = report;
+        absences++;
+        save();
     }
 
     private void save() {
@@ -98,6 +126,7 @@ final class RealmGame implements Page {
     @Override
     public synchronized String state(String query) {
         silence = 0;
+        rest();
         long since = 0;
         if (query != null && query.matches("\\d{1,9}-\\d{1,18}")) {
             String[] parts = query.split("-");
@@ -110,6 +139,7 @@ final class RealmGame implements Page {
         view.put("isFresh", since == 0);
         if (since == 0) view.put("rules", RealmView.rules(realm));
         view.putAll(RealmView.state(realm, Realm.PLAYER, since));
+        if (away != null) view.put("away", Map.of("number", absences, "seconds", away.seconds(), "stock", away.stock(), "prize", away.prize()));
         return Json.write(view);
     }
 
@@ -130,7 +160,12 @@ final class RealmGame implements Page {
                 realm = new Realm(seeds.getAsLong(), size, rivals, level);
                 game++;
                 speed = 1;
+                away = null;
                 save();
+                yield new Reply(true, "");
+            }
+            case "welcome" -> {
+                away = null;
                 yield new Reply(true, "");
             }
             // The town of a small map goes to a large one and keeps all that it has.
@@ -169,6 +204,10 @@ final class RealmGame implements Page {
             case "summon" -> new Order.Summon(Champion.valueOf(part(parts, 1)));
             case "equip" -> new Order.Equip(Champion.valueOf(part(parts, 1)), number(parts, 2));
             case "sellgear" -> new Order.SellGear(number(parts, 1));
+            case "form" -> new Order.Form(number(parts, 1), parts.size() > 2 ? units(parts, 2) : List.of());
+            case "refill" -> new Order.Refill(number(parts, 1));
+            case "recall" -> new Order.Recall(number(parts, 1));
+            case "send" -> new Order.Send(number(parts, 1), number(parts, 2));
             default -> throw new IllegalArgumentException("Unknown order: " + parts.getFirst());
         };
     }

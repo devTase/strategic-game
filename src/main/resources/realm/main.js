@@ -21,7 +21,7 @@ const Main = (() => {
   const DRAG = 6;
   const canvas = MapView.canvas, box = document.getElementById("box");
   const groups = {}, keys = new Set();
-  let game = 0, revision = 0, notices = [], lastNotice = 0, isLost = false, drag = null, lastClick = { at: 0 }, before = performance.now(), refusals = 0, lastIdle = 0, ended = null;
+  let game = 0, revision = 0, notices = [], lastNotice = 0, isLost = false, drag = null, lastClick = { at: 0 }, before = performance.now(), refusals = 0, lastIdle = 0, ended = null, told = null;
 
   // --- The server
 
@@ -75,11 +75,12 @@ const Main = (() => {
     }
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     if (isStart) home();
-    showNotices(); Panel.draw(); Hall.receive(s.prizes, isStart);
-    if (isStart && s.isSmall) Panel.offer();
+    showNotices(); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
+    if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
+    else if (isStart && s.isSmall) Panel.offer();
     const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
     // A victory from before does not come again each time that the page opens.
-    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Panel.end(end); }
+    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Panel.end(end); }
     ended = end;
   }
 
@@ -138,6 +139,28 @@ const Main = (() => {
 
   /** Selects a hero who is on the map, and shows the place. */
   function toHero(id) { const unit = Realm.units.get(id); if (unit) { choose([id]); MapView.look(unit.x, unit.y); } }
+
+  const squadOf = number => Realm.state.squads[number - 1];
+  /** Selects a squad. A second time shows its place. */
+  function toSquad(number) {
+    const squad = squadOf(number), isSame = squad.units.length > 0 && isChosen(squad);
+    if (squad.mission) { Missions.open(); return; }
+    choose(squad.units);
+    const unit = Realm.units.get(squad.units.find(id => Realm.units.get(id)?.hero) ?? squad.units[0]);
+    if (unit && isSame) MapView.look(unit.x, unit.y);
+  }
+  const isChosen = squad => squad.units.length === Realm.selection.size && squad.units.every(id => Realm.selection.has(id));
+  async function form(number) {
+    const units = chosenUnits().filter(isSoldier);
+    if (!units.length) { refuse("Select soldiers or a hero first."); return; }
+    choose(units.map(u => u.id));
+    if (await order("form", number, list(units))) Sound.play("order");
+  }
+  /** Sends a squad to the hall of heroes. */
+  function callHome(squad) {
+    const hall = [...Realm.sites.values()].find(s => s.owner === 0 && s.structure === "HERO_HALL" && s.built === 1);
+    if (hall) order("move", hall.x + 1.5, hall.y + 4.5, squad.units.join(","));
+  }
 
   function nextIdle() {
     const idle = [...Realm.units.values()].filter(u => u.owner === 0 && u.kind === "VILLAGER" && u.task === "IDLE").sort((a, b) => a.id - b.id);
@@ -284,8 +307,10 @@ const Main = (() => {
   addEventListener("keydown", e => {
     if (!Realm.state || e.metaKey) return;
     if (Hall.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "y") Hall.close(); return; }
-    if (Panel.isMenuOpen) { if (e.key === "Escape") Panel.menu(false); return; }
+    if (Missions.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "m") Missions.close(); return; }
+    if (Panel.isMenuOpen) { if (e.key === "Escape") { if (Realm.state.away) order("welcome"); Panel.menu(false); } return; }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+    if (digit >= 1 && digit <= Realm.state.squads.length) { if (e.ctrlKey || e.altKey) { e.preventDefault(); form(digit); } else toSquad(digit); return; }
     if (digit) {
       if (e.ctrlKey || e.altKey) { groups[digit] = [...Realm.selection]; e.preventDefault(); }
       else if (groups[digit]) { const ids = groups[digit].filter(id => Realm.units.has(id) || Realm.sites.has(id)); choose(ids); if (e.repeat || performance.now() - (groups.at ?? 0) < 350) { const t = Realm.units.get(ids[0]) ?? Realm.sites.get(ids[0]); if (t) MapView.look(t.x, t.y); } groups.at = performance.now(); }
@@ -301,6 +326,7 @@ const Main = (() => {
     else if (e.repeat) return;
     else if (e.key.toLowerCase() === "p") order("speed", Realm.state.speed ? 0 : 1);
     else if (e.key.toLowerCase() === "y") Hall.open();
+    else if (e.key.toLowerCase() === "m") Missions.open();
     else if (e.key.toLowerCase() === "h") { const site = home(); if (site) choose([site.id]); }
     else Panel.key(e.key.toUpperCase(), e.shiftKey);
   });
@@ -339,5 +365,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle, toHero, repeat };
+  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen };
 })();

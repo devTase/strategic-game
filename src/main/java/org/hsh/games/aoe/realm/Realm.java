@@ -5,6 +5,7 @@ import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,6 +38,12 @@ public final class Realm implements Serializable {
     private static final double CHURCH_RANGE = 9;
     private static final double MONK_RANGE = 5;
     private static final int HEAL = 2;
+    /** Without the player the villagers do this part of their work, and only for so many seconds. */
+    private static final double WORK_PART = 32;
+    private static final int WORK_SECONDS = 8 * 3600;
+    private static final int MAX_REST = 30 * 24 * 3600;
+    /** A new soldier walks to its squad if the squad is not farther away than this. */
+    private static final double SQUAD_WAY = 30;
     /** Ticks between two looks at what each player sees. */
     private static final int SIGHT_TICKS = 5;
 
@@ -74,6 +81,9 @@ public final class Realm implements Serializable {
     private transient Battle battle;
     transient Might might;
     transient Fortune fortune;
+    transient Quests quests;
+    /** When the player looked at the town for the last time, in the milliseconds of the caller, or 0. */
+    private long leftAt;
 
     /** A small valley without rivals. */
     public Realm(long seed) {
@@ -102,6 +112,7 @@ public final class Realm implements Serializable {
         battle = new Battle(this);
         might = new Might(this);
         fortune = new Fortune(this);
+        quests = new Quests(this);
     }
 
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
@@ -129,6 +140,37 @@ public final class Realm implements Serializable {
         return size == SMALL && !lords.getFirst().isFallen;
     }
 
+    public long leftAt() {
+        return leftAt;
+    }
+
+    public void leaveAt(long time) {
+        leftAt = time;
+    }
+
+    /**
+     * The time without the player. The villagers work slowly, missions and tired heroes go on with full speed, and
+     * everybody gets healthy. The rivals and the bandits rest too, so nobody loses something.
+     */
+    public Away rest(long seconds) {
+        Lord lord = lords.getFirst();
+        int prize = lord.prize;
+        List<Integer> stock = new ArrayList<>();
+        int passed = (int) (Math.min(seconds, MAX_REST) * TICKS_PER_SECOND);
+        for (Stuff stuff : Stuff.values()) {
+            double gain = lord.isFallen ? 0 : lord.income[stuff.ordinal()] * Math.min(seconds, WORK_SECONDS) / WORK_PART;
+            lord.stock[stuff.ordinal()] += gain;
+            stock.add((int) Math.round(gain));
+        }
+        if (lord.isFallen) return new Away(seconds, stock, prize);
+        for (Hero hero : lord.heroes) hero.readyAt -= passed;
+        for (Squad squad : lord.squads) squad.endsAt -= passed;
+        lord.boardUntil -= passed;
+        for (Unit unit : units.values()) if (unit.owner == PLAYER) unit.hp = unit.maxHp();
+        quests.check(lord);
+        return new Away(seconds, stock, prize);
+    }
+
     public int ticks() {
         return tick;
     }
@@ -152,6 +194,11 @@ public final class Realm implements Serializable {
         lords.forEach(this::checkTown);
         heal();
         if (tick % CHEST_TICKS == 0 && nodes.values().stream().filter(n -> n.growth == Growth.CHEST).count() < size / CHEST_TILES) fortune.hide(1);
+        for (Lord lord : lords) {
+            if (lord.isFallen) continue;
+            lord.count();
+            quests.check(lord);
+        }
         checkGoal(lords.getFirst());
     }
 
@@ -337,6 +384,7 @@ public final class Realm implements Serializable {
         fallen.add(new Fallen(tick, unit.id, unit.kind, unit.owner, unit.x, unit.y));
         if (unit.hero == null) return;
         unit.hero.unit = 0;
+        unit.hero.squad = unit.squad;
         unit.hero.readyAt = tick + REST_TICKS;
     }
 
@@ -347,12 +395,44 @@ public final class Realm implements Serializable {
         unit.hero = hero;
         unit.hp = hero.hp();
         hero.unit = unit.id;
+        unit.squad = hero.squad;
         if (hall.rallyX >= 0) send(List.of(unit), hall.rallyX, hall.rallyY);
     }
 
-    /** A hero needs no room. */
+    /** Puts a squad that was away beside a building. The units get new numbers. */
+    void welcome(Site home, List<Unit> people) {
+        List<Unit> group = new ArrayList<>();
+        int tile = doorTo(home, home.centreX(), home.y + home.structure.size + 1);
+        for (int i = 0; i < people.size(); i++) {
+            Unit old = people.get(i);
+            Unit unit = add(home.owner, old.kind, tile % size + .5, tile / size + .5);
+            unit.hp = old.hp;
+            unit.squad = old.squad;
+            unit.hero = old.hero;
+            if (unit.hero != null) unit.hero.unit = unit.id;
+            people.set(i, unit);
+            group.add(unit);
+        }
+        send(group, tile % size + .5, tile / size + 2.5);
+    }
+
+    /** Who is missing in a squad and not in training already. */
+    Map<Kind, Integer> missing(Lord lord, Squad squad) {
+        Map<Kind, Integer> missing = new EnumMap<>(squad.wish);
+        for (Unit unit : quests.units(lord, squad.number)) missing.merge(unit.kind, -1, Integer::sum);
+        if (squad.journey != null) for (Unit unit : squad.journey.people()) missing.merge(unit.kind, -1, Integer::sum);
+        for (Site site : sites.values()) {
+            if (site.owner == lord.id) for (Site.Item item : site.queue) if (item.squad() == squad.number) missing.merge(item.kind(), -1, Integer::sum);
+        }
+        missing.values().removeIf(count -> count <= 0);
+        return missing;
+    }
+
+    /** A hero needs no room, but soldiers on a mission keep theirs. */
     int people(int owner) {
-        return (int) units.values().stream().filter(u -> u.owner == owner && u.hero == null).count();
+        int away = 0;
+        for (Squad squad : owner < 0 ? List.<Squad>of() : lords.get(owner).squads) if (squad.journey != null) for (Unit unit : squad.journey.people()) if (unit.hero == null) away++;
+        return away + (int) units.values().stream().filter(u -> u.owner == owner && u.hero == null).count();
     }
 
     int room(int owner) {
@@ -368,7 +448,15 @@ public final class Realm implements Serializable {
             boolean isFull = people(site.owner) + started >= room(site.owner);
             if (isFull && !site.isWaitingForRoom) lord.tell(Notice.Tone.ALARM, "Build more houses.", site.centreX(), site.centreY());
             site.isWaitingForRoom = isFull;
-            if (isFull) return;
+            if (isFull) {
+                // An age or a craft needs no room, so it does not wait behind somebody who does.
+                site.queue.stream().filter(i -> i.kind() == null).findFirst().ifPresent(i -> {
+                    site.queue.remove(i);
+                    site.queue.addFirst(i);
+                    site.isWaitingForRoom = false;
+                });
+                return;
+            }
         }
         if (++site.progress < item.ticks()) return;
         site.queue.removeFirst();
@@ -390,6 +478,12 @@ public final class Realm implements Serializable {
         double aimY = hasRally ? site.rallyY : site.y + site.structure.size + 1;
         int tile = doorTo(site, aimX, aimY);
         Unit unit = add(site.owner, item.kind(), tile % size + .5, tile / size + .5);
+        unit.squad = item.squad();
+        Unit friend = unit.squad == 0 ? null : quests.units(lord, unit.squad).stream().filter(u -> u != unit && Math.hypot(u.x - unit.x, u.y - unit.y) < SQUAD_WAY).findFirst().orElse(null);
+        if (friend != null) {
+            send(List.of(unit), friend.x, friend.y);
+            return;
+        }
         Node node = nodes.get(site.rallyNode);
         if (hasRally && unit.kind == Kind.VILLAGER && site.rallyNode != 0) labour.sendTo(unit, node, site.rallyX, site.rallyY);
         else if (hasRally) send(List.of(unit), aimX, aimY);
@@ -494,7 +588,8 @@ public final class Realm implements Serializable {
             unit.stand();
             return true;
         }
-        double left = might.speed(unit) * (land[unit.tileY() * size + unit.tileX()] == Terrain.FORD ? .6 : 1);
+        double speed = might.speed(unit);
+        double left = (unit.pace > 0 && unit.task == Task.MOVE ? Math.min(unit.pace, speed) : speed) * (land[unit.tileY() * size + unit.tileX()] == Terrain.FORD ? .6 : 1);
         while (left > 0 && unit.step < unit.way.length) {
             int tile = unit.way[unit.step];
             double dx = tile % size + .5 - unit.x;
@@ -579,6 +674,7 @@ public final class Realm implements Serializable {
         if (sites.values().stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER)) return;
         lord.isFallen = true;
         units.values().removeIf(u -> u.owner == lord.id);
+        for (Squad squad : lord.squads) squad.journey = null;
         for (Site site : sites.values()) if (site.owner == lord.id) site.queue.clear();
         for (Lord other : lords) {
             other.tell(other == lord ? Notice.Tone.ALARM : Notice.Tone.GOOD, other == lord ? "Your town has fallen." : lord.name() + " has fallen.", -1, -1);
@@ -596,6 +692,7 @@ public final class Realm implements Serializable {
         for (Hero hero : lord.heroes) sum += 60 * hero.level;
         for (Craft craft : Craft.values()) for (int level = 1; level <= lord.craft(craft); level++) sum += craft.price(level).sum();
         for (Unit unit : units.values()) if (unit.owner == lord.id) sum += unit.kind.price.sum();
+        for (Squad squad : lord.squads) if (squad.journey != null) for (Unit unit : squad.journey.people()) sum += unit.kind.price.sum();
         for (Site site : sites.values()) if (site.owner == lord.id && site.isReady) sum += site.structure.price.sum();
         return (int) (sum / 10);
     }

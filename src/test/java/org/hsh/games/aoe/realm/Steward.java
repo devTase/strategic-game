@@ -72,16 +72,29 @@ final class Steward {
         Site range = site(Structure.ARCHERY_RANGE);
         if (range != null && range.queue.isEmpty() && soldiers().size() < 20) realm.execute(P, new Order.Train(range.id, Kind.ARCHER));
         lead();
+        command(realm);
         scout();
         attack();
     }
 
-    /** Calls a hero and sends it to the nearest chest. */
+    /** Calls a hero, sends it to the nearest chest and then home. */
     private void lead() {
         if (lord().heroesOut() == 0) for (Hero hero : lord().heroes) realm.execute(P, new Order.Summon(hero.champion));
         Unit hero = realm.units.values().stream().filter(u -> u.owner == P && u.hero != null && u.task == Task.IDLE).findFirst().orElse(null);
         Node chest = nearest(Growth.CHEST);
         if (hero != null && chest != null && lord().chests == 0) realm.execute(P, new Order.Move(List.of(hero.id), chest.x + .5, chest.y + .5));
+        Site hall = site(Structure.HERO_HALL);
+        if (hero != null && hall != null && lord().chests > 0 && !realm.quests.isHome(lord(), List.of(hero))) realm.execute(P, new Order.Move(List.of(hero.id), hall.centreX(), hall.centreY() + 3));
+    }
+
+    /** Puts the soldiers and heroes in the town in squad 1, and sends it on the first mission. */
+    static void command(Realm realm) {
+        Lord lord = realm.lords.getFirst();
+        Goal goal = lord.goal < Goal.values().length ? Goal.values()[lord.goal] : null;
+        if (goal != Goal.SQUAD && goal != Goal.MISSION) return;
+        realm.execute(P, new Order.Form(1, realm.units.values().stream().filter(u -> u.owner == P && u.kind != Kind.VILLAGER && u.kind != Kind.SCOUT && u.task != Task.FIGHT && realm.quests.isHome(lord, List.of(u))).map(u -> u.id).toList()));
+        if (goal != Goal.MISSION || lord.offers.isEmpty()) return;
+        realm.execute(P, new Order.Send(1, lord.offers.getFirst().id()));
     }
 
     /** Sends the scout to a place that nobody knows. */

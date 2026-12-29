@@ -146,6 +146,7 @@ final class Valley {
                 copy.target = copy.job;
             }
         }
+        copy.squad = unit.squad;
         copy.hero = unit.hero;
         if (unit.hero != null) unit.hero.unit = copy.id;
         realm.units.put(copy.id, copy);
@@ -162,10 +163,12 @@ final class Valley {
         lord.ageAt = realm.ticks();
         lord.notices.clear();
         for (Hero hero : lord.heroes) hero.readyAt = 0;
+        for (Squad squad : lord.squads) squad.endsAt += realm.ticks() - old.ticks();
+        lord.boardUntil = 0;
         Set<Integer> seen = new LinkedHashSet<>();
         for (int id : lord.seen) seen.add(id + shift);
         lord.seen = seen;
-        for (int i = 0; i < lord.heroes.size(); i++) if (realm.units.get(lord.heroes.get(i).unit) == null) lord.heroes.get(i).unit = 0;
+        for (int i = 0; i < lord.heroes.size(); i++) if (lord.heroes.get(i).unit > 0 && realm.units.get(lord.heroes.get(i).unit) == null) lord.heroes.get(i).unit = 0;
         realm.lords.set(Realm.PLAYER, lord);
         for (Lord other : realm.lords.subList(1, realm.lords.size())) other.seen.removeIf(id -> !realm.sites.containsKey(id));
         lord.tell(Notice.Tone.GOOD, "Your valley is part of a larger land now. Other towns live here too.", -1, -1);

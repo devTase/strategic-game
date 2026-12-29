@@ -30,6 +30,8 @@ const Pictures = (() => {
     coat() { poly([[9, 5], [13, 8], [19, 8], [23, 5], [29, 11], [25, 16], [24, 28], [8, 28], [7, 16], [3, 11]], "#8f979f"); poly([[13, 8], [19, 8], [18, 28], [14, 28]], "#c3cad0"); stroke([[8, 21], [24, 21]], "#6d4a2a", 2.4); },
     boots() { for (const x of [3, 16]) { poly([[x + 2, 5], [x + 9, 5], [x + 9, 19], [x + 14, 22], [x + 14, 27], [x + 1, 27]], "#7d5232"); poly([[x + 1, 5], [x + 10, 5], [x + 10, 9], [x + 1, 9]], "#b98048"); stroke([[x + 1, 27], [x + 14, 27]], "#3a2616", 2); } },
     charm() { g.beginPath(); g.arc(16, 9, 9, .5, 2.6, true); g.strokeStyle = "#d8b25c"; g.lineWidth = 1.8; g.stroke(); oval(16, 20, 8, 8.6, "#c8952c"); oval(16, 20, 5.4, 6, "#b23a44"); oval(14, 17.6, 1.8, 1.8, "#f0a0a0"); },
+    board() { poly([[4, 5], [28, 5], [28, 27], [4, 27]], "#7a5230"); poly([[7, 8], [17, 7], [18, 20], [8, 21]], "#efe2bd"); poly([[18, 11], [26, 12], [25, 24], [17, 23]], "#e2d1a0"); for (const y of [11, 14, 17]) stroke([[9.5, y], [15, y - .4]], "#8a6a40", 1.2); for (const y of [15, 18]) stroke([[19.6, y], [24, y + .4]], "#8a6a40", 1.2); oval(12, 8.4, 1.5, 1.5, "#c23a3a"); oval(22, 12.6, 1.5, 1.5, "#c23a3a"); },
+    squad() { stroke([[9, 29], [9, 3]], "#6d4a2a", 2.4); poly([[10, 4], [27, 4], [22, 11], [27, 18], [10, 18]], "#d8b25c"); poly([[10, 4], [27, 4], [26, 5.6], [10, 5.6]], "#f0d28a"); },
     age() { poly([[5, 27], [5, 11], [9, 11], [9, 14], [13, 14], [13, 11], [19, 11], [19, 14], [23, 14], [23, 11], [27, 11], [27, 27]], "#c9bfa4"); poly([[13, 27], [13, 21], [16, 18], [19, 21], [19, 27]], "#3a2819"); stroke([[16, 11], [16, 2]], "#5a3a20", 1.6); poly([[16, 2], [24, 4.6], [16, 7]], "#d8b25c"); },
   };
   const STUFF = ["food", "wood", "gold", "stone"];
@@ -44,6 +46,7 @@ const Pictures = (() => {
     g = canvas.getContext("2d");
     if (type === "sign") { g.scale(size / 32, size / 32); SIGNS[name](); return; }
     if (type === "stuff") { g.scale(size / 32, size / 32); SIGNS[STUFF[name]](); return; }
+    if (type === "mission") { canvas.width = 288; g.scale(1.5, 1.5); Scenes.paint(g, name); return; }
     if (type === "hero") {
       g.translate(size * .44, size * .95); g.scale(3.35, 3.35);
       Figures.draw(g, { kind: "HERO", hero: name, colour: colourOf(more || 0), heading: .6, step: null, act: null, load: null });
@@ -61,6 +64,32 @@ const Pictures = (() => {
     g.translate(size / 2, size / 2 + (tall / 2 - low) * scale); g.scale(scale, scale); g.drawImage(p.canvas, p.x, p.y, p.width, p.height);
   }
   return { paint };
+})();
+
+/** The picture of each mission, 192 x 85. */
+const Scenes = (() => {
+  const W = 192, H = 85.4;
+  let g;
+  const poly = (points, colour) => { g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = colour; g.fill(); };
+  const oval = (x, y, rx, ry, colour) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fillStyle = colour; g.fill(); };
+  function sky(high, low) { const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, high); s.addColorStop(1, low); g.fillStyle = s; g.fillRect(0, 0, W, H); }
+  function hills(base, height, colour, shift) { const points = [[0, H]]; for (let x = 0; x <= W; x += 6) points.push([x, base - height * (.5 + .5 * Math.sin(x * .035 + shift) * Math.cos(x * .017 + shift * 2))]); points.push([W, H]); poly(points, colour); }
+  function mountains(base, colour, snow, tops) { for (const [x, top, half] of tops) { poly([[x - half, base], [x, top], [x + half, base]], colour); const k = .36; poly([[x - half * k, top + (base - top) * k], [x, top], [x + half * k, top + (base - top) * k], [x + half * .12, top + (base - top) * .28], [x - half * .1, top + (base - top) * .42]], snow); } }
+  function figure(kind, x, y, scale, isLeft, colour) { g.save(); g.translate(x, y); g.scale(scale, scale); Figures.draw(g, { kind, colour: colour ?? colourOf(0), heading: isLeft ? Math.PI - .5 : .5, step: null, act: null, load: null }); g.restore(); }
+  function art(p, x, y, scale) { g.save(); g.translate(x, y); g.scale(scale, scale); g.drawImage(p.canvas, p.x, p.y, p.width, p.height); g.restore(); }
+  const house = (name, x, y, scale, age = 2) => art(Art.building(name, age, 1, Realm.rules.structures[name].size), x, y, scale), tree = (seed, x, y, scale) => art(Art.growth("TREE", seed), x, y, scale);
+  const SCENES = {
+    WOLVES() { sky("#2b3350", "#8a6d78"); oval(150, 18, 9, 9, "#f2e8c4"); hills(54, 16, "#38473f", 1); hills(66, 8, "#2d3a2a", 3); for (const [s, x, y] of [[1, 18, 62], [2, 44, 58], [3, 72, 63], [4, 128, 60], [5, 158, 64], [6, 182, 60]]) tree(s, x, y, .62); figure("WOLF", 96, 74, 1.5, true, colourOf(-1)); figure("WOLF", 134, 80, 1.7, true, colourOf(-1)); },
+    MERCHANTS() { sky("#8fc0dc", "#f0e2b8"); hills(52, 18, "#8fae68", 2); hills(64, 8, "#6f9448", 0); poly([[0, 74], [W, 64], [W, 78], [0, H]], "#c4a878"); house("MARKET", 158, 50, .34); figure("VILLAGER", 30, 80, 1.3); g.save(); g.translate(48, 48); g.scale(1.15, 1.15); poly([[3, 10], [26, 10], [23, 20], [6, 20]], "#8a6238"); for (const x of [9, 20]) { oval(x, 23, 5, 5, "#4a3420"); oval(x, 23, 3, 3, "#a5774a"); } oval(10, 8, 5, 4.4, "#c9b58a"); oval(18, 7, 5, 4.4, "#b85c3c"); g.restore(); figure("SPEARMAN", 100, 78, 1.35); },
+    PILGRIMS() { sky("#f0c890", "#f6ecd0"); oval(40, 40, 13, 13, "#fff4d0"); hills(56, 20, "#b6b070", 4); hills(68, 8, "#92a058", 1); poly([[0, H], [70, 66], [150, 58], [162, 60], [96, 72], [60, H]], "#d9c498"); house("CHURCH", 156, 50, .4); for (const [x, y] of [[40, 80], [66, 76], [90, 72]]) figure("MONK", x, y, 1.2); },
+    FORT() { sky("#54324a", "#d8794c"); hills(50, 20, "#5a4038", 2); hills(70, 8, "#4a3a28", 5); for (let x = 60; x < 150; x += 7) poly([[x, 66], [x, 40], [x + 3.4, 34], [x + 6.8, 40], [x + 6.8, 66]], x % 2 ? "#6d4a2a" : "#7a5633"); poly([[96, 66], [96, 46], [116, 46], [116, 66]], "#2a1a10"); house("TENT", 34, 60, .7); figure("BANDIT", 84, 78, 1.35, true, colourOf(-1)); figure("BANDIT_ARCHER", 130, 79, 1.35, true, colourOf(-1)); },
+    RUINS() { sky("#9aa8a0", "#dcd8bc"); hills(56, 16, "#7d8c64", 3); hills(68, 8, "#66784a", 0); for (const [x, top] of [[36, 22], [64, 40], [124, 16], [152, 32]]) { poly([[x, 68], [x + 1, top + 3], [x + 5, top], [x + 9, top + 4], [x + 11, top + 1], [x + 12, 68]], "#b8b6a8"); poly([[x + 8, 68], [x + 8, top + 4], [x + 11, top + 1], [x + 12, 68]], "#94927f"); poly([[x - 2, 68], [x + 14, 68], [x + 14, 72], [x - 2, 72]], "#a4a292"); } poly([[120, 18], [168, 34], [168, 40], [120, 24]], "#c6c4b4"); tree(9, 14, 70, .5); art(Art.growth("CHEST", 1), 94, 70, .8); },
+    TOURNAMENT() { sky("#7db4dc", "#e6ecd8"); hills(54, 12, "#86ab5c", 1); poly([[0, 62], [W, 62], [W, H], [0, H]], "#a8bc68"); for (let i = 0; i < 8; i++) { const x = 6 + i * 24; poly([[x, 60], [x, 30], [x + 1.6, 30], [x + 1.6, 60]], "#6d4a2a"); poly([[x + 1.6, 31], [x + 14, 35], [x + 1.6, 39]], i % 2 ? "#f0e4c8" : "#d8b25c"); } poly([[0, 66], [W, 66], [W, 68.4], [0, 68.4]], "#8a6238"); figure("KNIGHT", 58, 80, 1.15); figure("KNIGHT", 134, 80, 1.15, true, "#e8e0cc"); },
+    BEAST() { sky("#101a2c", "#3c5a66"); oval(38, 18, 8, 8, "#dfe8e0"); mountains(56, "#26343e", "#5a6e78", [[20, 26, 40], [160, 20, 50]]); poly([[0, 54], [W, 54], [W, H], [0, H]], "#1b3440"); const skin = "#2f6b52"; for (const [x, r] of [[128, 15], [156, 11], [178, 7]]) { g.beginPath(); g.arc(x, 66, r, Math.PI, 0); g.lineWidth = r * .62; g.strokeStyle = skin; g.stroke(); } g.beginPath(); g.moveTo(98, 70); g.bezierCurveTo(108, 50, 74, 48, 84, 28); g.lineWidth = 12; g.strokeStyle = skin; g.stroke(); poly([[92, 18], [96, 32], [78, 36], [58, 32], [60, 27], [76, 20]], "#3a7d60"); poly([[92, 18], [100, 10], [96, 24]], "#c8b06a"); oval(80, 25, 2.2, 2.2, "#ffd84a"); for (const y of [70, 76, 81]) poly([[20, y], [W - 14, y], [W - 40, y + 1.4], [44, y + 1.4]], "rgb(170 210 220 / .22)"); },
+    CROWN() { sky("#a8c8dc", "#eef2f0"); mountains(66, "#7d8ea0", "#f4f8fa", [[36, 14, 54], [150, 8, 62], [96, 28, 50]]); hills(74, 10, "#e8eef0", 2); g.save(); g.translate(96, 60); oval(0, 9, 22, 4, "rgb(90 110 130 / .35)"); poly([[-17, 8], [-20, -12], [-9, -3], [0, -18], [9, -3], [20, -12], [17, 8]], "#e8b83a"); poly([[-17, 8], [17, 8], [17, 3], [-17, 3]], "#b8842a"); for (const [x, y, c] of [[-20, -13, "#c23a3a"], [0, -19, "#3aa0b8"], [20, -13, "#c23a3a"]]) oval(x, y, 2.6, 2.6, c); g.restore(); },
+    ISLAND() { sky("#8ba4b0", "#d6dcd4"); poly([[0, 56], [W, 56], [W, H], [0, H]], "#5b8494"); g.save(); g.beginPath(); g.ellipse(126, 62, 52, 9, 0, 0, 7); g.fillStyle = "#cbb98a"; g.fill(); g.beginPath(); g.ellipse(126, 58, 44, 8, 0, 0, 7); g.fillStyle = "#7b9a54"; g.fill(); g.restore(); mountains(57, "#8d8a80", "#b8b6aa", [[132, 26, 24]]); for (const [s, x, y] of [[2, 98, 60], [5, 112, 63], [7, 152, 61]]) tree(s, x, y, .55); poly([[18, 70], [54, 70], [47, 78], [25, 78]], "#6d4a2a"); poly([[35, 68], [35, 40], [37, 40], [37, 68]], "#4a3420"); poly([[38, 42], [56, 62], [38, 64]], "#f0e4c8"); for (const [x, y, w] of [[60, 48, 46], [150, 40, 60], [20, 58, 40], [170, 66, 44]]) oval(x, y, w, 5, "rgb(236 240 236 / .4)"); },
+  };
+  return { paint(canvas, name) { g = canvas; SCENES[name](); } };
 })();
 
 const Panel = (() => {
@@ -91,15 +120,24 @@ const Panel = (() => {
     if (s.goal) patch(goal, s.goal.label, s.goal.amount > 1 && h("b", {}, `${s.goal.done}/${s.goal.amount}`));
   }
 
-  /** The heroes of the town, for a fast look and a fast click. */
+  const squadFace = x => x.leader ? `hero:${x.leader}` : x.face ? `unit:${x.face}` : "sign:squad";
+
+  function squad(x) {
+    return h("li", { key: `squad${x.number}`, class: "team" }, h("button", { class: `hero ${x.leader ? Realm.rules.heroes[x.leader].rarity : "COMMON"} ${x.mission ? "resting" : ""}`, "aria-label": `Squad ${x.number}`, "aria-pressed": String(!x.mission && x.count > 0 && Main.isChosen(x)), title: x.mission ? Realm.rules.missions[x.mission].label : `Squad ${x.number}: ${x.count} units. Two clicks show the place`, onclick: () => Main.toSquad(x.number) },
+      picture(squadFace(x)), h("b", { class: "number" }, x.number), h("em", {}, x.count), x.mission ? h("small", {}, clock(x.left)) : h("i", { fill: `${x.hp * 100}%` })),
+      x.missing > 0 && h("button", { class: `more ${canPay(x.price) ? "" : "poor"}`, title: `Train ${x.missing} missing`, onclick: () => Main.order("refill", x.number) }, `+${x.missing}`));
+  }
+
+  /** The squads, and the heroes who are in no squad, for a fast look and a fast click. */
   function heroes() {
-    const s = Realm.state, box = $("heroes"), clock = ticks => { const all = Math.ceil(ticks / Realm.rules.ticksPerSecond); return `${Math.floor(all / 60)}:${String(all % 60).padStart(2, "0")}`; };
+    const s = Realm.state, box = $("heroes"), squads = s.squads.filter(x => x.count || x.missing), led = new Set(squads.flatMap(x => x.units));
     const hasHall = [...Realm.sites.values()].some(x => x.owner === 0 && x.structure === "HERO_HALL" && x.built === 1), places = Realm.rules.ages[s.age].heroes - s.heroes.filter(x => x.unit).length;
-    const list = s.heroes.filter(x => x.unit || x.rest > 0), ready = s.heroes.filter(x => !x.unit && !x.rest);
-    box.hidden = !list.length && !(hasHall && ready.length && places > 0);
-    patch(box, list.map(x => { const unit = Realm.units.get(x.unit), rule = Realm.rules.heroes[x.id]; return h("li", { key: x.id }, h("button", { class: `hero ${rule.rarity} ${x.unit ? "" : "resting"}`, title: `${rule.label} ${rule.title}`, onclick: () => x.unit ? Main.toHero(x.unit) : Hall.open(x.id), ondblclick: () => Hall.open(x.id) },
+    const list = s.heroes.filter(x => x.unit > 0 && !led.has(x.unit) || x.rest > 0), canGo = hasHall && s.squads.some(Missions.isReady), ready = s.heroes.filter(x => !x.unit && !x.rest);
+    box.hidden = s.lords[0][2] || !squads.length && !list.length && !(hasHall && ready.length && places > 0);
+    patch(box, squads.map(squad), list.map(x => { const unit = Realm.units.get(x.unit), rule = Realm.rules.heroes[x.id]; return h("li", { key: x.id }, h("button", { class: `hero ${rule.rarity} ${x.unit ? "" : "resting"}`, title: `${rule.label} ${rule.title}`, onclick: () => x.unit ? Main.toHero(x.unit) : Hall.open(x.id), ondblclick: () => Hall.open(x.id) },
       picture(`hero:${x.id}`), h("b", {}, x.level), x.unit ? h("i", { fill: `${unit ? unit.hp / unit.maxHp * 100 : 0}%` }) : h("small", {}, clock(x.rest)))); }),
-      hasHall && ready.length > 0 && places > 0 && h("li", { key: "call" }, h("button", { class: "call", onclick: () => Hall.open(ready[0].id) }, "Call a hero")));
+      hasHall && ready.length > 0 && places > 0 && h("li", { key: "call" }, h("button", { class: "call", onclick: () => Hall.open(ready[0].id) }, "Call a hero")),
+      canGo && h("li", { key: "board" }, h("button", { class: "call", onclick: () => Missions.open() }, "Missions")));
   }
 
   /** Who is in this game, and how strong each town is. */
@@ -123,6 +161,13 @@ const Panel = (() => {
     }
     if (units.length) put(10, { picture: "sign:stop", label: "Stop", act: () => Main.command("stop") });
     if (units.some(Main.isSoldier)) put(11, { picture: "sign:march", label: "March", text: "Walk to a place and fight every enemy on the way", isOn: Realm.isAiming, act: () => Main.aim() });
+    if (units.some(Main.isSoldier) && !units.some(u => u.kind === "VILLAGER")) {
+      const own = Realm.state.squads.find(Main.isChosen);
+      for (const x of Realm.state.squads) put(x.number - 1, { picture: "sign:squad", mark: x.number, label: `Squad ${x.number}`, text: x === own ? null : x.mission ? "This squad is on a mission" : x.count ? `These units take the place of the ${x.count} in it now` : `Key ${x.number} selects them again`, isOn: x === own, act: () => Main.form(x.number) });
+      if (own?.missing) put(5, { picture: `unit:${own.face}`, mark: "+", label: `Train ${own.missing} missing`, price: own.price, act: () => Main.order("refill", own.number) });
+      if (own) put(6, { picture: "sign:board", label: "Missions", act: () => Missions.open(own.number) });
+      if (own) put(7, { picture: "sign:people", label: "End this squad", text: "The units stay", act: () => Main.order("form", own.number) });
+    }
     if (site && site.built === 1) {
       Object.entries(Realm.rules.kinds).filter(([, k]) => k.home === site.structure).forEach(([name, kind], i) =>
         put(i, { picture: `unit:${name}`, label: kind.label, price: kind.price, lock: kind.age > age ? Realm.rules.ages[kind.age].label : null, stats: kind, act: isMany => Main.train(site, name, isMany ? 5 : 1) }));
@@ -142,6 +187,7 @@ const Panel = (() => {
       put(0, { picture: `hero:${Realm.state.heroes[0]?.id ?? "ODO"}`, label: "Heroes", act: () => Hall.open() });
       put(1, { picture: "sign:chest", label: "Chest", text: "A card of a hero or a thing for a hero", price: [0, 0, Realm.rules.chest.gold, 0], act: () => Main.order("chest", "normal") });
       put(2, { picture: "sign:royal", label: "Royal chest", text: "Always rare or better", gems: Realm.rules.chest.gems, act: () => Main.order("chest", "royal") });
+      put(3, { picture: "sign:board", label: "Missions", text: "Work for a squad with a hero", act: () => Missions.open() });
     }
     if (units.length || site) put(14, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
     return list;
@@ -232,7 +278,7 @@ const Panel = (() => {
     const box = $("menu"); box.hidden = !isOpen;
     if (!isOpen) return;
     const HELP = [["Click", "Select. Drag for a group, two clicks for all of the same type"], ["Right click", "Order: walk, gather, build, attack. For a building: where new units go"], ["Drag with the right button", "Move the map. Also with the arrows or two fingers"], ["Wheel, pinch, + −", "Zoom"],
-      ["March, then click", "Soldiers fight every enemy on the way"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], [".", "Next villager without work"], ["Control + 1 to 9", "Remember a group. Its number selects it again"], ["P", "Pause"]];
+      ["March, then click", "Soldiers fight every enemy on the way"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["P", "Pause"]];
     patch(box, h("div", {}, h("h1", {}, "Hearth and Crown"), h("dl", {}, HELP.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { onclick: () => { Sound.toggle(); menu(true); } }, Sound.isOn ? "Sound on" : "Sound off"),
         Realm.state.isSmall && h("button", { onclick: offer }, "Larger map"), h("button", { onclick: ask }, "New game"))));
@@ -243,6 +289,16 @@ const Panel = (() => {
     $("menu").hidden = false;
     patch($("menu"), h("div", {}, h("h1", {}, "A larger land"), h("p", {}, "Your town is still in the first small valley. The large land has six times more ground, three rival towns and treasure chests."), h("p", {}, "Your people, buildings and resources come with you."),
       h("div", { class: "row" }, h("button", { class: "main", onclick: async e => { e.currentTarget.disabled = true; await Main.order("widen"); menu(false); } }, "Move my town"), h("button", { onclick: () => menu(false) }, "Stay here"))));
+    $("menu").querySelector(".main").focus();
+  }
+
+  /** After some time without the player. */
+  function welcome(away) {
+    const gains = away.stock.map((amount, i) => amount > 0 && h("li", {}, picture(`stuff:${i}`), `+${amount}`));
+    $("menu").hidden = false;
+    patch($("menu"), h("div", { class: "end" }, picture("site:TOWN_CENTER:" + Realm.state.age), h("h1", {}, "Welcome back"), h("p", {}, `You were away for ${span(away.seconds * Realm.rules.ticksPerSecond)}. ${gains.some(Boolean) ? "Your villagers brought this home:" : "Your town was quiet."}`),
+      gains.some(Boolean) && h("ul", { class: "gains" }, gains),
+      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); Main.order("welcome"); if (Realm.state.isSmall) offer(); } }, "Continue"))));
     $("menu").querySelector(".main").focus();
   }
 
@@ -266,7 +322,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); }, notices, menu, end, offer, meter, picture,
+    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); }, notices, menu, end, offer, welcome, meter, picture, squadFace,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

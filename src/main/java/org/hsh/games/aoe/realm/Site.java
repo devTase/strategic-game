@@ -8,18 +8,22 @@ import java.util.List;
 public final class Site implements Serializable {
     private static final long serialVersionUID = 1;
 
-    /** A unit, an age or a craft that waits in the building. Two of the three are null. */
-    public record Item(Kind kind, Age age, Craft craft, int level) implements Serializable {
+    /** A unit, an age or a craft that waits in the building. Two of the three are null. A unit can belong to a squad. */
+    public record Item(Kind kind, Age age, Craft craft, int level, int squad) implements Serializable {
         static Item of(Kind kind) {
-            return new Item(kind, null, null, 0);
+            return of(kind, 0);
+        }
+
+        static Item of(Kind kind, int squad) {
+            return new Item(kind, null, null, 0, squad);
         }
 
         static Item of(Age age) {
-            return new Item(null, age, null, 0);
+            return new Item(null, age, null, 0, 0);
         }
 
         static Item of(Craft craft, int level) {
-            return new Item(null, null, craft, level);
+            return new Item(null, null, craft, level, 0);
         }
 
         Price price() {

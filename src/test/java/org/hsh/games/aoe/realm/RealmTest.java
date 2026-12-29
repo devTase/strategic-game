@@ -317,7 +317,12 @@ class RealmTest {
             Realm map = new Realm(seed);
             Lord player = map.lords.getFirst();
             map.rivals.add(new Rival(P, Level.HARD));
-            for (int minute = 0; minute < 130 && player.goal < Goal.values().length; minute++) for (int i = 0; i < 600; i++) map.advance();
+            for (int minute = 0; minute < 130 && player.goal < Goal.values().length; minute++) {
+                for (int i = 0; i < 600; i++) {
+                    map.advance();
+                    if (i % 50 == 0) Steward.command(map);
+                }
+            }
             assertEquals(Goal.values().length, player.goal, "Map " + seed + ", " + player.age);
             assertEquals(Age.GOLDEN, player.age);
         });
@@ -342,7 +347,7 @@ class RealmTest {
             double y = random.nextDouble() * 100 - 2;
             int home = wild.sites.values().iterator().next().x;
             int homeY = wild.sites.values().iterator().next().y;
-            wild.execute(P, switch (random.nextInt(18)) {
+            wild.execute(P, switch (random.nextInt(22)) {
                 case 0 -> new Order.Move(group, x, y);
                 case 1 -> new Order.Gather(group, nodes.get(random.nextInt(nodes.size())));
                 case 2, 3 -> new Order.Build(group, Structure.values()[random.nextInt(Structure.values().length)], home + random.nextInt(24) - 12, homeY + random.nextInt(24) - 12);
@@ -357,6 +362,10 @@ class RealmTest {
                 case 14 -> new Order.Summon(Champion.values()[random.nextInt(Champion.values().length)]);
                 case 15 -> new Order.Equip(Champion.values()[random.nextInt(Champion.values().length)], random.nextInt(60));
                 case 16 -> random.nextInt(4) == 0 ? new Order.SellGear(random.nextInt(60)) : new Order.March(group, x, y);
+                case 21 -> new Order.Recall(random.nextInt(6));
+                case 18 -> new Order.Form(random.nextInt(6), random.nextInt(5) == 0 ? List.of() : all.stream().filter(id -> random.nextInt(3) == 0).toList());
+                case 19 -> new Order.Refill(random.nextInt(6));
+                case 20 -> new Order.Send(random.nextInt(6), rich.lastOffer - random.nextInt(4));
                 case 10 -> new Order.Rally(site, x, y, nodes.get(random.nextInt(nodes.size())));
                 default -> random.nextInt(8) == 0 ? new Order.Remove(random.nextBoolean() ? site : group.getFirst()) : new Order.Gather(group, site);
             });

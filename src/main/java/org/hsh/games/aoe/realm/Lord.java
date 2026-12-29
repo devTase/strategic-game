@@ -7,12 +7,15 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /** What one player has and knows. */
 final class Lord implements Serializable {
     private static final long serialVersionUID = 1;
     private static final int MAX_NOTICES = 12;
+    private static final int INCOME_SECONDS = 180;
     private static final String[] NAMES = {"You", "Ashford", "Goldfen", "Thornwick"};
 
     final int id;
@@ -48,14 +51,41 @@ final class Lord implements Serializable {
     double[] rates = Rates.start();
     boolean hasMonument;
 
+    List<Squad> squads = squads();
+    /** The board with missions. */
+    List<Offer> offers = new ArrayList<>();
+    int lastOffer;
+    int boardUntil;
+    /** Missions that this town started. */
+    int missions;
+    /** Chance for the missions. Null before the first one. */
+    Random luck;
+    /** What the villagers brought home in this second, and in a normal second of the last minutes. */
+    double[] brought = new double[Stuff.values().length];
+    double[] income = new double[Stuff.values().length];
+
     Lord(int id, int tiles) {
         this.id = id;
         explored = new boolean[tiles];
         visible = new boolean[tiles];
     }
 
-    /** An old save has none of the fields for heroes and crafts. */
+    private static List<Squad> squads() {
+        return IntStream.rangeClosed(1, Squad.COUNT).mapToObj(Squad::new).toList();
+    }
+
+    /** An old save has none of the fields for heroes and crafts, or none for squads and missions. */
     void update() {
+        addHeroes();
+        if (squads != null) return;
+        squads = squads();
+        offers = new ArrayList<>();
+        brought = new double[Stuff.values().length];
+        income = new double[Stuff.values().length];
+        goal = Math.min(goal, Goal.SQUAD.ordinal());
+    }
+
+    private void addHeroes() {
         if (heroes != null) return;
         heroes = new ArrayList<>();
         bag = new ArrayList<>();
@@ -76,6 +106,19 @@ final class Lord implements Serializable {
     /** Null if the town does not have this hero. */
     Hero hero(Champion champion) {
         return heroes.stream().filter(h -> h.champion == champion).findFirst().orElse(null);
+    }
+
+    /** Null if there is no squad with this number. */
+    Squad squad(int number) {
+        return number >= 1 && number <= Squad.COUNT ? squads.get(number - 1) : null;
+    }
+
+    /** One time each second. */
+    void count() {
+        for (int i = 0; i < income.length; i++) {
+            income[i] += (brought[i] - income[i]) / INCOME_SECONDS;
+            brought[i] = 0;
+        }
     }
 
     long heroesOut() {

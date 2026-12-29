@@ -61,7 +61,7 @@ class RealmServerTest {
     @Test
     void thePageAndItsFilesAreInTheJar() throws Exception {
         assertTrue(send("GET", "/").body().contains("<title>Hearth and Crown</title>"));
-        for (String file : List.of("realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "main.js", "icon.svg")) {
+        for (String file : List.of("realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "main.js", "icon.svg")) {
             assertEquals(200, send("GET", "/" + file).statusCode(), file);
         }
         assertEquals(404, send("GET", "/tactical.js").statusCode(), "the files of the other game are not here");
@@ -82,7 +82,7 @@ class RealmServerTest {
         assertTrue(send("POST", "/api/train/" + center + "/VILLAGER").body().contains("\"ok\":true"));
         assertTrue(state("").contains("\"queue\":[\"VILLAGER\"]"));
         assertTrue(send("POST", "/api/train/" + center + "/ARCHER").body().contains("\"ok\":false"));
-        for (String bad : List.of("train/" + center + "/DRAGON", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "chest")) {
+        for (String bad : List.of("train/" + center + "/DRAGON", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "form/x/1", "send/1", "chest")) {
             assertEquals(400, send("POST", "/api/" + bad).statusCode(), bad);
         }
         assertEquals(404, send("GET", "/api/train/" + center + "/VILLAGER").statusCode(), "a link cannot give an order");

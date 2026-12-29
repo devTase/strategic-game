@@ -44,6 +44,20 @@ class AgeTest {
     }
 
     @Test
+    void anAgeDoesNotWaitBehindAVillagerWithoutRoom() {
+        rich();
+        realm.raise(P, Structure.BARRACKS, centre.x + 6, centre.y + 6);
+        realm.raise(P, Structure.MILL, centre.x + 12, centre.y + 6);
+        while (realm.people(P) < realm.room(P)) realm.add(P, Kind.MILITIA, centre.x - .5, centre.y + 1.5);
+        assertTrue(order(new Order.Train(centre.id, Kind.VILLAGER)).ok());
+        run(10);
+        assertTrue(order(new Order.Advance(centre.id)).ok());
+        run(Age.FEUDAL.ticks + 10);
+        assertEquals(Age.FEUDAL, lord.age);
+        assertEquals(1, centre.queue.size(), "the villager still waits");
+    }
+
+    @Test
     void anAgeNeedsTheBuildingsOfTheOneBefore() {
         rich();
         assertFalse(order(new Order.Advance(centre.id)).ok());

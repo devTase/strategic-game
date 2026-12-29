@@ -74,4 +74,20 @@ public sealed interface Order {
 
     record SellGear(int gear) implements Order {
     }
+
+    /** These units are the squad with this number from now on. Without units the squad is empty. */
+    record Form(int squad, List<Integer> units) implements Order {
+    }
+
+    /** Trains who is missing in a squad. */
+    record Refill(int squad) implements Order {
+    }
+
+    /** Sends a squad with a hero on a mission of the board. */
+    record Send(int squad, int offer) implements Order {
+    }
+
+    /** Ends the mission of a squad without a prize. */
+    record Recall(int squad) implements Order {
+    }
 }

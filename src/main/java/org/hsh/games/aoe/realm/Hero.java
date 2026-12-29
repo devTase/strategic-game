@@ -8,6 +8,8 @@ import java.util.Map;
 final class Hero implements Serializable {
     private static final long serialVersionUID = 1;
     static final int MAX_LEVEL = 30;
+    /** The {@link #unit} of a hero who is on a mission. */
+    static final int AWAY = -1;
     /** Cards for each star. */
     private static final int[] CARDS = {2, 3, 5, 8, 12};
 
@@ -18,10 +20,12 @@ final class Hero implements Serializable {
     int cards;
     int stars;
     final Map<Slot, Gear> gear = new EnumMap<>(Slot.class);
-    /** Number of the unit on the map, or 0 while the hero is in the hall. */
+    /** Number of the unit on the map, 0 while the hero is in the hall, or {@link #AWAY}. */
     int unit;
     /** The hero can leave the hall from this tick on. */
     int readyAt;
+    /** The squad of the hero while it is in the hall, so it comes back to the same one. */
+    int squad;
 
     Hero(Champion champion) {
         this.champion = champion;

@@ -40,6 +40,10 @@ public final class Unit implements Serializable {
     boolean isGuard;
     /** Null for everybody who is not a hero. */
     Hero hero;
+    /** 1 to {@link Squad#COUNT}, or 0 for nobody. */
+    int squad;
+    /** The speed of the slowest one while a squad walks together, or 0. */
+    double pace;
 
     Unit(int id, int owner, Kind kind, double x, double y) {
         this.id = id;
@@ -111,5 +115,6 @@ public final class Unit implements Serializable {
         target = 0;
         isMarching = false;
         isGuard = false;
+        pace = 0;
     }
 }

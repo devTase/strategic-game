@@ -205,6 +205,21 @@ class RivalTest {
     }
 
     @Test
+    void aGameWithHeroesFromBeforeTheSquadsContinues(@TempDir Path folder) throws IOException {
+        try (InputStream save = new GZIPInputStream(getClass().getResourceAsStream("/saves/realm-v3.sav.gz"))) {
+            Files.copy(save, folder.resolve("realm.sav"));
+        }
+        Realm realm = new Storage(folder).loadRealm().orElseThrow();
+        Lord lord = realm.lords.getFirst();
+        assertTrue(lord.heroes.size() > 1 && realm.leftAt() == 0);
+        List<Integer> army = realm.units.values().stream().filter(u -> u.owner == P && u.kind != Kind.VILLAGER).map(u -> u.id).toList();
+        assertTrue(realm.execute(P, new Order.Form(1, army)).ok());
+        run(realm, 1200);
+        assertFalse(realm.quests.units(lord, 1).isEmpty());
+        assertFalse(picture(realm).isEmpty());
+    }
+
+    @Test
     void aTownFromTheFirstVersionContinues(@TempDir Path folder) throws IOException {
         try (InputStream save = getClass().getResourceAsStream("/saves/realm-v1.sav")) {
             Files.copy(save, folder.resolve("realm.sav"));
