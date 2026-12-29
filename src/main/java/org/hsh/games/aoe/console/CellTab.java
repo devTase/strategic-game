@@ -19,7 +19,7 @@ final class CellTab extends Tab {
     @Override
     String hints() {
         if (view().cell() != null) return "[↑↓] Resource  [Enter] Give 25% to the vault  [L]eave the cell";
-        return view().invitation() != null ? "[Y] Join  [N] Refuse  [F]ound a cell" : "[F]ound a cell";
+        return "[F]ound a cell";
     }
 
     @Override
@@ -29,9 +29,7 @@ final class CellTab extends Tab {
             Area panel = canvas.panel(area, "NO CELL", Tone.GREEN);
             canvas.line(panel, 0, "Members cannot attack each other, and each member adds 10% to the defence of the others.", Tone.TEXT);
             canvas.line(panel, 1, "Gifts to the vault raise the cell level: +" + percent(1) + " income for all members per level.", Tone.TEXT);
-            if (view().invitation() != null) {
-                canvas.line(panel, 3, view().nameOf(me().inviteFrom()) + " invites you to " + view().invitation() + ".", Tone.CYAN);
-            } else if (me().phase().level() < Rules.CELL_PHASE) {
+            if (me().phase().level() < Rules.CELL_PHASE) {
                 canvas.line(panel, 3, "Cells unlock in phase " + Rules.CELL_PHASE + ".", Tone.DIM);
             }
             return;
@@ -68,9 +66,7 @@ final class CellTab extends Tab {
     @Override
     void onKey(Key key) {
         if (view().cell() == null) {
-            if (key.is('y')) send(new Command.AnswerInvite(true));
-            else if (key.is('n')) send(new Command.AnswerInvite(false));
-            else if (key.is('f')) match.ask("Name of your cell", name -> send(new Command.FoundCell(name)));
+            if (key.is('f')) match.ask("Name of your cell", name -> send(new Command.FoundCell(name)));
             return;
         }
         if (moved(key, ResourceType.values().length)) return;

@@ -3,6 +3,7 @@ package org.hsh.games.aoe;
 import org.hsh.games.aoe.bots.Bot;
 import org.hsh.games.aoe.bots.BotRoster;
 import org.hsh.games.aoe.bots.Difficulty;
+import org.hsh.games.aoe.engine.Mode;
 import org.hsh.games.aoe.engine.Origin;
 import org.hsh.games.aoe.engine.PlayerView;
 import org.hsh.games.aoe.engine.World;
@@ -25,15 +26,15 @@ public final class GameSession implements Serializable {
         this.world = world;
     }
 
-    public static GameSession withPlayer(String name, Origin origin, int bots, Difficulty difficulty, MatchLength length, long seed) {
-        GameSession session = new GameSession(new World(seed, length.ticks));
+    public static GameSession withPlayer(String name, Origin origin, int bots, Difficulty difficulty, MatchLength length, Mode mode, long seed) {
+        GameSession session = new GameSession(new World(seed, length.ticks, mode));
         session.world.addPlayer(name, true, origin);
         session.addBots(bots, name, difficulty, new Random(seed + 1));
         return session;
     }
 
-    public static GameSession botsOnly(int bots, Difficulty difficulty, int endTick, long seed) {
-        GameSession session = new GameSession(new World(seed, endTick));
+    public static GameSession botsOnly(int bots, Difficulty difficulty, int endTick, Mode mode, long seed) {
+        GameSession session = new GameSession(new World(seed, endTick, mode));
         session.addBots(bots, "", difficulty, new Random(seed + 1));
         return session;
     }
@@ -50,6 +51,10 @@ public final class GameSession implements Serializable {
         world.advance();
         if (world.isOver()) return;
         for (Bot bot : bots) bot.act(world.viewOf(bot.factionId()));
+    }
+
+    public Difficulty difficulty() {
+        return bots.getFirst().difficulty();
     }
 
     public PlayerView playerView() {

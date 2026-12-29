@@ -6,8 +6,11 @@ import org.hsh.games.aoe.engine.Contract;
 import org.hsh.games.aoe.engine.Cost;
 import org.hsh.games.aoe.engine.Faction;
 import org.hsh.games.aoe.engine.Intel;
+import org.hsh.games.aoe.engine.Job;
+import org.hsh.games.aoe.engine.Megaproject;
 import org.hsh.games.aoe.engine.Operative;
 import org.hsh.games.aoe.engine.PlayerView;
+import org.hsh.games.aoe.engine.Program;
 import org.hsh.games.aoe.engine.ResourceType;
 import org.hsh.games.aoe.engine.Rules;
 import org.hsh.games.aoe.engine.SkillType;
@@ -72,14 +75,18 @@ public final class Bot implements Serializable {
         if (random.nextDouble() < difficulty.distraction) return;
 
         takeContract(view);
+        answer(view);
         Cost goal = develop(view);
         assignCrew(view, goal);
+        runPrograms(view, goal);
         trade(view, goal);
         learn(view, goal);
         train(view, goal);
         spy(view);
         placeBounty(view);
         fight(view);
+        fortify(view, goal);
+        makeTruce(view);
         socialize(view, goal);
     }
 
@@ -147,11 +154,31 @@ public final class Bot implements Serializable {
             view.execute(new Command.Recruit());
         }
         Cost goal = Cost.FREE;
+        Megaproject dream = dream(view);
+        boolean isSaving = dream != null && !view.execute(new Command.BuildProject(dream)).ok();
+        if (isSaving) goal = dream.cost(me);
         for (BuildingType type : wishList(me)) {
+            // While it saves for a megaproject, it only builds what it can pay on top.
+            if (isSaving && !leaves(me, Rules.buildCost(me, type), goal)) continue;
             if (view.execute(new Command.Build(type)).ok()) continue;
             if (goal == Cost.FREE && !me.isBuilding(type)) goal = Rules.buildCost(me, type);
         }
         return goal;
+    }
+
+    /** The megaproject that this bot wants now, or null. Each style has a favourite one and waits for the others. */
+    private Megaproject dream(PlayerView view) {
+        Faction me = view.me();
+        for (Megaproject project : Megaproject.values()) {
+            int patience = project == personality.dream ? 0 : 1;
+            if (me.phase().level() < project.unlockPhase + patience || view.ownerOf(project) != null) continue;
+            if (!me.isBuilding(project)) return project;
+        }
+        return null;
+    }
+
+    private static boolean leaves(Faction me, Cost cost, Cost goal) {
+        return cost.amounts().entrySet().stream().allMatch(e -> me.amount(e.getKey()) - e.getValue() >= goal.get(e.getKey()));
     }
 
     private List<BuildingType> wishList(Faction me) {
@@ -245,6 +272,36 @@ public final class Bot implements Serializable {
                 .allMatch(e -> me.amount(e.getKey()) - e.getValue() >= goal.get(e.getKey()) * keep);
     }
 
+    // --- Programs and questions ---
+
+    private void runPrograms(PlayerView view, Cost goal) {
+        Faction me = view.me();
+        for (Program program : Program.values()) {
+            if (program.unlockPhase > me.phase().level() || me.readyAt(program) > view.tick()) continue;
+            boolean useful = switch (program) {
+                case OVERCLOCK -> leaves(me, Rules.programCost(me, program), goal) || random.nextInt(4) == 0;
+                case EMP -> !view.threats().isEmpty();
+                case SMOKESCREEN -> view.threats().stream().anyMatch(t -> t.againstBase()
+                        && t.ticks() < Program.EFFECT_TICKS && (t.power() < 0 || t.power() > view.defence())) && personality != Personality.WARLORD;
+                case BLITZ -> view.myRaids().stream().anyMatch(r -> !r.isReturning() && r.remaining() > 20);
+                case OVERTIME -> me.operatives().stream().filter(o -> isLong(o.job())).count() >= 2;
+            };
+            if (useful) view.execute(new Command.RunProgram(program));
+        }
+    }
+
+    private static boolean isLong(Job job) {
+        return job != null && (job.kind == Job.Kind.BUILD || job.kind == Job.Kind.PROJECT) && job.remaining() > 20;
+    }
+
+    private void answer(PlayerView view) {
+        if (view.me().dilemma() != null) view.execute(new Command.AnswerDilemma(random.nextDouble() < 0.65));
+        int from = view.truceOfferFrom();
+        if (from < 0) return;
+        int hate = grudges.getOrDefault(view.nameOf(from), 0);
+        view.execute(new Command.AnswerTruce(hate <= 2 && random.nextDouble() > personality.aggression * 0.8));
+    }
+
     // --- War ---
 
     private void train(PlayerView view, Cost goal) {
@@ -255,6 +312,8 @@ public final class Bot implements Serializable {
         int guards = me.unitsHome(UnitType.SENTINEL);
         if (guards < Rules.armyRoom(me) * 0.2 && random.nextInt(2) == 0) choices.addFirst(UnitType.SENTINEL);
         else choices.remove(UnitType.SENTINEL);
+        if (choices.isEmpty() || choices.getFirst() != UnitType.SENTINEL) choices.addFirst(UnitType.CYBORG);
+        else if (random.nextBoolean()) choices.addFirst(UnitType.TURRET);
         choices.add(UnitType.MECH);
         choices.add(UnitType.DRONE);
         choices.add(UnitType.RUNNER);
@@ -281,7 +340,7 @@ public final class Bot implements Serializable {
     }
 
     private Optional<PlayerView.Rival> pickVictim(PlayerView view) {
-        return view.rivals().stream().filter(r -> !r.ally() && r.shieldTicks() < 60)
+        return view.rivals().stream().filter(r -> !r.ally() && r.truceTicks() == 0 && r.shieldTicks() < 60)
                 .max(Comparator.comparingDouble(r -> grudge(r) * 60 + r.bounty() * 0.3 + r.score() * 0.2 + random.nextInt(120)));
     }
 
@@ -305,11 +364,12 @@ public final class Bot implements Serializable {
         // Someone comes: keep the army at home.
         if (army.isEmpty() || !view.threats().isEmpty()) return;
         army.remove(UnitType.SENTINEL);
+        army.remove(UnitType.TURRET);
         double power = Rules.attackPower(view.me(), army);
         if (army.isEmpty()) return;
         if (random.nextDouble() < personality.aggression && raid(view, army, power)) return;
         view.places().stream()
-                .filter(p -> !p.mine() && !p.ally() && power > p.defence() * (isUrgent(view, p) ? 1.05 : difficulty.caution))
+                .filter(p -> !p.mine() && !p.peace() && power > p.defence() * (isUrgent(view, p) ? 1.05 : difficulty.caution))
                 .filter(p -> view.myRaids().stream().noneMatch(r -> r.targetDistrict() == p.district().id()))
                 .max(Comparator.comparingDouble(p -> prize(view, p)))
                 .ifPresent(p -> view.execute(new Command.SeizeDistrict(p.district().id(), army)));
@@ -329,7 +389,7 @@ public final class Bot implements Serializable {
         for (var rival : view.rivals()) {
             Intel intel = view.intelOn(rival.id());
             // An old report is not reliable: the rival has more units now.
-            if (intel == null || view.tick() - intel.tick() > 200 || rival.ally() || rival.shieldTicks() > 0) continue;
+            if (intel == null || view.tick() - intel.tick() > 200 || rival.ally() || rival.truceTicks() > 0 || rival.shieldTicks() > 0) continue;
             boolean worthIt = intel.lootValue(100) > 300 || grudge(rival) > 0 || rival.bounty() > 0
                     || hasContract(view, Contract.Kind.RAID) || personality == Personality.WARLORD;
             if (worthIt && power > view.expectedDefence(rival) * difficulty.caution
@@ -341,7 +401,25 @@ public final class Bot implements Serializable {
         return false;
     }
 
+    private void fortify(PlayerView view, Cost goal) {
+        if (random.nextInt(6) > 0) return;
+        Faction me = view.me();
+        view.places().stream()
+                .filter(p -> p.mine() && p.district().fort() < Rules.MAX_FORT && leaves(me, Rules.fortCost(p.district()).times(2), goal))
+                .max(Comparator.comparingDouble(p -> prize(view, p)))
+                .ifPresent(p -> view.execute(new Command.Fortify(p.district().id())));
+    }
+
     // --- Friends ---
+
+    /** Asks the worst enemy for a pause. A warlord never asks. */
+    private void makeTruce(PlayerView view) {
+        if (personality == Personality.WARLORD || random.nextInt(8) > 0) return;
+        view.rivals().stream()
+                .filter(r -> !r.ally() && r.truceTicks() == 0 && grudge(r) >= 2 && r.score() > view.score() * 0.95)
+                .max(Comparator.comparingInt(this::grudge))
+                .ifPresent(r -> view.execute(new Command.OfferTruce(r.id())));
+    }
 
     private void socialize(PlayerView view, Cost goal) {
         Faction me = view.me();

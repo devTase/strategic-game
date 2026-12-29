@@ -33,6 +33,7 @@ final class Economy {
         WorldEvent event = world.events.active();
         return income * Rules.incomeMultiplier(f, world.cellLevel(f))
                 * (event == null ? 1 : event.incomeFactor(type))
+                * f.overclock(world.tick())
                 * (f.isHungry() ? 0.5 : 1);
     }
 

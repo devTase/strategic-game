@@ -17,7 +17,7 @@ mvn -DskipTests clean package
 java -jar target/neon-rebellion.jar
 ```
 
-Move with the arrow keys, confirm with Enter, and change the page with the number keys. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
+Move with the arrow keys, confirm with Enter, and change the page with the number keys and `O`. `Y` and `N` answer a question. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
 
 The game saves the match automatically in `~/.neon-rebellion`.
 
@@ -31,14 +31,22 @@ The game saves the match automatically in `~/.neon-rebellion`.
 
 - 9 tech phases, 16 buildings, 7 resources and 6 skills
 - Operatives with orders that repeat until you change them
-- 4 unit types, raids on rivals and a city with 12 districts
+- 6 unit types, raids on rivals and a city with 12 districts that you can fortify
+- 5 programs: active powers such as an EMP or an overclock
+- 5 megaprojects: only one player can own each of them
+- Dilemmas: questions with a price and a risk
+- Corporate strikes against one base at a time
 - 5 origins, each with its own advantage
 - Contracts with a time limit and a reward
 - Spies, and sabotage that opens the defence of a rival
 - Bounties: pay for the next raid on an enemy
 - A black market with prices that move with each trade
 - Cells: alliances with a shared vault, better income and help in defence
-- Random events, 18 achievements and a daily drop with a streak
+- Truces between two players
+- 5 game modes: classic, war zone, gold rush, chaos and hunted
+- Random events, 21 achievements and a daily drop with a streak
+- A career with levels, titles and records over all matches
+- A city map in a window of 118 columns or more
 
 ## Rivals
 

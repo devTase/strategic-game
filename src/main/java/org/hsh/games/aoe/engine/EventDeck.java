@@ -28,7 +28,7 @@ final class EventDeck implements Serializable {
         if (world.tick() < nextAt) return;
         WorldEvent[] all = WorldEvent.values();
         start(world, all[world.random.nextInt(all.length)]);
-        nextAt = endsAt + world.random.nextInt(MIN_GAP, MAX_GAP);
+        nextAt = endsAt + (int) (world.mode.eventGap * world.random.nextInt(MIN_GAP, MAX_GAP));
     }
 
     void start(World world, WorldEvent event) {

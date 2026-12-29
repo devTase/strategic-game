@@ -1,5 +1,6 @@
 package org.hsh.games.aoe.engine;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -9,15 +10,15 @@ import java.util.List;
 public final class PlayerView {
     /** Public facts about another player. */
     public record Rival(int id, String name, boolean human, TechPhase phase, int score, int districts,
-                        String cell, boolean ally, int shieldTicks, int weakTicks, Origin origin, int bounty) {
+                        String cell, boolean ally, int shieldTicks, int weakTicks, int truceTicks, Origin origin, int bounty) {
     }
 
-    /** An army that comes for this player. The size is unknown. */
-    public record Threat(String attacker, String place, int ticks) {
+    /** An army that comes for this player. The size of a player's army is unknown (-1). */
+    public record Threat(String attacker, String place, int ticks, int power, boolean againstBase) {
     }
 
     /** One district with the defence that this player meets there. */
-    public record Place(District district, String owner, boolean mine, boolean ally, int defence) {
+    public record Place(District district, String owner, boolean mine, boolean peace, int defence) {
     }
 
     private final World world;
@@ -59,7 +60,7 @@ public final class PlayerView {
     /** Average result of the standing orders of the crew. */
     public double gatherPerTick(ResourceType type) {
         long crew = me().operatives().stream().filter(o -> o.standingOrder() == type).count();
-        return crew * (type.minYield + type.maxYield) / 2.0 * Rules.gatherFactor(me()) / type.gatherTicks;
+        return crew * (type.minYield + type.maxYield) / 2.0 * Rules.gatherFactor(me()) * world.mode.gathering * me().overclock(world.tick()) / type.gatherTicks;
     }
 
     public List<Raid> myRaids() {
@@ -67,15 +68,17 @@ public final class PlayerView {
     }
 
     public List<Threat> threats() {
-        return world.raids.stream().filter(r -> !r.isReturning() && isAgainstMe(r))
-                .map(r -> new Threat(world.faction(r.attacker()).name(),
-                        r.targetFaction() == id ? "your base" : world.districts.get(r.targetDistrict()).name(),
-                        r.remaining())).toList();
-    }
-
-    private boolean isAgainstMe(Raid raid) {
-        return raid.targetFaction() == id
-                || raid.targetDistrict() >= 0 && world.districts.get(raid.targetDistrict()).owner() == id;
+        List<Threat> threats = new ArrayList<>();
+        for (Raid r : world.raids) {
+            if (r.isReturning() || !War.isAgainst(world, r, id)) continue;
+            boolean base = r.targetFaction() == id;
+            threats.add(new Threat(world.faction(r.attacker()).name(),
+                    base ? "your base" : world.districts.get(r.targetDistrict()).name(), r.remaining(), -1, base));
+        }
+        if (world.corporation.attacks(id)) {
+            threats.add(new Threat(Corporation.NAME, "your base", world.corporation.ticksLeft(world), world.corporation.power(), true));
+        }
+        return threats;
     }
 
     // --- The others ---
@@ -97,7 +100,7 @@ public final class PlayerView {
         Cell cell = world.cellOf(f.id());
         return new Rival(f.id(), f.name(), f.isHuman(), f.phase(), world.score(f), world.districtsOf(f.id()),
                 cell == null ? "" : cell.name(), world.areAllies(id, f.id()) && f.id() != id,
-                Math.max(0, f.shieldUntil() - world.tick()), Math.max(0, f.weakUntil() - world.tick()), f.origin(), f.bounty());
+                Math.max(0, f.shieldUntil() - world.tick()), Math.max(0, f.weakUntil() - world.tick()), world.truceTicks(id, f.id()), f.origin(), f.bounty());
     }
 
     /** The last spy report about a rival, or null if there is none or it is too old. */
@@ -134,8 +137,27 @@ public final class PlayerView {
     public List<Place> places() {
         return world.districts.stream().map(d -> new Place(d,
                 d.owner() == District.NEUTRAL ? "" : world.faction(d.owner()).name(),
-                d.owner() == id, d.owner() != District.NEUTRAL && d.owner() != id && world.areAllies(id, d.owner()),
+                d.owner() == id, d.owner() != District.NEUTRAL && d.owner() != id && world.havePeace(id, d.owner()),
                 (int) world.defenceOf(d, id))).toList();
+    }
+
+    /** Name of the owner of a megaproject, or null. */
+    public String ownerOf(Megaproject project) {
+        Integer owner = world.projects.get(project);
+        return owner == null ? null : nameOf(owner);
+    }
+
+    public Mode mode() {
+        return world.mode;
+    }
+
+    /** The player who offers me a truce, or -1. */
+    public int truceOfferFrom() {
+        return me().truceFrom;
+    }
+
+    public int truceOfferTicks() {
+        return me().truceOfferUntil - world.tick();
     }
 
     /** Name of the player that is close to a domination victory, or null. */

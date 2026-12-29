@@ -21,6 +21,9 @@ public enum Achievement {
     SAVANT("Savant", "Learn 8 skill levels", ResourceType.DATA, 300, f -> f.skillLevels() >= 8),
     TRUSTED("Trusted Hand", "Complete 5 contracts", ResourceType.COMPONENTS, 150, f -> f.stats().contracts >= 5),
     BOUNTY_BAIT("Most Wanted", "Have a bounty of 500 on your head", ResourceType.DATA, 200, f -> f.bounty() >= 500),
+    LANDMARK("Landmark", "Finish a megaproject", ResourceType.CIRCUITS, 150, f -> !f.projects().isEmpty()),
+    CORPO_KILLER("Corpo Killer", "Beat 2 corporate strikes", ResourceType.COMPONENTS, 200, f -> f.stats().strikesRepelled >= 2),
+    SCRIPT_KIDDIE("Script Kiddie", "Run 5 programs", ResourceType.ENERGY, 200, f -> f.stats().programs >= 5),
     QUANTUM_LEAP("Quantum Leap", "Reach Quantum Dawn", ResourceType.QUANTUM_ENERGY, 15, f -> f.phase().level() >= 5);
 
     public final String label;

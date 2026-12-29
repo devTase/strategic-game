@@ -12,7 +12,7 @@ final class StrikeForce {
     private final EnumMap<UnitType, Integer> percent = new EnumMap<>(UnitType.class);
 
     StrikeForce() {
-        for (UnitType unit : UnitType.values()) percent.put(unit, unit == UnitType.SENTINEL ? 0 : 100);
+        for (UnitType unit : UnitType.values()) percent.put(unit, unit == UnitType.SENTINEL || unit == UnitType.TURRET ? 0 : 100);
     }
 
     int percent(UnitType unit) {

@@ -56,6 +56,7 @@ final class CrewTab extends Tab {
         return switch (job.kind) {
             case GATHER -> "gathers " + job.resource.label;
             case BUILD -> "builds " + job.building.label;
+            case PROJECT -> "builds " + job.project.label;
             case SPY -> "spies on " + view().nameOf(job.target);
             case SABOTAGE -> "sabotages " + view().nameOf(job.target);
         };

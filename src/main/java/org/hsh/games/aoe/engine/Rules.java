@@ -23,6 +23,9 @@ public final class Rules {
     public static final int SECRETS_TICKS = 150;
     public static final int DISTRICTS_TO_DOMINATE = 7;
     public static final int DOMINATION_TICKS = 240;
+    public static final int MAX_FORT = 3;
+    public static final int FORT_DEFENCE = 40;
+    public static final int TRUCE_TICKS = 300;
     public static final int CELL_MAX_MEMBERS = 3;
     public static final int CELL_MAX_LEVEL = 5;
     public static final int CELL_PHASE = 2;
@@ -64,7 +67,7 @@ public final class Rules {
     }
 
     public static int operativeSlots(Faction f) {
-        return START_OPERATIVES + f.level(BuildingType.OP_BASE);
+        return START_OPERATIVES + f.level(BuildingType.OP_BASE) + (f.owns(Megaproject.ARCOLOGY) ? 2 : 0);
     }
 
     public static Cost recruitCost(Faction f) {
@@ -101,7 +104,7 @@ public final class Rules {
     }
 
     public static double incomeMultiplier(Faction f, int cellLevel) {
-        return (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (1 + cellBonus(cellLevel));
+        return (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (1 + cellBonus(cellLevel)) * (f.owns(Megaproject.DATA_HAVEN) ? 1.15 : 1);
     }
 
     public static double upkeepPerTick(Faction f) {
@@ -111,7 +114,7 @@ public final class Rules {
     public static double gatherFactor(Faction f) {
         return (1 + 0.22 * (f.phase().level() - 1))
                 * (1 + f.skillBonus(SkillType.HARVESTING) + f.origin().gathering)
-                * (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS));
+                * (1 + 0.04 * f.level(BuildingType.NEURAL_NEXUS)) * (f.owns(Megaproject.MIND_VAULT) ? 1.2 : 1);
     }
 
     // --- Skills ---
@@ -145,13 +148,13 @@ public final class Rules {
     public static double attackPower(Faction f, Map<UnitType, Integer> army) {
         double power = 0;
         for (var e : army.entrySet()) power += e.getKey().attack * e.getValue();
-        return power * (1 + 0.05 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + f.skillBonus(SkillType.WARFARE) + f.origin().attack);
+        return power * (1 + 0.05 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + f.skillBonus(SkillType.WARFARE) + f.origin().attack + (f.owns(Megaproject.ORBITAL_CANNON) ? 0.30 : 0));
     }
 
     public static double defencePower(Faction f, int cellMates) {
         double power = 10 * f.phase().level() + 7 * f.level(BuildingType.COMMAND_CENTER);
         for (UnitType unit : UnitType.values()) power += unit.defence * f.unitsHome(unit);
-        return power * (1 + 0.03 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + 0.10 * cellMates);
+        return power * (1 + 0.03 * f.level(BuildingType.WEAPONS_RANGE)) * (1 + 0.10 * cellMates) * (f.owns(Megaproject.BLACK_ICE) ? 1.3 : 1);
     }
 
     /** The corporations defend a neutral district harder against a player that has many districts. */
@@ -178,19 +181,32 @@ public final class Rules {
         double chance = 0.70
                 + 0.06 * (spy.level(BuildingType.COMM_RELAY) - target.level(BuildingType.COMM_RELAY))
                 + spy.skillBonus(SkillType.STEALTH) + spy.origin().spying
-                - (sabotage ? 0.15 : 0)
+                - (sabotage ? 0.15 : 0) - (target.owns(Megaproject.BLACK_ICE) ? 0.25 : 0)
                 - (event == WorldEvent.SIGNAL_STORM ? 0.25 : 0);
         return Math.clamp(chance, 0.10, 0.95);
     }
 
     /** Data from a spy mission against a player that the spy did not visit for {@link #SECRETS_TICKS}. */
     static int secrets(Faction target) {
-        return 70 * target.phase().level();
+        return 110 * target.phase().level();
     }
 
     /** Price that a player adds to the head of a rival with one command. */
     public static int bountyStep(Faction f) {
         return 60 * f.phase().level();
+    }
+
+    public static Cost fortCost(District district) {
+        return Cost.of(ResourceType.COMPONENTS, (60 + district.garrison()) * (district.fort() + 1));
+    }
+
+    /** Normal strength of a corporate strike force: a base without an army cannot stop it. */
+    static double strikePower(Faction target) {
+        return 24 * target.phase().level();
+    }
+
+    public static Cost programCost(Faction f, Program program) {
+        return Cost.of(ResourceType.DATA, program.dataPerPhase * f.phase().level());
     }
 
     // --- Contracts ---
@@ -228,6 +244,6 @@ public final class Rules {
         int score = 100 * f.phase().level();
         for (BuildingType type : BuildingType.values()) score += 10 * f.level(type);
         for (UnitType unit : UnitType.values()) score += (unit.attack + unit.defence) * (f.unitsHome(unit) + f.unitsAway(unit)) / 5;
-        return score + 60 * districts + 15 * f.skillLevels() + 15 * f.achievements().size();
+        return score + 80 * f.projects().size() + 60 * districts + 15 * f.skillLevels() + 15 * f.achievements().size();
     }
 }

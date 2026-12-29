@@ -28,7 +28,7 @@ final class ArmyTab extends Tab {
     void draw(Canvas canvas, Area area) {
         Faction me = me();
         UnitType[] units = UnitType.values();
-        Area table = canvas.panel(area.top(8), "UNITS  room " + Rules.armyRoomUsed(me) + "/" + Rules.armyRoom(me), Tone.ORANGE);
+        Area table = canvas.panel(area.top(units.length + 3), "UNITS  room " + Rules.armyRoomUsed(me) + "/" + Rules.armyRoom(me), Tone.ORANGE);
         String[] titles = {"UNIT", "HOME", "AWAY", "ATK", "DEF", "LOAD", "STRIKE", "COST OF " + count};
         int[] columns = {0, 15, 20, 25, 29, 33, 38, 46};
         for (int i = 0; i < titles.length; i++) canvas.cell(table, 0, columns[i], titles[i], Tone.DIM, 14);
@@ -44,7 +44,7 @@ final class ArmyTab extends Tab {
             else canvas.cell(table, line, 46, "needs " + unit.facility.label + " L" + unit.facilityLevel, Tone.DIM, 40);
             if (i == row) canvas.highlight(table, line);
         }
-        Area bottom = area.below(8);
+        Area bottom = area.below(units.length + 3);
         int half = area.width() / 2;
         power(canvas, canvas.panel(bottom.left(half), "POWER", Tone.ORANGE));
         moves(canvas, canvas.panel(bottom.right(area.width() - half), "ON THE MOVE", Tone.RED));
@@ -58,9 +58,9 @@ final class ArmyTab extends Tab {
         canvas.line(area, 3, "Raids won / lost      " + me.stats().raidsWon() + " / " + me.stats().raidsLost(), Tone.TEXT);
         canvas.line(area, 4, "Raids repelled        " + me.stats().raidsRepelled(), Tone.TEXT);
         if (me.training() == null) return;
-        canvas.line(area, 6, "Training " + me.training().count() + "x " + me.training().unit().label, Tone.ORANGE);
-        canvas.bar(area, 7, 0, area.width() - 7, me.training().progress(), Tone.ORANGE);
-        canvas.cellRight(area, 7, area.width() - 6, clock(me.training().remaining()), Tone.DIM, 6);
+        canvas.line(area, 5, "Training " + me.training().count() + "x " + me.training().unit().label, Tone.ORANGE);
+        canvas.bar(area, 6, 0, area.width() - 7, me.training().progress(), Tone.ORANGE);
+        canvas.cellRight(area, 6, area.width() - 6, clock(me.training().remaining()), Tone.DIM, 6);
     }
 
     private void moves(Canvas canvas, Area area) {

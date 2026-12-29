@@ -2,6 +2,7 @@ package org.hsh.games.aoe;
 
 import org.hsh.games.aoe.bots.Difficulty;
 import org.hsh.games.aoe.engine.Faction;
+import org.hsh.games.aoe.engine.Mode;
 import org.hsh.games.aoe.engine.Origin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,7 +29,7 @@ class StorageTest {
     @Test
     void aLoadedMatchContinuesExactlyLikeTheOriginal() throws IOException {
         Storage storage = new Storage(folder.resolve("new/folder"));
-        GameSession original = GameSession.withPlayer("Tester", Origin.NOMAD, 4, Difficulty.HARD, MatchLength.ENDLESS, 3);
+        GameSession original = GameSession.withPlayer("Tester", Origin.NOMAD, 4, Difficulty.HARD, MatchLength.ENDLESS, Mode.CLASSIC, 3);
         for (int i = 0; i < 1200; i++) original.tick();
         storage.saveMatch(original);
         GameSession loaded = storage.loadMatch().orElseThrow();
@@ -74,5 +75,32 @@ class StorageTest {
         assertEquals(5, safe.bots);
         assertEquals(Difficulty.NORMAL, safe.difficulty);
         assertFalse(safe.name.contains("\u001B"));
+    }
+
+    @Test
+    void aCareerGrowsWithEachMatchAndSurvivesTheFile() {
+        Profile profile = new Profile();
+        for (int seed = 0; seed < 3; seed++) {
+            GameSession session = GameSession.withPlayer("Tester", Origin.NOMAD, 2, Difficulty.EASY, MatchLength.BLITZ, Mode.CLASSIC, seed);
+            while (!session.world().isOver()) session.tick();
+            int before = profile.xp;
+            assertEquals(profile.record(session), profile.xp - before);
+        }
+        Profile loaded = Profile.from(profile.toProperties());
+        assertEquals(profile.toProperties(), loaded.toProperties());
+        assertEquals(3, loaded.matches);
+        assertEquals(1, loaded.level());
+        loaded.xp = Profile.xpFor(4);
+        assertEquals(4, loaded.level());
+        assertEquals("Runner", loaded.title());
+        assertTrue(loaded.bestScore > 0);
+    }
+
+    @Test
+    void anOldProfileGetsExperienceForItsMatches() {
+        Properties old = new Properties();
+        old.setProperty("matches", "3");
+        old.setProperty("wins", "1");
+        assertEquals(500, Profile.from(old).xp);
     }
 }

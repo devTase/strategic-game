@@ -3,6 +3,7 @@ package org.hsh.games.aoe.engine;
 /** Rebel cells and chat. */
 final class Diplomacy {
     private static final int MAX_TEXT = 70;
+    private static final int OFFER_TICKS = 60;
 
     private Diplomacy() {
     }
@@ -82,6 +83,39 @@ final class Diplomacy {
             world.say(LogEntry.Kind.EVENT, "The cell " + cell.name() + " reaches level " + cell.level + ".");
         }
         return Result.ok("The vault receives " + c.amount() + " " + c.resource().label + ".");
+    }
+
+    // --- Truces ---
+
+    static Result offerTruce(World world, Faction f, Command.OfferTruce c) {
+        if (!War.isRival(world, f, c.targetId())) return Result.no("Choose a rival.");
+        Faction target = world.faction(c.targetId());
+        if (world.havePeace(f.id(), target.id())) return Result.no("You have peace with " + target.name() + " already.");
+        if (world.dominator() == f.id() || world.dominator() == target.id()) return Result.no("No truce while one of you controls the city.");
+        if (world.tick() < f.nextTruceOffer) return Result.no("Wait " + (f.nextTruceOffer - world.tick()) + " ticks before the next offer.");
+        if (target.truceFrom >= 0) return Result.no(target.name() + " has another offer.");
+        target.truceFrom = f.id();
+        target.truceOfferUntil = world.tick() + OFFER_TICKS;
+        f.nextTruceOffer = world.tick() + OFFER_TICKS;
+        return Result.ok("Truce offered to " + target.name() + ".");
+    }
+
+    static Result answerTruce(World world, Faction f, boolean accept) {
+        if (f.truceFrom < 0) return Result.no("Nobody offers a truce.");
+        Faction from = world.faction(f.truceFrom);
+        f.truceFrom = -1;
+        if (!accept) {
+            world.tell(from.id(), LogEntry.Kind.INFO, f.name() + " refuses the truce.");
+            return Result.ok("Truce refused.");
+        }
+        world.truces.removeIf(t -> t.isBetween(f.id(), from.id()));
+        world.truces.add(new Truce(from.id(), f.id(), world.tick() + Rules.TRUCE_TICKS));
+        world.say(LogEntry.Kind.INFO, from.name() + " and " + f.name() + " agree on a truce.");
+        return Result.ok("Truce with " + from.name() + ".");
+    }
+
+    static void advance(World world, Faction f) {
+        if (f.truceFrom >= 0 && world.tick() >= f.truceOfferUntil) f.truceFrom = -1;
     }
 
     static Result say(World world, Faction f, Command.Say c) {

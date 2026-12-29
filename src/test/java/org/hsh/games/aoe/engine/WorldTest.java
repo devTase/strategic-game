@@ -116,7 +116,7 @@ class WorldTest {
 
     @Test
     void aTimeLimitGivesTheMatchToTheBestScore() {
-        World world = new World(1, 50);
+        World world = new World(1, 50, Mode.CLASSIC);
         world.addPlayer("First", true, Origin.NOMAD);
         world.addPlayer("Second", false, Origin.NOMAD);
         world.faction(1).raiseLevel(BuildingType.OP_BASE);
@@ -145,7 +145,7 @@ class WorldTest {
     void randomCommandsNeverBreakTheWorld() {
         for (int seed = 0; seed < 12; seed++) {
             Random random = new Random(seed);
-            World world = new World(seed, 0);
+            World world = new World(seed, 0, Mode.values()[seed % Mode.values().length]);
             for (int i = 0; i < 4; i++) world.addPlayer("Player" + i, false, Origin.values()[i]);
             world.factions.forEach(f -> {
                 f.phase = TechPhase.values()[random.nextInt(7)];
@@ -175,13 +175,16 @@ class WorldTest {
         int target = r.nextInt(6) - 1;
         List<Command> all = List.of(
                 new Command.Gather(r.nextInt(6), resource), new Command.Recall(r.nextInt(6)), new Command.Recruit(),
-                new Command.Build(BuildingType.values()[r.nextInt(16)]), new Command.Train(UnitType.values()[r.nextInt(4)], r.nextInt(5) - 1),
+                new Command.Build(BuildingType.values()[r.nextInt(16)]), new Command.Train(UnitType.values()[r.nextInt(6)], r.nextInt(5) - 1),
                 new Command.Learn(SkillType.values()[r.nextInt(6)]), new Command.RaidPlayer(target, army),
                 new Command.SeizeDistrict(r.nextInt(14) - 1, army), new Command.Spy(target), new Command.Sabotage(target),
                 new Command.Trade(resource, r.nextInt(200) - 10, ResourceType.values()[r.nextInt(7)]),
                 new Command.FoundCell("Cell" + r.nextInt(3)), new Command.Invite(target), new Command.AnswerInvite(r.nextBoolean()),
                 new Command.LeaveCell(), new Command.Donate(resource, r.nextInt(100) - 5), new Command.ClaimDrop(r.nextInt(5)),
-                new Command.TakeContract(r.nextInt(5) - 1), new Command.PlaceBounty(target), new Command.Say("hello"));
+                new Command.TakeContract(r.nextInt(5) - 1), new Command.PlaceBounty(target), new Command.Say("hello"),
+                new Command.RunProgram(Program.values()[r.nextInt(5)]), new Command.BuildProject(Megaproject.values()[r.nextInt(5)]),
+                new Command.AnswerDilemma(r.nextBoolean()), new Command.OfferTruce(target), new Command.AnswerTruce(r.nextBoolean()),
+                new Command.Fortify(r.nextInt(14) - 1));
         return all.get(r.nextInt(all.size()));
     }
 }

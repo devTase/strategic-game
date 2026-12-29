@@ -4,6 +4,7 @@ import org.hsh.games.aoe.GameSession;
 import org.hsh.games.aoe.MatchLength;
 import org.hsh.games.aoe.Storage;
 import org.hsh.games.aoe.bots.Difficulty;
+import org.hsh.games.aoe.engine.Mode;
 import org.hsh.games.aoe.engine.Origin;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,7 +23,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConsoleTest {
-    private static final String START = "enter down down down down down enter\n";
+    private static final String START = "enter down down down down down down enter\n";
 
     @TempDir
     Path home;
@@ -55,7 +56,7 @@ class ConsoleTest {
     @Test
     void theDailyDropStaysClaimedInTheNextMatch() {
         play(START + "d\n");
-        assertTrue(screen("enter down down down down down enter d\n").contains("Come back tomorrow"));
+        assertTrue(screen("enter down down down down down down enter d\n").contains("Come back tomorrow"));
     }
 
     @Test
@@ -75,7 +76,7 @@ class ConsoleTest {
 
     @Test
     void aShortNameIsRefused() {
-        assertTrue(screen("enter back back back back back back X down down down down down enter\n").contains("3 characters"));
+        assertTrue(screen("enter back back back back back back X down down down down down down enter\n").contains("3 characters"));
     }
 
     @Test
@@ -95,11 +96,11 @@ class ConsoleTest {
     @Test
     void eachCharacterOfEachPageIsOneColumnWide() {
         for (int[] size : new int[][]{{80, 24}, {100, 34}, {220, 60}}) {
-            GameSession session = GameSession.withPlayer("Tester", Origin.NOMAD, 5, Difficulty.HARD, MatchLength.ENDLESS, 11);
+            GameSession session = GameSession.withPlayer("Tester", Origin.NOMAD, 5, Difficulty.HARD, MatchLength.ENDLESS, Mode.CHAOS, 11);
             MatchScene match = new MatchScene(new App(new FakeTerminal(size[0], size[1], List.of()), new Storage(home), () -> 1, () -> 1), session);
             while (!session.world().isOver()) {
                 for (int i = 0; i < 200; i++) session.tick();
-                for (char tab = '0'; tab <= '9'; tab++) {
+                for (char tab : "0123456789o".toCharArray()) {
                     match.onKey(Key.symbol(tab));
                     Canvas canvas = new Canvas(size[0], size[1]);
                     match.draw(canvas);
@@ -124,7 +125,7 @@ class ConsoleTest {
         for (int seed = 0; seed < 8; seed++) {
             Random random = new Random(seed);
             Deque<Key> keys = new ArrayDeque<>();
-            List.of("enter", "down", "down", "down", "down", "down", "enter").forEach(k -> keys.add(Key.of(Key.Kind.valueOf(k.toUpperCase()))));
+            List.of("enter", "down", "down", "down", "down", "down", "down", "enter").forEach(k -> keys.add(Key.of(Key.Kind.valueOf(k.toUpperCase()))));
             for (int i = 0; i < 3000; i++) keys.add(anyKey(random));
             FakeTerminal terminal = new FakeTerminal(80, 24, keys);
             int match = seed;
@@ -140,7 +141,7 @@ class ConsoleTest {
             case 1 -> Key.waitFor(random.nextInt(20));
             // No 'q': it goes back to the title, and then the test plays in the menu only.
             case 2 -> Key.symbol("0123456789".charAt(random.nextInt(10)));
-            default -> Key.symbol("xrfvbilyncdspw+-?é ".charAt(random.nextInt(19)));
+            default -> Key.symbol("xrfvbilyncdspw+-?é ot".charAt(random.nextInt(21)));
         };
     }
 

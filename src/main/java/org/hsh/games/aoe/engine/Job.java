@@ -4,34 +4,40 @@ import java.io.Serializable;
 
 /** Work of one operative. Only the fields of its kind are set. */
 public final class Job implements Serializable {
-    public enum Kind { GATHER, BUILD, SPY, SABOTAGE }
+    public enum Kind { GATHER, BUILD, PROJECT, SPY, SABOTAGE }
 
     public final Kind kind;
     public final ResourceType resource;
     public final BuildingType building;
+    public final Megaproject project;
     public final int target;
     public final int total;
     int remaining;
 
-    private Job(Kind kind, ResourceType resource, BuildingType building, int target, int total) {
+    private Job(Kind kind, ResourceType resource, BuildingType building, Megaproject project, int target, int total) {
         this.kind = kind;
         this.resource = resource;
         this.building = building;
+        this.project = project;
         this.target = target;
         this.total = total;
         this.remaining = total;
     }
 
     static Job gather(ResourceType resource) {
-        return new Job(Kind.GATHER, resource, null, -1, resource.gatherTicks);
+        return new Job(Kind.GATHER, resource, null, null, -1, resource.gatherTicks);
     }
 
     static Job build(BuildingType building, int ticks) {
-        return new Job(Kind.BUILD, null, building, -1, ticks);
+        return new Job(Kind.BUILD, null, building, null, -1, ticks);
+    }
+
+    static Job project(Megaproject project) {
+        return new Job(Kind.PROJECT, null, null, project, -1, project.ticks);
     }
 
     static Job covert(boolean sabotage, int target) {
-        return new Job(sabotage ? Kind.SABOTAGE : Kind.SPY, null, null, target, Rules.SPY_TICKS);
+        return new Job(sabotage ? Kind.SABOTAGE : Kind.SPY, null, null, null, target, Rules.SPY_TICKS);
     }
 
     public int remaining() {

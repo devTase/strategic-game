@@ -76,7 +76,7 @@ public final class ContractBoard implements Serializable {
         boolean army = f.level(BuildingType.TRAINING_FACILITY) > 0;
         if (army) kinds.add(Contract.Kind.TRAIN);
         if (army) kinds.add(Contract.Kind.SEIZE);
-        if (army && world.tick() >= Rules.PEACE_TICKS) kinds.add(Contract.Kind.RAID);
+        if (army && world.tick() >= world.mode.peace) kinds.add(Contract.Kind.RAID);
         if (f.phase.level() >= Rules.SPY_PHASE) kinds.add(Contract.Kind.SPY);
         if (f.level(BuildingType.TRADE_HUB) > 0) kinds.add(Contract.Kind.SELL);
         return kinds;

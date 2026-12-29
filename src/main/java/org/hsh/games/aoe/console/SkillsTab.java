@@ -17,7 +17,7 @@ final class SkillsTab extends Tab {
 
     @Override
     String title() {
-        return "Skills";
+        return "Tech";
     }
 
     @Override

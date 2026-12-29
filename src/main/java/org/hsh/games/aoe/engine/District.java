@@ -16,6 +16,7 @@ public final class District implements Serializable {
     private final double perTick;
     private final int garrison;
     int owner = NEUTRAL;
+    int fort;
 
     private District(int id, String name, ResourceType resource, double perTick, int garrison) {
         this.id = id;
@@ -65,6 +66,11 @@ public final class District implements Serializable {
     /** Defence while the district is neutral. An owner adds its own strength. */
     public int garrison() {
         return garrison;
+    }
+
+    /** Walls that the owner built, from 0 to {@link Rules#MAX_FORT}. */
+    public int fort() {
+        return fort;
     }
 
     /** Faction id of the owner, or {@link #NEUTRAL}. */

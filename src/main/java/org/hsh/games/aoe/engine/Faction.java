@@ -26,6 +26,8 @@ public final class Faction implements Serializable {
     private final EnumMap<UnitType, Integer> away = new EnumMap<>(UnitType.class);
     private final EnumMap<SkillType, Integer> skills = new EnumMap<>(SkillType.class);
     private final EnumSet<Achievement> achievements = EnumSet.noneOf(Achievement.class);
+    private final EnumMap<Program, Integer> readyAt = new EnumMap<>(Program.class);
+    final EnumSet<Megaproject> projects = EnumSet.noneOf(Megaproject.class);
     private final Map<Integer, Intel> intel = new HashMap<>();
     private final Stats stats = new Stats();
     final ContractBoard contracts = new ContractBoard();
@@ -34,7 +36,14 @@ public final class Faction implements Serializable {
     Training training;
     Research research;
     int nextOperativeId = 1;
-    int shieldUntil = Rules.PEACE_TICKS;
+    int shieldUntil;
+    int overclockUntil;
+    Dilemma dilemma;
+    int dilemmaUntil;
+    int nextDilemma;
+    int truceFrom = -1;
+    int truceOfferUntil;
+    int nextTruceOffer;
     int hungryTicks;
     int bounty;
     int weakUntil;
@@ -43,12 +52,13 @@ public final class Faction implements Serializable {
     long lastDropDay = -1;
     int dropStreak;
 
-    Faction(int id, String name, boolean human, Origin origin) {
+    Faction(int id, String name, boolean human, Origin origin, Mode mode) {
         this.id = id;
         this.name = name;
         this.human = human;
         this.origin = origin;
-        for (ResourceType type : ResourceType.values()) stock.put(type, (double) type.startAmount);
+        for (ResourceType type : ResourceType.values()) stock.put(type, type.startAmount * mode.startStock);
+        this.shieldUntil = mode.peace;
     }
 
     public int id() {
@@ -187,6 +197,10 @@ public final class Faction implements Serializable {
         return weakUntil;
     }
 
+    public boolean isBuilding(Megaproject project) {
+        return operatives.stream().anyMatch(o -> o.job != null && o.job.project == project);
+    }
+
     public boolean isBuilding(BuildingType type) {
         return operatives.stream().anyMatch(o -> o.job != null && o.job.building == type);
     }
@@ -241,6 +255,42 @@ public final class Faction implements Serializable {
 
     boolean unlock(Achievement achievement) {
         return achievements.add(achievement);
+    }
+
+    // --- Programs, projects and questions ---
+
+    /** Tick from which a program can run again. */
+    public int readyAt(Program program) {
+        return readyAt.getOrDefault(program, 0);
+    }
+
+    void startCooldown(Program program, int until) {
+        readyAt.put(program, until);
+    }
+
+    double overclock(int tick) {
+        return overclockUntil > tick ? 1.5 : 1;
+    }
+
+    public int overclockUntil() {
+        return overclockUntil;
+    }
+
+    public Set<Megaproject> projects() {
+        return Collections.unmodifiableSet(projects);
+    }
+
+    boolean owns(Megaproject project) {
+        return projects.contains(project);
+    }
+
+    /** The open question for this player, or null. */
+    public Dilemma dilemma() {
+        return dilemma;
+    }
+
+    public int dilemmaUntil() {
+        return dilemmaUntil;
     }
 
     // --- Intel ---

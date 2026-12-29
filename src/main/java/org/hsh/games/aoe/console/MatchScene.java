@@ -35,6 +35,11 @@ final class MatchScene implements Scene {
     private int messageFrames;
     private Prompt prompt;
     private boolean resultSaved;
+    private String career = "";
+
+    /** Something that the player answers with Y or N. */
+    private record Question(String text, int ticks, Command yes, Command no) {
+    }
 
     private record Prompt(String label, StringBuilder text, Consumer<String> action) {
     }
@@ -43,7 +48,7 @@ final class MatchScene implements Scene {
         this.app = app;
         this.session = session;
         this.tabs = List.of(new OverviewTab(this), new CrewTab(this), new BuildTab(this), new ArmyTab(this),
-                new RivalsTab(this), new CityTab(this), new MarketTab(this), new SkillsTab(this), new CellTab(this), new JobsTab(this));
+                new RivalsTab(this), new CityTab(this), new MarketTab(this), new SkillsTab(this), new CellTab(this), new JobsTab(this), new OpsTab(this));
     }
 
     PlayerView view() {
@@ -82,8 +87,9 @@ final class MatchScene implements Scene {
 
     private void finish() {
         resultSaved = true;
-        app.profile.matches++;
-        if (view().victory().winner() == GameSession.PLAYER) app.profile.wins++;
+        int before = app.profile.level();
+        int xp = app.profile.record(session);
+        career = "+" + xp + " XP, level " + app.profile.level() + " " + app.profile.title() + (app.profile.level() > before ? ", level up!" : "");
         app.saveProfile();
         try {
             app.storage.deleteMatch();
@@ -122,7 +128,7 @@ final class MatchScene implements Scene {
         } else if (key.is(Key.Kind.TAB)) {
             tab = (tab + 1) % tabs.size();
         } else if (key.is(Key.Kind.SYMBOL) && Character.isDigit(key.symbol())) {
-            tab = Math.floorMod(key.symbol() - '1', tabs.size());
+            tab = Math.floorMod(key.symbol() - '1', 10);
         } else if (key.is(Key.Kind.SYMBOL) && onGlobalKey(Character.toLowerCase(key.symbol()))) {
             return;
         } else {
@@ -135,6 +141,12 @@ final class MatchScene implements Scene {
             case 'p', ' ' -> paused = !paused;
             case '+', '=' -> speed = Math.min(SPEEDS.length - 1, speed + 1);
             case '-' -> speed = Math.max(0, speed - 1);
+            case 'o' -> tab = tabs.size() - 1;
+            case 'y', 'n' -> {
+                Question question = question();
+                if (question == null) return false;
+                report(view().execute(symbol == 'y' ? question.yes : question.no));
+            }
             case 'd' -> claimDrop();
             case 's' -> {
                 if (save()) report(new Result(true, "Match saved."));
@@ -181,14 +193,18 @@ final class MatchScene implements Scene {
     public void draw(Canvas canvas) {
         drawHeader(canvas);
         drawResources(canvas);
-        Area body = new Area(0, HEADER, canvas.width(), canvas.height() - HEADER - FOOTER);
+        Question question = view().victory() == null ? question() : null;
+        Area body = new Area(0, HEADER, canvas.width(), canvas.height() - HEADER - FOOTER - (question == null ? 0 : 1));
         if (view().victory() != null) {
-            EndPanel.draw(canvas, body, view());
+            EndPanel.draw(canvas, body, view(), career);
             canvas.text(1, canvas.height() - 1, "[Enter] Main menu", Tone.DIM);
             return;
         }
         drawTabs(canvas);
         tabs.get(tab).draw(canvas, body);
+        if (question != null) {
+            canvas.strong(1, canvas.height() - 3, "? " + question.text + "  [Y]es [N]o" + (question.ticks > 0 ? "  " + Tab.clock(question.ticks) : ""), Tone.YELLOW);
+        }
         drawMessage(canvas, canvas.height() - 2);
         canvas.text(1, canvas.height() - 1, tabs.get(tab).hints(), Tone.DIM);
         String global = "[P]ause [+-] Speed [?] Help [Q]uit";
@@ -225,14 +241,33 @@ final class MatchScene implements Scene {
         boolean wide = canvas.width() >= 110;
         int x = 1;
         for (int i = 0; i < tabs.size(); i++) {
-            String label = (i + 1) % 10 + " " + tabs.get(i).title();
+            String label = (i == 10 ? "O" : String.valueOf((i + 1) % 10)) + " " + tabs.get(i).title();
             if (i == tab) canvas.strong(x, 2, label, Tone.PINK);
             else canvas.text(x, 2, label, Tone.DIM);
             x += label.length() + (wide ? 2 : 1);
         }
     }
 
-    /** The most important thing now: a question, the last answer, danger, or the event of the city. */
+    /** The open question, or null. */
+    private Question question() {
+        PlayerView view = view();
+        Faction me = view.me();
+        if (view.truceOfferFrom() >= 0) {
+            return new Question(view.nameOf(view.truceOfferFrom()) + " offers a truce of " + Tab.clock(Rules.TRUCE_TICKS),
+                    view.truceOfferTicks(), new Command.AnswerTruce(true), new Command.AnswerTruce(false));
+        }
+        if (me.dilemma() != null) {
+            return new Question(me.dilemma().question + " (" + me.dilemma().cost(me) + ")", me.dilemmaUntil() - view.tick(),
+                    new Command.AnswerDilemma(true), new Command.AnswerDilemma(false));
+        }
+        if (view.invitation() != null) {
+            return new Question(view.nameOf(me.inviteFrom()) + " invites you to " + view.invitation(), 0,
+                    new Command.AnswerInvite(true), new Command.AnswerInvite(false));
+        }
+        return null;
+    }
+
+    /** The most important thing now: a text line, the last answer, danger, or the event of the city. */
     private void drawMessage(Canvas canvas, int y) {
         PlayerView view = view();
         if (prompt != null) {
@@ -241,11 +276,10 @@ final class MatchScene implements Scene {
             canvas.text(1, y, message.message(), message.ok() ? Tone.GREEN : Tone.RED);
         } else if (!view.threats().isEmpty()) {
             PlayerView.Threat threat = view.threats().getFirst();
-            canvas.strong(1, y, "! " + threat.attacker() + " attacks " + threat.place() + " in " + clockOf(threat.ticks()), Tone.RED);
+            canvas.strong(1, y, "! " + threat.attacker() + " attacks " + threat.place() + " in " + clockOf(threat.ticks())
+                    + (threat.power() < 0 ? "" : ", strength " + threat.power() + " against your " + view.defence()), Tone.RED);
         } else if (view.dominator() != null) {
             canvas.strong(1, y, "! " + view.dominator() + " wins by domination in " + clockOf(view.dominationTicksLeft()), Tone.RED);
-        } else if (view.invitation() != null) {
-            canvas.text(1, y, view.nameOf(view.me().inviteFrom()) + " invites you to " + view.invitation() + ". Answer in tab 9.", Tone.CYAN);
         } else if (view.event() != null) {
             canvas.text(1, y, "* " + view.event().label + ": " + view.event().effect + " (" + clockOf(view.eventTicksLeft()) + ")", Tone.VIOLET);
         } else if (view.me().isHungry()) {
@@ -254,8 +288,8 @@ final class MatchScene implements Scene {
             canvas.text(1, y, "* Your daily drop is ready. [D]", Tone.YELLOW);
         } else if (view.me().contracts().active() == null && !view.me().contracts().offers().isEmpty()) {
             canvas.text(1, y, "* Fixers have contracts for you. See tab 0.", Tone.YELLOW);
-        } else if (view.tick() < Rules.PEACE_TICKS) {
-            canvas.text(1, y, "The city is at peace for " + clockOf(Rules.PEACE_TICKS - view.tick()), Tone.DIM);
+        } else if (view.tick() < view.mode().peace) {
+            canvas.text(1, y, "The city is at peace for " + clockOf(view.mode().peace - view.tick()), Tone.DIM);
         }
     }
 

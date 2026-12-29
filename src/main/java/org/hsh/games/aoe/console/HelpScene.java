@@ -18,10 +18,12 @@ final class HelpScene implements Scene {
             "WAR     Spy first: a report shows the defence of a rival.",
             "        A sabotage takes " + Math.round(100 - 100 * Rules.SABOTAGED_DEFENCE) + "% of the defence away for " + Rules.SABOTAGE_TICKS + " ticks.",
             "        After a lost raid, a player has protection for " + Rules.SHIELD_TICKS + " ticks.",
-            "MARKET  Each trade moves the price for all players. Sell high.",
-            "CELLS   Invite rivals. Members cannot attack each other.",
+            "TRADE   Each trade moves the price for all players. Sell high.",
+            "PEACE   Cell members cannot attack each other. A truce lasts " + Rules.TRUCE_TICKS + " ticks.",
+            "OPS     Programs need time to run again. Each megaproject has one owner.",
+            "CORPO   NovaCorp strikes one base at a time, mostly that of the leader.",
             "",
-            "1 to 9, 0  Tabs     P  Pause     + -  Speed     D  Daily drop",
+            "1 to 9, 0, O  Tabs     P  Pause     + -  Speed     D  Daily drop",
             "S  Save     Q  Save and leave the match"};
 
     private final App app;
@@ -34,7 +36,7 @@ final class HelpScene implements Scene {
 
     @Override
     public void draw(Canvas canvas) {
-        Area area = canvas.panel(new Area(canvas.width() / 2 - 40, canvas.height() / 2 - 11, 80, TEXT.length + 2), "HOW TO PLAY", Tone.PINK);
+        Area area = canvas.panel(new Area(canvas.width() / 2 - 40, Math.max(0, canvas.height() / 2 - 12), 80, TEXT.length + 2), "HOW TO PLAY", Tone.PINK);
         for (int i = 0; i < TEXT.length; i++) canvas.line(area, i, TEXT[i], Tone.TEXT);
         canvas.text(1, canvas.height() - 1, "[Esc] Back", Tone.DIM);
     }

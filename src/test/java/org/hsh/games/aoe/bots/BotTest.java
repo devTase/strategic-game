@@ -2,6 +2,7 @@ package org.hsh.games.aoe.bots;
 
 import org.hsh.games.aoe.GameSession;
 import org.hsh.games.aoe.engine.Faction;
+import org.hsh.games.aoe.engine.Mode;
 import org.hsh.games.aoe.engine.Origin;
 import org.hsh.games.aoe.engine.World;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BotTest {
     private static String play(long seed) {
-        GameSession session = GameSession.botsOnly(4, Difficulty.HARD, 1500, seed);
+        GameSession session = GameSession.botsOnly(4, Difficulty.HARD, 1500, Mode.CLASSIC, seed);
         while (!session.world().isOver()) session.tick();
         StringBuilder result = new StringBuilder();
         for (Faction f : session.world().factions()) result.append(f.name()).append(session.world().score(f)).append(' ');
@@ -30,7 +31,7 @@ class BotTest {
     void botsUseAllPartsOfTheGame() {
         int contracts = 0, raids = 0, spies = 0, traded = 0, districts = 0, skills = 0;
         for (int seed = 0; seed < 6; seed++) {
-            GameSession session = GameSession.botsOnly(4, Difficulty.HARD, 12_000, seed);
+            GameSession session = GameSession.botsOnly(4, Difficulty.HARD, 12_000, Mode.CLASSIC, seed);
             while (!session.world().isOver()) session.tick();
             for (Faction f : session.world().factions()) {
                 assertTrue(f.phase().level() >= 5, f.name() + " is stuck in phase " + f.phase().level());
@@ -51,7 +52,7 @@ class BotTest {
     void aHardBotBeatsAnEasyBot() {
         int hardWins = 0;
         for (int seed = 0; seed < 8; seed++) {
-            World world = new World(seed, 3000);
+            World world = new World(seed, 3000, Mode.CLASSIC);
             Bot easy = new Bot(world.addPlayer("Easy", false, Origin.FIXER), Personality.BROKER, Difficulty.EASY, seed);
             Bot hard = new Bot(world.addPlayer("Hard", false, Origin.FIXER), Personality.BROKER, Difficulty.HARD, seed + 1);
             while (!world.isOver()) {

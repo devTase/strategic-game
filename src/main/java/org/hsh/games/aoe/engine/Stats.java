@@ -18,6 +18,8 @@ public final class Stats implements Serializable {
     int districtsTaken;
     int trained;
     int contracts;
+    int programs;
+    int strikesRepelled;
 
     void addGathered(ResourceType type, int amount) {
         gathered.merge(type, amount, Integer::sum);

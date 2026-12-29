@@ -3,6 +3,7 @@ package org.hsh.games.aoe;
 import org.hsh.games.aoe.bots.Bot;
 import org.hsh.games.aoe.bots.Difficulty;
 import org.hsh.games.aoe.engine.Faction;
+import org.hsh.games.aoe.engine.Mode;
 import org.hsh.games.aoe.engine.Rules;
 import org.hsh.games.aoe.engine.World;
 
@@ -15,12 +16,14 @@ public final class Simulation {
     private final int bots;
     private final Difficulty difficulty;
     private final int ticks;
+    private final Mode mode;
     private final PrintStream out;
 
-    public Simulation(int bots, Difficulty difficulty, int ticks, PrintStream out) {
+    public Simulation(int bots, Difficulty difficulty, int ticks, Mode mode, PrintStream out) {
         this.bots = bots;
         this.difficulty = difficulty;
         this.ticks = ticks;
+        this.mode = mode;
         this.out = out;
     }
 
@@ -30,7 +33,7 @@ public final class Simulation {
         Map<String, Integer> endings = new TreeMap<>();
         long totalTicks = 0;
         for (int i = 0; i < matches; i++) {
-            GameSession session = GameSession.botsOnly(bots, difficulty, ticks, seed + i);
+            GameSession session = GameSession.botsOnly(bots, difficulty, ticks, mode, seed + i);
             while (!session.world().isOver()) session.tick();
             World world = session.world();
             totalTicks += world.tick();

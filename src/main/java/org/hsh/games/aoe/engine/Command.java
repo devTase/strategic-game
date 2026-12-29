@@ -48,5 +48,20 @@ public sealed interface Command {
     /** Claims the daily crypto drop. The day comes from the caller, so the engine has no clock of its own. */
     record ClaimDrop(long epochDay) implements Command {}
 
+    record RunProgram(Program program) implements Command {}
+
+    /** Starts a building that exists one time in the city. */
+    record BuildProject(Megaproject project) implements Command {}
+
+    /** Answers the open {@link Dilemma}. */
+    record AnswerDilemma(boolean accept) implements Command {}
+
+    /** Offers a time without attacks between two players. */
+    record OfferTruce(int targetId) implements Command {}
+
+    record AnswerTruce(boolean accept) implements Command {}
+
+    record Fortify(int districtId) implements Command {}
+
     record Say(String text) implements Command {}
 }

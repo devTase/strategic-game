@@ -19,7 +19,7 @@ final class MarketTab extends Tab {
 
     @Override
     String title() {
-        return "Market";
+        return "Trade";
     }
 
     @Override

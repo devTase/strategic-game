@@ -32,7 +32,7 @@ final class RivalsTab extends Tab {
 
     @Override
     String hints() {
-        return "[↑↓] Rival  [Enter] Spy  [R]aid  [B] Sabotage  [W] Bounty  [I]nvite";
+        return "[↑↓] Rival [Enter] Spy [R]aid [B] Sabotage [W] Bounty [T]ruce [I]nvite";
     }
 
     @Override
@@ -45,7 +45,7 @@ final class RivalsTab extends Tab {
         canvas.cell(table, 0, 38, "SCORE", Tone.DIM, 6);
         canvas.cell(table, 0, 45, "CITY", Tone.DIM, 5);
         canvas.cell(table, 0, 51, "CELL", Tone.DIM, 14);
-        canvas.cell(table, 0, 67, "STATUS", Tone.DIM, 9);
+        canvas.cell(table, 0, 66, "STATUS", Tone.DIM, 10);
         for (int i = 0; i < rivals.size(); i++) {
             PlayerView.Rival rival = rivals.get(i);
             int line = i + 1;
@@ -53,8 +53,8 @@ final class RivalsTab extends Tab {
             canvas.cell(table, line, 16, rival.phase().level() + " " + rival.phase().label, Tone.CYAN, 21);
             canvas.cell(table, line, 38, String.valueOf(rival.score()), Tone.YELLOW, 6);
             canvas.cell(table, line, 45, String.valueOf(rival.districts()), Tone.TEXT, 5);
-            canvas.cell(table, line, 51, rival.cell().isEmpty() ? "-" : rival.cell(), Tone.TEXT, 16);
-            canvas.cell(table, line, 67, status(rival), tone(rival), 9);
+            canvas.cell(table, line, 51, rival.cell().isEmpty() ? "-" : rival.cell(), Tone.TEXT, 14);
+            canvas.cell(table, line, 66, status(rival), tone(rival), 10);
             if (i == row) canvas.highlight(table, line);
         }
         report(canvas, canvas.panel(area.below(rivals.size() + 3), chosen.name().toUpperCase(), Tone.VIOLET), chosen);
@@ -62,12 +62,13 @@ final class RivalsTab extends Tab {
 
     private static String status(PlayerView.Rival rival) {
         if (rival.ally()) return "ally";
+        if (rival.truceTicks() > 0) return "truce " + clock(rival.truceTicks());
         if (rival.shieldTicks() > 0) return "safe " + clock(rival.shieldTicks());
         return rival.weakTicks() > 0 ? "weak " + clock(rival.weakTicks()) : "open";
     }
 
     private static Tone tone(PlayerView.Rival rival) {
-        if (rival.ally()) return Tone.GREEN;
+        if (rival.ally() || rival.truceTicks() > 0) return Tone.GREEN;
         if (rival.shieldTicks() > 0) return Tone.BLUE;
         return rival.weakTicks() > 0 ? Tone.RED : Tone.ORANGE;
     }
@@ -89,17 +90,17 @@ final class RivalsTab extends Tab {
         StrikeForce.Odds odds = StrikeForce.Odds.of(power, defence);
         canvas.cell(area, 0, 0, "Defence " + defence + "   Your strike force " + power + "   Odds", Tone.TEXT, 50);
         canvas.cell(area, 0, 52, odds.label, odds.tone, 12);
-        canvas.line(area, 1, "Report from " + clock(view().tick() - intel.tick()) + " ago", Tone.DIM);
-        int line = 3;
-        canvas.cell(area, line, 0, "UNITS", Tone.DIM, 20);
-        canvas.cell(area, line, 30, "STOCK", Tone.DIM, 20);
+        int line = 1;
+        canvas.cell(area, line, 0, "UNITS " + clock(view().tick() - intel.tick()) + " AGO", Tone.DIM, 20);
+        canvas.cell(area, line, 46, "STOCK", Tone.DIM, 20);
         for (UnitType unit : UnitType.values()) {
-            canvas.cell(area, line + 1 + unit.ordinal(), 0, unit.label, Tone.TEXT, 16);
-            canvas.cellRight(area, line + 1 + unit.ordinal(), 16, "" + intel.unitsHome().getOrDefault(unit, 0), Tone.TEXT, 5);
+            int column = unit.ordinal() / 4 * 22;
+            canvas.cell(area, line + 1 + unit.ordinal() % 4, column, unit.label, Tone.TEXT, 13);
+            canvas.cellRight(area, line + 1 + unit.ordinal() % 4, column + 13, "" + intel.unitsHome().getOrDefault(unit, 0), Tone.TEXT, 5);
         }
         for (ResourceType type : ResourceType.values()) {
             int half = type.ordinal() % 4;
-            int column = 30 + type.ordinal() / 4 * 14;
+            int column = 46 + type.ordinal() / 4 * 14;
             canvas.cell(area, line + 1 + half, column, type.code, Tone.of(type), 4);
             canvas.cellRight(area, line + 1 + half, column + 4, compact(intel.stock().get(type)), Tone.TEXT, 6);
         }
@@ -117,6 +118,7 @@ final class RivalsTab extends Tab {
         else if (key.is('r')) send(new Command.RaidPlayer(target, match.strike.army(me())));
         else if (key.is('b')) send(new Command.Sabotage(target));
         else if (key.is('w')) send(new Command.PlaceBounty(target));
+        else if (key.is('t')) send(new Command.OfferTruce(target));
         else if (key.is('i')) send(new Command.Invite(target));
     }
 }

@@ -11,7 +11,7 @@ final class EndPanel {
     private EndPanel() {
     }
 
-    static void draw(Canvas canvas, Area area, PlayerView view) {
+    static void draw(Canvas canvas, Area area, PlayerView view, String career) {
         Victory victory = view.victory();
         boolean won = victory.winner() == view.me().id();
         Area panel = canvas.panel(area, won ? "VICTORY" : "DEFEAT", won ? Tone.GREEN : Tone.RED);
@@ -36,6 +36,7 @@ final class EndPanel {
         String[] facts = {"Constructions " + stats.built(), "Raids won " + stats.raidsWon() + ", lost " + stats.raidsLost() + ", repelled " + stats.raidsRepelled(),
                 "Spy missions " + stats.spySuccesses(), "Operatives lost " + stats.operativesLost(), "Achievements " + view.me().achievements().size()};
         line += 2;
+        canvas.line(panel, line++, career, Tone.CYAN);
         for (String fact : facts) canvas.line(panel, line++, fact, Tone.TEXT);
     }
 

@@ -9,6 +9,7 @@ final class TitleScene implements Scene {
             "█ ▀█ ██▄ █▄█ █ ▀█   █▀▄ ██▄ █▄█ ██▄ █▄▄ █▄▄ █ █▄█ █ ▀█"};
     private static final String CONTINUE = "Continue";
     private static final String NEW = "New match";
+    private static final String CAREER = "Career";
     private static final String HELP = "How to play";
     private static final String QUIT = "Quit";
 
@@ -20,7 +21,7 @@ final class TitleScene implements Scene {
     TitleScene(App app) {
         this.app = app;
         if (app.storage.hasMatch()) options.add(CONTINUE);
-        options.addAll(List.of(NEW, HELP, QUIT));
+        options.addAll(List.of(NEW, CAREER, HELP, QUIT));
     }
 
     @Override
@@ -36,7 +37,7 @@ final class TitleScene implements Scene {
             if (i == row) canvas.highlight(menu, i);
         }
         if (app.profile.matches > 0) {
-            center(canvas, top + 13, app.profile.wins + " wins in " + app.profile.matches + " matches", Tone.DIM);
+            center(canvas, top + 13, "Level " + app.profile.level() + " " + app.profile.title(), Tone.YELLOW);
         }
         center(canvas, top + 15, message, Tone.RED);
         canvas.text(1, canvas.height() - 1, "[↑↓] Select  [Enter] Open", Tone.DIM);
@@ -60,6 +61,7 @@ final class TitleScene implements Scene {
                     session -> app.show(new MatchScene(app, session)),
                     () -> message = "This save is damaged, or it is from an older version.");
             case NEW -> app.show(new SetupScene(app));
+            case CAREER -> app.show(new CareerScene(app));
             case HELP -> app.show(new HelpScene(app, this));
             default -> app.quit();
         }

@@ -23,7 +23,7 @@ final class OverviewTab extends Tab {
 
     @Override
     String hints() {
-        return "[1-9,0] Tabs  [D]aily drop  [S]ave";
+        return "[1-9,0,O] Tabs  [D]aily drop  [S]ave";
     }
 
     @Override
@@ -96,7 +96,7 @@ final class OverviewTab extends Tab {
         }
         Tone tone = switch (job.kind) {
             case GATHER -> Tone.of(job.resource);
-            case BUILD -> Tone.GREEN;
+            case BUILD, PROJECT -> Tone.GREEN;
             case SPY, SABOTAGE -> Tone.PINK;
         };
         job(canvas, area, line, operative.name() + ": " + describe(job), job.progress(), job.remaining(), tone);
@@ -107,6 +107,7 @@ final class OverviewTab extends Tab {
         return switch (job.kind) {
             case GATHER -> job.resource.label;
             case BUILD -> job.building.label;
+            case PROJECT -> job.project.label;
             case SPY -> "spy on " + view().nameOf(job.target);
             case SABOTAGE -> "sabotage " + view().nameOf(job.target);
         };

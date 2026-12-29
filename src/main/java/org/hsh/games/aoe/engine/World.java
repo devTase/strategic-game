@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Random;
 
@@ -25,6 +26,10 @@ public final class World implements Serializable {
     final List<Cell> cells = new ArrayList<>();
     final Market market = new Market();
     final EventDeck events = new EventDeck();
+    final EnumMap<Megaproject, Integer> projects = new EnumMap<>(Megaproject.class);
+    final List<Truce> truces = new ArrayList<>();
+    final Corporation corporation;
+    final Mode mode;
     private final Deque<LogEntry> log = new ArrayDeque<>();
     private final List<List<Integer>> scoreHistory = new ArrayList<>();
     private final int endTick;
@@ -34,14 +39,18 @@ public final class World implements Serializable {
     private Victory victory;
 
     /** @param endTick last tick of the match, or 0 for a match without a time limit */
-    public World(long seed, int endTick) {
+    public World(long seed, int endTick, Mode mode) {
         this.random = new Random(seed);
+        this.mode = mode;
+        this.corporation = new Corporation(mode);
         this.endTick = endTick;
     }
 
     public int addPlayer(String name, boolean human, Origin origin) {
         if (tick > 0) throw new IllegalStateException("Players join before the match starts");
-        Faction faction = new Faction(factions.size(), name, human, origin);
+        Faction faction = new Faction(factions.size(), name, human, origin, mode);
+        // Each player gets the first question at a different time.
+        faction.nextDilemma = (int) (mode.eventGap * random.nextInt(120, 260));
         for (int i = 0; i < Rules.START_OPERATIVES; i++) Crew.hire(faction);
         factions.add(faction);
         scoreHistory.add(new ArrayList<>());
@@ -66,8 +75,12 @@ public final class World implements Serializable {
             Economy.advance(this, faction);
             Crew.advance(this, faction);
             Progress.advance(this, faction);
+            Dilemma.advance(this, faction);
+            Diplomacy.advance(this, faction);
         }
         War.advance(this);
+        corporation.advance(this);
+        truces.removeIf(t -> t.until() <= tick);
         if (tick % SCORE_SAMPLE_TICKS == 0) factions.forEach(f -> scoreHistory.get(f.id()).add(score(f)));
         checkVictory();
     }
@@ -123,6 +136,12 @@ public final class World implements Serializable {
             case Command.AnswerInvite c -> Diplomacy.answer(this, f, c);
             case Command.LeaveCell ignored -> Diplomacy.leave(this, f);
             case Command.Donate c -> Diplomacy.donate(this, f, c);
+            case Command.RunProgram c -> Program.run(this, f, c.program());
+            case Command.BuildProject c -> Megaproject.start(this, f, c.project());
+            case Command.AnswerDilemma c -> Dilemma.answer(this, f, c.accept());
+            case Command.OfferTruce c -> Diplomacy.offerTruce(this, f, c);
+            case Command.AnswerTruce c -> Diplomacy.answerTruce(this, f, c.accept());
+            case Command.Fortify c -> War.fortify(this, f, c);
             case Command.Say c -> Diplomacy.say(this, f, c);
         };
     }
@@ -190,6 +209,16 @@ public final class World implements Serializable {
         return cell != null && cell.members.contains(b);
     }
 
+    int truceTicks(int a, int b) {
+        if (dominator == a || dominator == b) return 0;
+        return truces.stream().filter(t -> t.isBetween(a, b)).mapToInt(t -> t.until() - tick).findFirst().orElse(0);
+    }
+
+    /** True if two players cannot attack each other: the same cell, or a truce. */
+    boolean havePeace(int a, int b) {
+        return areAllies(a, b) || truceTicks(a, b) > 0;
+    }
+
     int cellLevel(Faction f) {
         Cell cell = cellOf(f.id());
         return cell == null ? 0 : cell.level;
@@ -207,7 +236,7 @@ public final class World implements Serializable {
 
     double defenceOf(District district, int attackerId) {
         if (district.owner == District.NEUTRAL) return district.garrison() * Rules.overreach(districtsOf(attackerId));
-        return district.garrison() * 0.6 + 25
+        return district.garrison() * 0.6 + 25 + Rules.FORT_DEFENCE * district.fort
                 + Rules.guardShare(districtsOf(district.owner)) * defenceOf(faction(district.owner));
     }
 

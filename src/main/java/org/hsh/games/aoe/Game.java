@@ -6,6 +6,7 @@ import org.hsh.games.aoe.console.App;
 import org.hsh.games.aoe.console.GameTerminal;
 import org.hsh.games.aoe.console.LiveTerminal;
 import org.hsh.games.aoe.console.PlainTerminal;
+import org.hsh.games.aoe.engine.Mode;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -26,6 +27,7 @@ public final class Game {
               --simulate         bots play without a screen
                  --bots N        2 to 5 (4)
                  --level L       easy, normal or hard (normal)
+                 --mode M        classic, warzone, gold_rush, chaos or hunted (classic)
                  --ticks N       last tick of a match (12000)
                  --matches N     number of matches (1)
             """;
@@ -38,7 +40,7 @@ public final class Game {
         try {
             Options options = Options.parse(args);
             if (options.help) out.print(USAGE);
-            else if (options.simulate) new Simulation(options.bots, options.level, options.ticks, out).run(options.seed(), options.matches);
+            else if (options.simulate) new Simulation(options.bots, options.level, options.ticks, options.mode, out).run(options.seed(), options.matches);
             else play(options, out);
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
@@ -67,6 +69,7 @@ public final class Game {
         private int ticks = 12_000;
         private int matches = 1;
         private Difficulty level = Difficulty.NORMAL;
+        private Mode mode = Mode.CLASSIC;
         private Long seed;
 
         long seed() {
@@ -86,7 +89,8 @@ public final class Game {
                     case "--ticks" -> options.ticks = (int) number(word, words, 1, 1_000_000);
                     case "--matches" -> options.matches = (int) number(word, words, 1, 10_000);
                     case "--seed" -> options.seed = number(word, words, Long.MIN_VALUE, Long.MAX_VALUE);
-                    case "--level" -> options.level = level(words);
+                    case "--level" -> options.level = choice(word, Difficulty.class, words);
+                    case "--mode" -> options.mode = choice(word, Mode.class, words);
                     default -> throw new IllegalArgumentException("Unknown option: " + word);
                 }
             }
@@ -103,10 +107,10 @@ public final class Game {
             throw new IllegalArgumentException(option + " needs a number from " + min + " to " + max);
         }
 
-        private static Difficulty level(Iterator<String> words) {
+        private static <E extends Enum<E>> E choice(String option, Class<E> type, Iterator<String> words) {
             String name = words.hasNext() ? words.next() : "";
-            return Arrays.stream(Difficulty.values()).filter(d -> d.name().equalsIgnoreCase(name)).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("--level needs easy, normal or hard"));
+            return Arrays.stream(type.getEnumConstants()).filter(e -> e.name().equalsIgnoreCase(name)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException(option + " needs one of " + Arrays.toString(type.getEnumConstants()).toLowerCase()));
         }
     }
 }

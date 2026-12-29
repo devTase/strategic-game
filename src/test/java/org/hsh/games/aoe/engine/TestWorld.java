@@ -5,7 +5,7 @@ public final class TestWorld {
     public final World world;
 
     public TestWorld(int players) {
-        world = new World(42, 0);
+        world = new World(42, 0, Mode.CLASSIC);
         for (int i = 0; i < players; i++) world.addPlayer("Player" + i, i == 0, Origin.FIXER);
     }
 

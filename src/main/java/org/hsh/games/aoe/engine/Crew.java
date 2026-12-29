@@ -72,7 +72,7 @@ final class Crew {
         if (!War.isRival(world, f, targetId)) return Result.no("Choose a rival.");
         int phase = sabotage ? Rules.SABOTAGE_PHASE : Rules.SPY_PHASE;
         if (f.phase().level() < phase) return Result.no("This mission unlocks in phase " + phase + ".");
-        if (sabotage && world.areAllies(f.id(), targetId)) return Result.no("You cannot attack a member of your cell.");
+        if (sabotage && world.havePeace(f.id(), targetId)) return Result.no("You have peace with that player.");
         if (sabotage && War.isShielded(world, world.faction(targetId))) return Result.no("That player is under protection.");
         Optional<Operative> agent = freeOperative(f);
         if (agent.isEmpty()) return Result.no("All operatives are busy.");
@@ -85,7 +85,7 @@ final class Crew {
     }
 
     /** An idle operative, or else the gatherer that just started. */
-    private static Optional<Operative> freeOperative(Faction f) {
+    static Optional<Operative> freeOperative(Faction f) {
         return f.operatives.stream().filter(Operative::isAvailable)
                 .min(Comparator.comparingDouble(o -> o.job == null ? -1 : o.job.progress()));
     }
@@ -106,6 +106,7 @@ final class Crew {
             switch (done.kind) {
                 case GATHER -> finishGather(world, f, operative, done.resource);
                 case BUILD -> finishBuild(world, f, done.building);
+                case PROJECT -> Megaproject.finish(world, f, done.project);
                 case SPY, SABOTAGE -> finishCovert(world, f, operative, done);
             }
             if (operative.standingOrder != null) operative.job = Job.gather(operative.standingOrder);
@@ -118,7 +119,7 @@ final class Crew {
             return;
         }
         WorldEvent event = world.events.active();
-        double yield = world.random.nextInt(type.minYield, type.maxYield + 1) * Rules.gatherFactor(f)
+        double yield = world.random.nextInt(type.minYield, type.maxYield + 1) * Rules.gatherFactor(f) * world.mode.gathering * f.overclock(world.tick())
                 * (event == null ? 1 : event.gatherFactor(type));
         if (world.random.nextDouble() < type.risk.injuryChance) yield /= 2;
         int amount = (int) Math.round(yield);
@@ -152,7 +153,7 @@ final class Crew {
         world.tell(target.id(), LogEntry.Kind.WAR, "Your firewall caught an agent of " + f.name() + ".");
     }
 
-    private static Intel scan(World world, Faction target) {
+    static Intel scan(World world, Faction target) {
         Map<ResourceType, Integer> stock = new EnumMap<>(ResourceType.class);
         for (ResourceType type : ResourceType.values()) stock.put(type, target.amount(type));
         return new Intel(world.tick(), world.fullDefenceOf(target), target.armyHome(), stock);
