@@ -123,20 +123,23 @@ class RivalTest {
 
     @Test
     void aTownKnowsABuildingOnlyAfterSomebodySawIt() {
+        // The player hears about the towns of the rivals, but not about the camps of the bandits. The rivals hear nothing.
         Realm realm = large(4, Level.NORMAL);
         Lord lord = realm.lords.getFirst();
-        Site home = centre(realm, 1);
+        Site home = realm.sites.values().stream().filter(s -> s.owner == Realm.WILD && !lord.seen.contains(s.id)).findFirst().orElseThrow();
         java.util.Arrays.fill(lord.explored, true);
-        assertFalse(RealmView.state(realm, P, 0).get("sites").toString().contains("owner=1"), "known ground is not a known building");
+        assertFalse(realm.knows(lord, home), "known ground is not a known building");
+        assertFalse(realm.knows(realm.lords.get(1), centre(realm, 2)));
         assertFalse(realm.execute(P, new Order.Attack(List.of(scout(realm).id), home.id)).ok());
         Unit scout = scout(realm);
-        scout.x = home.x - 3.5;
-        scout.y = home.y + .5;
+        int tile = realm.freeTile(home.x - 2, home.y);
+        scout.x = tile % realm.size + .5;
+        scout.y = tile / realm.size + .5;
         run(realm, 5);
-        assertTrue(RealmView.state(realm, P, 0).get("sites").toString().contains("owner=1"));
-        realm.remove(scout);
+        assertTrue(realm.knows(lord, home));
+        if (realm.units.containsKey(scout.id)) realm.remove(scout);
         run(realm, 100);
-        assertTrue(RealmView.state(realm, P, 0).get("sites").toString().contains("owner=1"), "the map remembers it");
+        assertTrue(realm.knows(lord, home), "the map remembers it");
     }
 
     private static Unit scout(Realm realm) {

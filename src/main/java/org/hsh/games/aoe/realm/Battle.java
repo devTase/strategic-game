@@ -1,5 +1,6 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 
@@ -23,6 +24,8 @@ final class Battle {
     private static final double LESSON_RANGE = 12;
 
     private final Realm realm;
+    private List<Unit> people = List.of();
+    private int peopleAt = -1;
 
     Battle(Realm realm) {
         this.realm = realm;
@@ -50,10 +53,19 @@ final class Battle {
 
     /** Nobody attacks a deer without an order. */
     private Unit nearestEnemy(int owner, double x, double y, double range) {
-        return realm.units.values().stream()
+        return (owner == Realm.WILD ? people() : realm.units.values()).stream()
                 .filter(u -> u.owner != owner && u.kind != Kind.DEER && Math.hypot(u.x - x, u.y - y) <= range)
                 .filter(u -> owner == Realm.WILD || realm.isVisible(owner, u.x, u.y))
                 .min(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y))).orElse(null);
+    }
+
+    /** The people of all towns. A large map has many more animals and bandits, and these never fight each other. */
+    private Collection<Unit> people() {
+        if (peopleAt != realm.ticks()) {
+            people = realm.units.values().stream().filter(u -> u.owner != Realm.WILD).toList();
+            peopleAt = realm.ticks();
+        }
+        return people.stream().filter(u -> realm.units.containsKey(u.id)).toList();
     }
 
     /** A unit on the march looks for enemies. True if it found one. */
@@ -78,11 +90,25 @@ final class Battle {
         unit.stand();
         unit.task = Task.FIGHT;
         unit.target = target;
+        unit.wall = 0;
+        unit.quarry = 0;
+    }
+
+    /** A unit on the march stands at a wall. True if it must fall first. */
+    boolean breaks(Unit unit) {
+        if (!unit.isMarching || !realm.sites.containsKey(unit.wall)) return false;
+        attack(unit, unit.wall);
+        return true;
     }
 
     void fight(Unit unit) {
         Unit enemy = realm.units.get(unit.target);
         Site site = realm.sites.get(unit.target);
+        if (enemy == null && site == null && unit.quarry != 0) {
+            // The wall is gone, so the way to the real target is open.
+            attack(unit, unit.quarry);
+            return;
+        }
         if (enemy == null && site == null || isTooFar(unit)) {
             stop(unit);
             return;
@@ -126,6 +152,12 @@ final class Battle {
             boolean hasWay = enemy != null ? realm.route(unit, enemy.tileX(), enemy.tileY(), 1, near) : realm.route(unit, site.x, site.y, site.structure.size, near);
             if (!hasWay) {
                 stop(unit);
+                return;
+            }
+            if (unit.wall != 0 && unit.wall != unit.target) {
+                int quarry = unit.quarry != 0 ? unit.quarry : unit.target;
+                attack(unit, unit.wall);
+                unit.quarry = quarry;
                 return;
             }
             // Beside the enemy already, but not near enough: go to its tile.
@@ -232,7 +264,7 @@ final class Battle {
 
     private void hit(Site site, Unit by) {
         site.hp -= realm.might.damage(by, site);
-        if (site.owner >= 0) alarm(site.owner, site.structure.label + " under attack.", site.centreX(), site.centreY());
+        if (site.owner >= 0) alarm(site.owner, site.structure.label(realm.lords.get(site.owner).age) + " under attack.", site.centreX(), site.centreY());
         if (site.hp > 0) return;
         realm.remove(site);
         nextSite(site);
@@ -267,7 +299,8 @@ final class Battle {
 
     /** The soldiers at a building that fell attack the next one of the same owner. */
     private void nextSite(Site fallen) {
-        Site next = realm.sites.values().stream().filter(s -> s.owner == fallen.owner)
+        if (fallen.structure.isBarrier()) return;
+        Site next = realm.sites.values().stream().filter(s -> s.owner == fallen.owner && !s.structure.isBarrier())
                 .filter(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()) < NEXT_SITE)
                 .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()))).orElse(null);
         if (next == null) return;

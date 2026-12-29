@@ -10,6 +10,10 @@ public record Price(int food, int wood, int gold, int stone) implements Serializ
         return new Price(stuff == Stuff.FOOD ? amount : 0, stuff == Stuff.WOOD ? amount : 0, stuff == Stuff.GOLD ? amount : 0, stuff == Stuff.STONE ? amount : 0);
     }
 
+    Price times(int count) {
+        return new Price(food * count, wood * count, gold * count, stone * count);
+    }
+
     int sum() {
         return food + wood + gold + stone;
     }

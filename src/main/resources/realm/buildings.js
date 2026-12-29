@@ -353,6 +353,7 @@ const Art = (() => {
       return { flags: [at(2.72, .9, 62)], height: 74 };
     },
     WATCH_TOWER(age) {
+      if (!age) return woodTower();
       const body = age > 2 ? bodyOf(age) : "stone";
       yard(1, STONE, .6); shadow(.14, .14, .86, .86, 84);
       box(.1, .1, .9, .9, 0, 8, "stone"); box(.16, .16, .84, .84, 8, 70, body); door("left", .4, .62, .9, 16);
@@ -476,8 +477,112 @@ const Art = (() => {
   const made = new Map();
   function once(key, make) { if (!made.has(key)) made.set(key, make()); return made.get(key); }
 
+  /** The first tower: four posts, a floor and a fence of planks. */
+  function woodTower() {
+    yard(1, EARTH, .7); shadow(.18, .18, .82, .82, 74);
+    const cross = (a, b) => { for (const [z0, z1] of [[2, 32], [32, 62]]) { line([at(...a, z0), at(...b, z1)], css(BEAM, 6), 2); line([at(...b, z0), at(...a, z1)], css(BEAM, 18), 2); } };
+    post(.18, .18, 0, 66, 4); cross([.18, .18], [.82, .18]); cross([.18, .18], [.18, .82]);
+    post(.82, .18, 0, 66, 4.4); post(.18, .82, 0, 66, 4.4); cross([.82, .18], [.82, .82]); cross([.18, .82], [.82, .82]); post(.82, .82, 0, 66, 4.8);
+    for (let z = 4; z < 64; z += 6) line([at(.42, .86, z), at(.6, .86, z)], css(WOOD, 24), 1.5);
+    line([at(.42, .86, 0), at(.42, .86, 66)], css(WOOD, 10), 1.6); line([at(.6, .86, 0), at(.6, .86, 66)], css(WOOD, 10), 1.6);
+    box(.06, .06, .94, .94, 64, 70, "planks"); top(.06, .06, .94, .94, 80, dark(PLANK, .7)); box(.06, .06, .94, .94, 70, 80, "logs");
+    for (const [u, v] of [[.94, .06], [.06, .94], [.94, .94]]) post(u, v, 64, 86, 3);
+    return { flags: [at(.5, .5, 84)], height: 104 };
+  }
+
+  // --- Walls. A piece reaches from the middle of its tile to each neighbour that is a wall too, so all pieces hold together.
+
+  /** The eight neighbours, from the back to the front of the picture. The place in this list is the bit in the mask of a piece. */
+  const SIDES = [[-1, -1], [0, -1], [-1, 0], [1, -1], [-1, 1], [1, 0], [0, 1], [1, 1]];
+  const WALL_LOOKS = [null, { material: "planks", tall: 30, half: .13, base: 7 }, { material: "stone", tall: 32, half: .17 }, { material: "brick", tall: 35, half: .18, base: 6 }, { material: "marble", tall: 38, half: .19, base: 5 }];
+  const TOPS = { logs: dark(WOOD, 1.1), planks: dark(PLANK, 1.1), stone: [186, 180, 164], brick: [182, 126, 98], marble: [236, 232, 222] };
+
+  /** A straight piece between two points on the ground, with the faces that the player sees. */
+  function slab([u0, v0], [u1, v1], half, z0, z1, material) {
+    const length = Math.hypot(u1 - u0, v1 - v0), nu = -(v1 - v0) / length * half, nv = (u1 - u0) / length * half;
+    const corners = [[u0 + nu, v0 + nv], [u1 + nu, v1 + nv], [u1 - nu, v1 - nv], [u0 - nu, v0 - nv]], [mu, mv] = [(u0 + u1) / 2, (v0 + v1) / 2];
+    const faces = corners.map((a, i) => { const b = corners[(i + 1) % 4], ou = (a[0] + b[0]) / 2 - mu, ov = (a[1] + b[1]) / 2 - mv, far = Math.hypot(ou, ov); return { a, b, out: (ou + ov) / far, right: (ou - ov) / far }; }).filter(f => f.out > .05).sort((a, b) => a.out - b.out);
+    for (const { a, b, right } of faces) {
+      const [p, q] = at(...a)[0] < at(...b)[0] ? [a, b] : [b, a];
+      wall([at(...p, z1), at(...q, z1), at(...q, z0), at(...p, z0)], material, Math.hypot(a[0] - b[0], a[1] - b[1]), z1 - z0, 1 - Math.max(0, right + 1) * .14);
+    }
+    shape(corners.map(c => at(...c, z1)), css(TOPS[material] ?? TOPS.stone));
+    line(corners.concat([corners[0]]).map(c => at(...c, z1)), "rgb(40 28 16 / .28)", .6);
+  }
+  const middle = [.5, .5], endOf = i => [.5 + SIDES[i][0] / 2, .5 + SIDES[i][1] / 2];
+  /** Logs with a sharp end, from the back to the front. */
+  function palisade(ends) {
+    const logs = [[.5, .5]];
+    for (const i of ends) { const [u, v] = endOf(i), n = SIDES[i][0] && SIDES[i][1] ? 5 : 4; for (let k = 1; k <= n; k++) logs.push([.5 + (u - .5) * (k - .25) / n, .5 + (v - .5) * (k - .25) / n]); }
+    for (const [u, v] of logs.sort((a, b) => a[0] + a[1] - b[0] - b[1])) {
+      const tall = 27 + random() * 5, [x, y] = at(u, v), wide = 3.1, light = g.createLinearGradient(x - wide, 0, x + wide, 0), tone = random() * 16 - 8;
+      light.addColorStop(0, css(WOOD, 26 + tone)); light.addColorStop(.5, css(WOOD, tone)); light.addColorStop(1, css(WOOD, -40 + tone));
+      g.fillStyle = light; g.beginPath(); g.moveTo(x - wide, y); g.lineTo(x - wide, y - tall); g.lineTo(x, y - tall - 6); g.lineTo(x + wide, y - tall); g.lineTo(x + wide, y); g.ellipse(x, y, wide, 1.5, 0, 0, Math.PI); g.fill();
+      g.strokeStyle = css(BEAM, -20, .55); g.lineWidth = .6; g.stroke();
+      for (const z of [9, 20]) line([[x - wide, y - z], [x + wide, y - z]], "rgb(196 172 118 / .8)", 1.3);
+    }
+  }
+  function wallShadow(ends, tall) { for (const i of ends) { const [u, v] = endOf(i), k = tall / 75; shape([at(.5, .5), at(u, v), at(u + k, v - k * .25), at(.5 + k, .5 - k * .25)], "rgb(24 22 12 / .3)"); } }
+
+  /** @param mask one bit for each neighbour in {@code SIDES} */
+  function paintWall(age, mask) {
+    const ends = SIDES.map((_, i) => i).filter(i => mask >> i & 1), look = WALL_LOOKS[age];
+    wallShadow(ends, 32);
+    if (!age) { palisade(ends); return { flags: [], height: 34 }; }
+    const { material, tall, half, base } = look, thick = half + .06;
+    const pillar = () => {
+      slab([.5 - thick, .5], [.5 + thick, .5], thick, 0, tall + 5, material);
+      if (age === 4) knob(at(.5, .5, tall + 5));
+    };
+    let isMiddleDone = false;
+    for (const i of ends) {
+      if (!isMiddleDone && SIDES[i][0] + SIDES[i][1] >= 0) { pillar(); isMiddleDone = true; }
+      const end = endOf(i);
+      if (base) slab(middle, end, half + .04, 0, base, "stone");
+      slab(middle, end, half, base ?? 0, tall, material);
+      if (age === 1) { line([at(...middle, tall + 1), at(...end, tall + 1)], css(BEAM), 3); continue; }
+      const long = Math.hypot(end[0] - .5, end[1] - .5);
+      for (let k = 0; k < 2; k++) { const a = (k + .5) / 2 + .02, b = a + .13 / long * .8, p = t => [.5 + (end[0] - .5) * t, .5 + (end[1] - .5) * t]; slab(p(a), p(Math.min(1, b)), half, tall, tall + 6, material); }
+    }
+    if (!isMiddleDone) pillar();
+    return { flags: [], height: tall + 8 };
+  }
+
+  /** The wall of a gate goes to the two neighbours that are opposite, and the doors are between two towers. */
+  function paintGate(age, mask, isOpen) {
+    const pairs = [[2, 5], [1, 6], [3, 4], [0, 7]], [a, b] = pairs.find(([p, q]) => mask >> p & 1 && mask >> q & 1) ?? pairs.find(([p, q]) => mask >> p & 1 || mask >> q & 1) ?? pairs[0];
+    const look = WALL_LOOKS[age] ?? { material: "logs", half: .14 }, { material, half } = look, from = endOf(a), to = endOf(b), tall = 46, p = t => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t], long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    wallShadow([a, b], 44);
+    const rest = SIDES.map((_, i) => i).filter(i => mask >> i & 1 && i !== a && i !== b);
+    for (const i of rest) if (!age) palisade([i]); else slab(middle, endOf(i), half, 0, look.tall, material);
+    const side = .17 / long, towers = [[0, side * 1.25], [1 - side * 1.25, 1]].sort((x, y) => p(x[0])[0] + p(x[0])[1] - p(y[0])[0] - p(y[0])[1]);
+    const tower = ([s, t]) => { slab(p(s), p(t), half + .07, 0, tall, material); if (age > 1) slab(p(s), p((s + t) / 2), half + .07, tall, tall + 6, material); };
+    tower(towers[0]);
+    // The dark way through, the doors, and the beam above them.
+    const n = [-(to[1] - from[1]) / long * half * .4, (to[0] - from[0]) / long * half * .4], front = n[0] + n[1] < 0 ? [-n[0], -n[1]] : n, q = (t, z) => at(p(t)[0] + front[0], p(t)[1] + front[1], z);
+    const s0 = side, s1 = 1 - side, leaf = (x, y) => { const c = [q(x, 28), q(y, 28), q(y, 0), q(x, 0)]; shape(c, css(dark(WOOD, .9))); for (let i = 1; i < 4; i++) line([inside(c, i / 4, 0), inside(c, i / 4, 1)], css(BEAM, -14), .8); for (const z of [.22, .75]) line([inside(c, 0, z), inside(c, 1, z)], age ? "rgb(44 40 38 / .9)" : css(BEAM), 1.7); };
+    if (Math.abs(q(s0, 0)[0] - q(s1, 0)[0]) > 3) {
+      if (isOpen) { shape([q(s0, 28), q(s1, 28), q(s1, 0), q(s0, 0)], "rgb(34 24 15 / .55)"); const w = (s1 - s0) * .17; leaf(s0, s0 + w); leaf(s1 - w, s1); } else { leaf(s0, .5); leaf(.5, s1); }
+    }
+    slab(p(s0), p(s1), half, 28, 38, age ? material : "planks");
+    tower(towers[1]);
+    return { flags: [at(...p(.06), tall - 2), at(...p(.94), tall - 2)], height: 66 };
+  }
+
+  /** The picture of a piece of a wall or of a gate. */
+  function barrier(name, age, mask, isOpen = false) {
+    const step = styleOf(age);
+    return once(`${name} ${step} ${mask} ${isOpen}`, () => {
+      const width = 108, height = 116, x = -54, y = -80; style = step;
+      const [canvas, context] = canvasFor(width, height, -x, -y);
+      g = context; random = randomOf(name.length * 31 + mask * 7);
+      return { canvas, x, y, width, height, extra: name === "GATE" ? paintGate(step, mask, isOpen) : paintWall(step, mask) };
+    });
+  }
+
   /** The picture of a building: {canvas, x, y, width, height} from the first corner of its area, and the places that move. */
   function building(name, age, look, size) {
+    if (name === "WALL" || name === "GATE") return barrier(name, age, 1 << 2 | 1 << 5);
     const step = styleOf(age);
     return once(`${name} ${step} ${look % 2}`, () => {
       const width = size * 64 + 100, height = size * 32 + 200, x = -width / 2, y = -180; style = step;
@@ -558,16 +663,21 @@ const Art = (() => {
   }
 
   /** The picture of a tree or a mine. Its place is the middle of the tile. */
-  function growth(name, look) {
+  function growth(name, look, isSnow = false) {
     const looks = name === "TREE" ? 9 : 3;
-    return once(`${name} ${look % looks}`, () => {
+    return once(`${name} ${look % looks} ${isSnow}`, () => {
       const width = 76, height = 104, x = -36, y = -84;
       const [canvas, context] = canvasFor(width, height, -x, -y);
       g = context; random = randomOf(look % looks * 7 + name.length);
       GROWTHS[name](look % looks);
+      if (isSnow && name === "TREE") {
+        g.globalCompositeOperation = "source-atop";
+        for (let i = 0; i < 230; i++) { const a = random() * 6.283, d = Math.sqrt(random()) * 21; g.fillStyle = `rgb(238 243 250 / ${.35 + random() * .5})`; g.beginPath(); g.ellipse(Math.cos(a) * d - 3, -37 + Math.sin(a) * d * 1.2, 1.6 + random() * 2.6, .9 + random() * 1.1, -.3, 0, 7); g.fill(); }
+        g.globalCompositeOperation = "source-over";
+      }
       return { canvas, x, y, width, height };
     });
   }
 
-  return { building, growth, at, styleOf };
+  return { building, barrier, growth, at, styleOf, SIDES };
 })();

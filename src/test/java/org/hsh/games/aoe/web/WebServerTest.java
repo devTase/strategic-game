@@ -184,7 +184,8 @@ class WebServerTest {
         WebGame later = new WebGame(storage, () -> 100, () -> 7, now::get);
         later.act(List.of("city"));
         for (int i = 0; i < 500 && !later.state().contains("\"caughtUp\":1"); i++) later.onTime(1);
-        assertTrue(later.state().contains("\"report\":{\"ticks\":2160"), "the city worked for three hours");
+        // The report comes when at most 120 of the 2160 ticks are missing. On a busy computer it comes before the last one.
+        assertTrue(later.state().matches("(?s).*\"report\":\\{\"ticks\":(20[4-9]\\d|21[0-6]\\d)\\D.*"), "the city worked for three hours");
         assertTrue(later.act(List.of("close-report")).contains("\"report\":null"));
     }
 

@@ -82,7 +82,7 @@ class RealmServerTest {
         assertTrue(send("POST", "/api/train/" + center + "/VILLAGER").body().contains("\"ok\":true"));
         assertTrue(state("").contains("\"queue\":[\"VILLAGER\"]"));
         assertTrue(send("POST", "/api/train/" + center + "/ARCHER").body().contains("\"ok\":false"));
-        for (String bad : List.of("train/" + center + "/UNICORN", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "enter/1", "leave/x/0", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "form/x/1", "send/1", "chest")) {
+        for (String bad : List.of("train/" + center + "/UNICORN", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "enter/1", "leave/x/0", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "form/x/1", "send/1", "chest", "wall/1/2/3/1", "move@80/1/2/1", "move@x-y/1/2/1")) {
             assertEquals(400, send("POST", "/api/" + bad).statusCode(), bad);
         }
         assertEquals(404, send("GET", "/api/train/" + center + "/VILLAGER").statusCode(), "a link cannot give an order");
@@ -97,6 +97,23 @@ class RealmServerTest {
         assertTrue(Files.exists(folder.resolve("realm.sav")));
         start();
         assertTrue(state("").contains("\"queue\":[\"VILLAGER\"]"));
+    }
+
+    @Test
+    void aWallIsOneOrderAndItsPlaceFollowsTheLand() throws Exception {
+        String all = state("");
+        send("POST", "/api/speed/0");
+        assertTrue(all.contains("\"shift\":[0,0]") && all.contains("\"label\":\"Palisade\""));
+        Matcher home = Pattern.compile("\"owner\":0,\"structure\":\"TOWN_CENTER\",\"x\":(\\d+),\"y\":(\\d+)").matcher(all);
+        assertTrue(home.find());
+        int x = Integer.parseInt(home.group(1)) - 3;
+        int y = Integer.parseInt(home.group(2)) + 5;
+        String villager = find(all, "\\[(\\d+),0,\"VILLAGER\"");
+        // The land is as before, so an order from a page that knows an older land goes to a different place.
+        assertTrue(send("POST", "/api/wall@0-0/" + x + "/" + y + "/" + (x + 3) + "/" + y + "/" + villager).body().contains("\"ok\":true"));
+        assertTrue(state("").contains("\"structure\":\"WALL\",\"x\":" + (x + 1) + ",\"y\":" + y));
+        assertTrue(send("POST", "/api/wall@2-3/" + (x + 2) + "/" + (y + 5) + "/" + (x + 2) + "/" + (y + 5) + "/" + villager).body().contains("\"ok\":true"));
+        assertTrue(state("").contains("\"structure\":\"WALL\",\"x\":" + x + ",\"y\":" + (y + 2)));
     }
 
     @Test

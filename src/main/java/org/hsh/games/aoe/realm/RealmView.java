@@ -28,6 +28,8 @@ public final class RealmView {
             one.put("range", s.arrows() > 0 ? s.range() : 0);
             one.put("guards", s.guards());
             one.put("takes", s.takes().stream().map(Stuff::ordinal).toList());
+            if (s.hasMaterial()) one.put("ages", Arrays.stream(Age.values()).map(a -> Map.of("label", s.label(a), "hp", s.hp(a), "price", price(s.price(a)))).toList());
+            one.put("isBarrier", s.isBarrier());
             structures.put(s.name(), one);
         }
         Map<String, Object> kinds = new LinkedHashMap<>();
@@ -62,8 +64,6 @@ public final class RealmView {
         for (Champion c : Champion.values()) {
             heroes.put(c.name(), Map.of("label", c.label, "title", c.title, "rarity", c.rarity, "talent", c.talent.effect, "reach", c.reach));
         }
-        StringBuilder land = new StringBuilder();
-        for (Terrain t : realm.land) land.append(t.code);
         Map<String, Object> rules = new LinkedHashMap<>();
         rules.put("size", realm.size);
         rules.put("names", realm.lords.stream().map(Lord::name).toList());
@@ -89,8 +89,14 @@ public final class RealmView {
         Map<String, Object> missions = new LinkedHashMap<>();
         for (Mission m : Mission.values()) missions.put(m.name(), Map.of("label", m.label, "text", m.text, "ticks", m.length.ticks, "chest", !m.hasChest ? "" : m.isLong() ? "royal" : "chest"));
         rules.put("missions", missions);
-        rules.put("land", land);
+        rules.put("land", land(realm));
         return rules;
+    }
+
+    private static String land(Realm realm) {
+        StringBuilder land = new StringBuilder(realm.land.length);
+        for (Terrain t : realm.land) land.append(t.code);
+        return land.toString();
     }
 
     private static List<Integer> price(Price price) {
@@ -102,6 +108,9 @@ public final class RealmView {
         Lord lord = realm.lords.get(player);
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("tick", realm.ticks());
+        view.put("shift", List.of(realm.shiftX, realm.shiftY));
+        if (realm.stretched > since) view.put("land", land(realm));
+        view.put("size", realm.size);
         view.put("revision", realm.revision);
         view.put("stock", List.of((int) lord.stock[0], (int) lord.stock[1], (int) lord.stock[2], (int) lord.stock[3]));
         view.put("workers", workers(realm, player));

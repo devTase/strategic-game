@@ -14,7 +14,7 @@ public enum Structure {
     BARRACKS("Barracks", Age.DARK, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Trains foot soldiers"),
     ARCHERY_RANGE("Archery Range", Age.FEUDAL, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Trains archers"),
     STABLE("Stable", Age.FEUDAL, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Trains riders"),
-    WATCH_TOWER("Watch Tower", Age.FEUDAL, 1, 600, 500, new Price(0, 25, 0, 125), 0, 10, "Its guards shoot at every enemy near it"),
+    WATCH_TOWER("Watch Tower", Age.DARK, 1, 600, 500, new Price(0, 25, 0, 125), 0, 10, "Its guards shoot at every enemy near it"),
     HERO_HALL("Hall of Heroes", Age.DARK, 3, 900, 400, new Price(0, 150, 50, 0), 0, 6, "Home of your heroes, with chests for sale"),
     MARKET("Market", Age.GUILDS, 3, 700, 450, new Price(0, 200, 0, 0), 0, 6, "Buys and sells resources"),
     BLACKSMITH("Blacksmith", Age.GUILDS, 3, 800, 450, new Price(0, 175, 0, 0), 0, 6, "Better weapons, armour and tools"),
@@ -23,7 +23,9 @@ public enum Structure {
     SIEGE_WORKSHOP("Siege Workshop", Age.KNIGHTS, 3, 900, 600, new Price(0, 300, 0, 0), 0, 6, "Makes machines against buildings"),
     MONUMENT("Monument", Age.GOLDEN, 4, 3200, 5000, new Price(1000, 1000, 1000, 1000), 0, 12, "Your people work and fight 10% better"),
     /** Only the bandits have it. */
-    TENT("Bandit Tent", null, 2, 180, 1, Price.FREE, 0, 5, "");
+    TENT("Bandit Tent", null, 2, 180, 1, Price.FREE, 0, 5, ""),
+    WALL("Wall", Age.DARK, 1, 300, 30, new Price(0, 4, 0, 0), 0, 3, "Stops every enemy until it falls. It gets stronger with each new material"),
+    GATE("Gate", Age.DARK, 1, 420, 120, new Price(0, 30, 0, 0), 0, 4, "Opens only for your people");
 
     public final String label;
     /** Null if a player cannot build it. */
@@ -46,6 +48,28 @@ public enum Structure {
         this.room = room;
         this.sight = sight;
         this.effect = effect;
+    }
+
+    /** Its material, and with it the name, the price and the strength, changes with the age of the town. */
+    public boolean hasMaterial() {
+        return isBarrier() || this == WATCH_TOWER;
+    }
+
+    /** A piece of a wall. Without a gap between two pieces nobody walks through. */
+    public boolean isBarrier() {
+        return this == WALL || this == GATE;
+    }
+
+    public String label(Age age) {
+        return hasMaterial() ? Material.of(age).label(this) : label;
+    }
+
+    public int hp(Age age) {
+        return hasMaterial() ? Material.of(age).hp(this) : hp;
+    }
+
+    public Price price(Age age) {
+        return hasMaterial() ? Material.of(age).price(this) : price;
     }
 
     /** What villagers can bring here. */
@@ -79,8 +103,10 @@ public enum Structure {
         return this == WATCH_TOWER ? 3 : 0;
     }
 
-    /** A town needs some of these before its next age. */
-    boolean isLandmark() {
-        return this != HOUSE && this != FARM && this != TOWN_CENTER && this != HERO_HALL;
+    /** A town needs some of the buildings of an age before the next one. Null for a building that does not count. */
+    Age landmark() {
+        // A tower of wood is there from the start, but only a good one counts.
+        if (this == WATCH_TOWER) return Age.FEUDAL;
+        return this == HOUSE || this == FARM || this == TOWN_CENTER || this == HERO_HALL || isBarrier() ? null : age;
     }
 }

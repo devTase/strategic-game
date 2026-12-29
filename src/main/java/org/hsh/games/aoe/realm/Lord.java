@@ -34,6 +34,8 @@ final class Lord implements Serializable {
     boolean isFallen;
     /** The buildings of others that somebody of this town saw. */
     Set<Integer> seen = new LinkedHashSet<>();
+    /** The buildings of other towns that the player heard about. */
+    Set<Integer> heard = new LinkedHashSet<>();
 
     /** Tick of the last new age. */
     int ageAt;
@@ -95,6 +97,7 @@ final class Lord implements Serializable {
     void update() {
         addHeroes();
         addSquads();
+        if (heard == null) heard = new LinkedHashSet<>();
         if (wares == null) {
             wares = new ArrayList<>();
             errands = new ArrayList<>();

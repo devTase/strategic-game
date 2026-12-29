@@ -103,7 +103,7 @@ const Panel = (() => {
   const $ = id => document.getElementById(id);
   const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"];
   /** The buildings have two pages: for the town and for the war. */
-  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP"]];
+  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE"]];
   const CRAFTS = { BLADES: "attack", POINTS: "reach", MAIL: "armour", TOOLS: "tools", CARTS: "cart", WALLS: "walls" };
   const STUFF = ["food", "wood", "gold", "stone"];
   const picture = (name, props) => h("canvas", { picture: name, "aria-hidden": "true", ...props });
@@ -152,7 +152,7 @@ const Panel = (() => {
     const s = Realm.state, box = $("lords"); box.hidden = s.lords.length < 2;
     if (box.hidden) return;
     patch(box, s.lords.map(([, score, isFallen], id) => ({ id, score, isFallen })).sort((a, b) => a.isFallen - b.isFallen || b.score - a.score || a.id - b.id).map(l =>
-      h("li", { key: l.id, class: l.isFallen ? "gone" : null, title: l.isFallen ? "This town has fallen" : "Strength of the town" }, h("i", { ink: colourOf(l.id) }), h("span", {}, Realm.rules.names[l.id]), h("b", {}, l.isFallen ? "–" : l.score))));
+      h("li", { key: l.id, class: l.isFallen ? "gone" : null }, h("button", { disabled: Boolean(l.isFallen), title: l.isFallen ? "This town has fallen" : "Show this town", onclick: () => Main.toTown(l.id) }, h("i", { ink: colourOf(l.id) }), h("span", {}, Realm.rules.names[l.id]), h("b", {}, l.isFallen ? "–" : l.score)))));
   }
 
   /** The orders for the selection, each with its place in the grid. */
@@ -161,8 +161,8 @@ const Panel = (() => {
     const put = (slot, order) => list.push({ slot, ...order });
     if (units.some(u => u.kind === "VILLAGER")) {
       HOMES[page].forEach((name, i) => {
-        const rule = Realm.rules.structures[name];
-        put(i, { picture: `site:${name}`, label: rule.label, price: rule.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, isOn: Realm.ghost?.structure === name, act: () => Main.place(name) });
+        const rule = Realm.rules.structures[name], made = Realm.madeOf(name, age);
+        put(i, { picture: `site:${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, isOn: Realm.ghost?.structure === name, act: () => Main.place(name) });
       });
       put(12, { picture: page ? "site:HOUSE" : "site:BARRACKS", label: page ? "Buildings for the town" : "Buildings for the war", act: () => { page = 1 - page; tip = null; Realm.ghost = null; drawOrders(); } });
     }
@@ -208,6 +208,8 @@ const Panel = (() => {
   /** What a new age brings. */
   function news(age) {
     const rule = Realm.rules.ages[age], before = Realm.rules.ages[age - 1], all = [...Object.values(Realm.rules.structures), ...Object.values(Realm.rules.kinds)].filter(x => x.age === age).map(x => x.label);
+    const tower = Realm.rules.structures.WATCH_TOWER.ages, walls = Realm.rules.structures.WALL.ages;
+    if (walls[age].label !== walls[age - 1].label) all.push(`${walls[age].label} and ${tower[age].label}`);
     if (rule.bonus > before.bonus) all.push(`${rule.bonus - before.bonus}% more power for soldiers and villagers`);
     if (rule.people > before.people) all.push(`up to ${rule.people} people`);
     if (rule.heroes > before.heroes) all.push(`${rule.heroes} heroes at the same time`);
@@ -268,8 +270,8 @@ const Panel = (() => {
     }
     const site = Realm.sites.get(ids[0]), node = Realm.nodes.get(ids[0]);
     if (site) {
-      const rule = Realm.rules.structures[site.structure];
-      patch(box, picture(`site:${site.structure}:${MapView.ageOf(site.owner)}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, rule.label), owner(site), meter(site.hp / rule.hp), h("p", {}, `${site.hp}/${rule.hp}`),
+      const rule = Realm.rules.structures[site.structure], made = Realm.madeOf(site.structure, MapView.ageOf(site.owner));
+      patch(box, picture(`site:${site.structure}:${MapView.ageOf(site.owner)}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, made.label), owner(site), meter(site.hp / made.hp), h("p", {}, `${site.hp}/${made.hp}`),
         site.built < 1 && [h("p", {}, "Under construction"), meter(site.built, true)]), site.built === 1 && rule.guards > 0 && site.guards && guards(site, rule), site.queue && queue(site));
     } else if (node) {
       const rule = Realm.rules.growths[node.growth];
@@ -308,7 +310,7 @@ const Panel = (() => {
     const box = $("menu"); box.hidden = !isOpen;
     if (!isOpen) return;
     const HELP = [["Click", "Select. Drag for a group, two clicks for all of the same type"], ["Right click", "Order: walk, gather, build, attack. For a building: where new units go"], ["Drag with the right button", "Move the map. Also with the arrows or two fingers"], ["Wheel, pinch, + −", "Zoom"],
-      ["March, then click", "Soldiers fight every enemy on the way"], ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"]];
+      ["March, then click", "Soldiers fight every enemy on the way"], ["Wall, then drag", "Build a line of pieces. It holds on to towers and other walls. Two clicks do the same"], ["Gate on a wall", "Your people walk through it, and nobody else"], ["Name at the bottom right", "Show this town"], ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"]];
     patch(box, h("div", {}, h("h1", {}, "Hearth and Crown"), h("dl", {}, HELP.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { onclick: () => { Sound.toggle(); menu(true); } }, Sound.isOn ? "Sound on" : "Sound off"),
         Realm.state.isSmall && h("button", { onclick: offer }, "Larger map"), h("button", { onclick: ask }, "New game"))));

@@ -19,6 +19,10 @@ public sealed interface Order {
     record Build(List<Integer> units, Structure structure, int x, int y) implements Order {
     }
 
+    /** A line of wall pieces between two tiles, both included. What stands there already becomes a part of the wall. */
+    record Wall(List<Integer> units, int fromX, int fromY, int toX, int toY) implements Order {
+    }
+
     /** Sends villagers to a building that is not complete. */
     record Help(List<Integer> units, int site) implements Order {
     }

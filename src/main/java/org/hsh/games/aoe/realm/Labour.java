@@ -12,6 +12,8 @@ final class Labour {
     /** A villager looks for a new tree or mine in this distance from the old one. */
     private static final double SEARCH = 14;
     private static final double SEARCH_SITE = 12;
+    /** A piece of a wall with a builder is this many tiles worse than a free one. */
+    private static final double SHARED_PIECE = 6;
     /** Each worker at the same tree makes it this many tiles worse. */
     private static final double SHARE = 1.2;
     private static final int TRIES = 6;
@@ -237,28 +239,47 @@ final class Labour {
             after(unit, site);
             return;
         }
-        if (!touches(unit, site.x, site.y, site.structure.size) || site.structure != Structure.FARM && site.covers(unit.tileX(), unit.tileY())) {
+        if (!touches(unit, site.x, site.y, site.structure.size) || !site.isFlat() && site.covers(unit.tileX(), unit.tileY())) {
             if (unit.way == null && !realm.route(unit, site.x, site.y, site.structure.size, 1)) end(unit);
             else realm.walk(unit);
             return;
         }
         if (unit.way != null && !realm.walk(unit)) return;
         if (site.isReady) {
-            site.hp = Math.min(site.structure.hp, site.hp + REPAIR * site.structure.hp / site.structure.work);
+            site.hp = Math.min(site.most, site.hp + REPAIR * site.most / site.structure.work);
             return;
         }
         long builders = realm.units.values().stream().filter(u -> u.task == Task.BUILD && u.target == site.id && u.way == null).count();
         // Two builders are faster than one, but not two times as fast.
         double part = 3.0 / (builders + 2);
         site.work += part;
-        site.hp = Math.min(site.structure.hp, site.hp + part * site.structure.hp * .9 / site.structure.work);
+        site.hp = Math.min(site.most, site.hp + part * site.most * .9 / site.structure.work);
         if (site.work < site.structure.work) return;
         site.finish();
+        if (site.structure.isBarrier()) {
+            finishWall(unit, site);
+            return;
+        }
         realm.lords.get(site.owner).did(Duty.BUILD, 1);
         // The first hero comes with the hall.
         if (site.structure == Structure.HERO_HALL && realm.lords.get(site.owner).heroes.isEmpty()) realm.fortune.card(realm.lords.get(site.owner), Rarity.COMMON, site.centreX(), site.centreY());
-        realm.lords.get(site.owner).tell(Notice.Tone.NEWS, site.structure.label + " complete.", site.centreX(), site.centreY());
+        realm.lords.get(site.owner).tell(Notice.Tone.NEWS, site.structure.label(realm.lords.get(site.owner).age) + " complete.", site.centreX(), site.centreY());
         after(unit, site);
+    }
+
+    /** One piece of a wall. The player hears only about the last one. */
+    private void finishWall(Unit unit, Site piece) {
+        after(unit, piece);
+        realm.clear(piece);
+        if (realm.sites.values().stream().anyMatch(s -> s.owner == piece.owner && !s.isReady && s.structure.isBarrier())) return;
+        Lord lord = realm.lords.get(piece.owner);
+        lord.did(Duty.BUILD, 1);
+        lord.tell(Notice.Tone.NEWS, piece.structure.label(lord.age) + " complete.", piece.centreX(), piece.centreY());
+    }
+
+    /** Builders share a wall: each one takes a piece that nobody builds. */
+    private double share(Site site, Unit unit) {
+        return site.structure.isBarrier() && realm.units.values().stream().anyMatch(u -> u != unit && u.task == Task.BUILD && u.target == site.id) ? SHARED_PIECE : 0;
     }
 
     /** A builder looks for the work that fits to the new building. */
@@ -268,9 +289,14 @@ final class Labour {
         double y = done != null ? done.centreY() : unit.y;
         Site open = realm.sites.values().stream().filter(s -> s.owner == unit.owner && !s.isReady)
                 .filter(s -> Math.hypot(s.centreX() - x, s.centreY() - y) < SEARCH_SITE)
-                .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - x, s.centreY() - y))).orElse(null);
+                .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - x, s.centreY() - y) + share(s, unit))).orElse(null);
         if (open != null) {
             startBuilding(unit, open);
+            return;
+        }
+        // Who helped with the last piece of a wall can still stand on it.
+        if (!realm.isOpen(unit.tileX(), unit.tileY(), unit.owner)) {
+            realm.stepOut(unit);
             return;
         }
         if (done == null) return;

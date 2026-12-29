@@ -16,7 +16,7 @@ final class MapMaker {
     private final Realm realm;
     private final Random random;
     private final int size;
-    private final long noiseSeed;
+    private final Noise noise;
     private final Growth[] plan;
     /** The first one is the home of the person. */
     private final List<double[]> homes = new ArrayList<>();
@@ -29,7 +29,7 @@ final class MapMaker {
         this.realm = realm;
         this.random = realm.random;
         this.size = realm.size;
-        this.noiseSeed = random.nextLong();
+        this.noise = new Noise(random.nextLong());
         this.plan = new Growth[size * size];
         this.area = (double) size * size / (Realm.SMALL * Realm.SMALL);
         int corner = random.nextInt(4);
@@ -143,7 +143,7 @@ final class MapMaker {
             for (int x = 0; x < size; x++) {
                 double across = (x + .5 - midX) * dx + (y + .5 - midY) * dy;
                 double along = -(x + .5 - midX) * dy + (y + .5 - midY) * dx;
-                double d = Math.abs(across + bend * (noise(along / calm + 50, 7.3) - .5) + 3 * (noise(along / 6 + 90, 3.1) - .5));
+                double d = Math.abs(across + bend * (noise.at(along / calm + 50, 7.3) - .5) + 3 * (noise.at(along / 6 + 90, 3.1) - .5));
                 int ford = -1;
                 for (int i = 0; i < count; i++) {
                     if (Math.abs(along - crossings[i]) < 2.6) ford = i;
@@ -154,9 +154,9 @@ final class MapMaker {
                     }
                 }
                 Terrain ground = d < wide ? ford >= 0 ? Terrain.FORD : Terrain.WATER : d < bank ? Terrain.SAND
-                        : noise(x / 11.0 + 200, y / 11.0) > .66 ? Terrain.DRY : Terrain.GRASS;
+                        : noise.at(x / 11.0 + 200, y / 11.0) > .66 ? Terrain.DRY : Terrain.GRASS;
                 if (!isSmall && d > bank + 5 && gap(homes, x, y) > 25) {
-                    double lake = noise(x / 15.0 + 300, y / 15.0);
+                    double lake = noise.at(x / 15.0 + 300, y / 15.0);
                     if (lake > .83) ground = Terrain.WATER;
                     else if (lake > .785) ground = Terrain.SAND;
                 }
@@ -168,11 +168,11 @@ final class MapMaker {
     private void forests() {
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
-                double thick = .72 * noise(x / 9.0, y / 9.0) + .28 * noise(x / 3.5 + 40, y / 3.5);
+                double thick = .72 * noise.at(x / 9.0, y / 9.0) + .28 * noise.at(x / 3.5 + 40, y / 3.5);
                 boolean isEdge = x < 2 || y < 2 || x >= size - 2 || y >= size - 2;
                 boolean isFree = gap(homes, x, y) > 10 && gap(camps, x, y) > 7;
                 // On a large map some areas are open, and others are deep forest.
-                double least = size == Realm.SMALL ? .585 : .7 - .2 * noise(x / 31.0 + 500, y / 31.0);
+                double least = size == Realm.SMALL ? .585 : .7 - .2 * noise.at(x / 31.0 + 500, y / 31.0);
                 if (isFree && (thick > least || isEdge && random.nextInt(3) > 0 || random.nextInt(90) == 0)) plan[y * size + x] = Growth.TREE;
             }
         }
@@ -184,7 +184,7 @@ final class MapMaker {
         double cy = home[1] + Math.sin(angle) * distance;
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
-                if (Math.hypot(x + .5 - cx, y + .5 - cy) < 2.6 + 2.2 * noise(x / 2.5 + 9, y / 2.5)) plan[y * size + x] = Growth.TREE;
+                if (Math.hypot(x + .5 - cx, y + .5 - cy) < 2.6 + 2.2 * noise.at(x / 2.5 + 9, y / 2.5)) plan[y * size + x] = Growth.TREE;
             }
         }
         clear(home[0], home[1], cx - Math.cos(angle) * 4.5, cy - Math.sin(angle) * 4.5);
@@ -300,25 +300,5 @@ final class MapMaker {
             int tile = realm.freeTile((int) x + random.nextInt(5) - 2, (int) y + random.nextInt(5) - 2);
             realm.add(Realm.WILD, kind, tile % size + .3 + random.nextDouble() * .4, tile / size + .3 + random.nextDouble() * .4);
         }
-    }
-
-    /** Smooth noise from 0 to 1. */
-    private double noise(double x, double y) {
-        int cx = (int) Math.floor(x);
-        int cy = (int) Math.floor(y);
-        double fx = x - cx;
-        double fy = y - cy;
-        double u = fx * fx * (3 - 2 * fx);
-        double v = fy * fy * (3 - 2 * fy);
-        double top = corner(cx, cy) * (1 - u) + corner(cx + 1, cy) * u;
-        double bottom = corner(cx, cy + 1) * (1 - u) + corner(cx + 1, cy + 1) * u;
-        return top * (1 - v) + bottom * v;
-    }
-
-    private double corner(int x, int y) {
-        long h = noiseSeed + x * 0x9E3779B97F4A7C15L + y * 0xC2B2AE3D27D4EB4FL;
-        h = (h ^ h >>> 30) * 0xBF58476D1CE4E5B9L;
-        h = (h ^ h >>> 27) * 0x94D049BB133111EBL;
-        return ((h ^ h >>> 31) >>> 11) / (double) (1L << 53);
     }
 }

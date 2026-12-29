@@ -8,8 +8,8 @@ public final class Node implements Serializable {
 
     public final int id;
     public final Growth growth;
-    public final int x;
-    public final int y;
+    int x;
+    int y;
     int amount;
     /** Revision of the realm at the last change. The page asks only for what is new. */
     long revision;

@@ -1,5 +1,6 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,8 @@ import java.util.stream.Collectors;
 final class Orders {
     private static final int MAX_QUEUE = 10;
     private static final double MONK_GAP = 4;
+    /** Tiles of the longest wall of one order. */
+    static final int MAX_WALL = 80;
 
     private final Realm realm;
     private final Lord lord;
@@ -27,6 +30,7 @@ final class Orders {
             case Order.March o -> march(o);
             case Order.Gather o -> gather(o);
             case Order.Build o -> build(o);
+            case Order.Wall o -> wall(o);
             case Order.Help o -> help(o);
             case Order.Attack o -> attack(o);
             case Order.Deliver o -> deliver(o);
@@ -70,10 +74,14 @@ final class Orders {
     }
 
     private Reply move(Order.Move o) {
+        return move(o, false);
+    }
+
+    private Reply move(Order.Move o, boolean isMarch) {
         List<Unit> group = own(o.units());
         if (group.isEmpty()) return Reply.no("Select units first.");
         if (!realm.isInside((int) o.x(), (int) o.y())) return Reply.no("That is outside the map.");
-        realm.send(group, o.x(), o.y());
+        realm.send(group, o.x(), o.y(), isMarch);
         // A complete squad stays together, so all have the speed of the slowest one.
         int squad = group.getFirst().squad;
         if (squad != 0 && group.size() > 1 && group.stream().allMatch(u -> u.squad == squad)) {
@@ -84,10 +92,9 @@ final class Orders {
     }
 
     private Reply march(Order.March o) {
-        Reply reply = move(new Order.Move(o.units(), o.x(), o.y()));
+        Reply reply = move(new Order.Move(o.units(), o.x(), o.y()), true);
         if (!reply.ok()) return reply;
         for (Unit unit : own(o.units())) {
-            unit.isMarching = unit.kind.isSoldier();
             unit.marchX = unit.homeX;
             unit.marchY = unit.homeY;
         }
@@ -126,12 +133,55 @@ final class Orders {
         if (structure.age.compareTo(lord.age) > 0) return Reply.no("You need the " + structure.age.label + ".");
         String obstacle = realm.obstacle(lord, structure, o.x(), o.y());
         if (obstacle != null) return Reply.no(obstacle);
-        if (!lord.canPay(structure.price)) return Reply.no(lord.missing(structure.price));
-        lord.pay(structure.price);
-        Site site = realm.place(lord.id, structure, o.x(), o.y());
+        Price price = structure.price(lord.age);
+        if (!lord.canPay(price)) return Reply.no(lord.missing(price));
+        Site site = found(structure, price, o.x(), o.y());
         group.forEach(u -> labour.startBuilding(u, site));
-        if (structure != Structure.FARM) realm.clear(site);
         return Reply.OK;
+    }
+
+    private Site found(Structure structure, Price price, int x, int y) {
+        // A gate or a tower takes the place of a piece of the wall.
+        Site wall = realm.siteAt(x, y);
+        if (wall != null) {
+            if (!wall.isReady) lord.refund(wall.paid());
+            realm.remove(wall);
+        }
+        lord.pay(price);
+        Site site = realm.place(lord.id, structure, x, y);
+        site.paid = price;
+        if (!site.isFlat()) realm.clear(site);
+        return site;
+    }
+
+    private Reply wall(Order.Wall o) {
+        List<Unit> group = villagers(o.units());
+        if (group.isEmpty()) return Reply.no("Only villagers build.");
+        if (!realm.isInside(o.fromX(), o.fromY()) || !realm.isInside(o.toX(), o.toY())) return Reply.no("That is outside the map.");
+        List<int[]> line = line(o.fromX(), o.fromY(), o.toX(), o.toY());
+        if (line.size() > MAX_WALL) return Reply.no("This wall is too long. Build it in two parts.");
+        List<int[]> free = line.stream().filter(t -> realm.obstacle(lord, Structure.WALL, t[0], t[1]) == null).toList();
+        if (free.isEmpty()) return Reply.no(realm.obstacle(lord, Structure.WALL, o.toX(), o.toY()));
+        Price price = Structure.WALL.price(lord.age);
+        Price all = price.times(free.size());
+        if (!lord.canPay(all)) return Reply.no(lord.missing(all));
+        List<Site> pieces = free.stream().map(t -> found(Structure.WALL, price, t[0], t[1])).toList();
+        for (int i = 0; i < group.size(); i++) labour.startBuilding(group.get(i), pieces.get(i * pieces.size() / group.size()));
+        return Reply.OK;
+    }
+
+    /** First the diagonal part and then the straight one. The page draws the same line. */
+    static List<int[]> line(int fromX, int fromY, int toX, int toY) {
+        List<int[]> tiles = new ArrayList<>();
+        int x = fromX;
+        int y = fromY;
+        tiles.add(new int[]{x, y});
+        while (x != toX || y != toY) {
+            x += Integer.signum(toX - x);
+            y += Integer.signum(toY - y);
+            tiles.add(new int[]{x, y});
+        }
+        return tiles;
     }
 
     private Reply help(Order.Help o) {
@@ -436,7 +486,7 @@ final class Orders {
         if (site != null) {
             boolean isLastCentre = site.structure == Structure.TOWN_CENTER && realm.sites.values().stream().filter(s -> s.owner == lord.id && s.structure == Structure.TOWN_CENTER).count() == 1;
             if (isLastCentre) return Reply.no("You need your last town center.");
-            if (!site.isReady) lord.refund(site.structure.price);
+            if (!site.isReady) lord.refund(site.paid());
             site.queue.forEach(i -> lord.refund(i.price()));
             realm.remove(site);
             return Reply.OK;

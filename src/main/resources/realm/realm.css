@@ -36,7 +36,8 @@ header { top: 0; height: 46px; display: flex; align-items: center; gap: 4px; pad
 #notices .ALARM { color: var(--alarm); }
 #notices .GOOD { color: var(--gold); }
 #lords { position: fixed; right: 12px; bottom: 206px; min-width: 164px; padding: 6px 12px; list-style: none; background: rgb(30 20 12 / .8); border: 1px solid var(--line); border-radius: 4px; }
-#lords li { display: flex; align-items: center; gap: 8px; }
+#lords button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 1px 0; }
+#lords button:hover:enabled { color: var(--gold); }
 #lords b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 #lords .gone { color: var(--soft); text-decoration: line-through; }
 #lords i, .owner i { flex: none; width: 11px; height: 11px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }

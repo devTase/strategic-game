@@ -22,12 +22,27 @@ const Ground = (() => {
   /** Finished parts, and rough ones that show at once while the map moves. */
   const parts = new Map(), rough = new Map();
   let seenX = 0, seenY = 0;
-  let size = 0, land = "", water, sand, dry, ford;
+  let size = 0, land = "", water, sand, dry, ford, snow, shiftX = 0, shiftY = 0;
 
-  function start(rules) {
-    size = rules.size; land = rules.land; parts.clear(); rough.clear();
-    const layer = codes => Float32Array.from(land, c => codes.includes(c) ? 1 : 0);
-    water = layer("wf"); sand = layer("s"); dry = layer("d"); ford = layer("f");
+  function start(rules, shift) {
+    parts.clear(); rough.clear(); read(rules, shift);
+  }
+  function read(rules, [x, y]) {
+    size = rules.size; land = rules.land; shiftX = x; shiftY = y;
+    [water, sand, dry, ford, snow] = Array.from({ length: 5 }, () => new Uint8Array(size * size));
+    for (let i = 0; i < land.length; i++) {
+      const c = land[i];
+      if (c === "w") water[i] = 1; else if (c === "f") water[i] = ford[i] = 1; else if (c === "s") sand[i] = 1; else if (c === "d") dry[i] = 1; else if (c === "n") snow[i] = 1;
+    }
+  }
+  /** The map has more land. The finished parts stay, but not those at the old edge, because they have new neighbours. */
+  function stretch(rules, shift) {
+    const last = size / PART, dx = (shift[0] - shiftX) / PART, dy = (shift[1] - shiftY) / PART;
+    read(rules, shift);
+    for (const map of [parts, rough]) {
+      const old = [...map]; map.clear();
+      for (const [key, part] of old) { const x = key % last, y = key / last | 0; if (x > 0 && y > 0 && x < last - 1 && y < last - 1) map.set((y + dy) * (size / PART) + x + dx, part); }
+    }
   }
 
   /** The value between the centres of four tiles. */
@@ -45,21 +60,24 @@ const Ground = (() => {
     const canvas = document.createElement("canvas");
     canvas.width = width + 4; canvas.height = height + 4;
     const g = canvas.getContext("2d"), image = g.createImageData(width + 4, height + 4), data = image.data;
-    const [ox, oy] = toPlane(cx * PART, cy * PART);
+    const [ox, oy] = toPlane(cx * PART, cy * PART), [mx, my] = toPlane(shiftX, shiftY);
     for (let py = 0; py < height + 4; py++) {
       const wy = oy + (py - 2) / SCALE, half = (1 - Math.abs((py - 2) / height * 2 - 1)) * width / 2 + 3;
       const from = Math.max(0, Math.floor(width / 2 + 2 - half)), to = Math.min(width + 4, Math.ceil(width / 2 + 2 + half));
       for (let px = from; px < to; px++) {
         const wx = ox + (px - 2 - width / 2) / SCALE;
-        const x = (wx / 32 + wy / 16) / 2, y = (wy / 16 - wx / 32) / 2;
-        const bend = Noise(x * 1.7 + 9, y * 1.7) - .5, fine = Noise(x * 9, y * 9 + 31), grain = Noise(wx * .9 + 400, wy * 1.6);
-        const bx = x + bend * .9, by = y + (Noise(x * 1.7, y * 1.7 + 60) - .5) * .9;
+        // The noise keeps its place when the map gets more land.
+        const tx = (wx / 32 + wy / 16) / 2, ty = (wy / 16 - wx / 32) / 2, x = tx - shiftX, y = ty - shiftY;
+        const bend = Noise(x * 1.7 + 9, y * 1.7) - .5, fine = Noise(x * 9, y * 9 + 31), grain = Noise((wx - mx) * .9 + 400, (wy - my) * 1.6);
+        const bx = tx + bend * .9, by = ty + (Noise(x * 1.7, y * 1.7 + 60) - .5) * .9;
         const wet = smooth(water, bx, by), beach = smooth(sand, bx, by), dust = step(.25, .75, smooth(dry, bx, by) + (fine - .5) * .5);
         const wide = Noise(x * .23 + 80, y * .23), patch = Noise(x * .8, y * .8 + 150);
         // Grass, with darker and yellow areas, and short blades.
         const blade = (grain - .5) * 26 + (fine - .5) * 20;
         let r = 92 + wide * 38 + (patch - .5) * 26 + blade, gr = 116 + wide * 22 + (patch - .5) * 20 + blade, b = 46 + wide * 12 + (patch - .5) * 10 + blade * .6;
         r += (156 + blade * .8 + patch * 14 - r) * dust * .85; gr += (132 + blade * .8 + patch * 10 - gr) * dust * .85; b += (82 + blade * .6 - b) * dust * .85;
+        const white = step(.3, .7, smooth(snow, bx, by) + (fine - .5) * .5) * (1 - patch * .12);
+        r += (226 + (grain - .5) * 16 + wide * 8 - r) * white; gr += (232 + (grain - .5) * 15 + wide * 6 - gr) * white; b += (240 + (grain - .5) * 12 - b) * white;
         const shore = Math.max(step(.2, .75, beach + (fine - .5) * .35), step(.08, .4, wet));
         r += (198 + (grain - .5) * 22 - r) * shore; gr += (176 + (grain - .5) * 20 - gr) * shore; b += (126 + (grain - .5) * 16 - b) * shore;
         if (wet > .3) {
@@ -83,12 +101,12 @@ const Ground = (() => {
 
   /** Grass, flowers and small stones. They stay inside their tile, so no part of the ground cuts them. */
   function decorate(g, x, y) {
-    const code = land[y * size + x], random = randomOf(y * size + x);
+    const code = land[y * size + x], random = randomOf((y - shiftY) * 4099 + x - shiftX);
     if (code === "w") return;
-    const count = code === "g" ? 5 : code === "d" ? 3 : 1;
+    const count = code === "g" ? 5 : code === "n" ? 2 : code === "d" ? 3 : 1;
     for (let i = 0; i < count; i++) {
       const [px, py] = toPlane(x + .2 + random() * .6, y + .2 + random() * .6), what = random();
-      if (code === "f" || code === "s" || what > .93) {
+      if (code === "f" || code === "s" || code === "n" || what > .93) {
         if (random() > .4) continue;
         const r = .8 + random() * 1.3;
         g.fillStyle = "rgb(60 50 35 / .3)"; g.beginPath(); g.ellipse(px + .7, py + .5, r * 1.3, r * .7, 0, 0, 7); g.fill();
@@ -156,5 +174,5 @@ const Ground = (() => {
     }
   }
 
-  return { start, draw, glitter, get size() { return size; }, codeAt: (x, y) => land[y * size + x] };
+  return { start, stretch, draw, glitter, get size() { return size; }, codeAt: (x, y) => land[y * size + x] };
 })();

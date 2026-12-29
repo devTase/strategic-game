@@ -112,6 +112,8 @@ final class Valley {
         }
         Site copy = new Site(site.id + shift, site.owner, site.structure, site.x + left, site.y + top);
         copy.hp = site.hp;
+        copy.most = site.most;
+        copy.paid = site.paid;
         copy.work = site.work;
         copy.isReady = site.isReady;
         copy.queue.addAll(site.queue);
@@ -177,6 +179,7 @@ final class Valley {
         Set<Integer> seen = new LinkedHashSet<>();
         for (int id : lord.seen) seen.add(id + shift);
         lord.seen = seen;
+        lord.heard.clear();
         for (int i = 0; i < lord.heroes.size(); i++) if (lord.heroes.get(i).unit > 0 && realm.units.get(lord.heroes.get(i).unit) == null) lord.heroes.get(i).unit = 0;
         realm.lords.set(Realm.PLAYER, lord);
         for (Lord other : realm.lords.subList(1, realm.lords.size())) other.seen.removeIf(id -> !realm.sites.containsKey(id));
@@ -195,16 +198,15 @@ final class Valley {
     /** Makes a way to a rival if there is none. */
     private void connect(Site town) {
         Site home = centre(realm);
-        Unit walker = new Unit(0, Realm.PLAYER, Kind.SCOUT, 0, 0);
         int tile = realm.freeTile(home.x - 1, home.y + home.structure.size + 1);
-        walker.x = tile % realm.size + .5;
-        walker.y = tile / realm.size + .5;
-        if (realm.route(walker, town.x, town.y, town.structure.size, 1)) return;
-        double length = Math.hypot(town.x - walker.x, town.y - walker.y);
+        if (realm.hasWay(town, tile)) return;
+        double startX = tile % realm.size + .5;
+        double startY = tile / realm.size + .5;
+        double length = Math.hypot(town.x - startX, town.y - startY);
         List<Node> trees = new ArrayList<>();
         for (double t = 0; t <= length; t += .5) {
-            int cx = (int) (walker.x + (town.x - walker.x) * t / length);
-            int cy = (int) (walker.y + (town.y - walker.y) * t / length);
+            int cx = (int) (startX + (town.x - startX) * t / length);
+            int cy = (int) (startY + (town.y - startY) * t / length);
             for (int y = cy - CARVED; y <= cy + CARVED; y++) {
                 for (int x = cx - CARVED; x <= cx + CARVED; x++) {
                     if (!realm.isInside(x, y)) continue;

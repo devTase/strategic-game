@@ -35,13 +35,19 @@ final class Wilds {
     /** One time each second. */
     void advance() {
         int tick = realm.ticks();
-        if (tick >= FIRST_PACK && tick % PACK_TICKS == 0 && count() < realm.size * realm.size / TILES) appear();
+        if (tick >= FIRST_PACK && tick % PACK_TICKS == 0 && count() < area() / TILES) appear();
         if (tick % BOSS_TICKS == 0) wake();
         for (Unit boss : bosses()) if (boss.task != Task.FIGHT) boss.hp = Math.min(boss.maxHp(), boss.hp + (int) (boss.maxHp() * REST));
     }
 
     List<Unit> bosses() {
         return realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).toList();
+    }
+
+    /** On a very large map the enemies stay near the towns, so there are not more of them. */
+    private int area() {
+        int side = Math.min(realm.size, Realm.HUGE);
+        return side * side;
     }
 
     private long count() {
@@ -108,6 +114,11 @@ final class Wilds {
         for (int i = 0; i < TRIES; i++) {
             int x = 4 + random.nextInt(realm.size - 8);
             int y = 4 + random.nextInt(realm.size - 8);
+            if (near == null && realm.size > Realm.HUGE && heart == HEART) {
+                Site town = centres.get(random.nextInt(centres.size()));
+                x = Math.clamp(town.x + random.nextInt(Realm.HUGE) - Realm.HUGE / 2, 4, realm.size - 5);
+                y = Math.clamp(town.y + random.nextInt(Realm.HUGE) - Realm.HUGE / 2, 4, realm.size - 5);
+            }
             if (near != null) {
                 double turn = random.nextDouble() * 2 * Math.PI;
                 double far = heart + 1 + random.nextDouble() * (NEAR_RANGE - heart - 1);

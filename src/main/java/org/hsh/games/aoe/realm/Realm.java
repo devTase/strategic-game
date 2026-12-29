@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -46,6 +45,8 @@ public final class Realm implements Serializable {
     private static final double SQUAD_WAY = 30;
     /** Ticks between two looks at what each player sees. */
     private static final int SIGHT_TICKS = 5;
+    /** The player knows the land around another town center up to this distance. */
+    private static final int TOWN_NEWS = 13;
 
     /** An arrow, a stone or a ball in the air, for the page. {@code by} is null for a building. */
     public record Shot(int tick, double fromX, double fromY, double toX, double toY, Kind by) implements Serializable {
@@ -58,7 +59,7 @@ public final class Realm implements Serializable {
     /** The map has this many tiles on each side. */
     int size;
     final Random random;
-    final Terrain[] land;
+    Terrain[] land;
     final Map<Integer, Unit> units = new LinkedHashMap<>();
     final Map<Integer, Site> sites = new LinkedHashMap<>();
     final Map<Integer, Node> nodes = new LinkedHashMap<>();
@@ -70,13 +71,23 @@ public final class Realm implements Serializable {
     /** Nodes that are gone, with the revision of the moment. */
     final Map<Integer, Long> gone = new LinkedHashMap<>();
     long revision = 1;
-    private final int[] nodeAt;
-    private final int[] siteAt;
+    private int[] nodeAt;
+    private int[] siteAt;
+    /** The first tile of the first map. Both are 0 until new land appears in front of it. */
+    int shiftX;
+    int shiftY;
+    /** How many times new land appeared, and the revision of the last time. */
+    int steps;
+    long stretched;
+    /** For the land behind the edge. 0 before the first use. */
+    long landSeed;
     int nextId = 1;
     private int tick;
 
     private transient Paths paths;
     private transient int[] crowd;
+    /** The tiles of {@code crowd} that are not 0. */
+    private transient List<Integer> crowded;
     private transient Labour labour;
     private transient Battle battle;
     transient Might might;
@@ -114,6 +125,7 @@ public final class Realm implements Serializable {
     private void prepare() {
         paths = new Paths(this);
         crowd = new int[size * size];
+        crowded = new ArrayList<>();
         labour = new Labour(this);
         battle = new Battle(this);
         might = new Might(this);
@@ -137,7 +149,12 @@ public final class Realm implements Serializable {
             for (Site site : sites.values()) if (touches(lord.explored, site, size)) lord.seen.add(site.id);
         }
         if (wildLuck == null) wildLuck = new Random(31L * tick + 7);
-        for (Site site : sites.values()) if (site.guards == null) site.guards = new ArrayList<>();
+        for (Site site : sites.values()) {
+            if (site.guards == null) site.guards = new ArrayList<>();
+            if (site.most > 0) continue;
+            site.most = site.structure.hp;
+            if (site.owner != WILD) site.improve(lords.get(site.owner).age);
+        }
         prepare();
         if (!hasHeroes) fortune.hide(size / CHEST_TILES);
     }
@@ -221,6 +238,63 @@ public final class Realm implements Serializable {
             merchant.check(lord);
         }
         checkGoal(lords.getFirst());
+        Horizon.check(this);
+    }
+
+    /** Makes room for more land. All that is on the map moves by (dx, dy), and the new tiles are empty. */
+    void stretch(int dx, int dy, int now) {
+        int old = size;
+        land = moved(land, new Terrain[now * now], dx, dy, now);
+        nodeAt = moved(nodeAt, new int[now * now], dx, dy, now);
+        siteAt = moved(siteAt, new int[now * now], dx, dy, now);
+        for (Unit unit : units.values()) unit.shift(dx, dy, old, now);
+        for (Node node : nodes.values()) {
+            node.x += dx;
+            node.y += dy;
+        }
+        for (Site site : sites.values()) {
+            site.x += dx;
+            site.y += dy;
+            if (site.rallyX >= 0) {
+                site.rallyX += dx;
+                site.rallyY += dy;
+            }
+            for (Unit guard : site.guards) guard.shift(dx, dy, old, now);
+        }
+        for (Lord lord : lords) {
+            lord.explored = moved(lord.explored, new boolean[now * now], dx, dy, now);
+            lord.visible = moved(lord.visible, new boolean[now * now], dx, dy, now);
+            List<Notice> notices = lord.notices.stream().map(n -> n.x() < 0 ? n : new Notice(n.number(), n.tone(), n.text(), n.x() + dx, n.y() + dy)).toList();
+            lord.notices.clear();
+            lord.notices.addAll(notices);
+            for (Squad squad : lord.squads) if (squad.journey != null) for (Unit unit : squad.journey.people()) unit.shift(dx, dy, old, now);
+        }
+        shots.replaceAll(s -> new Shot(s.tick, s.fromX + dx, s.fromY + dy, s.toX + dx, s.toY + dy, s.by));
+        fallen.replaceAll(f -> new Fallen(f.tick, f.id, f.kind, f.owner, f.x + dx, f.y + dy, f.by, f.gold));
+        for (Rival rival : rivals) rival.shift(dx, dy, old, now);
+        size = now;
+        shiftX += dx;
+        shiftY += dy;
+        steps++;
+        stretched = ++revision;
+        for (Lord lord : lords) lord.exploredRevision = stretched;
+        prepare();
+    }
+
+    /** Copies the rows of a map to their place in a larger one. */
+    @SuppressWarnings("SuspiciousSystemArraycopy")
+    private <T> T moved(T from, T to, int dx, int dy, int now) {
+        for (int y = 0; y < size; y++) System.arraycopy(from, y * size, to, (y + dy) * now + dx, size);
+        return to;
+    }
+
+    /** Tiles that the page added to a place because of land that appeared before its answer. */
+    public int shiftX() {
+        return shiftX;
+    }
+
+    public int shiftY() {
+        return shiftY;
     }
 
     private void act(Unit unit) {
@@ -230,7 +304,7 @@ public final class Realm implements Serializable {
             case IDLE -> battle.watch(unit);
             case MOVE -> {
                 if (unit.isMarching && battle.meets(unit)) return;
-                if (walk(unit)) unit.rest();
+                if (walk(unit) && !battle.breaks(unit)) unit.rest();
             }
             case GATHER -> labour.gather(unit);
             case CARRY -> labour.carry(unit);
@@ -323,11 +397,18 @@ public final class Realm implements Serializable {
 
     /** A unit can stand here. */
     boolean isOpen(int x, int y) {
+        return isOpen(x, y, Paths.NOBODY);
+    }
+
+    /** People of this owner can walk here. A gate is open only for its own town. */
+    boolean isOpen(int x, int y, int owner) {
         if (!isInside(x, y)) return false;
         int tile = y * size + x;
         if (!land[tile].isOpen) return false;
         if (nodeAt[tile] != 0 && nodes.get(nodeAt[tile]).growth.blocks) return false;
-        return siteAt[tile] == 0 || sites.get(siteAt[tile]).structure == Structure.FARM;
+        if (siteAt[tile] == 0) return true;
+        Site site = sites.get(siteAt[tile]);
+        return site.isFlat() || site.structure == Structure.GATE && site.owner == owner;
     }
 
     /** Null if a building of this size can stand here, or the reason why not. */
@@ -338,7 +419,9 @@ public final class Realm implements Serializable {
                 int tile = ty * size + tx;
                 if (!lord.explored[tile]) return "Explore this place first.";
                 if (!land[tile].canBuild) return "The ground is too wet here.";
-                if (nodeAt[tile] != 0 || siteAt[tile] != 0) return "Something is in the way.";
+                Site site = sites.get(siteAt[tile]);
+                boolean isOwnWall = site != null && site.structure == Structure.WALL && site.owner == lord.id && (structure == Structure.GATE || structure == Structure.WATCH_TOWER);
+                if (nodeAt[tile] != 0 || site != null && !isOwnWall) return "Something is in the way.";
             }
         }
         return null;
@@ -410,7 +493,9 @@ public final class Realm implements Serializable {
 
     /** A new building. */
     Site place(int owner, Structure structure, int x, int y) {
-        return put(new Site(nextId++, owner, structure, x, y));
+        Site site = new Site(nextId++, owner, structure, x, y);
+        if (owner != WILD) site.improve(lords.get(owner).age);
+        return put(site);
     }
 
     Site put(Site site) {
@@ -432,7 +517,10 @@ public final class Realm implements Serializable {
         site.hp = 0;
         sites.remove(site.id);
         List<Unit> guards = List.copyOf(site.guards);
-        for (Lord lord : lords) lord.seen.remove(site.id);
+        for (Lord lord : lords) {
+            lord.seen.remove(site.id);
+            lord.heard.remove(site.id);
+        }
         for (int ty = site.y; ty < site.y + site.structure.size; ty++) {
             for (int tx = site.x; tx < site.x + site.structure.size; tx++) siteAt[ty * size + tx] = 0;
         }
@@ -531,6 +619,7 @@ public final class Realm implements Serializable {
         if (item.age() != null) {
             lord.age = item.age();
             lord.ageAt = tick;
+            for (Site other : sites.values()) if (other.owner == lord.id) other.improve(lord.age);
             lord.tell(Notice.Tone.GOOD, "You are now in the " + lord.age.label + ".", site.centreX(), site.centreY());
             for (Lord other : lords) if (other != lord && !other.isFallen) other.tell(Notice.Tone.NEWS, lord.name() + " is now in the " + lord.age.label + ".", -1, -1);
             return;
@@ -579,35 +668,47 @@ public final class Realm implements Serializable {
 
     /** Number of units that stand on each tile or go there. */
     private int[] crowd(Unit except) {
-        Arrays.fill(crowd, 0);
+        for (int tile : crowded) crowd[tile] = 0;
+        crowded.clear();
         for (Unit unit : units.values()) {
             if (unit == except) continue;
-            crowd[unit.way == null || unit.way.length == 0 ? unit.tileY() * size + unit.tileX() : unit.way[unit.way.length - 1]]++;
+            int tile = unit.way == null || unit.way.length == 0 ? unit.tileY() * size + unit.tileX() : unit.way[unit.way.length - 1];
+            if (crowd[tile]++ == 0) crowded.add(tile);
         }
         return crowd;
     }
 
     /** Starts the way to a tile beside the area. False if there is none. */
     boolean route(Unit unit, int x, int y, int size, int reach) {
-        unit.way = paths.find(unit.x, unit.y, new Paths.Goal(x, y, x + size - 1, y + size - 1, reach), crowd(unit), false);
-        unit.step = 0;
+        find(unit, new Paths.Goal(x, y, x + size - 1, y + size - 1, reach), crowd(unit), false);
         return unit.way != null;
     }
 
-    /** True if somebody can walk from a building to this tile. */
+    /** True if somebody can walk from a building to this tile, when no wall is in between. */
     boolean hasWay(Site site, int tile) {
         int door = doorTo(site, site.centreX(), site.y + site.structure.size + 1);
-        return paths.find(door % size + .5, door / size + .5, new Paths.Goal(tile % size, tile / size, tile % size, tile / size, 0), null, false) != null;
+        return paths.find(door % size + .5, door / size + .5, new Paths.Goal(tile % size, tile / size, tile % size, tile / size, 0), null, false, Paths.NOBODY, true) != null;
     }
 
     /** Starts the way to a point, or to the nearest place that the unit can reach. */
     void routeNear(Unit unit, int x, int y) {
-        unit.way = paths.find(unit.x, unit.y, new Paths.Goal(x, y, x, y, 0), null, true);
+        find(unit, new Paths.Goal(x, y, x, y, 0), null, true);
+    }
+
+    private void find(Unit unit, Paths.Goal goal, int[] crowd, boolean nearest) {
+        boolean breaks = unit.kind.attack > 0 && unit.kind != Kind.VILLAGER && (unit.task == Task.FIGHT || unit.isMarching);
+        unit.way = paths.find(unit.x, unit.y, goal, crowd, nearest, unit.owner, breaks);
+        unit.wall = paths.wall;
         unit.step = 0;
     }
 
     /** Moves a group. Each unit gets its own tile near the point. */
     void send(List<Unit> group, double x, double y) {
+        send(group, x, y, false);
+    }
+
+    /** On a march the soldiers fight everybody, and they break the walls that close their way. */
+    void send(List<Unit> group, double x, double y, boolean isMarch) {
         int cx = Math.clamp((int) x, 0, size - 1);
         int cy = Math.clamp((int) y, 0, size - 1);
         boolean[] used = new boolean[size * size];
@@ -619,6 +720,7 @@ public final class Realm implements Serializable {
             unit.rest();
             unit.job = 0;
             unit.task = Task.MOVE;
+            unit.isMarching = isMarch && unit.kind.isSoldier();
             routeNear(unit, tile % size, tile / size);
             unit.homeX = tile % size + .5;
             unit.homeY = tile / size + .5;
@@ -645,15 +747,20 @@ public final class Realm implements Serializable {
             int end = unit.way == null || unit.way.length == 0 ? -1 : unit.way[unit.way.length - 1];
             // Who only walks across this ground leaves it without help.
             if (end >= 0 && !site.covers(end % size, end / size)) continue;
-            int tile = freeTile(unit.tileX(), unit.tileY());
-            routeNear(unit, tile % size, tile / size);
-            if (unit.way.length == 0) {
-                unit.x = tile % size + .5;
-                unit.y = tile / size + .5;
-                unit.stand();
-            } else if (unit.task == Task.IDLE) unit.task = Task.MOVE;
-            else if (unit.task == Task.BUILD) unit.stand();
+            stepOut(unit);
         }
+    }
+
+    /** Sends one person from closed ground to the nearest open tile. A builder finds its way when it goes on. */
+    void stepOut(Unit unit) {
+        int tile = freeTile(unit.tileX(), unit.tileY());
+        routeNear(unit, tile % size, tile / size);
+        if (unit.way.length == 0) {
+            unit.x = tile % size + .5;
+            unit.y = tile / size + .5;
+            unit.stand();
+        } else if (unit.task == Task.IDLE) unit.task = Task.MOVE;
+        else if (unit.task == Task.BUILD) unit.stand();
     }
 
     /** One step on the way. True at the end of it. */
@@ -673,7 +780,7 @@ public final class Realm implements Serializable {
             double x = unit.x + dx * part;
             double y = unit.y + dy * part;
             boolean isNewTile = (int) x != unit.tileX() || (int) y != unit.tileY();
-            if (isNewTile && !isOpen((int) x, (int) y) && isOpen(unit.tileX(), unit.tileY())) {
+            if (isNewTile && !isOpen((int) x, (int) y, unit.owner) && isOpen(unit.tileX(), unit.tileY(), unit.owner)) {
                 // Somebody built here after the unit started.
                 int end = unit.way[unit.way.length - 1];
                 routeNear(unit, end % size, end / size);
@@ -710,17 +817,30 @@ public final class Realm implements Serializable {
             }
             lord.visible = visible;
             for (Site site : sites.values()) if (site.owner != lord.id && !lord.seen.contains(site.id) && touches(visible, site, size)) lord.seen.add(site.id);
+            if (lord.id == PLAYER) isNew |= hear(lord);
             if (isNew) lord.exploredRevision = ++revision;
         }
     }
 
+    /** Travellers tell the player about the other towns: where they are, and what they build. They do not tell about people. */
+    private boolean hear(Lord lord) {
+        boolean isNew = false;
+        for (Site site : sites.values()) {
+            if (site.owner <= PLAYER || !lord.heard.add(site.id)) continue;
+            lord.seen.add(site.id);
+            isNew |= see(lord, null, site.centreX(), site.centreY(), site.structure == Structure.TOWN_CENTER ? TOWN_NEWS : site.structure.size + 2);
+        }
+        return isNew;
+    }
+
+    /** @param visible null if nobody is there now */
     private boolean see(Lord lord, boolean[] visible, double x, double y, int radius) {
         boolean isNew = false;
         for (int ty = Math.max(0, (int) y - radius); ty <= Math.min(size - 1, y + radius); ty++) {
             for (int tx = Math.max(0, (int) x - radius); tx <= Math.min(size - 1, x + radius); tx++) {
                 if (Math.hypot(tx + .5 - x, ty + .5 - y) > radius + .3) continue;
                 int tile = ty * size + tx;
-                visible[tile] = true;
+                if (visible != null) visible[tile] = true;
                 if (lord.explored[tile]) continue;
                 lord.explored[tile] = true;
                 isNew = true;
@@ -739,7 +859,7 @@ public final class Realm implements Serializable {
     private void checkTown(Lord lord) {
         if (lord.isFallen) {
             for (Site site : List.copyOf(sites.values())) {
-                if (site.owner == lord.id && (site.hp -= site.structure.hp * .05) <= 0) remove(site);
+                if (site.owner == lord.id && (site.hp -= site.most * .05) <= 0) remove(site);
             }
             return;
         }

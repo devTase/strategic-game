@@ -16,6 +16,7 @@ import org.hsh.games.aoe.realm.Stuff;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -179,9 +180,37 @@ final class RealmGame implements Page {
                 save();
                 yield new Reply(true, "");
             }
-            default -> realm.execute(Realm.PLAYER, order(parts));
+            default -> realm.execute(Realm.PLAYER, order(moved(parts)));
         };
         return Json.write(Map.of("ok", reply.ok(), "text", reply.text()));
+    }
+
+    /**
+     * The name of an order can end with the shift that the page knows, as in {@code move@80-0}. If the land grew after
+     * the last answer, the place of the order moves with it.
+     */
+    private List<String> moved(List<String> parts) {
+        String[] name = parts.getFirst().split("@", 2);
+        if (name.length < 2) return parts;
+        List<String> order = new ArrayList<>(parts);
+        order.set(0, name[0]);
+        if (!name[1].matches("\\d{1,5}-\\d{1,5}")) throw new IllegalArgumentException("Not a shift: " + name[1]);
+        String[] shift = name[1].split("-");
+        int dx = realm.shiftX() - Integer.parseInt(shift[0]);
+        int dy = realm.shiftY() - Integer.parseInt(shift[1]);
+        if (dx == 0 && dy == 0) return order;
+        int first = switch (name[0]) {
+            case "move", "march", "wall" -> 1;
+            case "build", "rally" -> 2;
+            default -> order.size();
+        };
+        int last = name[0].equals("wall") ? first + 4 : first + 2;
+        for (int i = first; i < Math.min(last, order.size()); i++) {
+            int by = (i - first) % 2 == 0 ? dx : dy;
+            boolean isTile = name[0].equals("build") || name[0].equals("wall");
+            order.set(i, isTile ? String.valueOf(number(order, i) + by) : String.valueOf(decimal(order, i) + by));
+        }
+        return order;
     }
 
     /** The units are always the last part, with a comma between two numbers. */
@@ -191,6 +220,7 @@ final class RealmGame implements Page {
             case "march" -> new Order.March(units(parts, 3), decimal(parts, 1), decimal(parts, 2));
             case "gather" -> new Order.Gather(units(parts, 2), number(parts, 1));
             case "build" -> new Order.Build(units(parts, 4), Structure.valueOf(part(parts, 1)), number(parts, 2), number(parts, 3));
+            case "wall" -> new Order.Wall(units(parts, 5), number(parts, 1), number(parts, 2), number(parts, 3), number(parts, 4));
             case "help" -> new Order.Help(units(parts, 2), number(parts, 1));
             case "attack" -> new Order.Attack(units(parts, 2), number(parts, 1));
             case "deliver" -> new Order.Deliver(units(parts, 2), number(parts, 1));

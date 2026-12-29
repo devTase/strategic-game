@@ -44,6 +44,10 @@ public final class Unit implements Serializable {
     int squad;
     /** The speed of the slowest one while a squad walks together, or 0. */
     double pace;
+    /** A wall of an enemy at the end of this way, or 0. */
+    int wall;
+    /** The target behind the wall that the unit attacks now, or 0. */
+    int quarry;
     /** An enemy that appeared during the game. */
     boolean isRoaming;
 
@@ -106,6 +110,19 @@ public final class Unit implements Serializable {
         return (int) y;
     }
 
+    /** The map got more land, so each place on it has new numbers. */
+    void shift(int dx, int dy, int before, int now) {
+        x += dx;
+        y += dy;
+        homeX += dx;
+        homeY += dy;
+        marchX += dx;
+        marchY += dy;
+        jobX += dx;
+        jobY += dy;
+        for (int i = 0; way != null && i < way.length; i++) way[i] = Horizon.moved(way[i], dx, dy, before, now);
+    }
+
     void stand() {
         way = null;
         step = 0;
@@ -115,6 +132,8 @@ public final class Unit implements Serializable {
         stand();
         task = Task.IDLE;
         target = 0;
+        wall = 0;
+        quarry = 0;
         isMarching = false;
         isGuard = false;
         pace = 0;

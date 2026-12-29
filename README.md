@@ -29,6 +29,8 @@ The game opens in your browser and works only on your computer. The card at the 
 | Wheel, pinch, `+` and `-` | Zoom |
 | `X`, then click | March: the soldiers fight every enemy on the way |
 | Right click on a watch tower | The selected soldiers on foot guard it |
+| Wall, then drag from one point to another | Build a line of wall. The ends hold on to towers and other walls. Two clicks do the same |
+| Click on a town in the list at the bottom right | Show this town |
 | `Q` to `B` | The orders at the bottom left |
 | `H` | Town center |
 | `Y` | Heroes, their things and the chests |
@@ -46,9 +48,12 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - 0 to 3 rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
 - A town without a town center falls. You win when all rivals have fallen
 - Two sizes of land, large and huge, with forests, lakes, a river with fords, deer, bandit camps and treasure chests. Each new game makes a different one
-- Land that you do not know is dark, and you see units only near your own. A building that you saw stays on your map
+- The land grows when your people come near its edge, up to 25 times the area of the large map. The new land has snow, dry plains, rivers, camps and chests
+- Land that you do not know is dark, and you see units only near your own. The other towns are on your map from the start, but not their armies
 - 9 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders and trolls. They become stronger with the ages, bring gold, and never appear in the heart of a town
 - 5 bosses, from a great bear to a dragon. Everybody hears where they live. Who defeats one gets resources, gems and a chest
+- Walls and gates that you drag from tower to tower. Your people walk through a gate, and enemies must break the wall
+- Five materials for walls, gates and towers: wood, timber, stone, brick and marble. A new age improves all that you have
 - Watch towers with up to three guards. A tower shoots at every enemy in its circle, but only when a guard is on it. Archers hit harder, and more guards shoot faster
 - Villagers repair buildings, and soldiers go back to their place after a fight
 - 10 ages, from the Dark Age to the Golden Age. Each one gives new buildings, new soldiers or more power, and the town gets a new look five times

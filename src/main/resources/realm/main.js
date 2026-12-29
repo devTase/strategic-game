@@ -5,11 +5,25 @@ const Realm = {
   /** True if the next click sends the soldiers on a march. */
   isAiming: false,
   selection: new Set(), ghost: null, explored: null, visible: null, tiles: null,
+  /** Tiles of new land in front of the first map. */
+  shift: [0, 0],
+  /** All town centers, and what a wall holds on to: the walls, gates and towers by their tile. */
+  towns: [], walls: new Map(),
+  /** The name, price and health of a building change with its material. */
+  madeOf(structure, age) { const rule = this.rules.structures[structure]; return rule.ages ? rule.ages[age] : rule; },
+  hpOf(site) { return this.madeOf(site.structure, MapView.ageOf(site.owner)).hp; },
+  /** First the diagonal part and then the straight one, as on the server. */
+  lineOf({ from, x, y }) {
+    const tiles = [[...(from ?? [x, y])]];
+    for (let [a, b] = tiles[0]; a !== x || b !== y;) { a += Math.sign(x - a); b += Math.sign(y - b); tiles.push([a, b]); }
+    return tiles;
+  },
   nodeAt(x, y) { return this.nodes.get(this.tiles[y * this.rules.size + x]); },
   /** True if a building can have this tile. The server examines it again. */
-  isFree(x, y) {
+  isFree(x, y, structure) {
     const n = this.rules.size;
-    if (x < 0 || y < 0 || x >= n || y >= n || !this.explored[y * n + x] || !"gds".includes(Ground.codeAt(x, y)) || this.nodeAt(x, y)) return false;
+    if (x < 0 || y < 0 || x >= n || y >= n || !this.explored[y * n + x] || !"gdsn".includes(Ground.codeAt(x, y)) || this.nodeAt(x, y)) return false;
+    if (["GATE", "WATCH_TOWER"].includes(structure)) { const wall = this.walls.get(y * n + x); if (wall?.structure === "WALL" && wall.owner === 0) return true; }
     for (const site of this.sites.values()) { const s = this.rules.structures[site.structure].size; if (x >= site.x && y >= site.y && x < site.x + s && y < site.y + s) return false; }
     return true;
   },
@@ -17,6 +31,10 @@ const Realm = {
 
 const Main = (() => {
   const POLL = 100, NOTICE_TIME = 7000;
+  /** Orders with a place on the map. */
+  const PLACED = new Set(["move", "march", "build", "wall", "rally"]);
+  /** The end of a wall goes to a tower or a wall in this distance. */
+  const GLUE = 1.7;
   /** A mouse that moves less than this many pixels made a click. */
   const DRAG = 6;
   const canvas = MapView.canvas, box = document.getElementById("box");
@@ -44,9 +62,9 @@ const Main = (() => {
       Realm.rules = s.rules;
       for (const map of [Realm.units, Realm.sites, Realm.nodes, Realm.shots, Realm.fallen]) map.clear();
       Realm.dust = []; Realm.gains = []; Realm.selection.clear(); Realm.ghost = null; Realm.isAiming = false; notices = []; lastNotice = 0;
-      const tiles = s.rules.size ** 2; Realm.explored = new Uint8Array(tiles); Realm.visible = new Uint8Array(tiles); Realm.tiles = new Int32Array(tiles);
+      const tiles = s.rules.size ** 2; Realm.explored = new Uint8Array(tiles); Realm.visible = new Uint8Array(tiles); Realm.tiles = new Int32Array(tiles); Realm.shift = s.shift;
       MapView.start();
-    }
+    } else if (s.land) stretch(s);
     const oldAge = Realm.state?.age, oldBosses = new Set(Realm.state?.bosses.map(b => b[0]));
     Realm.state = s; game = s.game; revision = s.revision;
     if (s.explored) for (let i = 0; i < s.explored.length; i++) { const four = parseInt(s.explored[i], 16); for (let k = 0; k < 4; k++) Realm.explored[i * 4 + k] = four >> k & 1; }
@@ -65,7 +83,11 @@ const Main = (() => {
       Realm.units.set(id, unit);
     }
     for (const id of Realm.units.keys()) if (!seen.has(id)) Realm.units.delete(id);
-    Realm.sites.clear(); for (const site of s.sites) Realm.sites.set(site.id, site);
+    Realm.sites.clear(); Realm.walls.clear(); for (const site of s.sites) {
+      Realm.sites.set(site.id, site);
+      if (Realm.rules.structures[site.structure].isBarrier || site.structure === "WATCH_TOWER") Realm.walls.set(site.y * Realm.rules.size + site.x, site);
+    }
+    Realm.towns = s.sites.filter(x => x.structure === "TOWN_CENTER");
     for (const [tick, fromX, fromY, toX, toY, by] of s.shots) { const key = `${tick} ${fromX} ${fromY}`; if (!Realm.shots.has(key) && s.tick - tick < 6) Realm.shots.set(key, { key, fromX, fromY, toX, toY, by, at: now }); }
     for (const id of Realm.selection) if (!Realm.units.has(id) && !Realm.sites.has(id) && !Realm.nodes.has(id)) Realm.selection.delete(id);
     look();
@@ -89,6 +111,19 @@ const Main = (() => {
     ended = end;
   }
 
+  /** New land appeared. All that the page knows moves with the old land, and the camera too. */
+  function stretch(s) {
+    const [dx, dy] = [s.shift[0] - Realm.shift[0], s.shift[1] - Realm.shift[1]], n = s.size, move = thing => { thing.x += dx; thing.y += dy; };
+    Realm.rules.size = n; Realm.rules.land = s.land; Realm.shift = s.shift;
+    Realm.explored = new Uint8Array(n * n); Realm.visible = new Uint8Array(n * n); Realm.tiles = new Int32Array(n * n);
+    for (const node of Realm.nodes.values()) { move(node); Realm.tiles[node.y * n + node.x] = node.id; }
+    for (const unit of Realm.units.values()) { move(unit); unit.fromX += dx; unit.fromY += dy; unit.toX += dx; unit.toY += dy; }
+    for (const shot of Realm.shots.values()) { shot.fromX += dx; shot.fromY += dy; shot.toX += dx; shot.toY += dy; }
+    for (const list of [Realm.fallen.values(), Realm.dust, Realm.gains, Realm.pings, notices.filter(x => x.x >= 0)]) for (const thing of list) move(thing);
+    if (Realm.ghost?.x != null) { move(Realm.ghost); if (Realm.ghost.from) Realm.ghost.from = [Realm.ghost.from[0] + dx, Realm.ghost.from[1] + dy]; }
+    MapView.stretch(dx, dy);
+  }
+
   /** True if the player saw this place and the ground around it already, so who is new here did not walk in. */
   function isInSight(x, y) {
     const n = Realm.rules.size;
@@ -105,6 +140,8 @@ const Main = (() => {
 
   /** Sends one order. The next answer of the server shows what it did. */
   async function order(...parts) {
+    // The server knows if new land gave this place other numbers since the last answer.
+    if (PLACED.has(parts[0])) parts[0] += `@${Realm.shift.join("-")}`;
     try {
       const answer = await fetch(`/api/${parts.map(p => encodeURIComponent(p)).join("/")}`, { method: "POST" });
       if (!answer.ok) throw new Error(answer.status);
@@ -189,6 +226,9 @@ const Main = (() => {
   /** Shows a boss, or the place where it lives. An army that waits for its order stays selected. */
   function toBoss([id, , x, y]) { const unit = Realm.units.get(id); if (unit && !chosenUnits().length) choose([id]); MapView.look(unit?.x ?? x, unit?.y ?? y); }
 
+  /** Shows a town. */
+  function toTown(owner) { const site = Realm.towns.find(s => s.owner === owner); if (site) MapView.look(site.x + 1.5, site.y + 1.5); }
+
   async function repeat(count, ...parts) { for (let i = 0; i < count; i++) if (!await order(...parts)) return; }
   async function train(site, kind, count) { for (let i = 0; i < count; i++) if (!await order("train", site.id, kind)) return; }
 
@@ -205,6 +245,22 @@ const Main = (() => {
   function moveGhost(sx, sy) {
     const size = Realm.rules.structures[Realm.ghost.structure].size, [x, y] = MapView.toMap(sx, sy);
     Realm.ghost.x = Math.round(x - size / 2); Realm.ghost.y = Math.round(y - size / 2);
+    const { structure } = Realm.ghost;
+    if (structure !== "WALL" && structure !== "GATE" && structure !== "WATCH_TOWER") return;
+    // A wall holds on to towers first. A gate or a tower goes into a wall that is already there.
+    let best = null, least = structure === "WALL" ? GLUE : 1;
+    for (const site of Realm.walls.values()) {
+      if (site.owner !== 0 || structure !== "WALL" && site.structure !== "WALL") continue;
+      const gap = Math.hypot(site.x + .5 - x, site.y + .5 - y) - (structure === "WALL" && site.structure === "WATCH_TOWER" ? .8 : 0);
+      if (gap < least) { least = gap; best = site; }
+    }
+    if (best) { Realm.ghost.x = best.x; Realm.ghost.y = best.y; }
+  }
+  /** The end of a line. With a drag the next wall can start everywhere, and with two clicks it starts where this one ended. */
+  async function endWall(isDrag) {
+    const { from, x, y } = Realm.ghost, builders = chosenUnits().filter(u => u.kind === "VILLAGER");
+    Realm.ghost.from = isDrag ? null : [x, y];
+    if (await order("wall", ...from, x, y, list(builders))) Sound.play("order");
   }
   /** The mouse is free at once. If the server refuses the place, the building is on the mouse again. */
   async function build(isMore) {
@@ -216,6 +272,7 @@ const Main = (() => {
 
   /** The right button: the thing below the mouse decides what the order is. */
   function direct(sx, sy) {
+    if (Realm.ghost?.from) { Realm.ghost.from = null; return; }
     if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); return; }
     const units = chosenUnits(), site = chosenSite(), [x, y] = MapView.toMap(sx, sy);
     const thing = MapView.pick(sx, sy, t => !Realm.selection.has(t.id));
@@ -246,7 +303,7 @@ const Main = (() => {
       if (thing.growth || thing.structure === "FARM" && thing.built === 1) name = "gather";
       else if (thing.structure && thing.built < 1) name = "help";
       else if (thing.structure && workers.some(w => w.amount > 0 && Realm.rules.structures[thing.structure].takes.includes(w.load))) name = "deliver";
-      else if (thing.structure && thing.hp < Realm.rules.structures[thing.structure].hp) name = "help";
+      else if (thing.structure && thing.hp < Realm.hpOf(thing)) name = "help";
       if (name) {
         const s = thing.structure ? Realm.rules.structures[thing.structure].size : 1;
         order(name, thing.id, list(workers)); MapView.mark(thing.x + s / 2, thing.y + s / 2, "move");
@@ -279,6 +336,11 @@ const Main = (() => {
     // The right button moves the map if the mouse moves, and gives an order if it does not.
     if (e.button === 2 || e.ctrlKey) { drag = { type: "order", x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
     if (e.button !== 0) return;
+    if (Realm.ghost?.structure === "WALL") {
+      moveGhost(e.clientX, e.clientY);
+      const isStart = !Realm.ghost.from; if (isStart) Realm.ghost.from = [Realm.ghost.x, Realm.ghost.y];
+      drag = { type: "wall", isStart, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return;
+    }
     if (Realm.ghost) { moveGhost(e.clientX, e.clientY); build(e.shiftKey); return; }
     if (Realm.isAiming) { march(e.clientX, e.clientY, e.shiftKey); return; }
     drag = { type: "box", startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId);
@@ -297,6 +359,12 @@ const Main = (() => {
   canvas.addEventListener("pointerup", e => {
     const last = drag; drag = null; canvas.classList.remove("moving");
     if (last?.type === "order") { direct(last.x, last.y); return; }
+    if (last?.type === "wall") {
+      const from = Realm.ghost?.from;
+      // One click is only the start of a line.
+      if (from && !(last.isStart && from[0] === Realm.ghost.x && from[1] === Realm.ghost.y)) endWall(last.isStart);
+      return;
+    }
     if (last?.type !== "box") return;
     if (box.hidden) { click(last.startX, last.startY, e.shiftKey); return; }
     box.hidden = true;
@@ -342,7 +410,7 @@ const Main = (() => {
     }
     if (e.ctrlKey || e.altKey) return;
     if (e.key.startsWith("Arrow")) { keys.add(e.key); e.preventDefault(); return; }
-    if (e.key === "Escape") { if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); } else if (Realm.selection.size) choose([]); else Panel.menu(true); return; }
+    if (e.key === "Escape") { if (Realm.ghost?.from) Realm.ghost.from = null; else if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); } else if (Realm.selection.size) choose([]); else Panel.menu(true); return; }
     if (e.key === "Delete" || e.key === "Backspace") { remove(); return; }
     if (e.key === "+" || e.key === "=") MapView.zoom(1.15);
     else if (e.key === "-") MapView.zoom(1 / 1.15);
@@ -390,5 +458,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss };
+  return { order, refuse, choose, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
 })();

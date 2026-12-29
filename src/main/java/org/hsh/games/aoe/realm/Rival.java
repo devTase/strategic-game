@@ -68,6 +68,13 @@ final class Rival implements Serializable {
         nextWave = level.firstAttack;
     }
 
+    /** The map got more land. The numbers below zero are places that the scout knows. */
+    void shift(int dx, int dy, int before, int now) {
+        List<Integer> all = List.copyOf(closed);
+        closed.clear();
+        for (int one : all) closed.add(one < 0 ? -Horizon.moved(-one, dx, dy, before, now) : one);
+    }
+
     /** No new attack for this time. */
     void rest(int ticks) {
         nextWave = Math.max(nextWave, 0) + ticks;
@@ -154,7 +161,7 @@ final class Rival implements Serializable {
 
     private void build() {
         Site open = sites.stream().filter(s -> !s.isReady).findFirst().orElse(null);
-        if (open == null && dangers.isEmpty()) open = sites.stream().filter(s -> s.isReady && s.hp < s.structure.hp * .7).findFirst().orElse(null);
+        if (open == null && dangers.isEmpty()) open = sites.stream().filter(s -> s.isReady && s.hp < s.most * .7).findFirst().orElse(null);
         if (open != null) {
             Site site = open;
             if (villagers.stream().noneMatch(u -> u.task == Task.BUILD && u.target == site.id)) give(new Order.Help(builders(site.x, site.y, 2), site.id));
@@ -200,8 +207,9 @@ final class Rival implements Serializable {
 
     /** At the free place that is nearest to a point. */
     private void place(Structure structure, int x, int y) {
-        if (saving == Price.FREE) saving = structure.price;
-        if (!lord.canPay(structure.price)) return;
+        Price price = structure.price(lord.age);
+        if (saving == Price.FREE) saving = price;
+        if (!lord.canPay(price)) return;
         for (int radius = 0; radius < 16; radius++) {
             for (int ty = y - radius; ty <= y + radius; ty++) {
                 for (int tx = x - radius; tx <= x + radius; tx++) {

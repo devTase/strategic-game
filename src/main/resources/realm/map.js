@@ -15,7 +15,7 @@ const MapView = (() => {
   /** Height of the floor on top of a watch tower. */
   const TOWER = 80;
   const TOOLS = { TREE: "axe", GOLD: "pick", STONE: "pick", BERRIES: "", MEAT: "" };
-  let width = 0, height = 0, ratio = 1, fog, fogG, fogImage, dim, base, marks = [], chests = [], fogTime = 0, baseAt = -1e9;
+  let width = 0, height = 0, ratio = 1, fog, fogG, fogImage, fogArea, dim, base, marks = [], chests = [], fogTime = 0, baseAt = -1e9;
 
   function resize() {
     ratio = Math.min(2, devicePixelRatio || 1); width = canvas.clientWidth; height = canvas.clientHeight;
@@ -24,11 +24,21 @@ const MapView = (() => {
   }
 
   function start() {
-    Ground.start(Realm.rules);
+    Ground.start(Realm.rules, Realm.shift);
+    fog = document.createElement("canvas"); fogG = fog.getContext("2d");
+    marks = []; measure();
+  }
+  function measure() {
     const n = Realm.rules.size;
-    fog = document.createElement("canvas"); fog.width = fog.height = n + 2 * EDGE; fogG = fog.getContext("2d"); fogImage = fogG.createImageData(fog.width, fog.width); dim = new Float32Array(n * n).fill(1);
+    dim = new Float32Array(n * n).fill(1); fogArea = null; fogTime = 1; baseAt = -1e9;
     base = document.createElement("canvas"); base.width = base.height = n;
-    marks = []; fogTime = 1; baseAt = -1e9;
+  }
+  /** The map has more land. The player sees the same place as before. */
+  function stretch(dx, dy) {
+    Ground.stretch(Realm.rules, Realm.shift);
+    const [px, py] = toPlane(dx, dy); camera.x += px; camera.y += py;
+    for (const m of marks) { m.x += dx; m.y += dy; }
+    measure();
   }
 
   const toScreen = (x, y) => { const [px, py] = toPlane(x, y); return [(px - camera.x) * camera.zoom + width / 2, (py - camera.y) * camera.zoom + height / 2]; };
@@ -56,6 +66,13 @@ const MapView = (() => {
 
   function drawSite(site, now) {
     const rule = Realm.rules.structures[site.structure], [x, y] = toPlane(site.x, site.y), p = siteArt(site);
+    if (site.built < 1 && rule.isBarrier) {
+      // A wall grows out of the ground, and before that the player sees where it will be.
+      const shown = 14 + (p.extra.height + 8) * site.built;
+      g.globalAlpha = .4; picture(p, x, y); g.globalAlpha = 1;
+      if (site.built > 0) { g.save(); g.beginPath(); g.rect(x - 60, y + 34 - shown, 120, shown + 6); g.clip(); picture(p, x, y); g.restore(); }
+      return;
+    }
     if (site.built < 1) {
       drawWork(site, p, rule.size, x, y);
       return;
@@ -67,7 +84,7 @@ const MapView = (() => {
     for (const [fx, fy] of fire) flame(x + fx, y + fy, now);
     if (sails) drawSails(x + sails[0], y + sails[1], now);
     if (rule.guards && site.guards) drawGuards(site, x, y + 16 - TOWER, now);
-    if (site.hp < rule.hp * .5) flame(x, y + rule.size * 14 - 20, now + site.id);
+    if (site.hp < Realm.hpOf(site) * .5) flame(x, y + rule.size * 14 - 20, now + site.id);
   }
 
   /** The guards stand on top of their tower and look at what they shoot at. */
@@ -206,12 +223,12 @@ const MapView = (() => {
     drawFallen(now);
     for (const [, type, thing] of things) {
       if (type === 0) drawSite(thing, now);
-      else if (type === 1) picture(Art.growth(thing.growth, nodeLook(thing)), ...nodePlace(thing));
+      else if (type === 1) picture(nodeArt(thing), ...nodePlace(thing));
       else drawUnit(thing, now);
     }
     drawArrows(now); drawDust(now);
     drawFog(seconds);
-    drawLairs(now); drawGains(now);
+    drawTowns(); drawLairs(now); drawGains(now);
 
     for (const thing of Realm.units.values()) {
       const isChosen = Realm.selection.has(thing.id), most = thing.maxHp;
@@ -223,8 +240,9 @@ const MapView = (() => {
     for (const site of Realm.sites.values()) {
       const rule = Realm.rules.structures[site.structure], isWork = site.built < 1, [x, y] = toPlane(site.x + rule.size / 2, site.y + rule.size / 2);
       if (rule.guards && site.owner === 0 && !isWork && !site.guards.length && isNear(x, y, 130)) badge("sign:noguard", x, y - 122 + Math.sin(now / 400) * 2, 12);
-      if (!isNear(x, y, 100) || !isWork && !Realm.selection.has(site.id) && site.hp >= rule.hp) continue;
-      bar(x, y - Math.min(70, rule.size * 22) - 14, rule.size * 18, isWork ? site.built : site.hp / rule.hp);
+      if (!isNear(x, y, 100) || !isWork && !Realm.selection.has(site.id) && site.hp >= Realm.hpOf(site)) continue;
+      if (rule.isBarrier && isWork && !site.built) continue;
+      bar(x, y - Math.min(70, rule.size * 22) - 14, rule.size * 18, isWork ? site.built : site.hp / Realm.hpOf(site));
     }
     drawMarks(now); drawGhost(); drawRally(now);
     drawSmall(now);
@@ -250,6 +268,20 @@ const MapView = (() => {
   /** The place of each boss that nobody sees now. */
   function drawLairs(now) {
     for (const [id, , x, y] of Realm.state.bosses) if (!Realm.units.has(id)) { const [px, py] = toPlane(x, y), k = 1 / camera.zoom; badge("sign:skull", px, py - 14 * k + Math.sin(now / 600 + id) * 2, 17 * k); }
+  }
+
+  /** The name of each other town above its center, also from far away. */
+  function drawTowns() {
+    const k = 1 / camera.zoom;
+    for (const site of Realm.towns) {
+      if (!site.owner) continue;
+      const size = Realm.rules.structures.TOWN_CENTER.size, [x, py] = toPlane(site.x + size / 2, site.y + size / 2), y = py - 128 - 16 * k, name = Realm.rules.names[site.owner];
+      g.font = `600 ${15 * k}px Georgia, serif`; g.textAlign = "left"; g.textBaseline = "middle";
+      const wide = g.measureText(name).width + 34 * k;
+      g.fillStyle = "rgb(24 15 9 / .88)"; g.strokeStyle = colourOf(site.owner); g.lineWidth = 1.6 * k; g.beginPath(); g.roundRect(x - wide / 2, y - 13 * k, wide, 26 * k, 4 * k); g.fill(); g.stroke();
+      g.fillStyle = colourOf(site.owner); g.fillRect(x - wide / 2 + 9 * k, y - 5.5 * k, 11 * k, 11 * k);
+      g.fillStyle = "#f4ead0"; g.fillText(name, x - wide / 2 + 26 * k, y + .5 * k);
+    }
   }
 
   function drawBossName(unit) {
@@ -351,19 +383,27 @@ const MapView = (() => {
   /** One pixel for each tile. The browser makes it smooth when it draws it large. */
   function drawFog(seconds) {
     fogTime += seconds;
-    if (fogTime > .045) { mixFog(fogTime); fogTime = 0; }
-    const wide = fog.width;
-    g.save(); g.imageSmoothingEnabled = true; g.transform(32, 16, -32, 16, 0, 0); g.drawImage(fog, -EDGE, -EDGE, wide, wide); g.restore();
+    const area = fogView();
+    if (fogTime > .045 || !fogArea || area.some((v, i) => v !== fogArea[i])) { mixFog(fogTime, area); fogTime = 0; }
+    g.save(); g.imageSmoothingEnabled = true; g.transform(32, 16, -32, 16, 0, 0); g.drawImage(fog, fogArea[0], fogArea[1]); g.restore();
   }
-  function mixFog(seconds) {
-    const n = Realm.rules.size, data = fogImage.data, part = Math.min(1, seconds * 5);
-    for (let i = 0; i < dim.length; i++) {
-      const wish = !Realm.explored[i] ? 1 : Realm.visible[i] ? 0 : .42;
-      dim[i] += (wish - dim[i]) * part;
+  /** The tiles in the view, in steps of 16: [left, top, right, bottom]. A very large map has far too many to look at all of them. */
+  function fogView() {
+    const n = Realm.rules.size, corners = [[0, 0], [width, 0], [width, height + 90 * camera.zoom], [0, height + 90 * camera.zoom]].map(([x, y]) => toMap(x, y)), STEP = 16;
+    const low = i => Math.max(-EDGE, Math.floor(Math.min(...corners.map(c => c[i])) / STEP) * STEP - EDGE), high = i => Math.min(n + EDGE, Math.ceil(Math.max(...corners.map(c => c[i])) / STEP) * STEP + EDGE);
+    return [low(0), low(1), Math.max(low(0) + 1, high(0)), Math.max(low(1) + 1, high(1))];
+  }
+  function mixFog(seconds, area) {
+    const n = Realm.rules.size, part = Math.min(1, seconds * 5), [left, top, right, bottom] = area, old = fogArea, wide = right - left, tall = bottom - top;
+    if (!old || fog.width !== wide || fog.height !== tall) { fog.width = wide; fog.height = tall; fogImage = fogG.createImageData(wide, tall); }
+    const data = fogImage.data, near = v => Math.max(0, Math.min(n - 1, v));
+    for (let y = Math.max(0, top); y < Math.min(n, bottom); y++) for (let x = Math.max(0, left); x < Math.min(n, right); x++) {
+      const i = y * n + x, wish = !Realm.explored[i] ? 1 : Realm.visible[i] ? 0 : .42;
+      // A tile that comes into the view has its light at once.
+      if (!old || x < old[0] || y < old[1] || x >= old[2] || y >= old[3]) dim[i] = wish; else dim[i] += (wish - dim[i]) * part;
     }
-    const wide = fog.width, near = i => Math.max(0, Math.min(n - 1, i - EDGE));
-    for (let y = 0, i = 0; y < wide; y++) for (let x = 0; x < wide; x++, i += 4) { data[i] = 10; data[i + 1] = 8; data[i + 2] = 5; data[i + 3] = dim[near(y) * n + near(x)] * 255; }
-    fogG.putImageData(fogImage, 0, 0);
+    for (let y = top, i = 0; y < bottom; y++) for (let x = left; x < right; x++, i += 4) { data[i] = 10; data[i + 1] = 8; data[i + 2] = 5; data[i + 3] = dim[near(y) * n + near(x)] * 255; }
+    fogG.putImageData(fogImage, 0, 0); fogArea = area;
   }
 
   function mark(x, y, kind) { marks.push({ x, y, kind, at: performance.now() }); }
@@ -379,13 +419,36 @@ const MapView = (() => {
   function drawGhost() {
     const ghost = Realm.ghost;
     if (!ghost?.structure || ghost.x == null) return;
+    if (ghost.structure === "WALL") { drawWallGhost(ghost); return; }
     const size = Realm.rules.structures[ghost.structure].size, [x, y] = toPlane(ghost.x, ghost.y);
     reachRing(ghost.structure, ghost.x, ghost.y);
     for (let v = 0; v < size; v++) for (let u = 0; u < size; u++) {
       trace([[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => toPlane(ghost.x + u + a, ghost.y + v + b)));
-      g.fillStyle = Realm.isFree(ghost.x + u, ghost.y + v) ? "rgb(120 200 90 / .42)" : "rgb(214 60 40 / .55)"; g.fill();
+      g.fillStyle = Realm.isFree(ghost.x + u, ghost.y + v, ghost.structure) ? "rgb(120 200 90 / .42)" : "rgb(214 60 40 / .55)"; g.fill();
     }
-    g.globalAlpha = .72; picture(Art.building(ghost.structure, Realm.state.age, ghost.x * 7 + ghost.y * 3, size), x, y); g.globalAlpha = 1;
+    g.globalAlpha = .72; picture(ghost.structure === "GATE" ? Art.barrier("GATE", Realm.state.age, maskOf(ghost.x, ghost.y, 0)) : Art.building(ghost.structure, Realm.state.age, ghost.x * 7 + ghost.y * 3, size), x, y); g.globalAlpha = 1;
+  }
+
+  /** The complete line of a new wall, its price, and the piece or the tower that its end holds on to. */
+  function drawWallGhost(ghost) {
+    const line = Realm.lineOf(ghost), tiles = new Set(line.map(([x, y]) => y * Realm.rules.size + x)), free = line.filter(([x, y]) => Realm.isFree(x, y, "WALL"));
+    for (const [x, y] of line) {
+      const isFree = Realm.isFree(x, y, "WALL");
+      if (!isFree && Realm.walls.has(y * Realm.rules.size + x)) continue;
+      trace([[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => toPlane(x + a, y + b))); g.fillStyle = isFree ? "rgb(120 200 90 / .42)" : "rgb(214 60 40 / .5)"; g.fill();
+    }
+    g.globalAlpha = .78;
+    for (const [x, y] of free.sort((a, b) => a[0] + a[1] - b[0] - b[1])) picture(Art.barrier("WALL", Realm.state.age, maskOf(x, y, 0, tiles)), ...toPlane(x, y));
+    g.globalAlpha = 1;
+    for (const [x, y] of [ghost.from ?? [], [ghost.x, ghost.y]]) {
+      if (x == null || !Realm.walls.has(y * Realm.rules.size + x)) continue;
+      const [px, py] = toPlane(x + .5, y + .5); g.strokeStyle = "#f0cf62"; g.lineWidth = 2.4; g.beginPath(); g.ellipse(px, py, 27, 13.5, 0, 0, 7); g.stroke();
+    }
+    if (!free.length) return;
+    const price = Realm.rules.structures.WALL.ages[Realm.state.age].price.map(p => p * free.length), names = ["food", "wood", "gold", "stone"], isPoor = price.some((p, i) => p > Realm.state.stock[i]);
+    const [px, py] = toPlane(ghost.x + .5, ghost.y + .5), k = 1 / camera.zoom, text = price.map((p, i) => p && `${p} ${names[i]}`).filter(Boolean).join(", ");
+    g.font = `600 ${14 * k}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; const wide = g.measureText(text).width + 18 * k, y = py - 46 - 16 * k;
+    g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(px - wide / 2, y - 12 * k, wide, 24 * k, 4 * k); g.fill(); g.fillStyle = isPoor ? "#ff8a6c" : "#f4ead0"; g.fillText(text, px, y + .5 * k);
   }
 
   function drawRally(now) {
@@ -398,7 +461,7 @@ const MapView = (() => {
     }
   }
 
-  const LAND = { g: [98, 118, 50], d: [146, 124, 76], s: [190, 168, 118], f: [112, 146, 140], w: [52, 96, 126] };
+  const LAND = { g: [98, 118, 50], d: [146, 124, 76], s: [190, 168, 118], f: [112, 146, 140], w: [52, 96, 126], n: [222, 228, 236] };
   function paintBase() {
     const n = Realm.rules.size, bg = base.getContext("2d"), image = bg.createImageData(n, n), data = image.data;
     const paint = (i, c, k = 1) => { data[i * 4] = c[0] * k; data[i * 4 + 1] = c[1] * k; data[i * 4 + 2] = c[2] * k; };
@@ -409,19 +472,23 @@ const MapView = (() => {
     bg.putImageData(image, 0, 0);
   }
   function drawSmall(now) {
-    if (now - baseAt > 400) { paintBase(); baseAt = now; }
+    if (now - baseAt > Math.max(400, Realm.rules.size ** 2 / 800)) { paintBase(); baseAt = now; }
     const n = Realm.rules.size, dot = Math.max(1.5, n / 75), w = small.width, k = w / 2 / n;
     sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, w, small.height);
     sg.setTransform(k, k / 2, -k, k / 2, w / 2, 0); sg.imageSmoothingEnabled = true; sg.drawImage(base, 0, 0);
-    for (const site of Realm.sites.values()) { const s = Realm.rules.structures[site.structure].size; const edge = Math.max(.3, (dot * 1.3 - s) / 2); sg.fillStyle = LIGHTS[site.owner]; sg.fillRect(site.x - edge, site.y - edge, s + edge * 2, s + edge * 2); }
+    for (const site of Realm.sites.values()) { const s = Realm.rules.structures[site.structure].size; const edge = Realm.rules.structures[site.structure].isBarrier ? dot * .1 : Math.max(.3, (dot * 1.3 - s) / 2); sg.fillStyle = LIGHTS[site.owner]; sg.fillRect(site.x - edge, site.y - edge, s + edge * 2, s + edge * 2); }
     for (const unit of Realm.units.values()) { if (unit.kind === "DEER") continue; sg.fillStyle = unit.owner === 0 ? "#fff" : LIGHTS[unit.owner]; sg.fillRect(unit.x - dot / 2, unit.y - dot / 2, dot, dot); }
     for (const c of chests) { sg.fillStyle = "#ffe27a"; sg.beginPath(); sg.arc(c.x + .5, c.y + .5, dot * .7, 0, 7); sg.fill(); }
     for (const unit of Realm.units.values()) if (unit.hero) { sg.fillStyle = LIGHTS[unit.owner]; sg.strokeStyle = "#fff"; sg.lineWidth = dot * .35; sg.beginPath(); sg.arc(unit.x, unit.y, dot * 1.1, 0, 7); sg.fill(); sg.stroke(); }
     for (const p of Realm.pings) { const t = (now - p.at) / 2500; if (t > 1) continue; sg.strokeStyle = `rgb(255 90 60 / ${1 - t})`; sg.lineWidth = 1.4; sg.beginPath(); sg.arc(p.x, p.y, (2 + (t * 3 % 1) * 9) * dot / 1.5, 0, 7); sg.stroke(); }
     sg.setTransform(1, 0, 0, 1, 0, 0);
+    for (const site of Realm.towns) house(w / 2 + (site.x + 2 - site.y - 2) * k, (site.x + site.y + 4) * k / 2, 5 * ratio, LIGHTS[site.owner]);
     for (const [, , x, y] of Realm.state.bosses) skull(w / 2 + (x - y) * k, (x + y) * k / 2, 5 * ratio);
     const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([a, b]) => toMap(a, b)).map(([a, b]) => [w / 2 + (a - b) * k, (a + b) * k / 2]);
     sg.strokeStyle = "#f4ead0"; sg.lineWidth = ratio; sg.beginPath(); corners.forEach(([a, b], i) => i ? sg.lineTo(a, b) : sg.moveTo(a, b)); sg.closePath(); sg.stroke();
+  }
+  function house(x, y, r, colour) {
+    sg.fillStyle = colour; sg.strokeStyle = "#1d1008"; sg.lineWidth = r * .32; sg.lineJoin = "round"; sg.beginPath(); sg.moveTo(x - r, y); sg.lineTo(x, y - r); sg.lineTo(x + r, y); sg.lineTo(x + r * .7, y); sg.lineTo(x + r * .7, y + r * .8); sg.lineTo(x - r * .7, y + r * .8); sg.lineTo(x - r * .7, y); sg.closePath(); sg.stroke(); sg.fill();
   }
   function skull(x, y, r) {
     sg.fillStyle = "#1d1008"; sg.beginPath(); sg.arc(x, y, r * 1.25, 0, 7); sg.fill(); sg.fillStyle = "#ffe9cf"; sg.beginPath(); sg.arc(x, y - r * .15, r * .85, 0, 7); sg.fill(); sg.fillRect(x - r * .45, y + r * .3, r * .9, r * .6);
@@ -449,7 +516,7 @@ const MapView = (() => {
     }
     nodesIn(px - 80, px + 80, py - 110, py + 110, node => {
       const [x, y] = nodePlace(node);
-      if (accepts(node) && Math.abs(px - x) < 40 && Math.abs(py - y) < 90) things.push({ thing: node, depth: node.x + node.y + 1, x, y, art: Art.growth(node.growth, nodeLook(node)), isOn: Math.floor(tx) === node.x && Math.floor(ty) === node.y });
+      if (accepts(node) && Math.abs(px - x) < 40 && Math.abs(py - y) < 90) things.push({ thing: node, depth: node.x + node.y + 1, x, y, art: nodeArt(node), isOn: Math.floor(tx) === node.x && Math.floor(ty) === node.y });
     });
     things.sort((a, b) => b.depth - a.depth);
     return (things.find(t => t.art && isPainted(t.art, px - t.x, py - t.y)) ?? things.find(t => t.isOn))?.thing ?? null;
@@ -460,13 +527,24 @@ const MapView = (() => {
     const k = art.canvas.width / art.width, cx = Math.round((x - art.x) * k), cy = Math.round((y - art.y) * k);
     return cx >= 0 && cy >= 0 && cx < art.canvas.width && cy < art.canvas.height && art.canvas.getContext("2d").getImageData(cx, cy, 1, 1).data[3] > 170;
   }
-  const siteArt = site => Art.building(site.structure, ageOf(site.owner), site.x * 7 + site.y * 3, Realm.rules.structures[site.structure].size);
+  /** Which neighbours of a piece belong to the same wall. {@code more} has the tiles of a wall that is not there yet. */
+  function maskOf(x, y, owner, more) {
+    const n = Realm.rules.size, is = (dx, dy) => { const tile = (y + dy) * n + x + dx; return Realm.walls.get(tile)?.owner === owner || Boolean(more?.has(tile)); };
+    // Two pieces that touch only with a corner need no link if a third one is between them.
+    return Art.SIDES.reduce((mask, [dx, dy], i) => is(dx, dy) && !(dx && dy && (is(dx, 0) || is(0, dy))) ? mask | 1 << i : mask, 0);
+  }
+  /** A gate opens for the people of its town. */
+  const isGateOpen = site => [...Realm.units.values()].some(u => u.owner === site.owner && Math.abs(u.x - site.x - .5) < 1.5 && Math.abs(u.y - site.y - .5) < 1.5);
+  const siteArt = site => Realm.rules.structures[site.structure].isBarrier ? Art.barrier(site.structure, ageOf(site.owner), maskOf(site.x, site.y, site.owner), site.structure === "GATE" && isGateOpen(site)) : Art.building(site.structure, ageOf(site.owner), site.x * 7 + site.y * 3, Realm.rules.structures[site.structure].size);
   const ageOf = owner => Realm.state.lords[owner]?.[0] ?? 0;
-  const nodeLook = node => node.x * 5 + node.y * 11;
+  /** The place without the land that came later, so a tree keeps its shape. */
+  const oldX = node => node.x - Realm.shift[0] + 9000, oldY = node => node.y - Realm.shift[1] + 9000;
+  const nodeLook = node => oldX(node) * 5 + oldY(node) * 11;
+  const nodeArt = node => Art.growth(node.growth, nodeLook(node), node.growth === "TREE" && Ground.codeAt(node.x, node.y) === "n");
   /** Trees do not stand exactly in the middle, so a forest has no lines. */
   function nodePlace(node) {
     const [x, y] = toPlane(node.x + .5, node.y + .5);
-    return node.growth === "TREE" ? [x + node.x * 37 % 9 - 4, y + node.y * 23 % 5 - 2] : [x, y];
+    return node.growth === "TREE" ? [x + oldX(node) * 37 % 9 - 4, y + oldY(node) * 23 % 5 - 2] : [x, y];
   }
 
   function inBox(x0, y0, x1, y1) {
@@ -474,5 +552,5 @@ const MapView = (() => {
   }
 
   addEventListener("resize", resize);
-  return { start, draw, look, pan, zoom, pick, inBox, toMap, toScreen, smallToMap, mark, resize, ageOf, camera, canvas, small };
+  return { start, stretch, draw, look, pan, zoom, pick, inBox, toMap, toScreen, smallToMap, mark, resize, ageOf, camera, canvas, small };
 })();

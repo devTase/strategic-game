@@ -42,9 +42,13 @@ public final class Site implements Serializable {
     public final int id;
     public final int owner;
     public final Structure structure;
-    public final int x;
-    public final int y;
+    int x;
+    int y;
     double hp;
+    /** Its health without damage. */
+    double most;
+    /** What the town paid for it. Null in old saves. */
+    Price paid;
     double work;
     boolean isReady;
     final List<Item> queue = new ArrayList<>();
@@ -64,13 +68,31 @@ public final class Site implements Serializable {
         this.structure = structure;
         this.x = x;
         this.y = y;
-        this.hp = Math.max(1, structure.hp / 10.0);
+        this.most = structure.hp;
+        this.hp = Math.max(1, most / 10);
     }
 
     void finish() {
         isReady = true;
         work = structure.work;
-        hp = structure.hp;
+        hp = most;
+    }
+
+    /** Gives it the material of this age. The part of its health that is left stays the same. */
+    void improve(Age age) {
+        double now = structure.hp(age);
+        if (now == most) return;
+        hp *= now / most;
+        most = now;
+    }
+
+    Price paid() {
+        return paid == null ? structure.price : paid;
+    }
+
+    /** A person can walk over it. A wall that is not complete stops nobody. */
+    boolean isFlat() {
+        return structure == Structure.FARM || structure.isBarrier() && !isReady;
     }
 
     public int hp() {
@@ -91,7 +113,7 @@ public final class Site implements Serializable {
     }
 
     boolean isDamaged() {
-        return hp < structure.hp;
+        return hp < most;
     }
 
     double centreX() {

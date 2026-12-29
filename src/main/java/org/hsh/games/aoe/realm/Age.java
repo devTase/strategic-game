@@ -48,7 +48,7 @@ public enum Age {
 
     /** Buildings of this age that count for the step into the next one. */
     public List<Structure> landmarks() {
-        return Arrays.stream(Structure.values()).filter(s -> s.age == this && s.isLandmark()).toList();
+        return Arrays.stream(Structure.values()).filter(s -> s.landmark() == this).toList();
     }
 
     public int landmarksNeeded() {
