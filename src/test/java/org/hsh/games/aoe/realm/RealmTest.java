@@ -69,6 +69,16 @@ class RealmTest {
     }
 
     @Test
+    void aBuilderAtTheFarEdgeOfItsTileStillFinishes() {
+        Unit builder = villager();
+        builder.x = centre.x + 6.5;
+        builder.y = centre.y + 6.1;
+        assertTrue(order(new Order.Build(List.of(builder.id), Structure.HOUSE, centre.x + 7, centre.y + 7)).ok());
+        run(Structure.HOUSE.work + 100);
+        assertTrue(realm.siteAt(centre.x + 7, centre.y + 7).isReady);
+    }
+
+    @Test
     void eachMapHasEverythingThatAStartNeeds() {
         LongStream.range(0, 30).parallel().forEach(seed -> {
             Realm map = new Realm(seed);

@@ -46,6 +46,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 ## Features
 
 - 0 to 3 rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
+- Rivals build a wall with gates around their town, close its holes and repair it. Bring rams, catapults or cannons: arrows do almost nothing to a wall
 - A town without a town center falls. You win when all rivals have fallen
 - Two sizes of land, large and huge, with forests, lakes, a river with fords, deer, bandit camps and treasure chests. Each new game makes a different one
 - The land grows when your people come near its edge, up to 25 times the area of the large map. The new land has snow, dry plains, rivers, camps and chests

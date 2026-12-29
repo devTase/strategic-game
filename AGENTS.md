@@ -43,10 +43,13 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 
 ## Rules of Hearth and Crown
 
-- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, `Rival` the decisions of a computer player, `MapMaker` the valley, `Fortune` the chests, `Quests` the squads on missions, `Merchant` the wares, `Daily` the gift and the tasks of the day, `Wilds` the enemies and bosses that appear, `Valley` the move of a small town to a large land, and `Horizon` the new land at the edge of the map.
+- `Realm.advance()` moves the game one tick, and 10 ticks are one second at speed 1x. `Labour` has the work of villagers, `Battle` the fights, `Paths` the ways, `Rival` the decisions of a computer player, `Ring` the line of its wall, `MapMaker` the valley, `Fortune` the chests, `Quests` the squads on missions, `Merchant` the wares, `Daily` the gift and the tasks of the day, `Wilds` the enemies and bosses that appear, `Valley` the move of a small town to a large land, and `Horizon` the new land at the edge of the map.
 - `Realm.execute(player, Order)` is the only way to act. It examines everything first. A refused order changes nothing, and its `Reply` tells the player why.
 - Owner 0 is the person, 1 to 3 are the rivals, and -1 is the wild (bandits and animals). A `Lord` has what one town owns and knows.
 - A `Rival` acts only with `Realm.execute()`. It uses only its own town, explored land, buildings that its `Lord` `knows` and units that `isVisible`. `Level` changes how fast and how large it thinks, never its resources.
+- `Ring` gives the line of the wall around the town of a `Rival`, and the places for its gates. The rival keeps only the `radius`, so the line moves with the land. It builds the gates first, then the wall in parts, and nobody is closed in. Trees and mines on the line count as wall until they are gone.
+- The wall of a rival is work for some villagers only. Barriers do not count in `build()`, so a wall never stops the houses and farms. If you change `WOOD_FOR_TOWN` or `WOOD_WISH_FOR_WALL`, compare the age, the villagers and the holes of the towns after 20, 30 and 40 minutes: the walls must close after about 30 to 40 minutes, and the towns must not grow much slower.
+- A worker goes to its work with `Labour.route`, not `Realm.route`: from the far edge of the correct tile it cannot touch its work, and it would wait there without end.
 - `Might` calculates all damage, armour, speed and work. It adds the age, the crafts, the talents of heroes and the monument. Do not calculate them in a different place.
 - A step to the next age needs the `landmarks()` of the age before. `Structure.landmark()` gives the age of a landmark, or null. Walls and gates are not landmarks.
 - A `Hero` belongs to the `Lord` and stays when its unit falls. `Unit.hero` is null for all others. A hero needs no room.

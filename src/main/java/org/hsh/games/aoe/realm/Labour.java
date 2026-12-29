@@ -73,7 +73,7 @@ final class Labour {
                 .sorted(Comparator.comparingDouble(Choice::score)).limit(TRIES).toList();
         for (Choice choice : choices) {
             Node node = choice.node;
-            if (!touches(unit, node.x, node.y, 1) && !realm.route(unit, node.x, node.y, 1, 1)) continue;
+            if (!touches(unit, node.x, node.y, 1) && !route(unit, node.x, node.y, 1, 1)) continue;
             unit.task = Task.GATHER;
             unit.target = unit.job = node.id;
             unit.jobX = node.x;
@@ -103,6 +103,14 @@ final class Labour {
         return false;
     }
 
+    /** Starts the way to a work place. False if there is none. */
+    private boolean route(Unit unit, int x, int y, int size, int reach) {
+        if (!realm.route(unit, x, y, size, reach)) return false;
+        // A worker at the far edge of the correct tile cannot touch its work, so it goes to the middle of the tile.
+        if (unit.way.length == 0) unit.way = new int[]{unit.tileY() * realm.size + unit.tileX()};
+        return true;
+    }
+
     private static boolean touches(Unit unit, int x, int y, int size) {
         return Realm.gap(unit, x, y, size) <= TOUCH;
     }
@@ -122,7 +130,7 @@ final class Labour {
             return;
         }
         if (!touches(unit, node.x, node.y, 1)) {
-            if (unit.way == null && !realm.route(unit, node.x, node.y, 1, 1)) {
+            if (unit.way == null && !route(unit, node.x, node.y, 1, 1)) {
                 if (!next(unit, SEARCH)) end(unit);
                 return;
             }
@@ -145,7 +153,7 @@ final class Labour {
             return;
         }
         boolean isInside = farm.covers(unit.tileX(), unit.tileY());
-        if (!isInside && unit.way == null && !realm.route(unit, farm.x, farm.y, farm.structure.size, 0)) {
+        if (!isInside && unit.way == null && !route(unit, farm.x, farm.y, farm.structure.size, 0)) {
             end(unit);
             return;
         }
@@ -184,7 +192,7 @@ final class Labour {
 
     boolean deliver(Unit unit, Site place) {
         unit.stand();
-        if (!touches(unit, place.x, place.y, place.structure.size) && !realm.route(unit, place.x, place.y, place.structure.size, 1)) return false;
+        if (!touches(unit, place.x, place.y, place.structure.size) && !route(unit, place.x, place.y, place.structure.size, 1)) return false;
         unit.task = Task.CARRY;
         unit.target = place.id;
         return true;
@@ -197,7 +205,7 @@ final class Labour {
             return;
         }
         if (!touches(unit, place.x, place.y, place.structure.size)) {
-            if (unit.way == null && !realm.route(unit, place.x, place.y, place.structure.size, 1)) end(unit);
+            if (unit.way == null && !route(unit, place.x, place.y, place.structure.size, 1)) end(unit);
             else realm.walk(unit);
             return;
         }
@@ -240,7 +248,7 @@ final class Labour {
             return;
         }
         if (!touches(unit, site.x, site.y, site.structure.size) || !site.isFlat() && site.covers(unit.tileX(), unit.tileY())) {
-            if (unit.way == null && !realm.route(unit, site.x, site.y, site.structure.size, 1)) end(unit);
+            if (unit.way == null && !route(unit, site.x, site.y, site.structure.size, 1)) end(unit);
             else realm.walk(unit);
             return;
         }

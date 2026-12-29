@@ -33,6 +33,16 @@ final class Rival implements Serializable {
     private static final int SURPLUS = 700;
     private static final int MACHINES = 5;
     private static final int MONKS = 3;
+    /** Enemies in this distance from a wall are a danger. */
+    private static final double DANGER_AT_WALL = 4;
+    /** Villagers that a town has before it thinks of a wall. */
+    private static final int VILLAGERS_FOR_WALL = 13;
+    /** Wood that it keeps for houses and farms when it pays a wall. */
+    private static final int WOOD_FOR_TOWN = 60;
+    /** The wish for wood while the wall has holes. */
+    private static final double WOOD_WISH_FOR_WALL = 5;
+    /** Pieces of a wall that it pays at one time. */
+    private static final int WALL_PART = 12;
     /** Buildings that each town has one time, in the order of their use. */
     private static final List<Structure> PLAN = List.of(Structure.ARCHERY_RANGE, Structure.HERO_HALL, Structure.STABLE, Structure.BLACKSMITH, Structure.MARKET,
             Structure.CASTLE, Structure.CHURCH, Structure.SIEGE_WORKSHOP, Structure.MONUMENT);
@@ -49,6 +59,10 @@ final class Rival implements Serializable {
     private int waveGoal;
     private boolean isAtCamp;
     private int nextWave;
+    /** Tiles from the town center to its wall, or 0 before it has a plan. */
+    private int radius;
+    /** The wall still has holes that it can close. */
+    private boolean isWallOpen;
     /** What it wants to build or to become next. Soldiers cost only what is left. */
     private Price saving = Price.FREE;
 
@@ -56,6 +70,8 @@ final class Rival implements Serializable {
     private transient Realm realm;
     private transient Lord lord;
     private transient Site centre;
+    /** The line of the wall, or null before it has a plan. */
+    private transient Ring ring;
     private transient List<Unit> villagers;
     private transient List<Unit> soldiers;
     private transient List<Site> sites;
@@ -89,6 +105,7 @@ final class Rival implements Serializable {
         saving = Price.FREE;
         grow();
         build();
+        wall();
         work();
         train();
         guard();
@@ -114,8 +131,9 @@ final class Rival implements Serializable {
         }
         for (Unit unit : realm.units.values()) {
             if (unit.owner == id) (unit.kind == Kind.VILLAGER ? villagers : soldiers).add(unit);
-            else if (unit.kind.isSoldier() && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < DANGER)) dangers.add(unit);
+            else if (unit.kind.isSoldier() && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < (s.structure.isBarrier() ? DANGER_AT_WALL : DANGER))) dangers.add(unit);
         }
+        ring = centre == null || radius == 0 ? null : new Ring(realm, centre, radius);
         return centre != null;
     }
 
@@ -160,8 +178,8 @@ final class Rival implements Serializable {
     }
 
     private void build() {
-        Site open = sites.stream().filter(s -> !s.isReady).findFirst().orElse(null);
-        if (open == null && dangers.isEmpty()) open = sites.stream().filter(s -> s.isReady && s.hp < s.most * .7).findFirst().orElse(null);
+        Site open = sites.stream().filter(s -> !s.isReady && !s.structure.isBarrier()).findFirst().orElse(null);
+        if (open == null && dangers.isEmpty()) open = sites.stream().filter(s -> s.isReady && s.hp < s.most * .7 && !s.structure.isBarrier()).findFirst().orElse(null);
         if (open != null) {
             Site site = open;
             if (villagers.stream().noneMatch(u -> u.task == Task.BUILD && u.target == site.id)) give(new Order.Help(builders(site.x, site.y, 2), site.id));
@@ -182,7 +200,7 @@ final class Rival implements Serializable {
         else if (gold != null && carry(gold) > 4 && villagers.size() >= 12) at(Structure.MINING_CAMP, gold);
         else if (villagers.size() >= 12 && farms < villagers.size() * (berries == null ? .5 : .33)) near(Structure.FARM, 4);
         else if (next != null) near(next, 13);
-        else if (isFeudal && count(Structure.WATCH_TOWER) < level.towers) near(Structure.WATCH_TOWER, 9);
+        else if (isFeudal && count(Structure.WATCH_TOWER) < level.towers) tower();
         else if (isFeudal && level != Level.EASY && villagers.size() >= 24 && count(Structure.BARRACKS) < 2) near(Structure.BARRACKS, 13);
         else if (level == Level.HARD && isFeudal && villagers.size() >= 32 && count(Structure.ARCHERY_RANGE) < 2) near(Structure.ARCHERY_RANGE, 13);
     }
@@ -196,7 +214,7 @@ final class Rival implements Serializable {
 
     /** Around the town center. The direction changes, so a town grows to all sides. */
     private void near(Structure structure, double distance) {
-        double turn = (sites.size() * 2.4 + id) % (2 * Math.PI);
+        double turn = (sites.stream().filter(s -> !s.structure.isBarrier()).count() * 2.4 + id) % (2 * Math.PI);
         double far = structure == Structure.FARM ? 0 : distance;
         place(structure, (int) (centre.centreX() + Math.cos(turn) * far - structure.size / 2.0), (int) (centre.centreY() + Math.sin(turn) * far - structure.size / 2.0));
     }
@@ -224,6 +242,8 @@ final class Rival implements Serializable {
     /** Free ground, and a street around it, so no building closes a way. */
     private boolean isGood(Structure structure, int x, int y) {
         if (realm.obstacle(lord, structure, x, y) != null) return false;
+        if (ring != null && ring.touches(x, y, structure.size)) return false;
+        if (sites.stream().anyMatch(s -> s.structure == Structure.GATE && s.x >= x - Ring.STREET && s.y >= y - Ring.STREET && s.x < x + structure.size + Ring.STREET && s.y < y + structure.size + Ring.STREET)) return false;
         if (structure == Structure.FARM) return true;
         for (int ty = y - 1; ty <= y + structure.size; ty++) {
             for (int tx = x - 1; tx <= x + structure.size; tx++) if (realm.siteAt(tx, ty) != null) return false;
@@ -234,6 +254,88 @@ final class Rival implements Serializable {
     private List<Integer> builders(int x, int y, int count) {
         return villagers.stream().filter(u -> u.task != Task.BUILD)
                 .sorted(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y) + (u.task == Task.IDLE ? -20 : 0))).limit(count).map(u -> u.id).toList();
+    }
+
+    // --- The wall
+
+    /** The wall grows from its gates, a part at a time, so nobody is ever closed in. Trees and mines on its line are a wall until they are gone. */
+    private void wall() {
+        if (!dangers.isEmpty() || villagers.size() < VILLAGERS_FOR_WALL || count(Structure.BARRACKS) == 0) return;
+        if (villagers.stream().anyMatch(u -> u.task == Task.BUILD && realm.sites.containsKey(u.target) && realm.sites.get(u.target).structure.isBarrier())) return;
+        int builders = Math.clamp(villagers.size() / 12, 2, 4);
+        Site open = sites.stream().filter(s -> s.structure.isBarrier() && (!s.isReady || s.hp < s.most * .7)).findFirst().orElse(null);
+        if (open != null) {
+            give(new Order.Help(builders(open.x, open.y, builders), open.id));
+            return;
+        }
+        if (thoughts % 4 != 0) return;
+        if (radius == 0) {
+            radius = Ring.bestRadius(realm, lord, centre);
+            ring = new Ring(realm, centre, radius);
+        }
+        isWallOpen = gate(builders);
+        if (isWallOpen || count(Structure.GATE) == 0) return;
+        Price piece = Structure.WALL.price(lord.age);
+        for (List<int[]> side : ring.sides) {
+            List<int[]> part = part(side);
+            if (part.isEmpty()) continue;
+            isWallOpen = true;
+            int count = part.size();
+            while (count > 0 && !canSpare(new Price(0, piece.wood() * count + WOOD_FOR_TOWN, piece.gold() * count, piece.stone() * count))) count--;
+            if (count < Math.min(part.size(), WALL_PART / 3)) return;
+            int[] from = part.getFirst();
+            int[] to = part.get(count - 1);
+            give(new Order.Wall(builders(from[0], from[1], builders), from[0], from[1], to[0], to[1]));
+            return;
+        }
+    }
+
+    /** Builds the first gate that is missing. False if there is nothing to do. */
+    private boolean gate(int builders) {
+        boolean[] hasGate = new boolean[ring.sides.size()];
+        for (int i = 0; i < hasGate.length; i += 2) hasGate[i] = ring.sides.get(i).stream().map(t -> realm.siteAt(t[0], t[1])).anyMatch(s -> s != null && s.owner == id && s.structure == Structure.GATE);
+        if (hasGate[0] && hasGate[2] && hasGate[4] && hasGate[6]) return false;
+        List<int[]> places = ring.gates(lord, centre);
+        for (int i = 0; i < places.size(); i++) {
+            int[] place = places.get(i);
+            if (hasGate[2 * i] || place == null) continue;
+            if (canSpare(Structure.GATE.price(lord.age))) give(new Order.Build(builders(place[0], place[1], builders), Structure.GATE, place[0], place[1]));
+            return true;
+        }
+        return false;
+    }
+
+    /** The first tiles of this side that have no wall and are free. */
+    private List<int[]> part(List<int[]> side) {
+        List<int[]> part = new ArrayList<>();
+        for (int[] tile : side) {
+            boolean isFree = realm.siteAt(tile[0], tile[1]) == null && realm.obstacle(lord, Structure.WALL, tile[0], tile[1]) == null;
+            if (isFree) part.add(tile);
+            if (!isFree && !part.isEmpty() || part.size() == WALL_PART) break;
+        }
+        return part;
+    }
+
+    /** A tower stands in a corner of the wall, far from the other towers. Without a wall it stands in the town. */
+    private void tower() {
+        if (ring == null) {
+            near(Structure.WATCH_TOWER, 9);
+            return;
+        }
+        Site corner = null;
+        double most = -1;
+        for (List<int[]> side : ring.sides) {
+            Site site = realm.siteAt(side.getFirst()[0], side.getFirst()[1]);
+            if (site == null || site.owner != id || !site.isReady || site.structure != Structure.WALL) continue;
+            double far = sites.stream().filter(s -> s.structure == Structure.WATCH_TOWER).mapToDouble(s -> Math.hypot(s.x - site.x, s.y - site.y)).min().orElse(0);
+            if (far <= most) continue;
+            most = far;
+            corner = site;
+        }
+        if (corner == null) return;
+        Price price = Structure.WATCH_TOWER.price(lord.age);
+        if (saving == Price.FREE) saving = price;
+        if (lord.canPay(price)) give(new Order.Build(builders(corner.x, corner.y, 2), Structure.WATCH_TOWER, corner.x, corner.y));
     }
 
     // --- Work
@@ -275,7 +377,7 @@ final class Rival implements Serializable {
     }
 
     private void work() {
-        double[] wishes = {5, 3.6, villagers.size() < 10 ? 0 : lord.age == Age.DARK ? 1.6 : lord.age.compareTo(Age.GUILDS) <= 0 ? 3.2 : 4, stoneWish()};
+        double[] wishes = {5, isWallOpen ? WOOD_WISH_FOR_WALL : 3.6, villagers.size() < 10 ? 0 : lord.age == Age.DARK ? 1.6 : lord.age.compareTo(Age.GUILDS) <= 0 ? 3.2 : 4, stoneWish()};
         for (int i = 0; i < 4; i++) if (lord.stock[i] > 600) wishes[i] *= .3;
         double[] workers = new double[4];
         for (Unit unit : villagers) if (unit.job != 0) workers[stuffOf(unit)]++;
@@ -472,10 +574,28 @@ final class Rival implements Serializable {
         if (dangers.isEmpty()) return;
         for (Unit soldier : soldiers) {
             if (wave.contains(soldier.id) || soldier.task == Task.FIGHT) continue;
-            dangers.stream().min(Comparator.comparingDouble(d -> Math.hypot(d.x - soldier.x, d.y - soldier.y)))
-                    .filter(d -> Math.hypot(d.x - soldier.x, d.y - soldier.y) < 45)
-                    .ifPresent(d -> give(new Order.Attack(List.of(soldier.id), d.id)));
+            Unit danger = dangers.stream().min(Comparator.comparingDouble(d -> Math.hypot(d.x - soldier.x, d.y - soldier.y))).orElseThrow();
+            if (Math.hypot(danger.x - soldier.x, danger.y - soldier.y) >= 45) continue;
+            if (soldier.kind.reach == 0 && isBehindWall(danger)) waitFor(soldier, danger);
+            else give(new Order.Attack(List.of(soldier.id), danger.id));
         }
+    }
+
+    /** True if the wall is complete and this enemy is still outside of it. */
+    private boolean isBehindWall(Unit enemy) {
+        return ring != null && !isWallOpen && far(enemy) > radius;
+    }
+
+    private double far(Unit unit) {
+        return Math.max(Math.abs(unit.x - centre.centreX()), Math.abs(unit.y - centre.centreY()));
+    }
+
+    /** Only archers shoot over the wall. The others do not go out one by one: they stand behind it, where the enemy will come in. */
+    private void waitFor(Unit soldier, Unit enemy) {
+        double part = (radius - 3) / far(enemy);
+        double x = centre.centreX() + (enemy.x - centre.centreX()) * part;
+        double y = centre.centreY() + (enemy.y - centre.centreY()) * part;
+        if (soldier.task == Task.IDLE && Math.hypot(x - soldier.x, y - soldier.y) > ARRIVED / 2) give(new Order.Move(List.of(soldier.id), x, y));
     }
 
     private List<Site> enemySites() {
@@ -552,6 +672,6 @@ final class Rival implements Serializable {
 
     /** The nearest town center that it knows, or else the nearest building. */
     private Site nearestTown(double x, double y) {
-        return enemySites().stream().min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - x, s.centreY() - y) + (s.structure == Structure.TOWN_CENTER ? 0 : 1000))).orElse(null);
+        return enemySites().stream().min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - x, s.centreY() - y) + (s.structure == Structure.TOWN_CENTER ? 0 : s.structure.isBarrier() ? 5000 : 1000))).orElse(null);
     }
 }
