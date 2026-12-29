@@ -5,6 +5,8 @@ import java.util.Map;
 
 /** The common enemy. From time to time it sends a strike force against one player, mostly the leader. */
 final class Corporation implements Serializable {
+    private static final long serialVersionUID = -1221376422569875610L;
+
     static final String NAME = "NovaCorp";
     private static final int WARNING = 60;
     private static final int FIRST = 650;

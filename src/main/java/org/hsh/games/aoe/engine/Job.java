@@ -4,6 +4,8 @@ import java.io.Serializable;
 
 /** Work of one operative. Only the fields of its kind are set. */
 public final class Job implements Serializable {
+    private static final long serialVersionUID = 5471634131888952969L;
+
     public enum Kind { GATHER, BUILD, PROJECT, SPY, SABOTAGE }
 
     public final Kind kind;

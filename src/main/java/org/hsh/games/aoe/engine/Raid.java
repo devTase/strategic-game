@@ -7,6 +7,8 @@ import java.util.Map;
 
 /** An army on the move. It fights in the middle of its trip and then brings the loot home. */
 public final class Raid implements Serializable {
+    private static final long serialVersionUID = 2961562538494827819L;
+
     private final int attacker;
     private final int targetFaction;
     private final int targetDistrict;

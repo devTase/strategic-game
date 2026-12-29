@@ -15,6 +15,8 @@ import java.util.Set;
  * Other packages can only read it. Changes go through {@link World#execute}.
  */
 public final class Faction implements Serializable {
+    private static final long serialVersionUID = -1981102883086132547L;
+
     private final int id;
     private final String name;
     private final boolean human;

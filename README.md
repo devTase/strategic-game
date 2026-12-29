@@ -19,7 +19,15 @@ java -jar target/neon-rebellion.jar
 
 Move with the arrow keys, confirm with Enter, and change the page with the number keys and `O`. `Y` and `N` answer a question. The bottom line shows the keys of each page, and `?` opens the help. Time runs on its own: `P` pauses it, and `+` and `-` change the speed.
 
-The game saves the match automatically in `~/.neon-rebellion`.
+The game saves the match automatically in `~/.neon-rebellion`. A new version of the game opens the saves of older versions.
+
+## See the city in the browser
+
+```bash
+./play --web
+```
+
+This is the first screen of the browser version: the city with the resources of one player. It has two maps: Tactical shows the city from above, and Skyline shows it from the front. Change the map with the buttons at the top right, or with the `M` key. Bots play the match, and it does not touch your saved match. The page works only on your computer. To play, use the console.
 
 ## Win
 

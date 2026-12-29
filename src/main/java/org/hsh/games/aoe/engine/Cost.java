@@ -8,6 +8,8 @@ import java.util.stream.Collectors;
 
 /** An immutable amount of resources. All prices are values, so no player can change the price of another. */
 public final class Cost implements Serializable {
+    private static final long serialVersionUID = -6698076217107105066L;
+
     public static final Cost FREE = new Cost(new EnumMap<>(ResourceType.class));
 
     private final EnumMap<ResourceType, Integer> amounts;

@@ -9,6 +9,8 @@ import java.util.Map;
 
 /** A rebel cell: an alliance with a shared vault. Its level gives income to all members. */
 public final class Cell implements Serializable {
+    private static final long serialVersionUID = 1967257158563618250L;
+
     private final int id;
     private final String name;
     final List<Integer> members = new ArrayList<>();

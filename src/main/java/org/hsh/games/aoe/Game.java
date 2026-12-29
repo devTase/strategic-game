@@ -7,14 +7,18 @@ import org.hsh.games.aoe.console.GameTerminal;
 import org.hsh.games.aoe.console.LiveTerminal;
 import org.hsh.games.aoe.console.PlainTerminal;
 import org.hsh.games.aoe.engine.Mode;
+import org.hsh.games.aoe.web.WebServer;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.net.BindException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
 import java.util.function.LongSupplier;
 
 /** Entry point. Without arguments it opens the game. */
@@ -22,6 +26,9 @@ public final class Game {
     private static final String USAGE = """
             Neon Rebellion
               (no arguments)     play
+              --web              show the city in the browser, with a match between bots
+                 --port N        port on this computer (7777)
+                 --no-open       do not open the browser
               --plain            text input and output, for scripts (automatic without a terminal)
               --seed N           fixed seed for new matches
               --simulate         bots play without a screen
@@ -41,6 +48,7 @@ public final class Game {
             Options options = Options.parse(args);
             if (options.help) out.print(USAGE);
             else if (options.simulate) new Simulation(options.bots, options.level, options.ticks, options.mode, out).run(options.seed(), options.matches);
+            else if (options.web) showCity(options, out);
             else play(options, out);
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
@@ -56,6 +64,31 @@ public final class Game {
         }
     }
 
+    private static void showCity(Options options, PrintStream out) throws IOException {
+        WebServer server;
+        try {
+            server = new WebServer(options.port, options::seed);
+        } catch (BindException e) {
+            throw new IllegalArgumentException("Port " + options.port + " is in use. Choose a different one with --port.");
+        }
+        server.start();
+        String address = "http://localhost:" + server.port();
+        out.println("The city is at " + address + "  (Ctrl+C stops it)");
+        if (options.open) openBrowser(address);
+    }
+
+    /** Uses the command of the system. If it fails, the player still has the address on the screen. */
+    private static void openBrowser(String address) {
+        String system = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        List<String> command = system.contains("mac") ? List.of("open", address)
+                : system.contains("win") ? List.of("rundll32", "url.dll,FileProtocolHandler", address) : List.of("xdg-open", address);
+        try {
+            new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        } catch (IOException ignored) {
+            // The address is on the screen.
+        }
+    }
+
     private static GameTerminal open(Options options, PrintStream out) throws IOException {
         boolean plain = options.plain || System.console() == null;
         return plain ? new PlainTerminal(new InputStreamReader(System.in, StandardCharsets.UTF_8), out) : new LiveTerminal();
@@ -65,6 +98,9 @@ public final class Game {
         private boolean help;
         private boolean plain;
         private boolean simulate;
+        private boolean web;
+        private boolean open = true;
+        private int port = WebServer.DEFAULT_PORT;
         private int bots = 4;
         private int ticks = 12_000;
         private int matches = 1;
@@ -85,6 +121,9 @@ public final class Game {
                     case "--help", "-h" -> options.help = true;
                     case "--plain" -> options.plain = true;
                     case "--simulate" -> options.simulate = true;
+                    case "--web" -> options.web = true;
+                    case "--no-open" -> options.open = false;
+                    case "--port" -> options.port = (int) number(word, words, 0, 65_535);
                     case "--bots" -> options.bots = (int) number(word, words, 2, BotRoster.MAX_BOTS);
                     case "--ticks" -> options.ticks = (int) number(word, words, 1, 1_000_000);
                     case "--matches" -> options.matches = (int) number(word, words, 1, 10_000);

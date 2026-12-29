@@ -10,6 +10,7 @@ A strategy game for the console, in Java 21: one human against 2 to 5 bots. The 
 | Run one test class | `mvn -B test -Dtest=WarTest` |
 | Play in a terminal | `./play` (builds the jar again if a source is newer) |
 | Play as an agent | `NEON_HOME=<temporary folder> ./play --plain --seed 7` |
+| Show the city page | `./play --web --no-open --port 7788 --seed 7` |
 | Examine the balance | `./play --simulate --level hard --matches 60 --seed 1` (`--mode chaos` for a different mode) |
 
 - In plain mode, write one line of words to the standard input. `wait 60` moves the clock, `up down left right enter esc tab back` are keys, and other words are typed letter by letter. The screen prints after each line, and `>` shows the selected row.
@@ -24,6 +25,7 @@ A strategy game for the console, in Java 21: one human against 2 to 5 bots. The 
 | `engine` | All rules of the game | nothing else |
 | `bots` | Decisions of the computer players | `engine` |
 | `console` | Screens and keys | `engine`, `bots`, root |
+| `web` | Local server and data for the browser page | `engine`, `bots`, root |
 | root | Start, match session, simulation, saves | all |
 
 - `World.advance()` moves the game one tick: one minute in the game, one second at speed 1x.
@@ -36,7 +38,10 @@ A strategy game for the console, in Java 21: one human against 2 to 5 bots. The 
 - A bot never gets a `World` or a `Faction` of a rival. If a bot needs a fact, a human must be able to see it too. Difficulty changes how well a bot thinks, never its resources.
 - A command examines everything first and changes the state last. A refused command changes nothing, and its message tells the player what is missing.
 - Put numbers for the balance in `Rules` or in the enum of the item, not in the logic.
-- Everything in a `World` is saved with Java serialization. A changed field makes old saves unreadable, and the game then starts without them. This is accepted.
+- Everything in a `World` is saved with Java serialization, and saves of older versions must open (`StorageTest` has a real one). Do not change a `serialVersionUID`, and do not rename or remove a saved class or enum value. A new field is 0 or null in an old save: give it a value in `readObject` if that is not correct.
+- The page in `src/main/resources/web` gets its data only from `CityView`, and `CityView` only from a `PlayerView`. It has no libraries and loads nothing from the internet.
+- The page has two maps on one canvas: `tactical.js` (the main one) and `skyline.js`. Both have the same functions, and `app.js` does not know which one it uses. If you add something to one map, add it to the other one too.
+- On the maps of the page, a neon colour shows which player controls something. Do not use it for other things.
 - Draw only with `Canvas`, and only with characters that are one column wide. Emoji break the alignment.
 - Each page must work at 80x24. Use the additional space of a larger window, but do not need it.
 - Do not add a text that repeats what the screen already shows.

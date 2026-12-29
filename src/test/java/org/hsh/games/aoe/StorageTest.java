@@ -10,9 +10,12 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Properties;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -102,5 +105,39 @@ class StorageTest {
         old.setProperty("matches", "3");
         old.setProperty("wins", "1");
         assertEquals(500, Profile.from(old).xp);
+    }
+
+    /**
+     * The files in {@code saves} come from older versions of the game. Never replace them: add a new file when the
+     * contents of a save change much.
+     */
+    @Test
+    void savesOfOlderVersionsOpenAndContinue() throws IOException {
+        Files.copy(Path.of("src/test/resources/saves/v1.sav"), folder.resolve("match.sav"));
+        GameSession session = new Storage(folder).loadMatch().orElseThrow();
+        int start = session.world().tick();
+        assertEquals("Tester", session.playerView().me().name());
+        for (int i = 0; i < 900 && !session.world().isOver(); i++) session.tick();
+        assertTrue(session.world().tick() > start);
+        assertFalse(session.playerView().places().isEmpty());
+    }
+
+    /** Without a fixed number, each small change of a class makes the saves of all players unreadable. */
+    @Test
+    void eachSavedClassHasAFixedVersionNumber() throws Exception {
+        Path classes = Path.of(GameSession.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        List<String> names;
+        try (Stream<Path> files = Files.walk(classes)) {
+            names = files.map(f -> classes.relativize(f).toString()).filter(f -> f.endsWith(".class"))
+                    .map(f -> f.substring(0, f.length() - 6).replace(File.separatorChar, '.')).toList();
+        }
+        int checked = 0;
+        for (String name : names) {
+            Class<?> type = Class.forName(name, false, GameSession.class.getClassLoader());
+            if (!Serializable.class.isAssignableFrom(type) || type.isRecord() || type.isInterface() || Enum.class.isAssignableFrom(type)) continue;
+            assertDoesNotThrow(() -> type.getDeclaredField("serialVersionUID"), name);
+            checked++;
+        }
+        assertTrue(checked > 10);
     }
 }

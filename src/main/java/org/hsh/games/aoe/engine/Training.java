@@ -4,6 +4,8 @@ import java.io.Serializable;
 
 /** The unit order that a faction trains now. */
 public final class Training implements Serializable {
+    private static final long serialVersionUID = 7778373583863943412L;
+
     private final UnitType unit;
     private final int count;
     private final int total;

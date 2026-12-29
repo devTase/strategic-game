@@ -10,6 +10,8 @@ import java.util.Random;
 
 /** The black market. One price for all players: each trade moves it, and it slowly returns to normal. */
 public final class Market implements Serializable {
+    private static final long serialVersionUID = -4583911819783699495L;
+
     private static final int HISTORY = 60;
     private static final int SAMPLE_TICKS = 10;
     private static final double DEPTH = 40_000;

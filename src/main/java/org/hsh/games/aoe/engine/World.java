@@ -16,6 +16,8 @@ import java.util.Random;
  * the same seed and the same commands always give the same match.
  */
 public final class World implements Serializable {
+    private static final long serialVersionUID = -3963845741079425896L;
+
     private static final int LOG_SIZE = 400;
     private static final int SCORE_SAMPLE_TICKS = 30;
 

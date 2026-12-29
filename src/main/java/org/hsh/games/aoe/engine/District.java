@@ -8,6 +8,8 @@ import static org.hsh.games.aoe.engine.ResourceType.*;
 
 /** A city district. It gives income to its owner. */
 public final class District implements Serializable {
+    private static final long serialVersionUID = 2922508629871270840L;
+
     public static final int NEUTRAL = -1;
 
     private final int id;

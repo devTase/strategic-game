@@ -4,6 +4,8 @@ import java.io.Serializable;
 
 /** Draws a random event from time to time. */
 final class EventDeck implements Serializable {
+    private static final long serialVersionUID = -6547606420368584019L;
+
     private static final int FIRST = 150;
     private static final int MIN_GAP = 160;
     private static final int MAX_GAP = 320;

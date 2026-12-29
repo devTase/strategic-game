@@ -4,6 +4,8 @@ import java.io.Serializable;
 
 /** A worker. It repeats its standing order until the player changes it. */
 public final class Operative implements Serializable {
+    private static final long serialVersionUID = -5448140552981583533L;
+
     private final int id;
     private final String name;
     Job job;

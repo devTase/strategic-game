@@ -8,6 +8,8 @@ import java.util.Random;
 
 /** The contracts of one player: some offers, which change from time to time, and one that is active. */
 public final class ContractBoard implements Serializable {
+    private static final long serialVersionUID = 250137101729250987L;
+
     public static final int OFFERS = 3;
     public static final int TIME_LIMIT = 240;
     private static final int FIRST = 30;

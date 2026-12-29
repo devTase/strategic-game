@@ -33,6 +33,8 @@ import java.util.Set;
  * Each decision looks at one need after the other: people, buildings, trade, army, spies, war, friends.
  */
 public final class Bot implements Serializable {
+    private static final long serialVersionUID = -4978810605588503636L;
+
     private static final int CHAT_GAP = 90;
     private static final int SPY_GAP = 60;
 

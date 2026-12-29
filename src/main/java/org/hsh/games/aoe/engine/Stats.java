@@ -5,6 +5,8 @@ import java.util.EnumMap;
 
 /** Counters of one faction. The achievements read them. */
 public final class Stats implements Serializable {
+    private static final long serialVersionUID = -5253597430860216018L;
+
     private final EnumMap<ResourceType, Integer> gathered = new EnumMap<>(ResourceType.class);
     int built;
     int raidsWon;
