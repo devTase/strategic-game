@@ -83,6 +83,30 @@ public sealed interface Order {
     record Form(int squad, List<Integer> units) implements Order {
     }
 
+    /** A duel in the arena. {@code squad} is 0 for a duel of two heroes, and {@code hero} is null for a duel of squads. */
+    record Challenge(int lord, int squad, Champion hero) implements Order {
+    }
+
+    /** The hero in the arena lifts the weapon for a great blow. */
+    record GreatBlow() implements Order {
+    }
+
+    /** The people in the arena lift their shields for a moment. */
+    record LiftShield() implements Order {
+    }
+
+    /** Ends the visit in the arena. During a fight the other town wins. */
+    record LeaveArena() implements Order {
+    }
+
+    /** Asks a town at peace for help against a boss. */
+    record CallToArms(int lord, int boss) implements Order {
+    }
+
+    /** The answer to such a call. {@code reason} tells why not. */
+    record AnswerCall(int lord, boolean isYes, String reason) implements Order {
+    }
+
     /** Trains who is missing in a squad. */
     record Refill(int squad) implements Order {
     }

@@ -11,6 +11,10 @@ final class Bond implements Serializable {
     record Proposal(int from, Wish wish, Price price, int since, int until) implements Serializable {
     }
 
+    /** A town asks for help against a boss. {@code isYes} is null before the answer, and {@code isThere} is true when the army waits near the boss. */
+    record Call(int from, int boss, int since, Boolean isYes, String reason, boolean isThere) implements Serializable {
+    }
+
     final int one;
     final int two;
     Pact pact = Pact.WAR;
@@ -20,6 +24,8 @@ final class Bond implements Serializable {
     boolean isEnding;
     /** Null if nobody waits for an answer. */
     Proposal proposal;
+    /** Null if nobody asked for help. */
+    Call call;
     /** Why the last proposal got a no, or null. */
     String refusal;
     /** How much each town trusts the other one, from -{@link #MOST} to {@link #MOST}. */

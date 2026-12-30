@@ -62,6 +62,12 @@ final class Orders {
             case Order.Answer o -> realm.envoys.answer(lord, o.lord(), o.isYes());
             case Order.EndPeace o -> realm.envoys.end(lord, o.lord());
             case Order.Explore o -> explore(o);
+            case Order.Challenge o -> challenge(o);
+            case Order.GreatBlow o -> greatBlow();
+            case Order.LiftShield o -> liftShield();
+            case Order.LeaveArena o -> leaveArena();
+            case Order.CallToArms o -> realm.envoys.call(lord, o.lord(), realm.units.get(o.boss()));
+            case Order.AnswerCall o -> realm.envoys.answerCall(lord, o.lord(), o.isYes(), o.reason());
             case Order.OpenDoor o -> openDoor(o);
             case Order.WarCry o -> cry();
             case Order.ClimbOut o -> climbOut();
@@ -466,6 +472,62 @@ final class Orders {
         }
         List<Unit> others = group.stream().filter(u -> !people.contains(u) && u.kind.canJoin()).toList();
         if (!others.isEmpty()) realm.send(others, node.x, node.y + 3);
+        return Reply.OK;
+    }
+
+    private Reply challenge(Order.Challenge o) {
+        if (realm.quests.hall(lord) == null) return Reply.no("Build a hall of heroes first.");
+        if (lord.duel != null) return Reply.no("Your people are in the arena already.");
+        if (o.lord() < 0 || o.lord() >= realm.lords.size() || o.lord() == lord.id) return Reply.no("There is no such town.");
+        Lord other = realm.lords.get(o.lord());
+        if (other.isFallen) return Reply.no("This town has fallen.");
+        if (Arena.champion(other) == null) return Reply.no(other.name() + " has no hero yet.");
+        if (lord.ringAt[other.id] > realm.ticks()) return Reply.no(other.name() + " must rest before the next duel.");
+        List<Unit> own;
+        if (o.squad() == 0) {
+            Hero hero = o.hero() == null ? null : lord.hero(o.hero());
+            if (hero == null) return Reply.no("You do not have this hero.");
+            if (hero.unit == Hero.AWAY) return Reply.no(hero.champion.label + " is away.");
+            own = realm.arena.alone(lord, hero, 1);
+        } else {
+            Squad squad = lord.squad(o.squad());
+            if (squad == null) return Reply.no("There is no such squad.");
+            if (squad.journey != null) return Reply.no("This squad is on a mission.");
+            own = realm.arena.team(lord, realm.quests.units(lord, squad.number), 1);
+            if (Quests.leader(own) == null) return Reply.no("A hero must lead the squad.");
+            if (own.size() < 2) return Reply.no("Put some soldiers in this squad first.");
+        }
+        int first = own.size() + 1;
+        List<Unit> theirs = o.squad() == 0 ? realm.arena.alone(other, Arena.champion(other), first) : realm.arena.team(other, own.size(), first);
+        realm.arena.start(lord, other, own, theirs, o.squad() != 0);
+        return Reply.OK;
+    }
+
+    /** Null if the own people fight in the arena now. */
+    private Reply noDuel() {
+        if (lord.duel == null || lord.duel.isOver()) return Reply.no("Your people do not fight in the arena now.");
+        return realm.ticks() < lord.duel.startsAt ? Reply.no("The duel starts in a moment.") : null;
+    }
+
+    private Reply greatBlow() {
+        Reply no = noDuel();
+        if (no != null) return no;
+        if (lord.duel.one.blowAt != 0 || lord.duel.one.fury < Arena.FULL) return Reply.no("Your hero is not ready for a great blow.");
+        realm.arena.lift(lord.duel.one);
+        return Reply.OK;
+    }
+
+    private Reply liftShield() {
+        Reply no = noDuel();
+        if (no != null) return no;
+        if (lord.duel.one.guardReadyAt > realm.ticks()) return Reply.no("The shield is still heavy.");
+        realm.arena.guard(lord.duel.one);
+        return Reply.OK;
+    }
+
+    private Reply leaveArena() {
+        if (lord.duel == null) return Reply.no("Nobody is in the arena.");
+        realm.arena.leave(lord);
         return Reply.OK;
     }
 

@@ -7,7 +7,7 @@ const Council = (() => {
   const MOODS = [[45, "Trusts you"], [15, "Likes you"], [-15, "Has no opinion of you"], [-45, "Distrusts you"], [-101, "Hates you"]];
   let isOpen = false, asked = null;
 
-  function open() { Hall.close(); Missions.close(); Merchant.close(); Dungeon.close(); isOpen = true; asked = null; box.hidden = false; draw(); box.querySelector(".close")?.focus(); }
+  function open() { Hall.close(); Missions.close(); Merchant.close(); Dungeon.close(); Arena.close(); isOpen = true; asked = null; box.hidden = false; draw(); box.querySelector(".close")?.focus(); }
   function close() { isOpen = false; box.hidden = true; }
   async function act(...parts) { asked = null; if (await Main.order(...parts)) Sound.play(parts[0] === "give" ? "coin" : "order"); }
 

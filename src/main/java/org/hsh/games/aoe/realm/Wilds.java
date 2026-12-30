@@ -1,5 +1,6 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
@@ -25,6 +26,12 @@ final class Wilds {
     private static final int TRIES = 60;
     /** A boss that does not fight gets this part of its health back in each second. */
     private static final double REST = .01;
+    /** Ticks between two titans, and how long one stays. */
+    static final int TITAN_TICKS = 15_000;
+    static final int TITAN_STAY = 7200;
+    private static final double TITAN_HEART = 38;
+    /** The titan comes to the one of so many places that is best for all towns. */
+    private static final int TITAN_PLACES = 12;
 
     private final Realm realm;
 
@@ -37,7 +44,39 @@ final class Wilds {
         int tick = realm.ticks();
         if (tick >= FIRST_PACK && tick % PACK_TICKS == 0 && count() < area() / TILES) appear();
         if (tick % BOSS_TICKS == 0) wake();
-        for (Unit boss : bosses()) if (boss.task != Task.FIGHT) boss.hp = Math.min(boss.maxHp(), boss.hp + (int) (boss.maxHp() * REST));
+        if (tick % TITAN_TICKS == 0) rise();
+        for (Unit boss : bosses()) {
+            if (boss.task == Task.FIGHT) continue;
+            boss.hp = Math.min(boss.maxHp(), boss.hp + (int) (boss.maxHp() * REST));
+            // Who hurt it before this moment has no part in the next fight.
+            if (boss.hp == boss.maxHp()) boss.harm = null;
+            if (boss.leavesAt == 0 || boss.leavesAt > tick) continue;
+            realm.units.remove(boss.id);
+            for (Lord lord : realm.lords) lord.tell(Notice.Tone.NEWS, boss.kind.label + " goes back to sleep.", -1, -1);
+        }
+    }
+
+    /** A titan comes for a short time. Its strength fits the age of the player. */
+    void rise() {
+        List<Site> centres = centres();
+        Lord player = realm.lords.getFirst();
+        Boss boss = Boss.titan(player.age);
+        if (boss == null || centres.isEmpty() || centres.getFirst().owner != player.id || bosses().stream().anyMatch(b -> Boss.of(b.kind).isTitan())) return;
+        List<Integer> places = new ArrayList<>();
+        for (int i = 0; i < TITAN_PLACES; i++) {
+            int tile = place(centres, null, TITAN_HEART);
+            if (tile >= 0) places.add(tile);
+        }
+        // Between the player and the nearest of the other towns, so two armies can meet there.
+        places.sort(Comparator.comparingDouble(t -> gap(centres.getFirst(), t) + centres.stream().filter(s -> s.owner != player.id).mapToDouble(s -> gap(s, t)).min().orElse(0)));
+        for (int tile : places) {
+            if (!realm.hasWay(centres.getFirst(), tile)) continue;
+            Unit unit = realm.add(Realm.WILD, boss.kind, tile % realm.size + .5, tile / realm.size + .5);
+            unit.most = unit.hp = boss.health(player.age);
+            unit.leavesAt = realm.ticks() + TITAN_STAY;
+            for (Lord lord : realm.lords) lord.tell(Notice.Tone.NEWS, boss.kind.label + " wakes up. Go there with a friend.", unit.x, unit.y);
+            return;
+        }
     }
 
     List<Unit> bosses() {
@@ -90,7 +129,7 @@ final class Wilds {
 
     /** If the map has all its bosses, a weak one that nobody sees goes away for a stronger one. */
     private boolean hasPlace(Boss boss) {
-        List<Unit> all = bosses();
+        List<Unit> all = bosses().stream().filter(b -> !Boss.of(b.kind).isTitan()).toList();
         if (all.size() < Math.max(1, realm.size / BOSS_TILES)) return true;
         Unit weakest = all.stream().min(Comparator.comparing(u -> Boss.of(u.kind))).orElseThrow();
         boolean isSeen = realm.lords.stream().anyMatch(l -> !l.isFallen && realm.isVisible(l.id, weakest.x, weakest.y));

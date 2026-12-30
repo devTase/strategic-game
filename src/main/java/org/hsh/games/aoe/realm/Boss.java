@@ -12,7 +12,14 @@ public enum Boss {
     BANDIT_QUEEN(Kind.BANDIT_QUEEN, Age.FEUDAL, 14, 0, new Price(0, 0, 400, 0), 12, false, Kind.BANDIT_ARCHER, 3),
     BONE_KING(Kind.BONE_KING, Age.GUILDS, 20, 0, new Price(0, 0, 500, 300), 15, true, Kind.SKELETON, 5),
     STONE_GIANT(Kind.STONE_GIANT, Age.CASTLES, 26, 1.4, new Price(0, 0, 600, 600), 20, true, null, 0),
-    DRAGON(Kind.DRAGON, Age.KNIGHTS, 34, 1.6, new Price(0, 0, 1200, 0), 30, true, null, 0);
+    DRAGON(Kind.DRAGON, Age.KNIGHTS, 34, 1.6, new Price(0, 0, 1200, 0), 30, true, null, 0),
+    /** The titans come for a short time, and only one of them is on the map. */
+    TREANT(Kind.TREANT, Age.FEUDAL, 50, 1.3, new Price(0, 900, 900, 0), 40, true, null, 0),
+    HYDRA(Kind.HYDRA, Age.CASTLES, 75, 1.3, new Price(900, 0, 1800, 0), 60, true, null, 0),
+    COLOSSUS(Kind.COLOSSUS, Age.CROWN, 80, 1.5, new Price(0, 0, 2800, 1400), 90, true, null, 0);
+
+    /** More health for each age after the first one of a titan. */
+    private static final double GROWTH = .3;
 
     public final Kind kind;
     public final Age age;
@@ -46,13 +53,31 @@ public enum Boss {
             case BONE_KING -> BONE_KING;
             case STONE_GIANT -> STONE_GIANT;
             case DRAGON -> DRAGON;
+            case TREANT -> TREANT;
+            case HYDRA -> HYDRA;
+            case COLOSSUS -> COLOSSUS;
             default -> null;
         };
     }
 
     /** The two strongest ones that a town of this age can expect. */
     static List<Boss> in(Age age) {
-        List<Boss> all = Arrays.stream(values()).filter(b -> b.age.compareTo(age) <= 0).toList();
+        List<Boss> all = Arrays.stream(values()).filter(b -> !b.isTitan() && b.age.compareTo(age) <= 0).toList();
         return all.subList(Math.max(0, all.size() - 2), all.size());
+    }
+
+    /** The health of a titan in this age. */
+    int health(Age now) {
+        return (int) Math.round(kind.hp * (1 + GROWTH * (now.ordinal() - age.ordinal())));
+    }
+
+    /** So strong that two towns must fight it together. */
+    public boolean isTitan() {
+        return compareTo(TREANT) >= 0;
+    }
+
+    /** The strongest titan for this age, or null. */
+    static Boss titan(Age age) {
+        return Arrays.stream(values()).filter(b -> b.isTitan() && b.age.compareTo(age) <= 0).reduce((a, b) -> b).orElse(null);
     }
 }

@@ -103,11 +103,12 @@ public final class Realm implements Serializable {
     transient Quests quests;
     transient Merchant merchant;
     transient Daily daily;
-    private transient Wilds wilds;
+    transient Wilds wilds;
     transient Envoys envoys;
     transient Caravans caravans;
     transient Sea sea;
     transient Depths depths;
+    transient Arena arena;
     /** What each two towns are to each other: the one of towns a and b is at {@code a * TOWNS + b} and at {@code b * TOWNS + a}. */
     private Bond[] bonds;
     /** The chance for the enemies that appear. It has its own numbers, so it does not change the fights of the others. */
@@ -198,6 +199,7 @@ public final class Realm implements Serializable {
         envoys = new Envoys(this);
         caravans = new Caravans(this);
         depths = new Depths(this);
+        arena = new Arena(this);
         if (land[0] != null) sea = new Sea(this);
     }
 
@@ -287,7 +289,10 @@ public final class Realm implements Serializable {
         for (Unit unit : new ArrayList<>(units.values())) {
             if (unit.hp > 0) act(unit);
         }
-        for (Lord lord : lords) if (lord.delve != null) depths.advance(lord);
+        for (Lord lord : lords) {
+            if (lord.delve != null) depths.advance(lord);
+            if (lord.duel != null) arena.advance(lord);
+        }
         for (Site site : new ArrayList<>(sites.values())) {
             if (!site.isReady || site.hp <= 0) continue;
             if (!site.queue.isEmpty()) train(site);
@@ -1030,6 +1035,7 @@ public final class Realm implements Serializable {
         for (Site site : sites.values()) if (site.owner == lord.id) site.guards.clear();
         for (Squad squad : lord.squads) squad.journey = null;
         lord.delve = null;
+        lord.duel = null;
         for (Site site : sites.values()) if (site.owner == lord.id) site.queue.clear();
         for (Lord other : lords) {
             other.tell(other == lord ? Notice.Tone.ALARM : Notice.Tone.GOOD, other == lord ? "Your town has fallen." : lord.name() + " has fallen.", -1, -1);

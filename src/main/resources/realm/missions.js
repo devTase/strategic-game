@@ -4,7 +4,7 @@ const Missions = (() => {
   const box = document.getElementById("quests"), pic = (name, props) => Panel.picture(name, props);
   let isOpen = false, squad = null;
 
-  function open(number) { Hall.close(); Merchant.close(); Council.close(); Dungeon.close(); isOpen = true; squad = number ?? squad; box.hidden = false; draw(); box.querySelector(".close")?.focus(); }
+  function open(number) { Hall.close(); Merchant.close(); Council.close(); Dungeon.close(); Arena.close(); isOpen = true; squad = number ?? squad; box.hidden = false; draw(); box.querySelector(".close")?.focus(); }
   function close() { isOpen = false; box.hidden = true; }
 
   const isReady = s => s.leader && !s.mission && s.isHome;

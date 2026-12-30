@@ -298,7 +298,7 @@ const MapView = (() => {
 
   function drawBossName(unit) {
     const [x, py] = toPlane(unit.x, unit.y), y = py - tallOf(unit) - 14;
-    bar(x, y, 78, unit.hp / unit.maxHp);
+    bar(x, y, Realm.rules.bosses[unit.kind].isTitan ? 130 : 78, unit.hp / unit.maxHp);
     g.font = "600 13px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineWidth = 3; g.lineJoin = "round"; g.strokeStyle = "rgb(16 10 6 / .85)"; g.fillStyle = "#ffd9a8";
     const name = Realm.rules.kinds[unit.kind].label.split(",")[0]; g.strokeText(name, x, y - 5); g.fillText(name, x, y - 5);
   }
@@ -370,8 +370,8 @@ const MapView = (() => {
       if (!s.isHeard) { s.isHeard = true; Sound.hit("arrow", nearness(s.fromX, s.fromY)); }
       const [ax, ay] = toPlane(s.fromX, s.fromY), [bx, by] = toPlane(s.toX, s.toY), k = Math.min(1, t);
       const isBall = ["CATAPULT", "CANNON", "GALLEON"].includes(s.by), isShot = ["GUNNER", "CANNON", "GALLEON"].includes(s.by), isStorm = s.by === "HERO";
-      if (s.by === "DRAGON") { breathe(ax, ay, bx, by, t); continue; }
-      if (s.by === "STONE_GIANT") { quake(bx, by, t); continue; }
+      if (s.by === "DRAGON" || s.by === "HYDRA") { breathe(ax, ay, bx, by, t, s.by === "HYDRA"); continue; }
+      if (["STONE_GIANT", "TREANT", "COLOSSUS"].includes(s.by)) { quake(bx, by, t); continue; }
       if (isShot && t < .5) { g.fillStyle = `rgb(214 208 196 / ${.5 - t})`; g.beginPath(); g.arc(ax + (bx - ax) * .05, ay - 18 - t * 8, 4 + t * 12, 0, 7); g.fill(); }
       const arc = s.by === "CATAPULT" ? 60 : isShot ? 3 : 22;
       const from = ay - (s.by ? 17 : TOWER);
@@ -388,12 +388,12 @@ const MapView = (() => {
     }
   }
 
-  function breathe(ax, ay, bx, by, t) {
+  function breathe(ax, ay, bx, by, t, isPoison) {
     const mouth = [ax + Math.sign(bx - ax) * 46, ay - 44], fade = Math.min(1, (1.4 - t) * 1.6);
     for (let i = 0; i < 14; i++) {
       const q = i / 13; if (q > t * 1.6) break;
       const wide = 4 + q * 17, wave = Math.sin(t * 22 + i * 1.9) * q * 7;
-      g.fillStyle = `rgb(${255} ${Math.round(210 - q * 120)} ${Math.round(90 - q * 60)} / ${.62 * fade})`; g.beginPath(); g.arc(mouth[0] + (bx - mouth[0]) * q, mouth[1] + (by - 8 - mouth[1]) * q + wave, wide, 0, 7); g.fill();
+      g.fillStyle = isPoison ? `rgb(${Math.round(190 - q * 90)} ${Math.round(235 - q * 60)} ${Math.round(90 - q * 30)} / ${.55 * fade})` : `rgb(${255} ${Math.round(210 - q * 120)} ${Math.round(90 - q * 60)} / ${.62 * fade})`; g.beginPath(); g.arc(mouth[0] + (bx - mouth[0]) * q, mouth[1] + (by - 8 - mouth[1]) * q + wave, wide, 0, 7); g.fill();
     }
   }
   function quake(x, y, t) {

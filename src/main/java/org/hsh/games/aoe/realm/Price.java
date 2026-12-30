@@ -16,6 +16,15 @@ public record Price(int food, int wood, int gold, int stone) implements Serializ
         return new Price(food * count, wood * count, gold * count, stone * count);
     }
 
+    /** A part from 0 to 1, in tens. */
+    Price part(double part) {
+        return part >= .999 ? this : new Price(tens(food * part), tens(wood * part), tens(gold * part), tens(stone * part));
+    }
+
+    private static int tens(double amount) {
+        return (int) Math.round(amount / 10) * 10;
+    }
+
     int sum() {
         return food + wood + gold + stone;
     }

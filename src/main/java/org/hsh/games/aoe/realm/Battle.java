@@ -29,6 +29,11 @@ final class Battle {
     /** Trust that a town loses for each unit and for each building that the other one destroys. */
     private static final double UNIT_ANGER = .8;
     private static final double SITE_ANGER = 2;
+    /** Trust between two friends who defeat a boss together. */
+    private static final double TOGETHER = 12;
+    /** The damage to a boss that a town needs for a part of the loot, and for the royal chest of a titan. */
+    private static final double LEAST_PART = .05;
+    private static final double ROYAL_PART = .2;
 
     private final Realm realm;
     private List<Unit> people = List.of();
@@ -249,6 +254,7 @@ final class Battle {
 
     /** @param by null for the arrow of a building. {@code from} is the number of the unit or the building */
     private void hit(Unit enemy, int damage, Unit by, int owner, int from) {
+        if (owner >= 0 && Boss.of(enemy.kind) != null) enemy.harm(owner, Math.min(damage, enemy.hp));
         enemy.hp -= damage;
         if (enemy.owner >= 0) alarm(enemy.owner, words(enemy.kind), enemy.x, enemy.y);
         if (enemy.hp <= 0) {
@@ -260,7 +266,7 @@ final class Battle {
                 realm.lords.get(owner).did(Duty.FIGHT, 1);
                 realm.lords.get(owner).stock[Stuff.GOLD.ordinal()] += gold;
             }
-            if (owner >= 0 && Boss.of(enemy.kind) != null) defeat(Boss.of(enemy.kind), owner, enemy);
+            if (owner >= 0 && Boss.of(enemy.kind) != null) defeat(Boss.of(enemy.kind), enemy);
             teach(by, enemy.kind.lesson(), enemy.x, enemy.y);
             if (enemy.hero != null) loseHero(enemy, by);
             if (enemy.kind == Kind.DEER) butcher(enemy);
@@ -288,13 +294,26 @@ final class Battle {
         };
     }
 
-    private void defeat(Boss boss, int owner, Unit unit) {
-        Lord winner = realm.lords.get(owner);
-        winner.refund(boss.loot);
-        winner.gems += boss.gems;
-        realm.fortune.show(winner, "You defeat " + boss.kind.label, boss.loot, boss.gems);
-        realm.fortune.open(winner, boss.isRoyal, unit.x, unit.y);
-        for (Lord lord : realm.lords) if (lord != winner) lord.tell(Notice.Tone.NEWS, winner.name() + " defeats " + boss.kind.label + ".", -1, -1);
+    /** Each town gets the part of the loot that is its part of the damage. */
+    private void defeat(Boss boss, Unit unit) {
+        List<Lord> winners = realm.lords.stream().filter(l -> !l.isFallen && unit.part(l.id) >= LEAST_PART).toList();
+        Lord best = realm.lords.stream().max(Comparator.comparingDouble(l -> unit.part(l.id))).orElseThrow();
+        for (Lord lord : realm.lords) {
+            List<String> others = winners.stream().filter(l -> l != lord).map(Lord::name).toList();
+            if (!winners.contains(lord)) {
+                lord.tell(Notice.Tone.NEWS, String.join(" and ", others) + (others.size() == 1 ? " defeats " : " defeat ") + boss.kind.label + ".", -1, -1);
+                continue;
+            }
+            double part = unit.part(lord.id);
+            Price loot = boss.loot.part(part);
+            int gems = (int) Math.ceil(boss.gems * part);
+            lord.refund(loot);
+            lord.gems += gems;
+            if (boss.isTitan()) lord.titans++;
+            realm.fortune.show(lord, (others.isEmpty() ? "You" : "You and " + String.join(" and ", others)) + " defeat " + boss.kind.label, loot, gems);
+            if (boss.isTitan() || lord == best) realm.fortune.open(lord, boss.isTitan() ? part >= ROYAL_PART : boss.isRoyal, unit.x, unit.y);
+            for (Lord other : winners) if (other != lord && !realm.isEnemy(lord.id, other.id)) realm.bond(lord.id, other.id).trust(lord.id, TOGETHER);
+        }
     }
 
     private void flee(Unit deer, Unit from) {

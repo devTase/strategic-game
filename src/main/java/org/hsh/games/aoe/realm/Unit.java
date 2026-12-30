@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.realm;
 
 import java.io.Serializable;
+import java.util.Arrays;
 
 /** One person or animal. The place is in tiles, and the centre of a tile is at .5. */
 public final class Unit implements Serializable {
@@ -56,6 +57,12 @@ public final class Unit implements Serializable {
     int lostUntil;
     /** The unit that this soldier escorts, or 0. */
     int charge;
+    /** The damage that each town did to this boss, or null. */
+    int[] harm;
+    /** A titan goes away at this tick. 0 for all others. */
+    int leavesAt;
+    /** The health of a titan, which grows with the age of the town that it visits. 0 for all others. */
+    int most;
 
     Unit(int id, int owner, Kind kind, double x, double y) {
         this.id = id;
@@ -81,7 +88,7 @@ public final class Unit implements Serializable {
     }
 
     public int maxHp() {
-        return hero != null ? hero.hp() : kind.hp;
+        return hero != null ? hero.hp() : most > 0 ? most : kind.hp;
     }
 
     double reach() {
@@ -106,6 +113,17 @@ public final class Unit implements Serializable {
 
     public boolean isWalking() {
         return way != null;
+    }
+
+    void harm(int lord, int damage) {
+        if (harm == null) harm = new int[Realm.MAX_RIVALS + 1];
+        harm[lord] += damage;
+    }
+
+    /** The part of the damage that this town did, from 0 to 1. */
+    double part(int lord) {
+        int all = harm == null ? 0 : Arrays.stream(harm).sum();
+        return all == 0 ? 0 : (double) harm[lord] / all;
     }
 
     int tileX() {

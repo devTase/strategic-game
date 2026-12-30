@@ -90,6 +90,20 @@ final class Lord implements Serializable {
     int delves;
     /** Bosses of dungeons that this town defeated. */
     int dens;
+    /** Titans that this town helped to defeat. */
+    int titans;
+    /** The duel in the arena that this town asked for, or null, and how many there were. */
+    Duel duel;
+    int duels;
+    /** The points in the arena, and the best {@link Rank} that the town had. */
+    int points;
+    int rank;
+    int victories;
+    /** Wins in a row. */
+    int streak;
+    /** The tick from which on a duel with each other town is possible. */
+    int[] ringAt = new int[Realm.MAX_RIVALS + 1];
+
     /** The level of each {@link Relic}. */
     int[] relics = new int[Relic.values().length];
 
@@ -119,6 +133,7 @@ final class Lord implements Serializable {
         }
         if (folk == null) folk = Folk.HEARTH;
         if (relics == null) relics = new int[Relic.values().length];
+        if (ringAt == null) ringAt = new int[Realm.MAX_RIVALS + 1];
         deeds = Arrays.copyOf(deeds, Duty.values().length);
     }
 

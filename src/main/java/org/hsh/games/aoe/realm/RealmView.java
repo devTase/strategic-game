@@ -93,7 +93,7 @@ public final class RealmView {
         rules.put("present", Envoys.GIFT);
         rules.put("errand", Duty.GEMS);
         Map<String, Object> bosses = new LinkedHashMap<>();
-        for (Boss b : Boss.values()) bosses.put(b.kind.name(), Map.of("army", b.army, "loot", price(b.loot), "gems", b.gems, "chest", b.isRoyal ? "royal" : "chest"));
+        for (Boss b : Boss.values()) bosses.put(b.kind.name(), Map.of("army", b.army, "loot", price(b.loot), "gems", b.gems, "chest", b.isRoyal ? "royal" : "chest", "isTitan", b.isTitan()));
         rules.put("bosses", bosses);
         Map<String, Object> dens = new LinkedHashMap<>();
         for (Den d : Den.values()) dens.put(d.name(), Map.of("label", d.label, "age", d.age.ordinal(), "rooms", d.rooms, "boss", d.boss, "relic", d.relic, "stuff", d.stuff.ordinal(),
@@ -109,6 +109,8 @@ public final class RealmView {
         Map<String, Object> missions = new LinkedHashMap<>();
         for (Mission m : Mission.values()) missions.put(m.name(), Map.of("label", m.label, "text", m.text, "ticks", m.length.ticks, "chest", !m.hasChest ? "" : m.isLong() ? "royal" : "chest"));
         rules.put("missions", missions);
+        rules.put("ranks", Arrays.stream(Rank.values()).map(r -> Map.of("label", r.label, "points", r.points, "gems", r.gems, "chest", r.isRoyal ? "royal" : "chest")).toList());
+        rules.put("ring", Map.of("full", (int) Arena.FULL, "lift", Arena.LIFT, "most", Arena.MOST));
         rules.put("land", land(realm));
         return rules;
     }
@@ -153,7 +155,9 @@ public final class RealmView {
         view.put("daily", daily(lord));
         view.put("isSmall", realm.isSmall());
         // Everybody hears where a boss lives. How it is now needs somebody who sees it.
-        view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> List.of(u.id, u.kind, round(u.homeX), round(u.homeY))).toList());
+        view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> boss(realm, u)).toList());
+        view.put("arena", arena(realm, lord));
+        view.put("duel", lord.duel == null ? null : duel(realm, lord.duel));
         view.put("goal", goal(realm, lord));
         view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0)).toList());
         view.put("towns", realm.lords.stream().filter(l -> l != lord).map(l -> town(realm, lord, l)).toList());
@@ -191,8 +195,78 @@ public final class RealmView {
         one.put("canAlly", !other.isFallen && realm.envoys.canAlly(lord.id, other.id));
         one.put("canRenew", bond.pact == Pact.TRUCE && !bond.isEnding && bond.until - realm.ticks() <= Envoys.TRUCE_TICKS / 2);
         one.put("demand", Envoys.demand(other).gold());
+        if (bond.call != null) {
+            Map<String, Object> call = new LinkedHashMap<>();
+            call.put("isMine", bond.call.from() == lord.id);
+            call.put("boss", bond.call.boss());
+            call.put("isYes", bond.call.isYes());
+            call.put("reason", bond.call.reason());
+            call.put("isThere", bond.call.isThere());
+            one.put("call", call);
+        }
         if (offer != null) one.put("offer", Map.of("isMine", offer.from() == lord.id, "wish", offer.wish(), "price", price(offer.price()), "left", Math.max(0, offer.until() - realm.ticks())));
         return one;
+    }
+
+    /** A boss, the time that a titan stays, and the part of the damage of each town in percent. */
+    private static List<Object> boss(Realm realm, Unit u) {
+        return List.of(u.id, u.kind, round(u.homeX), round(u.homeY), u.leavesAt == 0 ? 0 : Math.max(1, u.leavesAt - realm.ticks()), realm.lords.stream().map(l -> (int) Math.round(100 * u.part(l.id))).toList());
+    }
+
+    /** The ranking, and for each town who fights for it. */
+    private static Map<String, Object> arena(Realm realm, Lord lord) {
+        List<Object> towns = new ArrayList<>();
+        // The fighters of each squad. The other town comes with the same number.
+        List<List<Unit>> squads = lord.squads.stream().map(s -> s.journey != null ? List.<Unit>of() : realm.arena.team(lord, realm.quests.units(lord, s.number), 1)).toList();
+        for (Lord l : realm.lords) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("id", l.id);
+            one.put("points", l.points);
+            one.put("rank", Rank.of(l.points).ordinal());
+            one.put("isFallen", l.isFallen);
+            Hero champion = l.isFallen || l == lord ? null : Arena.champion(l);
+            if (champion != null) {
+                one.put("hero", champion.champion);
+                one.put("level", champion.level);
+                one.put("power", realm.arena.power(realm.arena.alone(l, champion, 1)));
+                List<Unit> team = realm.arena.team(l, Arena.MOST, 1);
+                one.put("teams", squads.stream().map(s -> realm.arena.power(team.subList(0, Math.min(team.size(), s.size())))).toList());
+                one.put("wait", Math.max(0, lord.ringAt[l.id] - realm.ticks()));
+            }
+            towns.add(one);
+        }
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("towns", towns);
+        view.put("streak", lord.streak);
+        view.put("best", lord.rank);
+        view.put("victories", lord.victories);
+        view.put("squads", squads.stream().map(s -> List.of(s.size() < 2 || Quests.leader(s) == null ? 0 : s.size(), realm.arena.power(s))).toList());
+        view.put("heroes", lord.heroes.stream().map(h -> List.of(h.champion, h.level, realm.arena.power(realm.arena.alone(lord, h, 1)), h.unit == Hero.AWAY ? 1 : 0)).toList());
+        return view;
+    }
+
+    private static Map<String, Object> duel(Realm realm, Duel d) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("number", d.number);
+        one.put("isTeam", d.isTeam);
+        one.put("sides", List.of(side(realm, d.one), side(realm, d.two)));
+        one.put("start", Math.max(0, d.startsAt - realm.ticks()));
+        one.put("left", Math.max(0, d.endsAt - realm.ticks()));
+        one.put("hits", d.hits.stream().map(h -> List.of(h.tick(), h.from(), h.to(), h.amount(), h.isGreat() ? 1 : 0, h.isBlocked() ? 1 : 0)).toList());
+        one.put("winner", d.winner);
+        one.put("points", d.points);
+        one.put("gold", d.gold);
+        one.put("gems", d.gems);
+        one.put("isNewRank", d.isNewRank);
+        one.put("chests", d.chests);
+        one.put("royals", d.royals);
+        return one;
+    }
+
+    private static Map<String, Object> side(Realm realm, Duel.Side s) {
+        int tick = realm.ticks();
+        return Map.of("lord", s.lord, "health", round((double) s.health() / s.most), "fury", (int) s.fury, "lift", s.blowAt == 0 ? 0 : Math.max(1, s.blowAt - tick), "guard", Math.max(0, s.guardUntil - tick), "tired", Math.max(0, s.guardReadyAt - tick),
+                "people", s.people.stream().map(u -> List.of(u.id, u.kind, u.hp, u.maxHp(), u.hero == null ? "" : u.hero.champion.name(), u.reach())).toList());
     }
 
     /** Four tiles in each character. */
@@ -210,6 +284,7 @@ public final class RealmView {
         boolean isFull = u.amount > 0 && u.load != null;
         List<Object> one = new ArrayList<>(List.of(u.id, u.owner, u.kind, round(u.x), round(u.y), u.hp, u.task, u.isWalking() ? 1 : 0, u.target, isFull ? u.load.ordinal() : -1, u.amount));
         if (u.hero != null) one.addAll(List.of(u.hero.champion, u.hero.level, u.maxHp()));
+        else if (u.most > 0) one.addAll(List.of("", 0, u.most));
         return one;
     }
 

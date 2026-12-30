@@ -53,7 +53,11 @@ public enum Kind {
     LANCER("Lancer", Structure.TOURNEY_GROUND, Age.FEUDAL, new Price(75, 0, 45, 0), 280, 85, 8, 1, 0, 19, .165, 7),
     LONGBOWMAN("Longbowman", Structure.GREAT_OAK, Age.FEUDAL, new Price(0, 35, 45, 0), 280, 36, 6, 0, 6.5, 21, .10, 9),
     HAMMERER("Hammerer", Structure.DEEP_FORGE, Age.FEUDAL, new Price(60, 0, 35, 0), 260, 95, 9, 2, 0, 23, .085, 6),
-    CAMEL_ARCHER("Camel Archer", Structure.CARAVANSERAI, Age.FEUDAL, new Price(55, 0, 50, 0), 290, 62, 6, 0, 4, 21, .15, 8);
+    CAMEL_ARCHER("Camel Archer", Structure.CARAVANSERAI, Age.FEUDAL, new Price(55, 0, 50, 0), 290, 62, 6, 0, 4, 21, .15, 8),
+    /** The titans. They are too strong for one town. */
+    TREANT("Elderroot, the Walking Oak", null, null, Price.FREE, 0, 2300, 15, 1, 0, 32, .06, 8),
+    HYDRA("Mirefang, the Hydra", null, null, Price.FREE, 0, 5500, 19, 2, 3, 20, .08, 9),
+    COLOSSUS("Emberhulk, the Burning Colossus", null, null, Price.FREE, 0, 11_000, 30, 3, 0, 34, .065, 9);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -120,7 +124,7 @@ public enum Kind {
 
     /** The soldier of only one {@link Folk}. */
     boolean isSpecial() {
-        return compareTo(YEOMAN) >= 0;
+        return compareTo(YEOMAN) >= 0 && compareTo(CAMEL_ARCHER) <= 0;
     }
 
     /** A soldier with a shield, a sword or a bow, without a horse. */
@@ -138,7 +142,7 @@ public enum Kind {
     }
 
     private boolean isBeast() {
-        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == DRAGON;
+        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == DRAGON || this == HYDRA;
     }
 
     /** Looks for enemies without an order. A ram is only for buildings. */
@@ -171,6 +175,7 @@ public enum Kind {
             case BEAR, SPIDER, PIRATE -> 20;
             case TROLL -> 45;
             case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON -> 150;
+            case TREANT, HYDRA, COLOSSUS -> 500;
             case HERO -> 80;
             default -> price.sum() / 6;
         };

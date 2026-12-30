@@ -115,13 +115,13 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     if (!isStart && s.bosses.some(b => !oldBosses.has(b[0]))) Sound.play("boss");
     if (isStart) home();
-    showNotices(); Dungeon.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && s.isSmall) Panel.offer();
     else if (isStart) Panel.first();
     const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
     // A victory from before does not come again each time that the page opens.
-    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Merchant.close(); Council.close(); Dungeon.close(); Panel.end(end); }
+    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Merchant.close(); Council.close(); Dungeon.close(); Arena.close(); Panel.end(end); }
     ended = end;
   }
 
@@ -184,7 +184,7 @@ const Main = (() => {
 
   const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0);
   const chosenSite = () => { const site = Realm.sites.get([...Realm.selection][0]); return site?.owner === 0 ? site : null; };
-  function choose(ids) { Realm.selection = new Set(ids); Realm.ghost = null; Realm.isAiming = false; Panel.draw(); }
+  function choose(ids) { Realm.selection = new Set(ids); Realm.lair = null; Realm.ghost = null; Realm.isAiming = false; Panel.draw(); }
   const ruleOf = u => Realm.rules.kinds[u.kind], isSoldier = u => Boolean(u.hero) || ruleOf(u).isSoldier, canJoin = u => !ruleOf(u).isShip && !ruleOf(u).isTrader && !ruleOf(u).isWorker;
   function aim() { Realm.isAiming = !Realm.isAiming; Realm.ghost = null; Panel.draw(); }
   function march(sx, sy, isMore) {
@@ -240,7 +240,7 @@ const Main = (() => {
   }
   const canGuard = u => Realm.rules.kinds[u.kind].canGuard;
   /** Shows a boss, or the place where it lives. An army that waits for its order stays selected. */
-  function toBoss([id, , x, y]) { const unit = Realm.units.get(id); if (unit && !chosenUnits().length) choose([id]); MapView.look(unit?.x ?? x, unit?.y ?? y); }
+  function toBoss([id, , x, y]) { const unit = Realm.units.get(id); if (!chosenUnits().length) { choose(unit ? [id] : []); Realm.lair = id; Panel.draw(); } MapView.look(unit?.x ?? x, unit?.y ?? y); }
 
   /** Shows a town. */
   function toTown(owner) { const site = Realm.towns.find(s => s.owner === owner); if (site) MapView.look(site.x + 1.5, site.y + 1.5); }
@@ -435,6 +435,7 @@ const Main = (() => {
     if (Missions.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "m") Missions.close(); return; }
     if (Council.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "n") Council.close(); return; }
     if (Dungeon.isOpen) { Dungeon.key(e); return; }
+    if (Arena.isOpen) { Arena.key(e); return; }
     if (Merchant.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "o") Merchant.close(); return; }
     if (Panel.isMenuOpen) { if (e.key === "Escape") { if (Realm.state.away) order("welcome"); Panel.menu(false); } return; }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
@@ -457,6 +458,7 @@ const Main = (() => {
     else if (e.key.toLowerCase() === "m") Missions.open();
     else if (e.key.toLowerCase() === "o") Merchant.open();
     else if (e.key.toLowerCase() === "u") Dungeon.open();
+    else if (e.key.toLowerCase() === "j") { if (Realm.state.towns.length) Arena.open(); }
     else if (e.key.toLowerCase() === "n") { if (Realm.state.towns.length) Council.open(); }
     else if (e.key.toLowerCase() === "h") { const site = home(); if (site) choose([site.id]); }
     else Panel.key(e.key.toUpperCase(), e.shiftKey);

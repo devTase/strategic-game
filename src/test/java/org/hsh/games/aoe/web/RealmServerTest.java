@@ -193,4 +193,17 @@ class RealmServerTest {
             }));
         }
     }
+
+    @Test
+    void thePageShowsTheArenaAndAsksForDuelsAndHelp() throws Exception {
+        String state = state("");
+        assertTrue(state.contains("\"arena\"") && state.contains("\"duel\":null") && state.contains("\"ranks\""));
+        for (String order : List.of("duel/1/0/ODO", "duel/1/1", "blow", "shield", "yield", "arms/1/5")) {
+            HttpResponse<String> answer = send("POST", "/api/" + order);
+            assertEquals(200, answer.statusCode(), order);
+            assertTrue(answer.body().contains("\"ok\":false"), order);
+        }
+        assertEquals(400, send("POST", "/api/duel/1/0/NOBODY").statusCode());
+        assertEquals(200, send("GET", "/arena.js").statusCode());
+    }
 }

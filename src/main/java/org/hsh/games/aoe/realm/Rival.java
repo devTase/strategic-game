@@ -53,6 +53,15 @@ final class Rival implements Serializable {
     private static final double WOOD_WISH_FOR_WALL = 5;
     /** Pieces of a wall that it pays at one time. */
     private static final int WALL_PART = 12;
+    /** Nobody answers a call for help at once. */
+    private static final int THINKING = 40;
+    /** Soldiers that it needs before it helps, and the trust that a town without an alliance needs. */
+    private static final int HELPERS = 10;
+    private static final double TRUST_FOR_HELP = 10;
+    /** The army waits at this distance from the boss for the attack of its friend, and only for this time. */
+    private static final double MUSTER = 18;
+    private static final double MUSTERED = 7;
+    private static final int MUSTER_TICKS = 3000;
     /** Buildings that each town has one time, in the order of their use. */
     private static final List<Structure> PLAN = List.of(Structure.ARCHERY_RANGE, Structure.HERO_HALL, Structure.STABLE, Structure.BLACKSMITH, Structure.MARKET,
             Structure.CASTLE, Structure.CHURCH, Structure.SIEGE_WORKSHOP, Structure.MONUMENT);
@@ -77,6 +86,12 @@ final class Rival implements Serializable {
     private int nextVoyage;
     /** What it wants to build or to become next. Soldiers cost only what is left. */
     private Price saving = Price.FREE;
+
+    /** The boss against which its army helps a friend, or 0, this friend, and when the army left. */
+    private int prey;
+    private int friend;
+    private int preySince;
+    private boolean isHunt;
 
     // What it knows in this thought.
     private transient Realm realm;
@@ -111,6 +126,14 @@ final class Rival implements Serializable {
         nextWave = Math.max(nextWave, 0) + ticks;
     }
 
+    int id() {
+        return id;
+    }
+
+    Level level() {
+        return level;
+    }
+
     void think(Realm realm) {
         if ((realm.ticks() + id * 3) % level.pause != 0) return;
         this.realm = realm;
@@ -130,6 +153,7 @@ final class Rival implements Serializable {
         trade();
         explore();
         defend();
+        answer();
         attack();
         sail();
         send();
@@ -613,6 +637,7 @@ final class Rival implements Serializable {
         if (lord.heroesOut() < lord.age.heroes) {
             lord.heroes.stream().filter(h -> h.unit == 0 && h.readyAt <= realm.ticks()).max(Comparator.comparingInt(Rival::worth)).ifPresent(h -> give(new Order.Summon(h.champion)));
         }
+        duel();
         for (Hero hero : lord.heroes) {
             Unit unit = realm.units.get(hero.unit);
             if (unit == null) continue;
@@ -621,6 +646,14 @@ final class Rival implements Serializable {
             if (unit.task == Task.IDLE && !wave.contains(unit.id) && dangers.isEmpty() && unit.hp > unit.maxHp() * .7) fetch(unit);
         }
         if (lord.bag.size() > Fortune.BAG / 2) give(new Order.SellGear(lord.bag.stream().min(Comparator.comparingInt(Gear::power)).orElseThrow().id()));
+    }
+
+    /** The computers fight each other for the ranking. Only the player decides when the player fights. */
+    private void duel() {
+        Hero hero = Arena.champion(lord);
+        if (lord.duel != null || hero == null || hero.unit == Hero.AWAY) return;
+        realm.lords.stream().filter(l -> l != lord && l.id != Realm.PLAYER && !l.isFallen && lord.ringAt[l.id] <= realm.ticks() && Arena.champion(l) != null).findFirst()
+                .ifPresent(l -> give(new Order.Challenge(l.id, 0, hero.champion)));
     }
 
     private static int worth(Hero hero) {
@@ -714,8 +747,68 @@ final class Rival implements Serializable {
         return realm.sites.values().stream().filter(s -> s.owner >= 0 && realm.isEnemy(id, s.owner) && !realm.lords.get(s.owner).isFallen && realm.knows(lord, s)).toList();
     }
 
+    // --- Help for a friend
+
+    /** Answers the towns that ask for help against a boss. */
+    private void answer() {
+        for (Lord other : realm.lords) {
+            if (other == lord || other.isFallen) continue;
+            Bond.Call call = realm.bond(id, other.id).call;
+            if (call == null || call.from() == id || call.isYes() != null || realm.ticks() - call.since() < THINKING) continue;
+            boolean isAlly = realm.isAlly(id, other.id);
+            List<Unit> army = soldiers.stream().filter(u -> u.kind != Kind.SCOUT && u.kind != Kind.RAM && !wave.contains(u.id)).toList();
+            String reason = !isAlly && realm.bond(id, other.id).trust(id) + level.temper < TRUST_FOR_HELP ? "They do not trust you enough. Gifts and trade help."
+                    : !dangers.isEmpty() ? "They defend their own town." : !wave.isEmpty() ? "Their army is away." : army.size() < HELPERS ? "Their army is too small." : null;
+            if (!give(new Order.AnswerCall(other.id, reason == null, reason)).ok() || reason != null) continue;
+            // An ally sends more of its army than others.
+            wave.addAll(ids(army.subList(army.size() / (isAlly ? 5 : 2), army.size())));
+            waveSize = wave.size();
+            prey = call.boss();
+            friend = other.id;
+            preySince = realm.ticks();
+            isHunt = false;
+        }
+    }
+
+    /** The army goes near the boss, waits for the friend, and fights with it. Everybody hears where a boss lives, and the friend tells when the fight starts. */
+    private void hunt() {
+        Unit boss = realm.units.get(prey);
+        boolean isLate = !isHunt && realm.ticks() - preySince > MUSTER_TICKS;
+        if (boss == null || isLate || realm.isEnemy(id, friend) || wave.size() < waveSize * .3) {
+            if (!wave.isEmpty()) give(new Order.Move(List.copyOf(wave), centre.centreX(), centre.y + 6));
+            wave.clear();
+            prey = 0;
+            return;
+        }
+        List<Unit> army = wave.stream().map(realm.units::get).toList();
+        if (boss.part(friend) > 0) isHunt = true;
+        if (isHunt) {
+            for (Unit unit : army) {
+                if (unit.task == Task.FIGHT && realm.units.containsKey(unit.target)) continue;
+                if (!realm.isVisible(id, boss.x, boss.y) || !give(new Order.Attack(List.of(unit.id), boss.id)).ok()) give(new Order.March(List.of(unit.id), boss.homeX, boss.homeY));
+            }
+            return;
+        }
+        double gap = Math.hypot(centre.centreX() - boss.homeX, centre.centreY() - boss.homeY);
+        double x = boss.homeX + (centre.centreX() - boss.homeX) * MUSTER / gap;
+        double y = boss.homeY + (centre.centreY() - boss.homeY) * MUSTER / gap;
+        // Trees or water can be in this place. Who stands not far from the boss is near enough.
+        List<Unit> far = army.stream().filter(u -> Math.hypot(u.x - x, u.y - y) > MUSTERED && (u.task != Task.IDLE || Math.hypot(u.x - boss.x, u.y - boss.y) > 1.6 * MUSTER)).toList();
+        if (far.size() < army.size() * .4) realm.envoys.arrive(lord, friend);
+        List<Integer> idle = far.stream().filter(u -> u.task == Task.IDLE).map(u -> u.id).toList();
+        // Who marches attacks all enemies on the way, and near the boss this wakes it too early.
+        List<Integer> near = far.stream().filter(u -> Math.hypot(u.x - boss.x, u.y - boss.y) < 2 * MUSTER && (u.isMarching || u.task == Task.IDLE || u.target == boss.id)).map(u -> u.id).toList();
+        if (!near.isEmpty()) give(new Order.Move(near, x, y));
+        List<Integer> others = idle.stream().filter(u -> !near.contains(u)).toList();
+        if (!others.isEmpty()) give(new Order.March(others, x, y));
+    }
+
     private void attack() {
         wave.removeIf(u -> !realm.units.containsKey(u));
+        if (prey != 0) {
+            hunt();
+            return;
+        }
         if (wave.isEmpty()) {
             List<Unit> home = soldiers.stream().filter(u -> u.kind != Kind.SCOUT || soldiers.stream().filter(s -> s.kind == Kind.SCOUT).count() > 1).toList();
             int need = Math.min(level.army * 3 / 4, level.firstWave + waves * level.firstWave / 3);

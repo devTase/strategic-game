@@ -57,6 +57,13 @@ const Pictures = (() => {
     age() { poly([[5, 27], [5, 11], [9, 11], [9, 14], [13, 14], [13, 11], [19, 11], [19, 14], [23, 14], [23, 11], [27, 11], [27, 27]], "#c9bfa4"); poly([[13, 27], [13, 21], [16, 18], [19, 21], [19, 27]], "#3a2819"); stroke([[16, 11], [16, 2]], "#5a3a20", 1.6); poly([[16, 2], [24, 4.6], [16, 7]], "#d8b25c"); },
   };
   const STUFF = ["food", "wood", "gold", "stone"];
+  SIGNS.arena = () => { for (const k of [1, -1]) { g.save(); g.translate(16, 16); g.scale(k, 1); g.translate(-16, -16); stroke([[7, 26], [24, 5]], "#e3e6ea", 3); stroke([[6.4, 20], [13, 26]], "#d8b25c", 2.4); stroke([[7.6, 25], [4.6, 29]], "#5a3a20", 2.8); g.restore(); } };
+  SIGNS.great = () => { for (let i = 0; i < 8; i++) stroke([[20 + Math.cos(i * .785) * 5, 11 + Math.sin(i * .785) * 5], [20 + Math.cos(i * .785) * 11, 11 + Math.sin(i * .785) * 11]], "#ffcf5a", 2.2); stroke([[5, 28], [20, 11]], "#7d5a36", 3.4); poly([[13, 9], [20, 3], [28, 12], [21, 18]], "#c6cacf"); poly([[20, 3], [28, 12], [24.6, 15], [17, 6]], "#8f959b"); };
+  ["#8a6a48", "#b9753a", "#b9c2ca", "#e8b83a", "#8fd0e8", "#c98cf0"].forEach((metal, i) => { SIGNS[`rank${i}`] = () => {
+    if (i > 2) for (const k of [-1, 1]) for (let n = 0; n < 4; n++) { g.save(); g.translate(16 + k * (11.6 + Math.sin(n) * 1.6), 25 - n * 5.4); g.rotate(k * (.5 - n * .22)); oval(0, 0, 1.9, 3.8, "#6d9a3c"); g.restore(); }
+    poly([[7, 5], [25, 5], [24.4, 17], [16, 28], [7.6, 17]], "#2a1c11"); poly([[8.6, 6.6], [23.4, 6.6], [23, 16.4], [16, 25.8], [9, 16.4]], metal); poly([[16, 6.6], [23.4, 6.6], [23, 16.4], [16, 25.8]], "rgb(0 0 0 / .2)");
+    if (!i) return; const star = (x, y, r) => poly(Array.from({ length: 10 }, (_, k) => [x + Math.sin(k * .628) * (k % 2 ? r * .45 : r), y - Math.cos(k * .628) * (k % 2 ? r * .45 : r)]), "#fff8e0"); if (i === 1) star(16, 14.6, 4.6); else if (i === 2) { star(13, 13.4, 3.4); star(19, 13.4, 3.4); } else { star(16, 10.8, 3.2); star(12.6, 15.8, 3.2); star(19.4, 15.8, 3.2); }
+    if (i > 3) poly([[9, 4.6], [8, -1], [12.4, 1.8], [16, -2], [19.6, 1.8], [24, -1], [23, 4.6]], "#f0cc6a"); }; });
   function box(front, lid, band) {
     poly([[4, 15], [28, 15], [27, 28], [5, 28]], front); poly([[4, 15], [6, 7], [26, 7], [28, 15]], lid); stroke([[4, 15], [28, 15]], band, 2);
     for (const x of [9, 23]) stroke([[x, 8], [x, 27]], band, 2); poly([[13.4, 12.6], [18.6, 12.6], [18.6, 19.4], [13.4, 19.4]], "#ffe08a"); poly([[15.3, 14.6], [16.7, 14.6], [16.7, 17.6], [15.3, 17.6]], "#4a2e16");
@@ -294,10 +301,10 @@ const Panel = (() => {
       return;
     }
     if (units.length === 1) {
+      if (Realm.rules.bosses[units[0].kind]) { patch(box, boss(units[0].id, units[0].kind, units[0])); return; }
       const [u] = units, mine = u.owner === 0 && Realm.state.heroes.find(x => x.unit === u.id), kind = mine ? { ...mine, reach: Realm.rules.heroes[u.hero].reach } : Realm.rules.kinds[u.kind];
       patch(box, picture(faceOf(u, u.owner), { class: "face" }), h("div", { class: "facts" }, h("h2", {}, nameOf(u)), owner(u), u.hero && h("p", {}, `Level ${u.level}`), meter(u.hp / u.maxHp), h("p", {}, `${u.hp}/${u.maxHp}`), kind.attack > 0 && (!u.hero || mine) && facts(kind),
         u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))),
-        Realm.rules.bosses[u.kind] && spoils(Realm.rules.bosses[u.kind]),
         u.hero && h("div", { class: "facts wide" }, h("p", {}, Realm.rules.heroes[u.hero].talent), mine && h("ul", { class: "worn" }, mine.gear.map(x => h("li", { class: x.rarity, title: `${x.name}: ${x.effect}` }, picture(Hall.signOf(x.slot))))), mine && h("button", { class: "plain", onclick: () => Hall.open(u.hero) }, "Equipment")));
       return;
     }
@@ -310,7 +317,25 @@ const Panel = (() => {
     else if (node) {
       const rule = Realm.rules.growths[node.growth];
       patch(box, picture(`growth:${node.growth}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, rule.label), rule.stuff >= 0 ? h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${rule.stuff}`), node.amount)) : h("p", {}, "Send a hero to open it")));
-    } else patch(box);
+    } else {
+      const lair = Realm.state.bosses.find(b => b[0] === Realm.lair), unit = lair && Realm.units.get(lair[0]);
+      patch(box, lair && boss(lair[0], lair[1], unit));
+    }
+  }
+
+  /** A boss: its loot, how much each town did against it, and the friends who can come. The unit is null while nobody sees it. */
+  function boss(id, name, unit) {
+    const rule = Realm.rules.bosses[name], parts = Realm.state.bosses.find(b => b[0] === id)?.[5] ?? [], friends = Realm.state.towns.filter(t => t.pact !== "WAR" && !Realm.state.lords[t.id][2]);
+    return [picture(`unit:${name}`, { class: "face" }), h("div", { class: "lair" }, h("h2", {}, Realm.rules.kinds[name].label),
+      unit && h("div", { class: "life" }, meter(unit.hp / unit.maxHp), h("p", {}, `${unit.hp}/${unit.maxHp}`)),
+      h("div", { class: "both" }, facts(Realm.rules.kinds[name]), h("p", {}, `Bring ${rule.army} soldiers or more`)),
+      h("div", { class: "both" }, spoils(rule), parts.some(Boolean) && h("ul", { class: "parts", title: "The damage of each town. The loot has the same parts" }, parts.map((part, owner) => part > 0 && h("li", {}, h("i", { ink: colourOf(owner) }), `${part}%`)))),
+      rule.isTitan && h("div", { class: "both" }, friends.length ? friends.map(t => plead(t, id)) : Realm.state.towns.some(t => !Realm.state.lords[t.id][2]) && h("button", { class: "plain", onclick: () => Council.open() }, "Make peace to get help"))) ];
+  }
+  function plead(town, id) {
+    const call = town.call?.boss === id && town.call.isMine ? town.call : null, name = Realm.rules.names[town.id];
+    if (call && call.isYes !== false) return h("p", { key: town.id, class: "helper" }, h("i", { ink: colourOf(town.id) }), call.isYes == null ? `${name} thinks about it` : call.isThere ? `${name} waits for your attack` : `${name} is on its way`);
+    return h("button", { key: town.id, class: "plain", title: call?.reason, onclick: async () => { if (await Main.order("arms", town.id, id)) Sound.play("horn"); } }, `Ask ${name} for help`);
   }
 
   /** A dungeon: what it needs, what waits at its end, and the squads that can go. */
@@ -327,7 +352,7 @@ const Panel = (() => {
   /** What a town gets for a boss, and how many soldiers it needs. */
   function spoils(boss) {
     const goods = boss.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[boss.gems, "sign:gem"]]).filter(([amount]) => amount > 0);
-    return h("div", { class: "facts wide" }, h("ul", { class: "stats spoils" }, goods.map(([amount, name]) => h("li", {}, picture(name), amount)), h("li", { title: boss.chest === "royal" ? "Royal chest" : "Chest" }, picture(`sign:${boss.chest}`))), h("p", {}, `Bring ${boss.army} soldiers or more`));
+    return h("ul", { class: "stats spoils" }, goods.map(([amount, name]) => h("li", {}, picture(name), amount)), h("li", { title: boss.chest === "royal" ? "Royal chest" : "Chest" }, picture(`sign:${boss.chest}`)));
   }
 
   function guards(site, rule) {
@@ -338,7 +363,7 @@ const Panel = (() => {
 
   /** The bosses that live in this land now. */
   function bosses() {
-    return Realm.state.bosses.map(b => h("button", { key: `boss${b[0]}`, class: "hero boss", title: Realm.rules.kinds[b[1]].label, onclick: () => Main.toBoss(b) }, picture(`unit:${b[1]}`)));
+    return [...Realm.state.bosses].sort((a, b) => (b[4] > 0) - (a[4] > 0)).map(b => h("button", { key: `boss${b[0]}`, class: `hero boss ${b[4] ? "titan" : ""}`, title: Realm.rules.kinds[b[1]].label + (b[4] ? `. It goes back to sleep in ${clock(b[4])}` : ""), onclick: () => Main.toBoss(b) }, picture(`unit:${b[1]}`), b[4] > 0 && h("small", {}, clock(b[4]))));
   }
 
   function queue(site) {
@@ -355,7 +380,7 @@ const Panel = (() => {
     const box = $("menu"); box.hidden = !isOpen;
     if (!isOpen) return;
     const HELP = [["Click", "Select. Drag for a group, two clicks for all of the same type"], ["Right click", "Order: walk, gather, build, attack. For a building: where new units go"], ["Drag with the right button", "Move the map. Also with the arrows or two fingers"], ["Wheel, pinch, + −", "Zoom"],
-      ["March, then click", "Soldiers fight every enemy on the way"], ["Wall, then drag", "Build a line of pieces. It holds on to towers and other walls. Two clicks do the same"], ["Gate on a wall", "Your people and your friends walk through it"], ["Name at the bottom right", "Show this town"], ["N", "The other towns: truces, alliances and gifts"], ["Cart or merchant ship", "Right click on the market or the dock of a town at peace"], ["Right click on your own trader", "Soldiers walk with it and protect it"], ["Boat, then right click on fish", "It catches them and brings them to the dock"], ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], ["Dungeon", "Send a hero with soldiers into it. Choose the doors, and use the war cry when it is dangerous"], ["U", "The dungeons and your relics"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"]];
+      ["March, then click", "Soldiers fight every enemy on the way"], ["Wall, then drag", "Build a line of pieces. It holds on to towers and other walls. Two clicks do the same"], ["Gate on a wall", "Your people and your friends walk through it"], ["Name at the bottom right", "Show this town"], ["N", "The other towns: truces, alliances and gifts"], ["Cart or merchant ship", "Right click on the market or the dock of a town at peace"], ["Right click on your own trader", "Soldiers walk with it and protect it"], ["Boat, then right click on fish", "It catches them and brings them to the dock"], ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], ["Dungeon", "Send a hero with soldiers into it. Choose the doors, and use the war cry when it is dangerous"], ["U", "The dungeons and your relics"], ["J", "The arena. 1 is the great blow, 2 is the shield"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"]];
     patch(box, h("div", {}, h("h1", {}, "Hearth and Crown"), h("dl", {}, HELP.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { onclick: () => { Sound.toggle(); menu(true); } }, Sound.isOn ? "Sound on" : "Sound off"),
         Realm.state.isSmall && h("button", { onclick: offer }, "Larger map"), h("button", { onclick: ask }, "New game"))));
@@ -409,7 +434,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); }, notices, menu, end, offer, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); }, notices, menu, end, offer, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

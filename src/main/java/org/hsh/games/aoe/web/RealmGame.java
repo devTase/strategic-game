@@ -79,7 +79,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -255,6 +255,11 @@ final class RealmGame implements Page {
             case "explore" -> new Order.Explore(units(parts, 2), number(parts, 1));
             case "door" -> new Order.OpenDoor(number(parts, 1));
             case "cry" -> new Order.WarCry();
+            case "duel" -> new Order.Challenge(number(parts, 1), number(parts, 2), parts.size() > 3 ? Champion.valueOf(part(parts, 3)) : null);
+            case "blow" -> new Order.GreatBlow();
+            case "shield" -> new Order.LiftShield();
+            case "yield" -> new Order.LeaveArena();
+            case "arms" -> new Order.CallToArms(number(parts, 1), number(parts, 2));
             case "climb" -> new Order.ClimbOut();
             case "renew" -> new Order.Renew();
             case "gift" -> new Order.TakeGift();

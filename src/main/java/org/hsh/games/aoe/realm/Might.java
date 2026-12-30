@@ -1,5 +1,8 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.List;
+import java.util.Objects;
+
 /** How strong and how fast a unit is now: its own numbers, and what its age, its blacksmith and its heroes add. */
 final class Might {
     private static final int MONUMENT_BONUS = 10;
@@ -30,7 +33,8 @@ final class Might {
 
     /** True if a hero with this talent is near the unit. A hero is near itself. */
     private boolean has(Lord lord, Talent talent, Unit unit) {
-        if (isBelow(lord, unit)) return lord.delve.has(talent);
+        List<Unit> group = beside(lord, unit);
+        if (group != null) return group.stream().anyMatch(u -> u.hero != null && u.hero.champion.talent == talent);
         for (Hero hero : lord.heroes) {
             if (hero.unit <= 0 || hero.champion.talent != talent) continue;
             Unit place = realm.units.get(hero.unit);
@@ -39,14 +43,17 @@ final class Might {
         return false;
     }
 
-    /** True for somebody in a dungeon. There everybody is near everybody. */
-    private static boolean isBelow(Lord lord, Unit unit) {
-        return lord.delve != null && lord.delve.people.contains(unit);
+    /** The people beside somebody in a dungeon or in the arena, where everybody is near everybody. Null for a unit on the map. */
+    private List<Unit> beside(Lord lord, Unit unit) {
+        if (unit.id < 0) return realm.lords.stream().filter(l -> l.duel != null).map(l -> l.duel.beside(unit)).filter(Objects::nonNull).findFirst().orElse(null);
+        return lord.delve != null && lord.delve.people.contains(unit) ? lord.delve.people : null;
     }
 
     private boolean isLed(Lord lord, Unit unit) {
-        if (unit.hero == null && isBelow(lord, unit)) return lord.delve.isLed();
-        if (unit.squad == 0 || unit.hero != null) return false;
+        if (unit.hero != null) return false;
+        List<Unit> group = beside(lord, unit);
+        if (group != null) return group.stream().anyMatch(u -> u.hero != null);
+        if (unit.squad == 0) return false;
         for (Hero hero : lord.heroes) {
             Unit place = hero.unit > 0 ? realm.units.get(hero.unit) : null;
             if (place != null && place.squad == unit.squad && Math.hypot(place.x - unit.x, place.y - unit.y) <= Talent.RANGE) return true;

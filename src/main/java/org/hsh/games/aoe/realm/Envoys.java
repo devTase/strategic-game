@@ -168,6 +168,43 @@ final class Envoys {
         return Reply.OK;
     }
 
+    // --- Help against a boss
+
+    Reply call(Lord lord, int other, Unit boss) {
+        String obstacle = obstacle(lord, other);
+        if (obstacle != null) return Reply.no(obstacle);
+        if (boss == null || Boss.of(boss.kind) == null) return Reply.no("This boss is not there any more.");
+        String name = realm.lords.get(other).name();
+        Bond bond = realm.bond(lord.id, other);
+        if (bond.pact == Pact.WAR) return Reply.no("Make a truce with " + name + " first.");
+        Bond.Call last = bond.call;
+        if (last != null && last.isYes() == null) return Reply.no(name + " still thinks about it.");
+        if (last != null && last.isYes()) return Reply.no("The army of " + name + " helps already.");
+        if (last != null && realm.ticks() - last.since() < QUIET) return Reply.no(name + " does not come. " + last.reason());
+        bond.call = new Bond.Call(lord.id, boss.id, realm.ticks(), null, null, false);
+        realm.lords.get(other).tell(Notice.Tone.NEWS, lord.name() + " asks for help against " + boss.kind.label + ".", boss.homeX, boss.homeY);
+        return Reply.OK;
+    }
+
+    Reply answerCall(Lord lord, int other, boolean isYes, String reason) {
+        String obstacle = obstacle(lord, other);
+        if (obstacle != null) return Reply.no(obstacle);
+        Bond bond = realm.bond(lord.id, other);
+        if (bond.call == null || bond.call.from() == lord.id || bond.call.isYes() != null) return Reply.no("Nobody asks for help.");
+        bond.call = new Bond.Call(other, bond.call.boss(), realm.ticks(), isYes, reason, false);
+        realm.lords.get(other).tell(isYes ? Notice.Tone.GOOD : Notice.Tone.NEWS, lord.name() + (isYes ? " sends its army to help you." : " does not come. " + reason), -1, -1);
+        return Reply.OK;
+    }
+
+    /** The army of a friend waits near the boss. */
+    void arrive(Lord lord, int other) {
+        Bond bond = realm.bond(lord.id, other);
+        Unit boss = bond.call == null ? null : realm.units.get(bond.call.boss());
+        if (boss == null || bond.call.isThere()) return;
+        bond.call = new Bond.Call(other, boss.id, bond.call.since(), true, null, true);
+        realm.lords.get(other).tell(Notice.Tone.GOOD, "The army of " + lord.name() + " is near " + boss.kind.label + " and waits for your attack.", boss.homeX, boss.homeY);
+    }
+
     // --- Time
 
     /** One time each second. */
@@ -175,6 +212,7 @@ final class Envoys {
         for (Bond bond : bonds()) {
             Lord one = realm.lords.get(bond.one);
             Lord two = realm.lords.get(bond.two);
+            if (bond.call != null && (bond.pact == Pact.WAR || !realm.units.containsKey(bond.call.boss()))) bond.call = null;
             if (one.isFallen || two.isFallen) {
                 bond.pact = Pact.WAR;
                 bond.proposal = null;

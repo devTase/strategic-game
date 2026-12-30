@@ -7,7 +7,7 @@ const Hall = (() => {
   const signOf = slot => `sign:${SIGNS[slot]}`;
   let isOpen = false, hero = null, gear = null, last = 0, waiting = [], shown = null, shownAt = 0;
 
-  function open(id) { Missions.close(); Merchant.close(); Council.close(); Dungeon.close(); isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
+  function open(id) { Missions.close(); Merchant.close(); Council.close(); Dungeon.close(); Arena.close(); isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
   function close() { isOpen = false; $("hall").hidden = true; }
 
   const pic = (name, props) => Panel.picture(name, props);

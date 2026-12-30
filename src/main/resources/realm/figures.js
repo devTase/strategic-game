@@ -58,7 +58,7 @@ const Figures = (() => {
   /** Enemies that do not have the size of a person: the height, half of the width, and how much larger they are drawn. */
   const BODIES = {
     DEER: { tall: 22, wide: 14 }, WOLF: { tall: 18, wide: 14 }, BOAR: { tall: 18, wide: 14 }, BEAR: { tall: 27, wide: 19 }, SPIDER: { tall: 19, wide: 18 }, SPIDER_QUEEN: { tall: 48, wide: 42, scale: 2.2 }, TROLL: { tall: 50, wide: 17 },
-    GREAT_BEAR: { tall: 50, wide: 34, scale: 1.85 }, BANDIT_QUEEN: { tall: 47, wide: 16, scale: 1.5 }, BONE_KING: { tall: 62, wide: 20, scale: 1.9 }, STONE_GIANT: { tall: 84, wide: 32, scale: 1.25 }, DRAGON: { tall: 82, wide: 62, scale: 1.3 },
+    GREAT_BEAR: { tall: 50, wide: 34, scale: 1.85 }, BANDIT_QUEEN: { tall: 47, wide: 16, scale: 1.5 }, BONE_KING: { tall: 62, wide: 20, scale: 1.9 }, STONE_GIANT: { tall: 84, wide: 32, scale: 1.25 }, DRAGON: { tall: 82, wide: 62, scale: 1.3 }, TREANT: { tall: 128, wide: 50, scale: 1.45 }, HYDRA: { tall: 116, wide: 72, scale: 1.75 }, COLOSSUS: { tall: 142, wide: 54, scale: 2.1 },
     CART: { tall: 30, wide: 27 }, FISHING_BOAT: { tall: 36, wide: 21 }, MERCHANT_SHIP: { tall: 62, wide: 34 }, GALLEY: { tall: 58, wide: 38 }, GALLEON: { tall: 84, wide: 46 }, PIRATE: { tall: 60, wide: 36 },
   };
   const RIDERS = new Set(["SCOUT", "KNIGHT", "ROYAL_KNIGHT", "LANCER", "CAMEL_ARCHER"]), MACHINES = new Set(["RAM", "CATAPULT", "CANNON"]), SHIPS = new Set(["FISHING_BOAT", "MERCHANT_SHIP", "GALLEY", "GALLEON", "PIRATE"]);
@@ -253,15 +253,50 @@ const Figures = (() => {
   function giant(o) {
     facing(o);
     const s = o.step == null ? 0 : Math.sin(o.step * 6.283), bob = o.step == null ? 0 : Math.abs(Math.cos(o.step * 6.283)) * 1.4, lift = o.act == null ? 0 : o.act < .6 ? o.act / .6 : Math.max(0, 1 - (o.act - .6) / .15);
-    const rock = (x, y, w, tall, light = 0) => { const c = k => `rgb(${128 + light + k} ${126 + light + k} ${118 + light + k})`; area([[x - w, y + tall * .2], [x - w * .7, y - tall * .8], [x + w * .1, y - tall], [x + w * .8, y - tall * .7], [x + w, y + tall * .3], [x + w * .4, y + tall], [x - w * .6, y + tall * .9]], c(0)); area([[x + w * .1, y - tall], [x + w * .8, y - tall * .7], [x + w, y + tall * .3], [x + w * .4, y + tall], [x + w * .2, y]], c(-30)); area([[x - w * .7, y - tall * .8], [x + w * .1, y - tall], [x - w * .1, y - tall * .5], [x - w * .6, y - tall * .3]], c(24)); };
-    const moss = (x, y, w) => { oval(x, y, w, w * .4, "#6d8a3c"); oval(x - w * .3, y - w * .16, w * .5, w * .24, "#8aa850"); };
+    const isHot = o.kind === "COLOSSUS", now = performance.now(), tone = isHot ? [82, 62, 58] : [128, 126, 118];
+    const rock = (x, y, w, tall, light = 0) => { const c = k => `rgb(${tone.map(v => v + light + k).join(" ")})`; area([[x - w, y + tall * .2], [x - w * .7, y - tall * .8], [x + w * .1, y - tall], [x + w * .8, y - tall * .7], [x + w, y + tall * .3], [x + w * .4, y + tall], [x - w * .6, y + tall * .9]], c(0)); area([[x + w * .1, y - tall], [x + w * .8, y - tall * .7], [x + w, y + tall * .3], [x + w * .4, y + tall], [x + w * .2, y]], c(-30)); area([[x - w * .7, y - tall * .8], [x + w * .1, y - tall], [x - w * .1, y - tall * .5], [x - w * .6, y - tall * .3]], c(24)); };
+    const moss = (x, y, w) => { if (isHot) { for (let i = 0; i < 4; i++) { const t = (now / 900 + i * .27 + x * .1) % 1, fx = x + (i - 1.5) * w * .5; oval(fx + Math.sin(now / 200 + i) * 1.4, y - t * w * 1.7, w * .42 * (1 - t), w * .6 * (1 - t), i % 2 ? "rgb(255 196 70 / .85)" : "rgb(255 108 36 / .8)"); } return; } oval(x, y, w, w * .4, "#6d8a3c"); oval(x - w * .3, y - w * .16, w * .5, w * .24, "#8aa850"); };
     rock(-8 - s * 5, -6 - Math.max(0, -s) * 3, 7, 7, -22); rock(-7 - s * 3, -17, 6, 6, -16);
     rock(8 + s * 5, -6 - Math.max(0, s) * 3, 7.4, 7); rock(7 + s * 3, -17, 6.4, 6);
     g.translate(0, -bob);
     rock(-17 - s * 2, -36 - lift * 8, 6, 8, -22); rock(-19 - s * 3, -22 - lift * 22, 6.4, 7, -18);
     rock(0, -28, 13, 9, -8); rock(0, -42, 17, 12); moss(-9, -52, 8); moss(3, -54, 6); limb([[-5, -46], [-1, -38], [-4, -32]], "rgb(255 170 70 / .75)", 1.3); limb([[6, -44], [4, -37]], "rgb(255 170 70 / .6)", 1.1);
-    rock(6, -58, 7.4, 7, 8); moss(4, -64, 5); oval(6.4, -58.4, 1.5, 1.2, "#ffb63a"); oval(10.4, -58, 1.3, 1.1, "#ffb63a"); limb([[5, -54], [11, -54]], "#4a4640", 1.2);
+    rock(6, -58, 7.4, 7, 8); moss(4, -64, 5); if (isHot) for (const line of [[[-12, -44], [-7, -36], [-9, -30], [-3, -24]], [[10, -46], [6, -39], [11, -33], [8, -25]], [[-3, -50], [1, -44], [-1, -39]], [[17, -40], [20, -32]], [[20, -24], [23, -18]], [[-19, -26], [-17, -19]], [[7, -20], [9, -12]], [[-7, -19], [-9, -10]]]) { limb(line, "rgb(255 92 24 / .55)", 3); limb(line, "#ffd05a", 1.1); }
+    oval(6.4, -58.4, 1.5, 1.2, "#ffb63a"); oval(10.4, -58, 1.3, 1.1, "#ffb63a"); limb([[5, -54], [11, -54]], "#4a4640", 1.2);
     rock(18 + s * 2, -37 - lift * 10, 6.4, 8, 4); moss(18 + s * 2, -44 - lift * 10, 4); rock(21 + s * 3, -21 - lift * 32, 7.4, 7.6, 6);
+  }
+
+  /** An old oak that walks on its roots. */
+  function treant(o) {
+    facing(o);
+    const s = o.step == null ? 0 : Math.sin(o.step * 6.283), now = performance.now(), sway = Math.sin(now / 900) * 1.2, lift = o.act == null ? 0 : o.act < .6 ? o.act / .6 : Math.max(0, 1 - (o.act - .6) / .15);
+    const bark = "#5d4530", dark = "#433022", light = "#7a5e40", leaf = (x, y, r, k = 0) => { oval(x, y, r, r * .8, ["#3f6428", "#4f7a30", "#66933a"][k]); oval(x - r * .25, y - r * .25, r * .55, r * .4, ["#4f7a30", "#66933a", "#86b04a"][k]); };
+    for (const [x, d] of [[-9, -1], [-3, 1], [4, -1], [10, 1]]) limb([[x * .5, -18], [x + d * s * 2, -8], [x * 1.7 + d * s * 4, -.6]], x % 2 ? dark : bark, 5.4);
+    for (const [x, d] of [[-14, 1], [15, -1]]) limb([[x * .4, -14], [x * .8, -5], [x * 1.3 + d * s * 3, 0]], light, 3);
+    limb([[-7, -40], [-17, -44 - lift * 10], [-21 - s, -28 - lift * 26]], dark, 5); for (const [x, y] of [[-24, -23], [-20, -21], [-17, -23]]) limb([[-21 - s, -28 - lift * 26], [x - s, y - lift * 32]], dark, 1.8);
+    leaf(-15, -62 + sway, 12); leaf(12, -64 - sway, 13); leaf(0, -72 + sway * .5, 13);
+    area([[-9, -10], [-8, -34], [-11, -52], [-3, -48], [2, -56], [5, -47], [12, -51], [9, -32], [11, -10]], bark); area([[4, -10], [5, -34], [5, -47], [12, -51], [9, -32], [11, -10]], dark); for (const line of [[[-5, -14], [-4, -26], [-6, -36]], [[1, -12], [2, -22]], [[-1, -42], [0, -48]]]) limb(line, light, 1.2);
+    oval(-1, -38, 2.2, 1.7, "#1c120a"); oval(6, -38, 2.2, 1.7, "#1c120a"); oval(-1, -38, 1.2, 1, "#ffd84a"); oval(6, -38, 1.2, 1, "#ffd84a"); area([[-3, -30], [2, -32], [8, -30], [6, -25], [3, -27], [0, -25]], "#1c120a"); limb([[-4, -41.4], [1, -40]], dark, 1.6); limb([[9, -41.4], [5, -40]], light, 1.6);
+    leaf(-9, -60 - sway, 9, 1); leaf(8, -58 + sway, 9, 1); leaf(-2, -66, 10, 1); leaf(4, -75 + sway, 7, 2); leaf(-13, -68, 6, 2); leaf(17, -67 - sway, 6, 2); for (const [x, y] of [[-6, -57], [12, -60], [2, -69], [-16, -60]]) oval(x, y, 1.2, 1.5, "#c98a2c");
+    limb([[8, -40], [19, -42 - lift * 12], [22 + s, -25 - lift * 32]], bark, 5.4); limb([[9, -41], [18, -43 - lift * 12]], light, 1.2); for (const [x, y] of [[19, -19], [23, -17], [27, -20]]) limb([[22 + s, -25 - lift * 32], [x + s, y - lift * 38]], bark, 2);
+  }
+
+  /** Five heads on one body. */
+  function hydra(o) {
+    facing(o);
+    const now = performance.now(), s = o.step == null ? 0 : Math.sin(o.step * 6.283), bite = o.act == null ? 0 : Math.max(0, Math.sin(o.act * 3.1416)), hide = "#2f6b5c", low = "#1f4a42", belly = "#b9c27a";
+    g.beginPath(); g.moveTo(-12, -13); g.bezierCurveTo(-26, -9, -26, 0, -38, -5 + Math.sin(now / 450) * 3); g.lineWidth = 6; g.lineCap = "round"; g.strokeStyle = hide; g.stroke();
+    limb([[-9, -11], [-12 - s * 3, -5], [-9 - s * 4, -.4]], low, 5); limb([[9, -11], [12 + s * 3, -5], [14 + s * 4, -.4]], low, 5);
+    const neck = (i, isFar) => {
+      const w = Math.sin(now / 620 + i * 1.7) * 2.6, lunge = bite * (i % 2 ? 1 : .45), bx = -2 + i * 3.4, x = [-7, 5, 15, 25, 31][i] + w + lunge * 7, y = [-50, -60, -52, -42, -28][i] + Math.cos(now / 540 + i) * 1.8 + lunge * 9, skin = isFar ? low : hide;
+      g.beginPath(); g.moveTo(bx, -19); g.bezierCurveTo(bx - 3 + i * 2, -34, x - 12, y + 12, x - 3, y); g.lineWidth = 6.4; g.strokeStyle = skin; g.stroke(); if (!isFar) { g.beginPath(); g.moveTo(bx + 2, -18); g.bezierCurveTo(bx - 1 + i * 2, -33, x - 10, y + 13, x - 1.4, y + 1.6); g.lineWidth = 1.8; g.strokeStyle = belly; g.stroke(); }
+      area([[x - 6, y - 3.4], [x + 2, y - 4.4], [x + 9.4, y - .8], [x + 9, y + .8], [x - 4, y + 2]], skin); area([[x - 4, y + 1.8], [x + 8, y + 1.4 + lunge * 3.4], [x + 6.4, y + 3 + lunge * 4], [x - 3, y + 4]], low); limb([[x + 5, y + .8], [x + 5.4, y + 2.4]], "#f4ecd4", .9);
+      area([[x - 6, y - 3], [x - 11, y - 7.4], [x - 3, y - 4]], "#c9a23e"); oval(x + 2, y - 2, 1.2, .9, "#ffde4a"); oval(x + 2.3, y - 2, .5, .8, "#1c1410"); if (lunge > .3) oval(x + 11, y + 2, 2.4, 1.6, "rgb(176 230 90 / .8)");
+    };
+    neck(0, true); neck(2, true);
+    oval(0, -15, 16, 10, hide); oval(5, -11, 10.4, 5.6, belly); for (let i = 0; i < 4; i++) limb([[-1 + i * 4, -14], [-1.6 + i * 4, -7.6]], "#8f9a56", .8); for (const [x, y] of [[-13, -21], [-7, -24.4], [-1, -25.6]]) area([[x - 2.6, y + 2], [x - 2, y - 4.4], [x + 2.4, y + 1.4]], "#c9a23e");
+    limb([[-11, -11], [-15 + s * 3, -5], [-12 + s * 4, 0]], hide, 6); limb([[11, -11], [15 - s * 3, -5], [18 - s * 4, 0]], hide, 5.6);
+    neck(1, false); neck(3, false); neck(4, false);
   }
 
   function dragon(o) {
@@ -369,7 +404,9 @@ const Figures = (() => {
     else if (BEASTS[o.kind]) beast(o, BEASTS[o.kind]);
     else if (o.kind === "SPIDER" || o.kind === "SPIDER_QUEEN") spider(o);
     else if (o.kind === "TROLL") troll(o);
-    else if (o.kind === "STONE_GIANT") giant(o);
+    else if (o.kind === "STONE_GIANT" || o.kind === "COLOSSUS") giant(o);
+    else if (o.kind === "TREANT") treant(o);
+    else if (o.kind === "HYDRA") hydra(o);
     else if (o.kind === "DRAGON") dragon(o);
     else if (o.kind === "CART") cart(o);
     else if (isMachine) machine(o);
