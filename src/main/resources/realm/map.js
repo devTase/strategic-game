@@ -455,7 +455,7 @@ const MapView = (() => {
     g.save(); g.globalAlpha = ward.part;
     g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.lineWidth = 26; g.strokeStyle = `rgb(130 216 255 / ${.13 * beat})`; g.stroke(); g.lineWidth = 11; g.strokeStyle = `rgb(170 232 255 / ${.28 * beat})`; g.stroke(); g.lineWidth = 3; g.strokeStyle = "rgb(236 252 255 / .95)"; g.stroke();
     // Signs that go around on the ground, between two thin lines.
-    g.lineWidth = 1.4; g.strokeStyle = "rgb(200 242 255 / .6)"; g.beginPath(); g.ellipse(x, y, a - 30, b - 15, 0, 0, 7); g.stroke();
+    g.lineWidth = 1.4; g.strokeStyle = "rgb(200 242 255 / .6)"; g.beginPath(); g.ellipse(x, y, Math.max(0, a - 30), Math.max(0, b - 15), 0, 0, 7); g.stroke();
     const many = Math.max(12, Math.round(a / 34)); g.lineWidth = 2.2; g.strokeStyle = `rgb(214 246 255 / ${.75 * beat})`; g.beginPath();
     for (let i = 0; i < many; i++) {
       const t = i / many * 2 * Math.PI + now / 26000, on = (far, turn) => [x + Math.cos(t + turn) * (a - far), y + Math.sin(t + turn) * (b - far / 2)], w = 7 / a;

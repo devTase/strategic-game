@@ -495,6 +495,8 @@ const Main = (() => {
   // --- Each frame
 
   function frame(now) {
+    // First of all, so an error in one picture never stops the map.
+    requestAnimationFrame(frame);
     const seconds = Math.min(.1, (now - before) / 1000); before = now;
     if (Realm.state) {
       const step = 900 * seconds;
@@ -504,7 +506,6 @@ const Main = (() => {
       canvas.classList.toggle("placing", Boolean(Realm.ghost) || Realm.isAiming);
       MapView.draw(now, seconds);
     }
-    requestAnimationFrame(frame);
   }
 
   /** Between two answers of the server a unit continues its way, and it looks at its work. */
