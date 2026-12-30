@@ -192,7 +192,7 @@ const MapView = (() => {
   }
 
   /** Teeth and clubs sound different from a blade, and a blade on a wall different from one on a shield. */
-  const BEASTS = new Set(["WOLF", "BOAR", "BEAR", "SPIDER", "TROLL", "GHOUL", "TAME_WOLF", "FALCON", "TAME_BEAR", "WHITE_STAG", "GRIFFIN"]);
+  const BEASTS = new Set(["WOLF", "BOAR", "BEAR", "SPIDER", "TROLL", "TOAD", "OGRE", "CYCLOPS", "GHOUL", "TAME_WOLF", "FALCON", "TAME_BEAR", "WHITE_STAG", "GRIFFIN"]);
   const blowOf = unit => isBoss(unit) || unit.kind === "REAVER" ? "stomp" : BEASTS.has(unit.kind) ? "thump" : isMachine(unit) || Realm.sites.has(unit.target) ? "smash" : BEASTS.has(Realm.units.get(unit.target)?.kind) || Realm.units.get(unit.target)?.kind === "DEER" ? "thump" : "clash";
   const isRider = unit => Figures.RIDERS.has(unit.kind), isMachine = unit => Figures.MACHINES.has(unit.kind);
   const reachOf = unit => unit.hero ? Realm.rules.heroes[unit.hero].reach : Realm.rules.kinds[unit.kind].reach;
@@ -394,7 +394,10 @@ const MapView = (() => {
     for (let i = 0; i < 6; i++) { const q = (t * 3 + i / 6) % 1; g.strokeStyle = `rgb(236 246 246 / ${(1 - q) * (1 - t)})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x + Math.sin(i * 2.4) * wide * .6, y + Math.cos(i * 1.7) * 5, 3 + q * 9, 1.4 + q * 4, 0, 0, 7); g.stroke(); }
   }
 
-  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", DRAKE: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt" };
+  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", OGRE_KING: "stomp", SLUDGE: "stomp", GAZER: "ray", DRAKE: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt" };
+  const shake = (ax, ay, bx, by, t) => quake(bx, by, t);
+  /** Shots that are no arrows and no balls. */
+  const BLASTS = { DRAGON: (...way) => breathe(...way, false), HYDRA: (...way) => breathe(...way, true), GAZER: (...way) => Monsters.ray(g, ...way), OIL_CAULDRON: pour, STONE_GIANT: shake, TREANT: shake, COLOSSUS: shake, OGRE_KING: shake, SLUDGE: shake };
   function drawArrows(now) {
     for (const s of Realm.shots.values()) {
       const t = (now - s.at) / 380;
@@ -402,10 +405,8 @@ const MapView = (() => {
       if (!s.isHeard) { s.isHeard = true; noise(SHOTS[s.by] ?? "arrow", s.fromX, s.fromY); }
       const [ax, ay] = toPlane(s.fromX, s.fromY), [bx, by] = toPlane(s.toX, s.toY), k = Math.min(1, t);
       const isBall = ["CATAPULT", "CANNON", "GALLEON"].includes(s.by), isShot = ["GUNNER", "CANNON", "GALLEON"].includes(s.by), isStorm = s.by === "HERO";
-      if (s.by === "DRAGON" || s.by === "HYDRA") { breathe(ax, ay, bx, by, t, s.by === "HYDRA"); continue; }
+      if (BLASTS[s.by]) { BLASTS[s.by](ax, ay, bx, by, t); continue; }
       if (s.by === "DRAKE") { g.save(); g.translate(ax, ay); g.scale(.55, .55); breathe(0, 0, (bx - ax) / .55, (by - ay) / .55, t, false); g.restore(); continue; }
-      if (s.by === "OIL_CAULDRON") { pour(ax, ay, bx, by, t); continue; }
-      if (["STONE_GIANT", "TREANT", "COLOSSUS"].includes(s.by)) { quake(bx, by, t); continue; }
       if (isShot && t < .5) { g.fillStyle = `rgb(214 208 196 / ${.5 - t})`; g.beginPath(); g.arc(ax + (bx - ax) * .05, ay - 18 - t * 8, 4 + t * 12, 0, 7); g.fill(); }
       const isBolt = s.by === "BALLISTA", arc = s.by === "CATAPULT" ? 60 : isShot ? 3 : isBolt ? 9 : 22;
       const from = ay - (isHouse(s) ? TOWER : 17), to = by - 11 - (s.lift ??= Tale.lift(s.toX, s.toY));

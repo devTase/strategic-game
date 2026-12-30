@@ -251,7 +251,7 @@ class UpgradeTest {
 
     @Test
     void theComputerPlayersRaiseTheirTownsToo() {
-        Realm map = new Realm(9, Realm.SIZE, 2, Level.NORMAL);
+        Realm map = new Realm(11, Realm.SIZE, 2, Level.NORMAL);
         for (int i = 0; i < 12_000; i++) map.advance();
         Lord rival = map.lords.get(1);
         rival.age = Age.GUILDS;

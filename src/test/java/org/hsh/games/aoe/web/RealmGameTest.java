@@ -36,6 +36,12 @@ class RealmGameTest {
         }
     }
 
+    @Test
+    void thePageHasAPictureForEachBoss() throws IOException {
+        String figures = page("figures.js") + page("monsters.js");
+        for (Object boss : names("Boss")) assertTrue(figures.contains(boss + ": { tall"), "no size for " + boss);
+    }
+
     private static String page(String file) throws IOException {
         try (InputStream in = RealmGame.class.getResourceAsStream("/realm/" + file)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

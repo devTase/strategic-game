@@ -67,7 +67,15 @@ public enum Kind {
     DRAKE("Dragon", null, null, Price.FREE, 0, 125, 13, 1, 3.5, 26, .155, 9),
     /** They come only with the red moon. */
     GHOUL("Ghoul", null, null, Price.FREE, 0, 38, 5, 0, 0, 17, .115, 6),
-    REAVER("The Red Reaver", null, null, Price.FREE, 0, 320, 15, 2, 0, 22, .095, 8);
+    REAVER("The Red Reaver", null, null, Price.FREE, 0, 320, 15, 2, 0, 22, .095, 8),
+    /** Large and ugly. The first three walk around, and the others are bosses. */
+    TOAD("Giant Toad", null, null, Price.FREE, 0, 60, 5, 0, 0, 24, .085, 5),
+    OGRE("Ogre", null, null, Price.FREE, 0, 170, 13, 1, 0, 28, .08, 6),
+    CYCLOPS("Cyclops", null, null, Price.FREE, 0, 420, 27, 2, 0, 36, .07, 7),
+    GULPMAW("Gulpmaw, the Swamp Toad", null, null, Price.FREE, 0, 520, 15, 1, 0, 24, .085, 7),
+    OGRE_KING("Grubgut, the Ogre King", null, null, Price.FREE, 0, 2000, 22, 3, 0, 32, .075, 8),
+    GAZER("Blinkrot, the Hundred-Eyed", null, null, Price.FREE, 0, 4800, 24, 3, 4, 26, .08, 9),
+    SLUDGE("Slopgob, the Mud Titan", null, null, Price.FREE, 0, 16_800, 30, 3, 0, 34, .06, 9);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -157,7 +165,7 @@ public enum Kind {
     }
 
     private boolean isBeast() {
-        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == GHOUL || this == DRAGON || this == HYDRA;
+        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == GHOUL || this == DRAGON || this == HYDRA || this == TOAD || this == GULPMAW;
     }
 
     /** Looks for enemies without an order. A ram is only for buildings. */
@@ -187,12 +195,12 @@ public enum Kind {
             case DEER -> 0;
             case WOLF, BOAR -> 8;
             case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, GHOUL -> 14;
-            case BEAR, SPIDER, PIRATE -> 20;
-            case TROLL -> 45;
-            case REAVER -> 90;
+            case BEAR, SPIDER, PIRATE, TOAD -> 20;
+            case TROLL, OGRE -> 45;
+            case REAVER, CYCLOPS -> 90;
             case TAME_WOLF, TAME_BEAR, FALCON, WHITE_STAG, GRIFFIN, DRAKE -> 30;
-            case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON -> 150;
-            case TREANT, HYDRA, COLOSSUS -> 500;
+            case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON, GULPMAW, OGRE_KING, GAZER -> 150;
+            case TREANT, HYDRA, COLOSSUS, SLUDGE -> 500;
             case HERO -> 80;
             default -> price.sum() / 6;
         };
@@ -203,10 +211,10 @@ public enum Kind {
         return switch (this) {
             case WOLF, BOAR, GHOUL -> 5;
             case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER -> 8;
-            case BEAR, SPIDER -> 12;
-            case TROLL -> 30;
+            case BEAR, SPIDER, TOAD -> 12;
+            case TROLL, OGRE -> 30;
             case PIRATE -> 40;
-            case REAVER -> 60;
+            case REAVER, CYCLOPS -> 60;
             default -> 0;
         };
     }

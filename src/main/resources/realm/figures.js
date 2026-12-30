@@ -429,6 +429,9 @@ const Figures = (() => {
     for (let i = 0; i < 6; i++) { const a = turn + i * 1.047, rise = (turn * .6 + i * .37) % 1; oval(Math.cos(a) * 13, Math.sin(a) * 6.5 - rise * 16, 1.5 * (1 - rise) + .4, 1.5 * (1 - rise) + .4, `rgb(${GLOW.MYTHIC} / ${1 - rise})`); }
   }
 
+  /** monsters.js adds more. */
+  const MONSTERS = { SPIDER: spider, SPIDER_QUEEN: spider, TROLL: troll, STONE_GIANT: giant, COLOSSUS: giant, TREANT: treant, HYDRA: hydra, DRAGON: dragon };
+
   function draw(context, o) {
     g = context;
     g.save();
@@ -447,12 +450,7 @@ const Figures = (() => {
       oval(x + 1.4, y, 2.9, 2.2, "#6f7178"); area([[x + 2.6, y - 1.1], [x + 6.4, y + .5], [x + 2.4, y + 1.6]], "#8d8d90"); oval(x + 6.2, y + .4, .7, .6, "#1c1a1a"); area([[x - .4, y - 1.4], [x + .3, y - 4.6], [x + 1.6, y - 1.9]], "#55575e"); oval(x + 2.4, y - .6, .5, .5, "#f0c040");
       limb([[-7, -8.6], [-12, -6.8], [-13.4, -4.2]], "#5c5e66", 2.4); } });
     else if (BEASTS[o.kind]) beast(o, BEASTS[o.kind]);
-    else if (o.kind === "SPIDER" || o.kind === "SPIDER_QUEEN") spider(o);
-    else if (o.kind === "TROLL") troll(o);
-    else if (o.kind === "STONE_GIANT" || o.kind === "COLOSSUS") giant(o);
-    else if (o.kind === "TREANT") treant(o);
-    else if (o.kind === "HYDRA") hydra(o);
-    else if (o.kind === "DRAGON") dragon(o);
+    else if (MONSTERS[o.kind]) MONSTERS[o.kind](o, pen);
     else if (o.kind === "CART") cart(o);
     else if (isMachine) machine(o);
     else if (isRider) {
@@ -471,5 +469,5 @@ const Figures = (() => {
     g.restore();
   }
 
-  return { draw, RIDERS, MACHINES, SHIPS, HEROES, HATS, TOOLS, BACKS, BODIES };
+  return { draw, RIDERS, MACHINES, SHIPS, HEROES, HATS, TOOLS, BACKS, BODIES, MONSTERS };
 })();

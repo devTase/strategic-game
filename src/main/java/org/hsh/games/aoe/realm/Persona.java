@@ -12,7 +12,7 @@ public final class Persona {
     /** The pictures that everybody can use. A hero or an animal gives its own picture. */
     static final List<String> FACES = List.of(FIRST_FACE, "sign:HORNED_HELM", "sign:RUNE_AXE", "sign:WAR_HORN", "sign:skull", "sign:star",
             "sign:LANTERN", "sign:COMPASS", "unit:VILLAGER", "unit:MILITIA", "unit:ARCHER", "unit:KNIGHT", "unit:MONK", "unit:BERSERKER",
-            "unit:HAMMERER", "unit:LONGBOWMAN", "unit:CAMEL_ARCHER", "unit:WOLF", "unit:BOAR", "unit:SKELETON", "unit:TROLL");
+            "unit:HAMMERER", "unit:LONGBOWMAN", "unit:CAMEL_ARCHER", "unit:WOLF", "unit:BOAR", "unit:SKELETON", "unit:TROLL", "unit:TOAD", "unit:OGRE", "unit:CYCLOPS");
     private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N} .'-]{0,14}[\\p{L}\\p{N}.]");
 
     private Persona() {

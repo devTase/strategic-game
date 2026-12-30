@@ -73,7 +73,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - A small map of the land around the place that you look at. Drag on it to travel. Your town and the bosses stay at its edge
 - Your own name and picture, in the lists and above your town. Each hero and each animal that you find gives you one more picture
 - A list of the towns with their place, points and level: the best three, and the ones around you
-- 9 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders and trolls. They become stronger with the ages, bring gold, and never appear in the heart of a town
+- 12 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders, trolls, giant toads, ogres and the cyclops. They become stronger with the ages, bring gold, and never appear in the heart of a town
 - Four seasons in a year of 18 minutes. The land, the trees and the roofs change, and there is rain, snow and storms. Farms bring more in the autumn and nothing in the winter, so fill your stores. In the winter the rivers freeze, and everybody can walk over the ice
 - A festival in each season, with a task for the town and a prize
 - Eggs from bosses, dungeons and chests. They hatch in your stable: a wolf, a falcon, a bear, a white stag, a griffin or a dragon. Each one follows a hero, fights, gets levels and grows up two times. A hurt animal rests and comes back
@@ -86,8 +86,8 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Three events with a decision for you. A dragon wants to burn your fields: pay, hide or shoot it down. The king invites a hero to a tournament with three knights, and you choose after each one if you ride again. A plague comes to the town: buy medicine, send the sick to bed or work on
 - An arena for duels of heroes and squads against the other towns. Time your great blow, and lift the shield against theirs. Nobody dies there. Points bring you from Novice to Legend, and each new rank and each third win in a row brings a prize
 - Music that follows the game: lofi or medieval tunes for the village (you choose in the menu), drums for a battle, and its own music for bosses, dungeons and the arena. More instruments join in later ages. All sound is made by the page
-- 3 world bosses that wake up for 12 minutes and need more than one normal army. Ask a town at peace for help. Its army waits near the boss for your attack, and the loot is shared by the damage of each town
-- 5 bosses, from a great bear to a dragon. Everybody hears where they live. Who defeats one gets resources, gems and a chest
+- 4 world bosses that wake up for 12 minutes and need more than one normal army. Ask a town at peace for help. Its army waits near the boss for your attack, and the loot is shared by the damage of each town
+- 8 bosses, from a great bear to a dragon. Some are very ugly: a toad with mushrooms on its back, the king of the ogres and a monster with a hundred eyes. Everybody hears where they live. Who defeats one gets resources, gems and a chest
 - Walls and gates that you drag from tower to tower. Your people walk through a gate, and enemies must break the wall
 - Five materials for walls, gates and towers: wood, timber, stone, brick and marble. A new age improves all that you have
 - Watch towers with up to three guards. A tower shoots at every enemy in its circle, but only when a guard is on it. Archers hit harder, and more guards shoot faster

@@ -116,6 +116,15 @@ class WildsTest {
     }
 
     @Test
+    void uglyMonstersComeInEachAge() {
+        List<Kind> ugly = List.of(Kind.TOAD, Kind.OGRE, Kind.CYCLOPS);
+        for (Age age : Age.values()) assertTrue(Pack.in(age).stream().anyMatch(p -> ugly.contains(p.kind)), age.label);
+        assertEquals(List.of(Boss.GREAT_BEAR, Boss.GULPMAW), Boss.in(Age.DARK));
+        assertEquals(List.of(Boss.OGRE_KING, Boss.DRAGON, Boss.GAZER), Boss.in(Age.GOLDEN));
+        assertEquals(Boss.SLUDGE, Boss.titan(Age.POWDER));
+    }
+
+    @Test
     void whoDefeatsABossGetsItsLoot() {
         clear();
         int tile = place(12);

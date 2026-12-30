@@ -13,7 +13,10 @@ enum Pack {
     SKELETONS(Kind.SKELETON, Age.FEUDAL, Age.GOLDEN, 3, 4),
     SKELETON_ARCHERS(Kind.SKELETON_ARCHER, Age.GUILDS, Age.GOLDEN, 2, 3),
     SPIDERS(Kind.SPIDER, Age.GUILDS, Age.GOLDEN, 2, 4),
-    TROLLS(Kind.TROLL, Age.CASTLES, Age.GOLDEN, 1, 2);
+    TROLLS(Kind.TROLL, Age.CASTLES, Age.GOLDEN, 1, 2),
+    TOADS(Kind.TOAD, Age.DARK, Age.KNIGHTS, 1, 2),
+    OGRES(Kind.OGRE, Age.GUILDS, Age.GOLDEN, 1, 2),
+    CYCLOPES(Kind.CYCLOPS, Age.KNIGHTS, Age.GOLDEN, 1, 1);
 
     /** One more enemy in a group for this many ages after its first one. */
     private static final int AGES_FOR_ONE_MORE = 3;

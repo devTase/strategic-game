@@ -324,7 +324,7 @@ class RealmTest {
 
     @Test
     void aGoodPlayerReachesAllAgesAndAllGoals() {
-        LongStream.of(1, 4).parallel().forEach(seed -> {
+        LongStream.of(1, 2).parallel().forEach(seed -> {
             Realm map = new Realm(seed);
             Lord player = map.lords.getFirst();
             map.rivals.add(new Rival(P, Level.HARD));

@@ -92,7 +92,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "champions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "hall.js", "missions.js", "merchant.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "wonders.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "champions.js", "monsters.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "hall.js", "missions.js", "merchant.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "wonders.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
     }
 
     @Override
