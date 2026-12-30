@@ -40,7 +40,7 @@ const Powers = {};
     });
   }
 
-  Object.assign(Powers, { receive, stretch, button, orders, ageOf, all: () => spells });
+  Object.assign(Powers, { receive, stretch, button, orders, ageOf, NOISE, all: () => spells });
 
   // --- The signs, 32 x 32
 

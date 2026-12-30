@@ -232,7 +232,7 @@ final class Valley {
         if (old.tale != null && old.tale.hero != null) lord.hero(old.tale.hero).unit = 0;
         if (lord.delve != null) {
             lord.delve.shift(left, top, old.size, realm.size);
-            lord.delve.readyAt = realm.ticks();
+            lord.delve.readyAt = lord.delve.time(realm);
             lord.delve.cryUntil = 0;
             lord.delve.hits.clear();
         }

@@ -4,6 +4,9 @@ import org.hsh.games.aoe.Storage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -17,6 +20,34 @@ class RealmGameTest {
 
     private RealmGame start() {
         return new RealmGame(new Storage(folder), () -> 7, () -> now, false);
+    }
+
+    /** The page has the looks, signs and sounds, so the compiler does not find a missing one. */
+    @Test
+    void thePageKnowsEachHeroAndEachPower() throws IOException {
+        String looks = page("champions.js");
+        for (Object hero : names("Champion")) assertTrue(looks.contains("    " + hero + ": {"), "no look for " + hero);
+        String signs = page("powers.js") + page("wonders.js");
+        String lights = page("spells.js") + page("wonders.js");
+        for (Object power : names("Power")) {
+            assertTrue(signs.contains("p" + power + "("), "no sign for " + power);
+            assertTrue(signs.contains(power + ": \""), "no sound for " + power);
+            assertTrue(lights.contains(power + ": \""), "no light for " + power);
+        }
+    }
+
+    private static String page(String file) throws IOException {
+        try (InputStream in = RealmGame.class.getResourceAsStream("/realm/" + file)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static Object[] names(String type) {
+        try {
+            return Class.forName("org.hsh.games.aoe.realm." + type).getEnumConstants();
+        } catch (ClassNotFoundException e) {
+            throw new AssertionError(e);
+        }
     }
 
     @Test

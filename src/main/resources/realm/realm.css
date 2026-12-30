@@ -97,7 +97,7 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .pips i { width: 7px; height: 7px; border-radius: 50%; background: #120b06; box-shadow: 0 0 0 1px var(--line); }
 .pips .on { background: var(--gold); }
 
-.COMMON { --rare: #b9a684; } .RARE { --rare: #7ebed6; } .EPIC { --rare: #be8ce0; } .LEGENDARY { --rare: #f6c454; }
+.COMMON { --rare: #b9a684; } .RARE { --rare: #7ebed6; } .EPIC { --rare: #be8ce0; } .LEGENDARY { --rare: #f6c454; } .MYTHIC { --rare: #ff7a8c; }
 #heroes { position: fixed; left: 12px; top: 112px; display: flex; flex-direction: column; gap: 6px; list-style: none; }
 .hero { position: relative; display: block; width: 60px; height: 60px; border: 2px solid var(--rare); border-radius: 6px; background: radial-gradient(#6d5636, #2a1c11); overflow: hidden; box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
 .hero canvas { width: 56px; height: 56px; display: block; }
@@ -127,9 +127,17 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .card b { font-size: 13px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card small { font-size: 12px; color: var(--soft); }
 .card[aria-pressed=true] { box-shadow: 0 0 0 2px var(--rare); }
-.card.unknown { cursor: default; border-color: var(--line); }
+.card.unknown { border-color: var(--line); }
 .card.unknown canvas { filter: brightness(0) opacity(.55); }
-.card.unknown b { visibility: hidden; }
+.card.unknown b { color: var(--soft); font-weight: 400; }
+.ranks { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; list-style: none; }
+.ranks button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 36px; border: 1px solid var(--line); border-bottom: 3px solid var(--rare); border-radius: 5px; background: #1d130b; color: var(--rare); font-size: 16px; }
+.ranks button:hover { background: #38271a; } .ranks [aria-pressed=true] { border-color: var(--rare); background: #4a3521; } .ranks small { color: var(--soft); font-variant-numeric: tabular-nums; }
+.runes { grid-column: 1 / -1; display: grid; grid-template-columns: 34px auto minmax(90px, 200px) minmax(0, 1fr); align-items: center; gap: 12px; } .runes canvas { width: 34px; height: 34px; } .runes b { color: var(--rare); } .runes p { font-size: 15px; line-height: 1.25; }
+.portrait.unknown canvas { width: 100%; height: 100%; filter: brightness(0) opacity(.6); }
+#hall .details { min-height: 300px; } #hall .card { min-height: 94px; }
+.find.MYTHIC { background: linear-gradient(110deg, #4a1c34, #1d130b 45%, #5a2430); box-shadow: 0 6px 30px rgb(0 0 0 / .6), 0 0 60px 4px var(--rare); }
+.card.MYTHIC:not(.unknown), .hero.MYTHIC { background: radial-gradient(circle at 50% 35%, #8a4058, #2a1218); }
 .details { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px 18px; align-content: start; }
 .portrait { width: 150px; height: 150px; border: 2px solid var(--rare); border-radius: 6px; background: radial-gradient(#6d5636, #2a1c11); }
 .details .facts { display: flex; flex-direction: column; gap: 4px; }
@@ -376,7 +384,7 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .rooms li { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; color: var(--soft); background: #1d130b; }
 .rooms .done { background: #6d5028; color: var(--text); } .rooms .now { background: var(--gold); border-color: #fff0c0; color: #21160c; font-weight: 700; }
 .rooms canvas { width: 20px; height: 20px; }
-.delve .purse { margin-left: auto; } .delve .purse + .close { margin-left: 14px; } .delve .purse canvas:not(:first-child) { margin-left: 10px; }
+.delve .purse { margin-left: auto; } .delve .close { margin-left: 0 !important; } .delve .purse canvas:not(:first-child) { margin-left: 10px; }
 .stage { position: relative; border: 2px solid #120b06; border-radius: 4px; overflow: hidden; background: #0b0705; }
 #scene { display: block; width: 100%; aspect-ratio: 900 / 340; }
 .doors { position: absolute; inset: 0; display: flex; justify-content: flex-end; align-items: center; gap: 14px; padding: 0 34px; list-style: none; pointer-events: none; animation: rise .35s ease-out; }

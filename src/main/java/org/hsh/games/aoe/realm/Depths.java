@@ -213,7 +213,7 @@ final class Depths {
         delve.chamber = chamber;
         delve.doors.clear();
         delve.hits.clear();
-        delve.readyAt = realm.ticks() + WALK;
+        delve.readyAt = delve.time(realm) + WALK;
         lord.did(Duty.DUNGEON, 1);
         if (chamber.hasFoes()) {
             fill(delve);
@@ -256,30 +256,45 @@ final class Depths {
         return Math.sqrt(kind.hp * kind.attack * 10.0 / kind.pause);
     }
 
-    /** One tick of a fight. */
+    /** One tick on the map, which is more than one in the dungeon if the player wants it. */
     void advance(Lord lord) {
+        for (int i = Math.max(1, lord.pace); i > 0 && lord.delve != null; i--) {
+            if (i > 1) lord.delve.ahead++;
+            fight(lord);
+        }
+    }
+
+    /** One tick of a fight. */
+    private void fight(Lord lord) {
         Delve delve = lord.delve;
-        int tick = realm.ticks();
-        delve.hits.removeIf(h -> tick - h.tick() > HIT_TICKS);
+        int tick = delve.time(realm);
+        delve.hits.removeIf(h -> tick - h.tick() > HIT_TICKS * Math.max(1, lord.pace));
         if (!delve.isFight() || tick < delve.readyAt) return;
-        boolean isCry = tick < delve.cryUntil;
+        strike(lord, delve, tick < delve.cryUntil ? 2 : 1);
+        strikeBack(delve);
+        if (delve.people.isEmpty()) finish(lord, true);
+        else if (!delve.isFight()) win(delve);
+    }
+
+    private void strike(Lord lord, Delve delve, int speed) {
         for (Unit unit : List.copyOf(delve.people)) {
-            unit.wait -= isCry ? 2 : 1;
+            unit.wait -= speed;
             if (unit.wait > 0 || delve.foes.isEmpty()) continue;
             unit.wait += unit.kind.pause;
             if (unit.kind == Kind.MONK) mend(delve, unit);
             else hit(lord, delve, unit);
         }
+    }
+
+    private void strikeBack(Delve delve) {
         for (Foe foe : List.copyOf(delve.foes)) {
             if (foe.hp <= 0 || --foe.wait > 0 || delve.people.isEmpty()) continue;
             foe.wait = foe.kind.pause;
             for (Unit unit : targets(delve, foe)) hurt(delve, foe, unit);
         }
-        if (delve.people.isEmpty()) {
-            finish(lord, true);
-            return;
-        }
-        if (delve.isFight()) return;
+    }
+
+    private void win(Delve delve) {
         heal(delve, delve.has(Talent.HEALER) ? REST + HEALER : REST);
         delve.isWon = delve.chamber == Chamber.BOSS;
         pay(delve);
@@ -291,7 +306,7 @@ final class Depths {
         Foe foe = unit.reach() > 0 ? delve.foes.stream().min(Comparator.comparingInt(f -> f.hp)).orElseThrow() : delve.foes.get(delve.people.indexOf(unit) % delve.foes.size());
         int damage = Math.max(1, (int) Math.round(realm.might.blow(unit, foe.kind)));
         foe.hp -= damage;
-        delve.hits.add(new Delve.Hit(realm.ticks(), unit.id, foe.id, damage));
+        delve.hits.add(new Delve.Hit(delve.time(realm), unit.id, foe.id, damage));
         if (foe.hp > 0) return;
         delve.foes.remove(foe);
         lord.did(Duty.FIGHT, 1);
@@ -307,7 +322,7 @@ final class Depths {
         int heal = Math.min(weak.maxHp() - weak.hp, 6 + 2 * delve.level);
         if (heal <= 0) return;
         weak.hp += heal;
-        delve.hits.add(new Delve.Hit(realm.ticks(), monk.id, weak.id, -heal));
+        delve.hits.add(new Delve.Hit(delve.time(realm), monk.id, weak.id, -heal));
     }
 
     /** Who fights hand to hand stands in front of the archers. */
@@ -323,7 +338,7 @@ final class Depths {
     private void hurt(Delve delve, Foe foe, Unit unit) {
         double strength = foe.isBoss ? foe.attack / 2 : foe.attack;
         int damage = Math.max(1, (int) Math.round(strength / (1 + .05 * realm.might.armour(unit))));
-        delve.hits.add(new Delve.Hit(realm.ticks(), foe.id, unit.id, damage));
+        delve.hits.add(new Delve.Hit(delve.time(realm), foe.id, unit.id, damage));
         unit.hp -= damage;
         if (unit.hp > 0) return;
         fall(delve, unit);
@@ -351,7 +366,7 @@ final class Depths {
             int heal = Math.min(unit.maxHp() - unit.hp, (int) Math.round(unit.maxHp() * part));
             if (heal <= 0) continue;
             unit.hp += heal;
-            delve.hits.add(new Delve.Hit(Math.max(delve.readyAt, realm.ticks()), 0, unit.id, -heal));
+            delve.hits.add(new Delve.Hit(Math.max(delve.readyAt, delve.time(realm)), 0, unit.id, -heal));
         }
     }
 
@@ -369,7 +384,7 @@ final class Depths {
 
     void cry(Delve delve) {
         delve.cries--;
-        delve.cryUntil = realm.ticks() + CRY_TICKS;
+        delve.cryUntil = delve.time(realm) + CRY_TICKS;
         heal(delve, CRY_HEAL);
     }
 
@@ -410,7 +425,7 @@ final class Depths {
         lord.tell(Notice.Tone.GOOD, "Your people come out of the " + delve.den.label + " with their treasure.", x, y);
         for (int i = 0; i < delve.chests; i++) realm.fortune.open(lord, false, x, y);
         if (!delve.isWon) return;
-        lord.dens++;
+        Runes.dungeon(realm, lord, x, y);
         relic(lord, delve.den.relic, x, y);
         realm.treasure.piece(lord, x, y);
         realm.stable.perhaps(lord, EGG_CHANCE, true, x, y);

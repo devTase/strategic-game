@@ -66,7 +66,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Trade carts and merchant ships that bring gold from the towns of your friends. A longer way brings more. Bandits, pirates and enemies rob them, and you can do the same to others
 - A sea in the middle of the land, with fish, docks, fishing boats, merchant ships, war galleys, galleons and pirates. The rival towns use it too
 - Two sizes of land, large and huge, with forests, lakes, a river with fords, deer, bandit camps and treasure chests. Each new game makes a different one
-- Dungeons on the map: an old mine, a crypt, a nest of spiders, a sunken temple and the vault of a dragon. A hero and up to 11 others go from room to room. You choose the doors: monsters, treasure, traps, healing water or something unknown. At the end is a boss with a relic, and a relic makes your town better for the whole game
+- Dungeons on the map: an old mine, a crypt, a nest of spiders, a sunken temple and the vault of a dragon. A hero and up to 11 others go from room to room. You choose the doors: monsters, treasure, traps, healing water or something unknown. Time in there goes 1, 2 or 4 times as fast, as you like. At the end is a boss with a relic, and a relic makes your town better for the whole game
 - Six peoples: Hearthlanders, Northmen, Lion Knights, Forest Folk, Mountain Folk and Sand Riders. Each one has a bonus, a building and a soldier that no other people has. The rivals have different peoples
 - A smaller map grows when your people come near its edge, up to 25 times its area. The new land has snow, dry plains, rivers, camps and chests
 - Land that you do not know is dark, and you see units only near your own. The nearest towns are on your map from the start, but not their armies
@@ -93,8 +93,9 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Watch towers with up to three guards. A tower shoots at every enemy in its circle, but only when a guard is on it. Archers hit harder, and more guards shoot faster
 - Villagers repair buildings, and soldiers go back to their place after a fight
 - 10 ages, from the Dark Age to the Golden Age. Each one gives new buildings, new soldiers or more power, and the town gets a new look five times
-- 12 heroes to collect, in four rarities. They get levels in fights and stars from cards, each one has a talent, and a hero who falls comes back
-- One power for each hero, on the round button beside the picture of the hero: a storm, a rain of arrows, ice that stops everybody, an earthquake against walls, a shield wall, a prayer and six more. The button shines when it is a good moment. The heroes of the other towns have powers too
+- 48 heroes to collect, in five rarities. They get levels in fights and stars from cards, each one has a talent, and a hero who falls comes back
+- Six mythic heroes, who are very hard to get: about one royal chest in 120 has one, and 30 runes call one. Titans and dungeons leave runes
+- One power for each hero, on the round button beside the picture of the hero: a storm, a rain of arrows, ice that stops everybody, an earthquake against walls, a shield wall, a prayer and six more. Each mythic hero has a power that nobody else has, such as a falling star or the fire of a dragon. The button shines when it is a good moment. The heroes of the other towns have powers too
 - A weapon, armour, boots and a charm for each hero, from chests on the land and in the hall of heroes. Gold and gems come only from the game
 - 4 squads. A hero makes the soldiers of its squad stronger, they walk together, and one click trains the soldiers that are missing
 - 9 missions for squads with a hero. They take 3 minutes, 12 minutes or 3 hours, and bring resources, gems, experience and chests

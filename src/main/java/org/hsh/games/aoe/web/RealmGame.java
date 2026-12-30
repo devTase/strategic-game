@@ -92,7 +92,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "champions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "hall.js", "missions.js", "merchant.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "wonders.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -284,8 +284,7 @@ final class RealmGame implements Page {
             case "endpeace" -> new Order.EndPeace(number(parts, 1));
             case "give" -> new Order.Give(number(parts, 1), Stuff.valueOf(part(parts, 2)));
             case "explore" -> new Order.Explore(units(parts, 2), number(parts, 1));
-            case "door" -> new Order.OpenDoor(number(parts, 1));
-            case "cry" -> new Order.WarCry();
+            case "door", "cry", "climb", "hurry" -> descent(parts);
             case "duel" -> new Order.Challenge(number(parts, 1), number(parts, 2), parts.size() > 3 ? Champion.valueOf(part(parts, 3)) : null);
             case "blow" -> new Order.GreatBlow();
             case "shield" -> new Order.LiftShield();
@@ -298,7 +297,6 @@ final class RealmGame implements Page {
             case "power" -> new Order.UsePower(Champion.valueOf(part(parts, 1)));
             case "decide" -> new Order.Decide(Choice.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
             case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
-            case "climb" -> new Order.ClimbOut();
             case "renew" -> new Order.Renew();
             case "gift", "claim", "step" -> reward(parts);
             case "recall" -> new Order.Recall(number(parts, 1));
@@ -312,6 +310,15 @@ final class RealmGame implements Page {
             case "gift" -> new Order.TakeGift();
             case "claim" -> new Order.Claim(number(parts, 1));
             default -> new Order.TakeStep(number(parts, 1));
+        };
+    }
+
+    private static Order descent(List<String> parts) {
+        return switch (parts.getFirst()) {
+            case "door" -> new Order.OpenDoor(number(parts, 1));
+            case "cry" -> new Order.WarCry();
+            case "hurry" -> new Order.Hurry(number(parts, 1));
+            default -> new Order.ClimbOut();
         };
     }
 

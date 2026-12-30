@@ -12,7 +12,7 @@ const Spells = {};
   /** A number from 0 to 1 that is always the same for the same spark. */
   const chance = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
   /** The middle and the half width of a power, in the picture. */
-  function placeOf(s) { const hero = ["HARVEST", "WIND", "WALL", "BANNER"].includes(s.power) && Realm.units.get(s.hero), [x, y] = plane(hero ? hero.x : s.x, hero ? hero.y : s.y); return [x, y, s.range * 32 * Math.SQRT2]; }
+  function placeOf(s) { const hero = ["HARVEST", "WIND", "WALL", "BANNER", "EMBERS"].includes(s.power) && Realm.units.get(s.hero), [x, y] = plane(hero ? hero.x : s.x, hero ? hero.y : s.y); return [x, y, s.range * 32 * Math.SQRT2]; }
   const hitsOf = s => Array.from({ length: s.hits.length / 2 }, (_, i) => plane(s.hits[i * 2], s.hits[i * 2 + 1]));
   /** It comes fast and goes away softly. */
   const strengthOf = (s, age) => Math.max(0, Math.min(1, age / 3, (s.most - age) / 6));
@@ -126,5 +126,5 @@ const Spells = {};
     }
   }
 
-  Object.assign(Spells, { ground, air });
+  Object.assign(Spells, { ground, air, plane: (x, y) => plane(x, y), LIGHT, GROUND, AIR, parts: { oval, line, poly, light, chance, hitsOf, sparks, ice, get g() { return g; } } });
 }

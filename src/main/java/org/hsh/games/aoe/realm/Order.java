@@ -8,6 +8,10 @@ public sealed interface Order {
     sealed interface Reward extends Order {
     }
 
+    /** Something that the group in the dungeon does. */
+    sealed interface Descent extends Order {
+    }
+
     record Move(List<Integer> units, double x, double y) implements Order {
     }
 
@@ -218,15 +222,19 @@ public sealed interface Order {
     }
 
     /** The group in the dungeon goes through one of its doors. The first one is 0. */
-    record OpenDoor(int door) implements Order {
+    record OpenDoor(int door) implements Descent {
     }
 
     /** The group in the dungeon gets healthier and hits two times as fast for some seconds. */
-    record WarCry() implements Order {
+    record WarCry() implements Descent {
+    }
+
+    /** Time in dungeons goes 1, 2 or 4 times as fast as on the map. */
+    record Hurry(int pace) implements Descent {
     }
 
     /** The group comes out of the dungeon with what it has. */
-    record ClimbOut() implements Order {
+    record ClimbOut() implements Descent {
     }
 
     /** Ends the mission of a squad without a prize. */

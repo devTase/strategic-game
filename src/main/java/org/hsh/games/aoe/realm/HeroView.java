@@ -22,7 +22,13 @@ final class HeroView {
         return Map.of("id", p, "label", p.label, "effect", p.effect, "rest", p.rest, "range", p.range);
     }
 
-    static Map<String, Object> hero(Realm realm, Hero h) {
+    /** The heroes of a town, and the runes for the next mythic one. */
+    static void put(Map<String, Object> view, Realm realm, Lord lord) {
+        view.put("heroes", lord.heroes.stream().map(h -> hero(realm, h)).toList());
+        view.put("runes", lord.runes);
+    }
+
+    private static Map<String, Object> hero(Realm realm, Hero h) {
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("id", h.champion);
         one.put("level", h.level);
@@ -50,7 +56,7 @@ final class HeroView {
         one.put("hero", s.hero);
         one.put("x", RealmView.round(s.x));
         one.put("y", RealmView.round(s.y));
-        one.put("range", s.power == Power.VOLLEY ? Powers.VOLLEY_RANGE : s.power.range);
+        one.put("range", s.power == Power.VOLLEY || s.power == Power.METEOR ? Powers.VOLLEY_RANGE : s.power.range);
         one.put("time", List.of(realm.ticks() - s.at, s.power.shown()));
         one.put("hits", s.hits.stream().map(RealmView::round).toList());
         one.put("held", s.held.stream().map(realm.units::get).filter(u -> u != null && realm.powers.isHeld(u)).map(u -> u.id).toList());

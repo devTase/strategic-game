@@ -1,7 +1,7 @@
 "use strict";
 /* The companions: eggs in their nests, and the animals that go with the heroes. */
 const Stable = (() => {
-  const box = document.getElementById("stable"), pic = (name, props) => Panel.picture(name, props), LEVELS = ["COMMON", "RARE", "EPIC", "LEGENDARY"];
+  const box = document.getElementById("stable"), pic = (name, props) => Panel.picture(name, props), LEVELS = Roster.LEVELS;
   let isOpen = false;
 
   function open() { Books.close(); isOpen = true; box.hidden = false; draw(); box.querySelector(".close")?.focus(); }

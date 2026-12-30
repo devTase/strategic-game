@@ -10,7 +10,10 @@ final class Fortune {
     static final int ROYAL_CHEST = 30;
     static final int BAG = 24;
     /** Parts of 100 for a card of a hero. The other chests have a thing. */
-    private static final int CARDS = 32;
+    private static final int CARDS = 40;
+    /** Only the player finds mythic heroes: one in so many chests of each type. */
+    static final int MYTHIC = 1500;
+    static final int MYTHIC_ROYAL = 120;
     private static final int MAX_PRIZES = 12;
 
     private final Realm realm;
@@ -22,6 +25,10 @@ final class Fortune {
     }
 
     void open(Lord lord, boolean isRoyal, double x, double y) {
+        if (lord.id == Realm.PLAYER && lord.luck(realm.ticks()).nextInt(isRoyal ? MYTHIC_ROYAL : MYTHIC) == 0) {
+            callMythic(lord, x, y);
+            return;
+        }
         Rarity rarity = rarity(isRoyal);
         if (random.nextInt(100) < CARDS) card(lord, rarity, x, y);
         else thing(lord, rarity, x, y);
@@ -40,6 +47,14 @@ final class Fortune {
     void card(Lord lord, Rarity rarity, double x, double y) {
         List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity).toList();
         card(lord, all.get(random.nextInt(all.size())), true, x, y);
+    }
+
+    /** A mythic hero. One that the town does not have is better. */
+    void callMythic(Lord lord, double x, double y) {
+        List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == Rarity.MYTHIC).toList();
+        List<Champion> free = all.stream().filter(c -> lord.hero(c) == null).toList();
+        List<Champion> choice = free.isEmpty() ? all : free;
+        card(lord, choice.get(lord.luck(realm.ticks()).nextInt(choice.size())), true, x, y);
     }
 
     /** A card that the player bought. */

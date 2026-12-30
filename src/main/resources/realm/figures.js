@@ -41,22 +41,10 @@ const Figures = (() => {
     BONE_KING: { tunic: "#3d3554", shade: "#2a2440", hat: "skull", crown: true, ...bones(), mail: true, long: true, weapon: "soul", trim: "#7fd0a6", cape: "#241d38" },
   };
 
-  /** Each hero has its own clothes. The cape has the colour of the town. */
-  const HEROES = {
-    ODO: { tunic: "#6f7a3c", shade: "#525a2a", hat: "feather", hair: "#8a8478", weapon: "sword" },
-    BERTA: { tunic: "#8a5432", shade: "#663c22", hat: "hair", hair: "#b5512a", weapon: "maul", sleeves: false },
-    WYNN: { tunic: "#8fa05a", shade: "#6d7c42", hat: "hair", hair: "#e0bc62", weapon: "bow" },
-    HILDA: { tunic: "#ddd2b6", shade: "#b7aa8c", hat: "scarf", hair: "#c9703c", weapon: "spear", long: true },
-    GARRICK: { tunic: "#8d959d", shade: "#666d75", hat: "helmet", mail: true, sleeves: true, shield: "tall", weapon: "sword" },
-    ROWENA: { tunic: "#4b4238", shade: "#352e26", hat: "hood", cap: "#8c2f2a", weapon: "bow" },
-    TANCRED: { tunic: "#cf9f3a", shade: "#a47b26", hat: "feather", hair: "#3a2a1c", weapon: "axe", trim: "#fff0b0" },
-    ANSELM: { tunic: "#7a5b3a", shade: "#5a4128", hat: "bald", hair: "#c9c2b4", weapon: "staff", long: true, beard: "#d8d2c4" },
-    ISOLDE: { tunic: "#e4e6ea", shade: "#b4bac4", hat: "circlet", hair: "#cfd6dc", weapon: "crystal", long: true, trim: "#9fd4e0" },
-    ULRIC: { tunic: "#6a4a34", shade: "#4c3322", hat: "helmet", hair: "#a3622e", weapon: "maul", beard: "#a3622e", sleeves: true },
-    MAERWYN: { tunic: "#f0e8d6", shade: "#c8bca0", hat: "crown", hair: "#7a3a1e", mail: true, weapon: "bright", trim: "#e8c766", long: true },
-    CEDRIC: { tunic: "#c3cad2", shade: "#8b949e", hat: "crown", hair: "#d9b45a", mail: true, sleeves: true, weapon: "bright", shield: "round", trim: "#e8c766" },
-  };
-  const GLOW = { COMMON: "214 200 170", RARE: "126 190 214", EPIC: "190 140 224", LEGENDARY: "246 196 84" };
+  /** The clothes of the heroes, and hats, weapons and wings that only they have. They are in champions.js. */
+  const HEROES = {}, HATS = {}, TOOLS = {}, BACKS = {};
+  const pen = { limb, area, oval, get g() { return g; } };
+  const GLOW = { COMMON: "214 200 170", RARE: "126 190 214", EPIC: "190 140 224", LEGENDARY: "246 196 84", MYTHIC: "255 122 140" };
   /** Enemies that do not have the size of a person: the height, half of the width, and how much larger they are drawn. */
   const BODIES = {
     DEER: { tall: 22, wide: 14 }, WOLF: { tall: 18, wide: 14 }, BOAR: { tall: 18, wide: 14 }, BEAR: { tall: 27, wide: 19 }, SPIDER: { tall: 19, wide: 18 }, SPIDER_QUEEN: { tall: 48, wide: 42, scale: 2.2 }, TROLL: { tall: 50, wide: 17 },
@@ -87,6 +75,7 @@ const Figures = (() => {
     else if (name === "claws") for (const x of [-2, 0, 2]) limb([[x * .5, 0], [x, -4.6]], "#e8e0c4", 1);
     else if (name === "scythe") { limb([[0, 9], [0, -18]], "#3a2a22", 1.6); g.beginPath(); g.moveTo(-1, -18); g.quadraticCurveTo(8, -21, 12, -11); g.quadraticCurveTo(7, -16.4, -1, -15); g.closePath(); g.fillStyle = "#ff6a4a"; g.fill(); }
     else if (name === "bow") { g.beginPath(); g.arc(-3, 0, 8.4, -1.15, 1.15); g.strokeStyle = "#6d4524"; g.lineWidth = 1.5; g.stroke(); limb([[.4, -7.6], [.4, 7.6]], "#e6dcc2", .5); }
+    else TOOLS[name]?.(pen);
     g.restore();
   }
 
@@ -108,6 +97,7 @@ const Figures = (() => {
     limb([[-1.3, -9], [-1.6 - swing * 3.2, -4.4], [-1.8 - swing * 4.4, -.6 - Math.max(0, -swing) * 1.6]], legs[0], look.legs ? 1.7 : 2.6);
     limb([[1.3, -9], [1.6 + swing * 3.2, -4.4], [1.8 + swing * 4.4, -.6 - Math.max(0, swing) * 1.6]], legs[1], look.legs ? 1.7 : 2.6);
     g.translate(0, -bob); g.rotate(lean);
+    if (!isBack) BACKS[look.back]?.(pen, look, swing);
     if (isCaped && !isBack) cape(look.cape ?? o.colour, swing);
     if (o.load != null && !isBack) burden(o.load, -5.4, -15.5);
     // The arm behind the body.
@@ -123,6 +113,7 @@ const Figures = (() => {
     if (look.trim) { limb([[-4.8, -7.3], [4.8, -7.3]], look.trim, 1.1); limb([[0, -18], [0, -8]], look.trim, .9); }
     if (look.sash) limb([[-3.4, -18], [3.6, -11.6]], look.sash === true ? o.colour : look.sash, 1.8);
     if (isCaped && isBack) cape(look.cape ?? o.colour, swing);
+    if (isBack) BACKS[look.back]?.(pen, look, swing);
     if (o.kind === "ARCHER") limb([[-3.4, -18], [3.6, -11.6]], o.colour, 1.8);
     if (o.load != null && isBack) burden(o.load, 0, -15);
     // Head.
@@ -149,14 +140,15 @@ const Figures = (() => {
     else if (look.hat === "circlet") { area([[-3.8, -14], [-3.4, -23.4], [0, -26], [3.4, -24.4], [3.2, -22.8], [-.6, -23], [-1.4, -14]], look.hair); limb([[-3, -23.6], [3.6, -23.6]], "#9fd4e0", 1.1); oval(1.8, -23.6, .9, .9, "#e8fbff"); }
     else if (look.hat === "bald") { limb([[-2.9, -21.6], [-2.2, -23.6]], look.hair, 1.9); if (isBack) limb([[-2.6, -21], [3.4, -21]], look.hair, 2); }
     else if (look.hat === "mask") { area([[-2.8, -22.6], [-2, -25.4], [2.6, -25.4], [3.7, -22.8]], look.hair); if (!isBack) area([[-2.4, -21.2], [3.6, -21.2], [2.6, -18.4], [-1.4, -18.4]], "#6b2f28"); }
+    else HATS[look.hat]?.(pen, look, isBack);
     if (look.beard && !isBack) area([[-1.4, -20.8], [3.6, -20.8], [2.6, -15.6], [.8, -14.4], [-.8, -16]], look.beard);
     // Shield on the far arm, weapon in the near one.
     if (look.shield === "round") { oval(-3.4, -13.4, 4.1, 4.6, "#6d4a2a"); oval(-3.4, -13.4, 3.3, 3.8, o.colour); oval(-3.4, -13.4, 1.2, 1.3, "#d6d9dc"); }
     if (look.shield === "tall") { area([[-7, -17.4], [-.6, -17.4], [-.8, -11], [-3.8, -7], [-6.8, -11]], "#6d4a2a"); area([[-6.2, -16.6], [-1.4, -16.6], [-1.6, -11.2], [-3.8, -8.2], [-6, -11.2]], o.colour); limb([[-3.8, -16.6], [-3.8, -8.4]], "#e8dcb8", .9); }
     const held = o.tool ?? look.weapon;
     let angle = o.act != null ? strike(o.act) : LONG.has(held) ? -.5 : -.3 + swing * .5;
-    if (held === "bow") {
-      limb([[2.6, -17], [8, -17]], skin, 2.1); tool("bow", 9.6, -17, 0);
+    if (held?.endsWith("bow") && held !== "crossbow") {
+      limb([[2.6, -17], [8, -17]], skin, 2.1); tool(held, 9.6, -17, 0);
       if (o.act != null && o.act < .6) { limb([[-2.4, -17], [1.4 - o.act * 5, -17]], skinDark, 2); limb([[1 - o.act * 5, -17], [12, -17]], "#d9c9a0", .8); }
       return;
     }
@@ -171,7 +163,7 @@ const Figures = (() => {
     if (held) tool(held, hx, hy, LONG.has(held) && o.act == null ? .06 : held === "lance" ? 1.35 : held === "spear" ? 1.4 : angle + 1.2 + (o.act == null ? -.9 : 0));
   }
 
-  const LONG = new Set(["spear", "halberd", "lance", "staff", "crystal"]);
+  const LONG = new Set(["spear", "halberd", "lance", "staff", "crystal", "fork", "sunspear", "reaper", "hourstaff", "starstaff"]);
   function cape(colour, swing) {
     area([[-4, -18.8], [3, -18.8], [1.4, -6], [-1.4 - swing, -2.4], [-7.6 - swing * 1.6, -3.2], [-5.6, -11]], colour);
     area([[-4, -18.8], [-1, -18.8], [-3.4, -10], [-5 - swing, -2.8], [-7.6 - swing * 1.6, -3.2], [-5.6, -11]], "rgb(0 0 0 / .2)");
@@ -431,12 +423,18 @@ const Figures = (() => {
 
   const TAME = { TAME_WOLF: tameWolf, FALCON: falcon, TAME_BEAR: tameBear, WHITE_STAG: stag, GRIFFIN: griffin, DRAKE(o) { g.scale(.52, .52); dragon(o); } };
 
+  /** Lights go around a mythic hero. */
+  function aura() {
+    const turn = performance.now() / 900;
+    for (let i = 0; i < 6; i++) { const a = turn + i * 1.047, rise = (turn * .6 + i * .37) % 1; oval(Math.cos(a) * 13, Math.sin(a) * 6.5 - rise * 16, 1.5 * (1 - rise) + .4, 1.5 * (1 - rise) + .4, `rgb(${GLOW.MYTHIC} / ${1 - rise})`); }
+  }
+
   function draw(context, o) {
     g = context;
     g.save();
     if (SHIPS.has(o.kind)) { ship(o); g.restore(); return; }
     const isRider = RIDERS.has(o.kind), isMachine = MACHINES.has(o.kind), size = BODIES[o.kind], isBeast = isRider || Boolean(size) && !OUTFITS[o.kind];
-    if (o.hero && o.glow) { g.strokeStyle = `rgb(${GLOW[o.glow]} / .85)`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, 12, 6, 0, 0, 7); g.fillStyle = `rgb(${GLOW[o.glow]} / .2)`; g.fill(); g.stroke(); }
+    if (o.hero && o.glow) { g.strokeStyle = `rgb(${GLOW[o.glow]} / .85)`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, 12, 6, 0, 0, 7); g.fillStyle = `rgb(${GLOW[o.glow]} / .2)`; g.fill(); g.stroke(); if (o.glow === "MYTHIC") aura(); }
     const wide = isMachine ? 20 : isRider ? 15 : size ? size.wide * .86 : 7;
     if (!o.isFlying) oval(isBeast ? 3 : 2.4, .3, wide, isMachine ? 7 : size ? wide * .33 : isBeast ? 4 : 2.8, "rgb(16 16 6 / .32)");
     if (size?.scale) g.scale(size.scale, size.scale);
@@ -473,5 +471,5 @@ const Figures = (() => {
     g.restore();
   }
 
-  return { draw, RIDERS, MACHINES, SHIPS, HEROES, BODIES };
+  return { draw, RIDERS, MACHINES, SHIPS, HEROES, HATS, TOOLS, BACKS, BODIES };
 })();

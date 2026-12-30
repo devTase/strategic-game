@@ -42,6 +42,8 @@ final class Delve implements Serializable {
     int cries;
     int cryUntil;
     private int lastFoe;
+    /** Ticks that the dungeon is in front of the map, because the player lets time go faster here. */
+    int ahead;
 
     Delve(int number, Den den, int level, List<Unit> people, int x, int y) {
         this.number = number;
@@ -50,6 +52,11 @@ final class Delve implements Serializable {
         this.people = people;
         this.x = x;
         this.y = y;
+    }
+
+    /** All ticks of a visit are in the time of the dungeon. */
+    int time(Realm realm) {
+        return realm.ticks() + ahead;
     }
 
     int nextFoe() {

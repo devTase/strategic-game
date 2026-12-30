@@ -104,6 +104,10 @@ final class Lord implements Serializable {
     int dens;
     /** Titans that this town helped to defeat. */
     int titans;
+    /** How fast time goes in dungeons. 0 is the same as 1. */
+    int pace;
+    /** The {@link Runes} since the last mythic hero. */
+    int runes;
     /** The duel in the arena that this town asked for, or null, and how many there were. */
     Duel duel;
     int duels;

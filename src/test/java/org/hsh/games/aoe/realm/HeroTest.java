@@ -180,6 +180,39 @@ class HeroTest {
     }
 
     @Test
+    void aMythicHeroIsVeryRareAndOnlyForThePlayer() {
+        Realm map = new Realm(9, Realm.SMALL, 1, Level.NORMAL);
+        int[] mythic = new int[2];
+        for (Lord town : map.lords) {
+            for (int i = 0; i < 12_000; i++) {
+                int before = town.heroes.stream().filter(h -> h.champion.rarity == Rarity.MYTHIC).mapToInt(h -> 1 + h.stars * 100 + h.cards).sum();
+                map.fortune.open(town, true, -1, -1);
+                if (town.heroes.stream().filter(h -> h.champion.rarity == Rarity.MYTHIC).mapToInt(h -> 1 + h.stars * 100 + h.cards).sum() != before) mythic[town.id]++;
+            }
+        }
+        assertTrue(mythic[0] > 60 && mythic[0] < 140, "mythic heroes " + mythic[0]);
+        assertEquals(0, mythic[1]);
+        assertEquals(6, map.lords.getFirst().heroes.stream().filter(h -> h.champion.rarity == Rarity.MYTHIC).count());
+        assertTrue(map.lords.getFirst().bag.stream().noneMatch(g -> g.rarity() == Rarity.MYTHIC));
+    }
+
+    @Test
+    void enoughRunesCallANewMythicHeroEachTime() {
+        Realm map = new Realm(9, Realm.SMALL, 1, Level.NORMAL);
+        Lord town = map.lords.getFirst();
+        Runes.find(map, town, Runes.NEED - 1, -1, -1);
+        assertTrue(town.heroes.isEmpty());
+        for (int i = 1; i <= 6; i++) {
+            Runes.dungeon(map, town, -1, -1);
+            assertEquals(i, town.heroes.stream().filter(h -> h.champion.rarity == Rarity.MYTHIC).count());
+            Runes.find(map, town, Runes.NEED - 1, -1, -1);
+        }
+        assertEquals(Runes.NEED - 1, town.runes);
+        Runes.dungeon(map, map.lords.get(1), -1, -1);
+        assertEquals(0, map.lords.get(1).runes);
+    }
+
+    @Test
     void theLandHidesNewChestsButNotWithoutEnd() {
         Realm large = new Realm(3, Realm.SIZE, 0, Level.EASY);
         long start = large.nodes.values().stream().filter(n -> n.growth == Growth.CHEST).count();

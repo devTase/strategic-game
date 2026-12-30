@@ -60,8 +60,95 @@ class PowerTest {
     }
 
     @Test
-    void eachHeroHasADifferentPower() {
-        assertEquals(Champion.values().length, new HashSet<>(Arrays.stream(Champion.values()).map(c -> c.power).toList()).size());
+    void noTwoHeroesAreTheSameAndOnlyMythicOnesHaveAPowerOfTheirOwn() {
+        List<Champion> all = List.of(Champion.values());
+        assertTrue(all.size() >= 48);
+        assertEquals(all.size(), new HashSet<>(all.stream().map(c -> List.of(c.talent, c.power)).toList()).size());
+        assertEquals(all.size(), new HashSet<>(all.stream().map(c -> c.label).toList()).size());
+        for (Power power : Power.values()) {
+            List<Champion> who = all.stream().filter(c -> c.power == power).toList();
+            assertFalse(who.isEmpty(), power.label);
+            if (who.stream().anyMatch(c -> c.rarity == Rarity.MYTHIC)) assertEquals(1, who.size(), power.label);
+        }
+    }
+
+    @Test
+    void theDawnBurnsEnemiesAndHealsFriends() {
+        hero(Champion.AURELIA);
+        Unit enemy = add(1, Kind.KNIGHT, 14, 13);
+        Unit friend = add(P, Kind.KNIGHT, 13, 13);
+        friend.hp = 10;
+        assertTrue(use(Champion.AURELIA).ok());
+        assertTrue(enemy.hp < enemy.maxHp());
+        assertEquals(10 + Math.round(friend.maxHp() * .4), friend.hp);
+    }
+
+    @Test
+    void theReapingGivesHalfOfTheDamageToTheHero() {
+        Unit morwen = hero(Champion.MORWEN);
+        morwen.hp = 100;
+        Unit troll = add(1, Kind.TROLL, 13, 13);
+        assertTrue(use(Champion.MORWEN).ok());
+        assertEquals(100 + (troll.maxHp() - Math.max(0, troll.hp)) / 2, morwen.hp, 1);
+    }
+
+    @Test
+    void theStarFallsAfterOneSecondOnPeopleAndBuildings() {
+        hero(Champion.BRANOK);
+        int tile = realm.freeTile(home.x + 15, home.y + 13);
+        Unit enemy = realm.add(1, Kind.TROLL, tile % realm.size + .5, tile / realm.size + .5);
+        Site house = realm.place(1, Structure.HOUSE, tile % realm.size + 1, tile / realm.size + 1);
+        house.finish();
+        assertTrue(use(Champion.BRANOK).ok());
+        assertEquals(enemy.maxHp(), enemy.hp);
+        run(11);
+        assertTrue(enemy.hp < enemy.maxHp() - 60, "health " + enemy.hp);
+        assertTrue(house.hp < house.most);
+    }
+
+    @Test
+    void theRootsHoldAndHurtUntilTheyLetGo() {
+        hero(Champion.LINNEA);
+        Unit enemy = add(1, Kind.TROLL, 14, 13);
+        assertTrue(use(Champion.LINNEA).ok());
+        assertTrue(realm.powers.isHeld(enemy));
+        run(15);
+        int hp = enemy.hp;
+        assertTrue(hp < enemy.maxHp());
+        run(20);
+        assertTrue(enemy.hp < hp);
+        run(30);
+        assertFalse(realm.powers.isHeld(enemy));
+    }
+
+    @Test
+    void theDragonFireGoesWithTheHeroAndEndsWithIt() {
+        Unit valdric = hero(Champion.VALDRIC);
+        Unit enemy = add(1, Kind.TROLL, 13, 13);
+        assertTrue(use(Champion.VALDRIC).ok());
+        run(11);
+        assertTrue(enemy.hp < enemy.maxHp());
+        valdric.x += 3;
+        run(1);
+        assertEquals(valdric.x, realm.spells.getFirst().x, .5);
+        valdric.hp = 0;
+        realm.units.remove(valdric.id);
+        run(1);
+        assertTrue(realm.spells.isEmpty());
+    }
+
+    @Test
+    void theHourglassStopsEnemiesAndWakesOtherHeroes() {
+        hero(Champion.OPHIRA);
+        Unit cedric = hero(Champion.CEDRIC);
+        Unit enemy = add(1, Kind.TROLL, 14, 13);
+        assertTrue(use(Champion.CEDRIC).ok());
+        assertFalse(use(Champion.CEDRIC).ok());
+        assertTrue(use(Champion.OPHIRA).ok());
+        assertTrue(realm.powers.isFrozen(enemy));
+        assertTrue(cedric.hero.powerAt <= realm.ticks());
+        assertTrue(use(Champion.CEDRIC).ok());
+        assertFalse(use(Champion.OPHIRA).ok());
     }
 
     @Test
@@ -79,7 +166,7 @@ class PowerTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Champion.class, names = {"HILDA", "ROWENA", "TANCRED", "ISOLDE", "ULRIC", "CEDRIC", "ANSELM", "BERTA", "ODO"})
+    @EnumSource(value = Champion.class, names = {"HILDA", "ROWENA", "TANCRED", "ISOLDE", "ULRIC", "CEDRIC", "ANSELM", "BERTA", "ODO", "AURELIA", "MORWEN", "BRANOK", "LINNEA", "VALDRIC", "OPHIRA"})
     void aPowerWithoutATargetIsNotLost(Champion champion) {
         Unit unit = hero(champion);
         assertFalse(use(champion).ok());

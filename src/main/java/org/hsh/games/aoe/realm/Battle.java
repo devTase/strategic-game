@@ -310,7 +310,7 @@ final class Battle {
             int gems = (int) Math.ceil(boss.gems * part);
             lord.refund(loot);
             lord.gems += gems;
-            if (boss.isTitan()) lord.titans++;
+            if (boss.isTitan()) Runes.titan(realm, lord, unit);
             if (lord == best) realm.stable.perhaps(lord, boss.isTitan() ? 100 : EGG_CHANCE, boss.isRoyal, unit.x, unit.y);
             realm.treasure.perhaps(lord, boss.isTitan() ? 100 : PIECE_CHANCE, unit.x, unit.y);
             realm.fortune.show(lord, (others.isEmpty() ? "You" : "You and " + String.join(" and ", others)) + " defeat " + boss.kind.label, loot, gems);

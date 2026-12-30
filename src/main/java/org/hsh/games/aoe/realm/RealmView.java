@@ -86,7 +86,7 @@ public final class RealmView {
         rules.put("persona", Persona.rules());
         rules.put("rarities", Arrays.stream(Rarity.values()).map(r -> r.label).toList());
         rules.put("slots", Arrays.stream(Slot.values()).map(s -> Map.of("id", s, "label", s.label)).toList());
-        rules.put("chest", Map.of("gold", Fortune.CHEST.gold(), "gems", Fortune.ROYAL_CHEST));
+        rules.put("chest", Map.of("gold", Fortune.CHEST.gold(), "gems", Fortune.ROYAL_CHEST, "runes", Runes.NEED, "mythic", Fortune.MYTHIC_ROYAL));
         rules.put("trade", Rates.AMOUNT);
         Map<String, Object> goods = new LinkedHashMap<>();
         for (Goods g : Goods.values()) if (g.label != null) goods.put(g.name(), Map.of("label", g.label, "text", g.text));
@@ -160,14 +160,14 @@ public final class RealmView {
         view.put("gems", lord.gems);
         view.put("crafts", Arrays.stream(lord.crafts).boxed().toList());
         view.put("rates", Arrays.stream(Stuff.values()).map(s -> s == Stuff.GOLD ? List.of(0, 0) : List.of(Rates.purchase(lord.rates, s), Rates.sale(lord.rates, s))).toList());
-        view.put("heroes", lord.heroes.stream().map(h -> HeroView.hero(realm, h)).toList());
+        HeroView.put(view, realm, lord);
         view.put("bag", lord.bag.stream().map(RealmView::gear).toList());
         view.put("prizes", lord.prizes.stream().map(RealmView::prize).toList());
         view.put("squads", lord.squads.stream().map(s -> squad(realm, lord, s)).toList());
         view.put("offers", lord.offers.stream().map(o -> offer(realm, lord, o)).toList());
         view.put("relics", Arrays.stream(lord.relics).boxed().toList());
         view.put("dens", lord.dens);
-        view.put("delve", lord.delve == null ? null : delve(realm, lord.delve));
+        view.put("delve", lord.delve == null ? null : DelveView.of(realm, lord));
         view.put("powers", powers(realm, player));
         view.put("merchant", merchant(realm, lord));
         view.putAll(RewardView.state(lord));
@@ -417,35 +417,6 @@ public final class RealmView {
             powers.put(name, round(realm.depths.strength(u) / Math.sqrt((double) u.hp / u.maxHp())));
         }
         return powers;
-    }
-
-    private static Map<String, Object> delve(Realm realm, Delve d) {
-        Map<String, Object> one = new LinkedHashMap<>();
-        one.put("number", d.number);
-        one.put("den", d.den);
-        one.put("level", d.level);
-        one.put("room", d.room);
-        one.put("chamber", d.chamber);
-        one.put("isSecret", d.isSecret);
-        one.put("walk", Math.max(0, d.readyAt - realm.ticks()));
-        one.put("isFight", d.isFight());
-        one.put("isWon", d.isWon);
-        one.put("doors", d.doors);
-        one.put("people", d.people.stream().map(u -> List.of(u.id, u.kind, u.hp, u.maxHp(), u.hero == null ? "" : u.hero.champion.name(), u.reach())).toList());
-        one.put("foes", d.foes.stream().map(f -> List.of(f.id, f.kind, f.hp, f.most, f.isBoss ? 1 : 0)).toList());
-        one.put("hits", d.hits.stream().map(h -> List.of(h.tick(), h.from(), h.to(), h.amount())).toList());
-        List<Integer> loot = new ArrayList<>(List.of(0, 0, 0, 0));
-        loot.set(Stuff.GOLD.ordinal(), (int) d.gold);
-        loot.set(d.den.stuff.ordinal(), (int) d.stuff);
-        one.put("loot", loot);
-        one.put("gems", d.gems);
-        one.put("chests", d.chests);
-        one.put("fallen", d.fallen);
-        one.put("cries", d.cries);
-        one.put("cry", Math.max(0, d.cryUntil - realm.ticks()));
-        one.put("strength", realm.depths.strength(d.people));
-        one.put("place", List.of(d.x, d.y));
-        return one;
     }
 
     private static Map<String, Object> squad(Realm realm, Lord lord, Squad s) {

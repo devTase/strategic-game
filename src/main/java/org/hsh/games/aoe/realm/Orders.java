@@ -70,9 +70,7 @@ final class Orders {
             case Order.LeaveArena o -> leaveArena();
             case Order.CallToArms o -> realm.envoys.call(lord, o.lord(), realm.units.get(o.boss()));
             case Order.AnswerCall o -> realm.envoys.answerCall(lord, o.lord(), o.isYes(), o.reason());
-            case Order.OpenDoor o -> openDoor(o);
-            case Order.WarCry o -> cry();
-            case Order.ClimbOut o -> climbOut();
+            case Order.Descent o -> new Descents(realm, lord).execute(o);
             case Order.Hatch o -> hatch(o);
             case Order.Follow o -> follow(o);
             case Order.ReadMap o -> readMap();
@@ -538,28 +536,6 @@ final class Orders {
     private Reply leaveArena() {
         if (lord.duel == null) return Reply.no("Nobody is in the arena.");
         realm.arena.leave(lord);
-        return Reply.OK;
-    }
-
-    private Reply openDoor(Order.OpenDoor o) {
-        if (lord.delve == null) return Reply.no("Nobody is in a dungeon.");
-        if (lord.delve.isFight()) return Reply.no("First your people must win this fight.");
-        if (o.door() < 0 || o.door() >= lord.delve.doors.size()) return Reply.no("There is no such door.");
-        realm.depths.go(lord, o.door());
-        return Reply.OK;
-    }
-
-    private Reply cry() {
-        if (lord.delve == null || !lord.delve.isFight()) return Reply.no("Your people do not fight in a dungeon now.");
-        if (lord.delve.cries == 0) return Reply.no("There is no war cry left.");
-        if (realm.ticks() < lord.delve.cryUntil) return Reply.no("Your people hear the last war cry still.");
-        realm.depths.cry(lord.delve);
-        return Reply.OK;
-    }
-
-    private Reply climbOut() {
-        if (lord.delve == null) return Reply.no("Nobody is in a dungeon.");
-        realm.depths.leave(lord);
         return Reply.OK;
     }
 

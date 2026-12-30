@@ -133,7 +133,7 @@ const Pictures = (() => {
     }
     if (type === "mission") { canvas.width = 288; g.scale(1.5, 1.5); Scenes.paint(g, name); return; }
     if (type === "hero") {
-      g.translate(size * .44, size * .95); g.scale(3.35, 3.35);
+      const isTall = Realm.rules.heroes[name]?.rarity === "MYTHIC", k = isTall ? 2.75 : 3.35; g.translate(size * (isTall ? .47 : .44), size * .95); g.scale(k, k);
       Figures.draw(g, { kind: "HERO", hero: name, colour: colourOf(more || 0), heading: .6, step: null, act: null, load: null });
       return;
     }

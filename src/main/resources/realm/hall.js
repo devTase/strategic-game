@@ -12,21 +12,17 @@ const Hall = (() => {
 
   const pic = (name, props) => Panel.picture(name, props);
   const stars = own => h("span", { class: "stars", "aria-label": `${own.stars} stars` }, Array.from({ length: 5 }, (_, i) => h("i", { class: i < own.stars ? "on" : null }, "★")));
-  const rarity = name => Realm.rules.rarities[["COMMON", "RARE", "EPIC", "LEGENDARY"].indexOf(name)];
+  const rarity = name => Realm.rules.rarities[Roster.LEVELS.indexOf(name)];
 
   function draw() {
     if (!isOpen || !Realm.state) return;
     const s = Realm.state, own = new Map(s.heroes.map(x => [x.id, x])), ids = Object.keys(Realm.rules.heroes);
-    if (!own.has(hero)) hero = s.heroes[0]?.id ?? ids[0];
+    hero ??= s.heroes[0]?.id ?? ids[0];
     const hasHall = [...Realm.sites.values()].some(x => x.owner === 0 && x.structure === "HERO_HALL" && x.built === 1);
     patch($("hall"), h("div", { class: "book" },
       h("header", {}, h("h1", {}, "Heroes"), h("span", {}, `${own.size}/${ids.length}`), h("button", { class: "plain close", onclick: close }, "Close")),
-      h("ul", { class: "cards" }, ids.map(id => {
-        const rule = Realm.rules.heroes[id], x = own.get(id);
-        return h("li", { key: id }, h("button", { class: `card ${rule.rarity} ${x ? "" : "unknown"}`, "aria-pressed": String(id === hero), disabled: !x, onclick: () => { hero = id; draw(); } },
-          pic(`hero:${id}`), h("b", {}, rule.label.split(" ").at(-1)), x ? h("small", {}, `Level ${x.level}`) : h("small", {}, rarity(rule.rarity))));
-      })),
-      own.has(hero) ? details(own.get(hero), hasHall) : h("section", { class: "details" }, h("p", {}, hasHall ? "Open a chest to find your first hero." : "Build a hall of heroes. Your first hero comes with it.")),
+      Roster.draw(own, hero, id => { hero = id; draw(); }),
+      own.has(hero) ? details(own.get(hero), hasHall) : Roster.lure(hero, hasHall),
       bag(s, own.has(hero)), hasHall && shop(s)));
   }
 
@@ -87,7 +83,7 @@ const Hall = (() => {
       h("span", { class: "words" }, h("small", {}, rarity(level)), h("b", {}, p.hero ? `${rule.label} ${rule.title}` : p.gear.name),
         h("span", {}, p.hero ? p.isNew ? "A new hero" : p.isStar ? "A new star" : own?.cardsNeeded ? `Card ${own.cards}/${own.cardsNeeded}` : "One more card" : p.gear.effect),
         p.gold > 0 && h("span", { class: "extra" }, pic("stuff:2"), `+${p.gold}`, pic("sign:gem"), `+${p.gems}`))));
-    Sound.play(`chest${["COMMON", "RARE", "EPIC", "LEGENDARY"].indexOf(level)}`);
+    Sound.play(`chest${Roster.LEVELS.indexOf(level)}`);
   }
 
   function showMission(p) {
@@ -109,7 +105,7 @@ const Hall = (() => {
 
   /** An egg, an animal, or a thing for the museum. */
   function showNews(p) {
-    const beast = p.beast && Realm.rules.beasts[p.beast], level = p.egg ?? beast?.rarity ?? "LEGENDARY", number = ["COMMON", "RARE", "EPIC", "LEGENDARY"].indexOf(level), trove = p.find && Realm.rules.troves.find(t => t.finds.includes(p.find));
+    const beast = p.beast && Realm.rules.beasts[p.beast], level = p.egg ?? beast?.rarity ?? "LEGENDARY", number = Roster.LEVELS.indexOf(level), trove = p.find && Realm.rules.troves.find(t => t.finds.includes(p.find));
     const [picture, small, big, text] = p.egg ? [`sign:egg${number}`, rarity(level), "An egg", "It hatches in your stable"] : beast ? [`pet:${beast.kind}:${p.stage}`, rarity(level), beast.names[p.stage], p.isNew ? beast.effect : p.isStar ? "Grows up and is much stronger" : "Learns from its little brother"]
       : [`sign:${p.find}`, trove.label, Realm.rules.finds[p.find], `${trove.finds.filter(f => Realm.state.finds.includes(f)).length} of ${trove.finds.length}`];
     $("prize").hidden = false;

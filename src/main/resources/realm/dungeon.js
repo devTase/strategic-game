@@ -14,19 +14,17 @@ const Dungeon = (() => {
   const TEXTS = { TRAP: "A trap! Everybody is hurt.", SPRING: "The water heals everybody and gives one more war cry.", TREASURE: "Nobody guards this treasure.", HOARD: "The guards are gone. The treasure is yours.", FOES: "The room is quiet.", BOSS: "The boss has fallen." };
   let isOpen = false, asked = false, last = 0, g, before = 0;
   /** Where each one stands in the picture, the hits that the page knows, and who fell. */
-  let places = new Map(), blows = new Map(), falls = [], room = null, entered = 0, walls = null, known = [];
+  let places = new Map(), blows = new Map(), falls = [], room = null, entered = 0, walls = null, known = [], quick = 1;
 
   function open() { Books.close(); isOpen = true; asked = false; box.hidden = false; draw(); box.querySelector(".close")?.focus(); requestAnimationFrame(frame); }
   function close() { isOpen = false; box.hidden = true; }
   async function act(...parts) { asked = false; if (await Main.order(...parts)) Sound.play(parts[0] === "cry" ? "horn" : "order"); }
 
-  const entrances = () => [...Realm.nodes.values()].filter(n => Realm.denOf(n));
-  const levelOf = den => Realm.state.relics[Realm.rules.relics.findIndex(r => r.id === den.relic)];
 
   /** What the page does with a new answer of the server. */
   function receive(s, isStart) {
     if (isStart) { last = s.delve?.number ?? 0; places = new Map(); blows = new Map(); falls = []; room = null; }
-    const d = s.delve;
+    const d = s.delve; quick = d?.pace ?? 1;
     if (!d) { if (room && isOpen) close(); room = null; return; }
     if (d.number > last) { last = d.number; Sound.play("door"); open(); }
     const now = performance.now(), key = `${d.number} ${d.room}`;
@@ -34,10 +32,10 @@ const Dungeon = (() => {
     const alive = new Set([...d.people, ...d.foes].map(x => x[0]));
     for (const x of known) if (!alive.has(x[0]) && places.has(x[0])) falls.push({ ...places.get(x[0]), kind: x[1], hero: x[0] > 0 ? x[4] : "", at: now });
     known = [...d.people, ...d.foes];
-    falls = falls.filter(f => now - f.at < 900);
+    falls = falls.filter(f => now - f.at < 900 / quick);
     for (const [tick, from, to, amount] of d.hits) {
       const id = `${tick} ${from} ${to}`;
-      if (blows.has(id) || tick > s.tick) continue;
+      if (blows.has(id) || tick > d.tick) continue;
       blows.set(id, { from, to, amount, at: now });
       if (isOpen && from) Sound.hit(from > 0 && d.people.find(x => x[0] === from)?.[5] > 0 ? "arrow" : "clash", .7);
     }
@@ -45,7 +43,7 @@ const Dungeon = (() => {
   }
 
   function button() {
-    const d = Realm.state.delve, isKnown = d || entrances().length || Realm.state.relics.some(Boolean);
+    const d = Realm.state.delve, isKnown = d || Dens.entrances().length || Realm.state.relics.some(Boolean);
     return isKnown && h("button", { key: "dungeon", class: `hero ${d && !d.isFight ? "calls" : ""}`, title: "Dungeons (U)", "aria-label": d ? "Dungeons, your people are inside" : "Dungeons", onclick: open }, pic("sign:den"), d && h("b", {}, `${d.room}/${Realm.rules.dens[d.den].rooms}`));
   }
 
@@ -53,18 +51,7 @@ const Dungeon = (() => {
 
   function draw() {
     if (!isOpen || !Realm.state) return;
-    patch(box, Realm.state.delve ? visit(Realm.state.delve) : list());
-  }
-
-  function list() {
-    const s = Realm.state, all = Object.entries(Realm.rules.dens), near = new Map(entrances().map(n => [Realm.denOf(n), n]));
-    return h("div", { key: "list", class: "book dens" }, h("header", {}, h("h1", {}, "Dungeons"), h("button", { class: "plain close", onclick: close }, "Close")),
-      h("ul", {}, all.map(([id, den]) => {
-        const relic = Realm.rules.relics.find(r => r.id === den.relic), level = levelOf(den), node = near.get(id);
-        return h("li", { key: id }, pic(`growth:${id}`), h("div", {}, h("h2", {}, den.label), h("p", { title: "The strength that your group needs" }, pic("sign:attack"), den.needs[s.age], h("span", {}, `${den.rooms} rooms`))),
-          h("div", { class: level ? "relic" : "relic none" }, pic(`sign:${relic.id}`), h("div", {}, h("b", {}, relic.label), h("small", {}, relic.effect), h("span", { class: "dots", "aria-label": `Level ${level} of ${relic.levels}` }, Array.from({ length: relic.levels }, (_, i) => h("i", { class: i < level ? "on" : null }))))),
-          node ? h("button", { class: "main", onclick: () => { close(); Main.choose([node.id]); MapView.look(node.x, node.y); } }, "Show") : h("span", { class: "soft" }, "Not found"));
-      })));
+    patch(box, Realm.state.delve ? visit(Realm.state.delve) : Dens.list(close));
   }
 
   function visit(d) {
@@ -72,7 +59,9 @@ const Dungeon = (() => {
     const isLow = d.people.reduce((sum, x) => sum + x[2] / x[3], 0) / Math.max(1, d.people.length) < .5;
     return h("div", { key: "visit", class: "book delve" },
       h("header", {}, h("h1", {}, den.label), h("ol", { class: "rooms", "aria-label": `Room ${d.room} of ${den.rooms}` }, Array.from({ length: den.rooms }, (_, i) => h("li", { class: i + 1 === d.room ? "now" : i < d.room ? "done" : null }, i + 1 === den.rooms ? pic("sign:skull") : i + 1))),
-        h("span", { class: "purse", "aria-label": "Treasure" }, loot.map(([amount, name]) => [pic(name), h("span", {}, amount)])), h("button", { class: "plain close", onclick: close }, "Close")),
+        h("span", { class: "purse", "aria-label": "Treasure" }, loot.map(([amount, name]) => [pic(name), h("span", {}, amount)])), 
+        h("div", { class: "speeds", role: "group", "aria-label": "Speed in the dungeon" }, [1, 2, 4].map(pace => h("button", { "aria-pressed": String(d.pace === pace), onclick: () => Main.order("hurry", pace) }, `${pace}×`))),
+        h("button", { class: "plain close", onclick: close }, "Close")),
       h("div", { class: "stage" }, h("canvas", { id: "scene", "aria-label": "The room" }),
         !d.isFight && !isWalking && !d.isWon && h("ul", { class: "doors", key: "doors" }, d.doors.map((name, i) => h("li", { key: `${d.room} ${i}` }, h("button", { onclick: () => act("door", i) }, pic(`door:${name}:${d.den}`), h("b", {}, name === "BOSS" ? Realm.rules.kinds[den.boss].label.split(",")[0] : Realm.rules.chambers[name]), h("kbd", {}, i + 1))))),
         d.isWon && !isWalking && h("div", { class: "won", key: "won" }, pic(`sign:${den.relic}`), h("b", {}, Realm.rules.relics.find(r => r.id === den.relic).label), h("button", { class: "main", onclick: () => act("climb") }, "Take everything home"))),
@@ -170,7 +159,7 @@ const Dungeon = (() => {
 
   /** The place of each one: soldiers in front, archers behind them, and the monsters on the other side. */
   function stand(d, now, seconds) {
-    const put = (id, x, y) => { const old = places.get(id); if (!old) places.set(id, { x, y }); else { const t = Math.min(1, seconds * 4); old.x += (x - old.x) * t; old.y += (y - old.y) * t; } };
+    const put = (id, x, y) => { const old = places.get(id); if (!old) places.set(id, { x, y }); else { const t = Math.min(1, seconds * 4 * quick); old.x += (x - old.x) * t; old.y += (y - old.y) * t; } };
     const line = (list, x0, step) => list.forEach((x, i) => { const row = Math.floor(i / 4), n = Math.min(4, list.length - row * 4), k = i % 4; put(x[0], x0 + row * step + k * -step * .16, FLOOR + 48 + (n === 1 ? 50 : k * (108 / (n - 1)))); });
     const front = d.people.filter(x => x[5] === 0 && x[1] !== "MONK"), back = d.people.filter(x => x[5] > 0 || x[1] === "MONK");
     line(front, d.isFight ? 356 : 300, -66); line(back, (d.isFight ? 356 : 300) - 66 * Math.max(1, Math.ceil(front.length / 4)) - 14, -58);
@@ -185,13 +174,13 @@ const Dungeon = (() => {
 
   function figure(x, now, d) {
     const [id, kind, hp, most] = x, isFoe = id < 0, hero = isFoe ? "" : x[4], isBoss = isFoe && x[4] === 1, at = places.get(id), k = sizeOf(kind, isBoss) * (.86 + (at.y - FLOOR) / 160 * .2), reach = isFoe ? Realm.rules.kinds[kind].reach : x[5];
-    const walk = Math.min(1, (now - entered) / 1200), isWalking = walk < 1 && !isFoe;
+    const walk = Math.min(1, (now - entered) * quick / 1200), isWalking = walk < 1 && !isFoe;
     let blow = null, hurt = null;
-    for (const b of blows.values()) { if (b.from === id && now - b.at < 420 && (!blow || b.at > blow.at)) blow = b; if (b.to === id && b.amount > 0 && now - b.at < 220) hurt = b; }
-    const t = blow ? (now - blow.at) / 420 : null, lunge = t == null || reach > 0 ? 0 : Math.sin(t * 3.14) * (isBoss ? 40 : 20) * (isFoe ? -1 : 1);
+    for (const b of blows.values()) { if (b.from === id && now - b.at < 420 / quick && (!blow || b.at > blow.at)) blow = b; if (b.to === id && b.amount > 0 && now - b.at < 220 / quick) hurt = b; }
+    const t = blow ? (now - blow.at) * quick / 420 : null, lunge = t == null || reach > 0 ? 0 : Math.sin(t * 3.14) * (isBoss ? 40 : 20) * (isFoe ? -1 : 1);
     const px = at.x + lunge - (isWalking ? (1 - walk) * 330 : 0) + (hurt ? Math.sin(now / 18) * 3 : 0);
     g.save(); g.translate(px, at.y); g.scale(k, k); if (hurt) g.filter = "brightness(1.35)";
-    Figures.draw(g, { id: Math.abs(id), kind, hero: hero || undefined, glow: hero && Realm.rules.heroes[hero].rarity, colour: colourOf(isFoe ? -1 : 0), heading: isFoe ? Math.PI - .3 : .3, step: isWalking ? now / 560 % 1 : null, act: t, load: null });
+    Figures.draw(g, { id: Math.abs(id), kind, hero: hero || undefined, glow: hero && Realm.rules.heroes[hero].rarity, colour: colourOf(isFoe ? -1 : 0), heading: isFoe ? Math.PI - .3 : .3, step: isWalking ? now * quick / 560 % 1 : null, act: t, load: null });
     g.restore();
     const tall = (isBoss ? (Figures.BODIES[kind]?.tall ?? 27) : hero ? 36 : Figures.BODIES[kind]?.tall ?? (Figures.RIDERS.has(kind) ? 42 : 29)) * k, w = isBoss ? 150 : 38;
     g.fillStyle = "rgb(12 8 4 / .8)"; g.fillRect(px - w / 2 - 1, at.y - tall - 9, w + 2, isBoss ? 9 : 6); g.fillStyle = isFoe ? "#d0553c" : hp / most > .35 ? "#7cc850" : "#e0b03a"; g.fillRect(px - w / 2, at.y - tall - 8, w * Math.max(0, hp / most), isBoss ? 7 : 4);
@@ -201,7 +190,7 @@ const Dungeon = (() => {
   function numbers(now) {
     g.textAlign = "center";
     for (const b of blows.values()) {
-      const at = places.get(b.to) ?? falls.find(f => now - f.at < 900), t = (now - b.at) / 1000;
+      const at = places.get(b.to) ?? falls.find(f => now - f.at < 900 / quick), t = (now - b.at) / 1000;
       if (!at || t > 1) continue;
       g.globalAlpha = Math.min(1, 2 - t * 2); g.font = "700 21px system-ui, sans-serif"; g.lineWidth = 4; g.strokeStyle = "rgb(10 6 3 / .85)"; g.fillStyle = b.amount < 0 ? "#9fe070" : b.to < 0 ? "#ffe08a" : "#ff8a6a";
       const x = at.x + ((b.from * 13) % 26) - 13, y = at.y - 66 - t * 42, text = b.amount < 0 ? `+${-b.amount}` : b.amount; g.strokeText(text, x, y); g.fillText(text, x, y); g.globalAlpha = 1;
@@ -217,11 +206,11 @@ const Dungeon = (() => {
       g = canvas.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(paintWalls(d, scale), 0, 0); g.setTransform(scale, 0, 0, scale, 0, 0);
       for (const x of [252, 648]) flame(x, 84, now, LOOKS[d.den].light);
       furniture(d, now); stand(d, now, seconds);
-      for (const f of falls) { const t = (now - f.at) / 900; g.save(); g.globalAlpha = Math.max(0, 1 - t); g.translate(f.x, f.y + t * 5); g.rotate((f.hero === "" ? 1 : -1) * Math.min(1, t * 2.4) * .9); const k = sizeOf(f.kind, false); g.scale(k, k); Figures.draw(g, { kind: f.kind, hero: f.hero || undefined, colour: colourOf(0), heading: 0, step: null, act: null, load: null }); g.restore(); }
+      for (const f of falls) { const t = (now - f.at) * quick / 900; g.save(); g.globalAlpha = Math.max(0, 1 - t); g.translate(f.x, f.y + t * 5); g.rotate((f.hero === "" ? 1 : -1) * Math.min(1, t * 2.4) * .9); const k = sizeOf(f.kind, false); g.scale(k, k); Figures.draw(g, { kind: f.kind, hero: f.hero || undefined, colour: colourOf(0), heading: 0, step: null, act: null, load: null }); g.restore(); }
       for (const x of [...d.people, ...d.foes].sort((a, b) => places.get(a[0]).y - places.get(b[0]).y)) figure(x, now, d);
       if (d.cry > 0) { const glow = g.createRadialGradient(300, 260, 20, 300, 260, 260); glow.addColorStop(0, `rgb(255 220 120 / ${.2 + Math.sin(now / 80) * .06})`); glow.addColorStop(1, "rgb(255 220 120 / 0)"); g.fillStyle = glow; g.fillRect(0, 0, 600, H); }
       numbers(now);
-      if (now - entered < 420) { g.fillStyle = `rgb(6 4 2 / ${1 - (now - entered) / 420})`; g.fillRect(0, 0, W, H); }
+      if (now - entered < 420 / quick) { g.fillStyle = `rgb(6 4 2 / ${1 - (now - entered) * quick / 420})`; g.fillRect(0, 0, W, H); }
     }
     before = now;
     requestAnimationFrame(frame);

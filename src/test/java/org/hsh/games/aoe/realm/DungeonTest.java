@@ -81,6 +81,28 @@ class DungeonTest {
     }
 
     @Test
+    void timeInADungeonGoesFasterThanOnTheMap() {
+        assertFalse(order(new Order.Hurry(3)).ok());
+        int[] ticks = new int[2];
+        int[] health = new int[2];
+        for (int i = 0; i < 2; i++) {
+            start();
+            Delve delve = enter(group(Kind.ROYAL_KNIGHT, 11, 10));
+            if (i == 1) assertTrue(order(new Order.Hurry(4)).ok());
+            int before = realm.ticks();
+            assertTrue(order(new Order.OpenDoor(0)).ok());
+            while (delve.isFight() || delve.room < 2) {
+                if (!delve.isFight()) assertTrue(order(new Order.OpenDoor(0)).ok());
+                realm.advance();
+            }
+            ticks[i] = realm.ticks() - before;
+            health[i] = delve.people.stream().mapToInt(u -> u.hp).sum();
+        }
+        assertTrue(ticks[1] <= ticks[0] / 3, ticks[0] + " and " + ticks[1]);
+        assertEquals(health[0], health[1], "the fight itself is the same");
+    }
+
+    @Test
     void onlyAHeroLeadsTheWay() {
         Unit soldier = near(Kind.SPEARMAN);
         assertFalse(order(new Order.Explore(List.of(soldier.id), mine.id)).ok());
