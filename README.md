@@ -75,6 +75,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Treasure maps in three pieces. A hero follows three clues and digs at the X, but somebody guards the treasure
 - A museum for 12 old things in four collections. A complete collection makes your town better for the whole game. 12 medals in bronze, silver and gold bring gems
 - Nights of the red moon. Hordes attack in waves, more each time, and the Red Reaver leads the last one. The prize grows with the waves that you hold. Spikes, cauldrons with hot oil and ballista towers help you
+- A ring of light around your town (button at the top, or the key `0`). For 10 minutes no enemy can come in or hurt somebody there. It is free again 10 minutes after its end, or costs gems before that. It breaks if you attack a town.
 - An arena for duels of heroes and squads against the other towns. Time your great blow, and lift the shield against theirs. Nobody dies there. Points bring you from Novice to Legend, and each new rank and each third win in a row brings a prize
 - Music that follows the game: lofi or medieval tunes for the village (you choose in the menu), drums for a battle, and its own music for bosses, dungeons and the arena. More instruments join in later ages. All sound is made by the page
 - 3 world bosses that wake up for 12 minutes and need more than one normal army. Ask a town at peace for help. Its army waits near the boss for your attack, and the loot is shared by the damage of each town

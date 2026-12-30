@@ -65,7 +65,7 @@ final class Battle {
         unit.task = Task.MOVE;
         int x = (int) unit.homeX + (isFar ? 0 : realm.random.nextInt(7) - 3);
         int y = (int) unit.homeY + (isFar ? 0 : realm.random.nextInt(7) - 3);
-        if (unit.kind.isShip() ? realm.isWater(x, y) : realm.isOpen(x, y)) realm.routeNear(unit, x, y);
+        if (unit.kind.isShip() ? realm.isWater(x, y) : realm.isOpen(x, y, unit.owner)) realm.routeNear(unit, x, y);
         else unit.rest();
     }
 
@@ -83,7 +83,7 @@ final class Battle {
     private Unit nearestEnemy(int owner, double x, double y, double range, Predicate<Unit> canHit) {
         return (owner == Realm.WILD ? people() : realm.units.values()).stream()
                 .filter(u -> u.kind != Kind.DEER && realm.isEnemy(owner, u.owner) && Math.hypot(u.x - x, u.y - y) <= range && canHit.test(u))
-                .filter(u -> owner == Realm.WILD || realm.isVisible(owner, u.x, u.y))
+                .filter(u -> !realm.isWarded(owner, u.x, u.y) && (owner == Realm.WILD || realm.isVisible(owner, u.x, u.y)))
                 .min(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y))).orElse(null);
     }
 
@@ -137,7 +137,7 @@ final class Battle {
             attack(unit, unit.quarry);
             return;
         }
-        if (enemy == null && site == null || isTooFar(unit) || !realm.isEnemy(unit.owner, enemy != null ? enemy.owner : site.owner)) {
+        if (enemy == null && site == null || isTooFar(unit) || !realm.isEnemy(unit.owner, enemy != null ? enemy.owner : site.owner) || isWarded(unit.owner, enemy, site)) {
             stop(unit);
             return;
         }
@@ -164,6 +164,10 @@ final class Battle {
                 .filter(u -> u != enemy && realm.isEnemy(unit.owner, u.owner) && Math.hypot(u.x - enemy.x, u.y - enemy.y) <= blast).toList();
         hit(enemy, realm.might.damage(unit, enemy), unit);
         for (Unit other : others) hit(other, realm.might.damage(unit, other), unit);
+    }
+
+    private boolean isWarded(int owner, Unit enemy, Site site) {
+        return enemy != null ? realm.isWarded(owner, enemy.x, enemy.y) : realm.isWarded(owner, site.centreX(), site.centreY());
     }
 
     private boolean isOnFriend(Unit unit) {
@@ -260,6 +264,7 @@ final class Battle {
 
     /** @param by null for the arrow of a building. {@code from} is the number of the unit or the building */
     private void hit(Unit enemy, int damage, Unit by, int owner, int from) {
+        if (realm.isWarded(owner, enemy.x, enemy.y)) return;
         if (owner >= 0 && Boss.of(enemy.kind) != null) enemy.harm(owner, Math.min(damage, enemy.hp));
         enemy.hp -= damage;
         if (enemy.owner >= 0) alarm(enemy.owner, words(enemy.kind), enemy.x, enemy.y);
@@ -289,7 +294,7 @@ final class Battle {
         // An enemy from the wild also goes to a tower that shoots at it, but a person is more important.
         boolean isAtWall = enemy.owner == Realm.WILD && enemy.task == Task.FIGHT && realm.sites.containsKey(enemy.target);
         boolean hitsBack = by != null ? isFree || isAtWall : isFree && enemy.owner == Realm.WILD;
-        if (hitsBack && enemy.kind.attack > 0) defend(enemy, from);
+        if (hitsBack && enemy.kind.attack > 0 && (by == null || !realm.isWarded(enemy.owner, by.x, by.y))) defend(enemy, from);
     }
 
     private static String words(Kind kind) {
@@ -352,6 +357,8 @@ final class Battle {
     }
 
     private void hit(Site site, Unit by) {
+        if (isWarded(by.owner, null, site)) return;
+        if (site.owner > Realm.PLAYER) realm.wards.breakBy(by.owner);
         site.hp -= realm.might.damage(by, site);
         if (site.owner >= 0) alarm(site.owner, site.structure.label(realm.lords.get(site.owner).age) + " under attack.", site.centreX(), site.centreY());
         if (site.hp > 0) return;

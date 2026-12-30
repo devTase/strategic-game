@@ -124,6 +124,7 @@ public final class Realm implements Serializable {
     transient Stable stable;
     transient Treasure treasure;
     transient Siege siege;
+    transient Wards wards;
     /** What each two towns are to each other: the one of towns a and b is at {@code a * TOWNS + b} and at {@code b * TOWNS + a}. */
     private Bond[] bonds;
     /** The chance for the enemies that appear. It has its own numbers, so it does not change the fights of the others. */
@@ -142,6 +143,10 @@ public final class Realm implements Serializable {
     /** The chance for the weather. */
     Random skyLuck;
     Night night = new Night();
+    /** The ring of light around the town of the player, or null. */
+    Ward ward;
+    /** From this tick on the next ring costs nothing. */
+    int wardReadyAt;
     /** When the player looked at the town for the last time, in the milliseconds of the caller, or 0. */
     private long leftAt;
 
@@ -232,6 +237,7 @@ public final class Realm implements Serializable {
         stable = new Stable(this);
         treasure = new Treasure(this);
         siege = new Siege(this);
+        wards = new Wards(this);
         if (land[0] != null) sea = new Sea(this);
     }
 
@@ -345,6 +351,7 @@ public final class Realm implements Serializable {
         if (tick % TICKS_PER_SECOND != 0) return;
         lords.forEach(this::checkTown);
         skies.advance();
+        wards.advance();
         siege.advance();
         envoys.advance();
         wilds.advance();
@@ -401,6 +408,7 @@ public final class Realm implements Serializable {
         shots.replaceAll(s -> new Shot(s.tick, s.fromX + dx, s.fromY + dy, s.toX + dx, s.toY + dy, s.by, s.from));
         fallen.replaceAll(f -> new Fallen(f.tick, f.id, f.kind, f.owner, f.x + dx, f.y + dy, f.by, f.gold));
         for (Rival rival : rivals) rival.shift(dx, dy, old, now);
+        if (ward != null) ward.shift(dx, dy);
         size = now;
         shiftX += dx;
         shiftY += dy;
@@ -553,9 +561,15 @@ public final class Realm implements Serializable {
         int tile = y * size + x;
         if (!land[tile].isOpen && (!isFrozen || ignoresIce || land[tile] != Terrain.WATER)) return false;
         if (nodeAt[tile] != 0 && nodes.get(nodeAt[tile]).growth.blocks) return false;
+        if (ward != null && owner != Paths.NOBODY && isWarded(owner, x + .5, y + .5)) return false;
         if (siteAt[tile] == 0) return true;
         Site site = sites.get(siteAt[tile]);
         return site.isFlat() || site.structure == Structure.GATE && owner != Paths.NOBODY && !isEnemy(owner, site.owner);
+    }
+
+    /** True if the ring of light protects this place from an owner. */
+    boolean isWarded(int owner, double x, double y) {
+        return ward != null && ward.covers(x, y) && isEnemy(owner, PLAYER);
     }
 
     /** A ship can be here. */
@@ -911,6 +925,20 @@ public final class Realm implements Serializable {
     }
 
     private void find(Unit unit, Paths.Goal goal, int[] crowd, boolean nearest) {
+        double goalX = (goal.x0() + goal.x1() + 1) / 2.0;
+        double goalY = (goal.y0() + goal.y1() + 1) / 2.0;
+        if (!unit.kind.isShip() && isWarded(unit.owner, goalX, goalY)) {
+            if (!nearest) {
+                unit.way = null;
+                unit.wall = 0;
+                return;
+            }
+            // Nobody comes into the ring of light, so a long search would find nothing. The way ends in front of it.
+            double gap = Math.max(.1, Math.hypot(unit.x - ward.x, unit.y - ward.y));
+            int x = (int) (ward.x + (unit.x - ward.x) / gap * (ward.radius + 2));
+            int y = (int) (ward.y + (unit.y - ward.y) / gap * (ward.radius + 2));
+            goal = new Paths.Goal(x, y, x, y, 2);
+        }
         boolean breaks = unit.kind.isSoldier() && !unit.kind.isShip() && (unit.task == Task.FIGHT || unit.isMarching);
         unit.way = paths.find(unit.x, unit.y, goal, crowd, nearest, unit.owner, breaks, unit.kind.isShip());
         unit.wall = paths.wall;

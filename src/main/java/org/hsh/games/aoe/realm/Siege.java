@@ -57,6 +57,12 @@ final class Siege {
         }
         if (lord.age == Age.DARK) return;
         if (night.nextAt == 0) night.nextAt = Math.max(FIRST, tick + AFTER_AGE);
+        if (realm.ward != null) {
+            // The horde waits until the ring of light is gone.
+            night.nextAt = Math.max(night.nextAt, realm.ward.until + WARNING);
+            night.isWarned = false;
+            return;
+        }
         if (tick >= night.nextAt) start(lord, night);
         else if (!night.isWarned && tick >= night.nextAt - WARNING) {
             night.isWarned = true;
@@ -151,6 +157,11 @@ final class Siege {
             return;
         }
         realm.units.values().stream().filter(u -> u.owner == lord.id && !u.kind.isShip()).min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).ifPresent(u -> realm.assault(unit, u.id));
+    }
+
+    /** The light ends the night at once. The town gets the prize for the waves that it held before. */
+    void flee() {
+        if (isNight()) dawn(realm.lords.getFirst(), realm.night);
     }
 
     /** The morning comes: who is left of the horde turns to dust, and the town gets its prize. */

@@ -42,6 +42,10 @@ public sealed interface Order {
     record TakeMedal(Medal medal) implements Order {
     }
 
+    /** Raises the ring of light around the town, or gives it more time. */
+    record RaiseWard() implements Order {
+    }
+
     /** Sends villagers to a building that is not complete. */
     record Help(List<Integer> units, int site) implements Order {
     }

@@ -440,6 +440,13 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 #season { flex: none; }
 #status #goal { position: static; min-height: 48px; display: flex; align-items: center; }
 #season { display: flex; min-height: 48px; background: rgb(30 20 12 / .86); border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums; }
+#ward { flex: none; display: flex; min-height: 48px; background: rgb(30 20 12 / .86); border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums; }
+#ward[hidden] { display: none; }
+#ward > * { display: flex; align-items: center; gap: 7px; padding: 4px 11px 4px 7px; } #ward canvas { width: 36px; height: 36px; } #ward b { font-weight: 600; font-size: 17px; }
+#ward button:hover { background: rgb(255 255 255 / .07); }
+#ward.ready { border-color: #8fd8f0; } #ward.ready b { font-size: 15px; }
+#ward.on { border-color: #8fd8f0; background: rgb(22 38 48 / .9); } #ward .late b { color: var(--alarm); } #ward.on div b { min-width: 44px; } #ward.on button { border-left: 1px solid rgb(143 216 240 / .4); padding-left: 11px; } #ward.on button b { font-size: 14px; }
+#ward .pay { display: flex; align-items: center; gap: 4px; } #ward .pay canvas, #ward.on button canvas { width: 17px; height: 17px; } #ward.rest button > span:not(.pay) { color: var(--soft); } #ward.rest button > canvas { opacity: .55; } #ward.on button { gap: 4px; }
 .year { display: flex; align-items: center; gap: 7px; padding: 4px 11px 4px 7px; border-right: 1px solid var(--line); }
 .year canvas { width: 36px; height: 36px; } .year .weather { width: 28px; height: 28px; }
 .year b { font-size: 17px; font-weight: 600; min-width: 36px; }

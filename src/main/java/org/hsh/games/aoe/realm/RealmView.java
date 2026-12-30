@@ -126,6 +126,7 @@ public final class RealmView {
         rules.put("medalGems", Arrays.stream(Medal.GEMS).boxed().toList());
         rules.put("pieces", Treasure.PIECES);
         rules.put("siegeWarning", Siege.WARNING);
+        rules.put("ward", Wards.TICKS);
         rules.put("land", land(realm));
         return rules;
     }
@@ -181,6 +182,7 @@ public final class RealmView {
         view.put("hasMuseum", lord.hasMuseum);
         view.put("medals", Arrays.stream(Medal.values()).map(m -> List.of(lord.medals[m.ordinal()], m.done(lord))).toList());
         view.put("siege", siege(realm, lord));
+        view.put("ward", ward(realm));
         view.put("duel", lord.duel == null ? null : duel(realm, lord.duel));
         view.put("goal", goal(realm, lord));
         view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0)).toList());
@@ -357,6 +359,16 @@ public final class RealmView {
         one.put("until", night.wave < night.waves ? Math.max(0, night.waveAt - realm.ticks()) : 0);
         one.put("held", realm.siege.isNight() ? realm.siege.held() : 0);
         one.put("best", lord.bestNight);
+        return one;
+    }
+
+    /** {@code left} is the time of the ring, or without a ring the time until the next free one. */
+    private static Map<String, Object> ward(Realm realm) {
+        Ward ward = realm.ward;
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("circle", ward == null ? null : List.of(ward.x, ward.y, ward.radius));
+        one.put("left", Math.max(0, (ward == null ? realm.wardReadyAt : ward.until) - realm.ticks()));
+        one.put("gems", realm.wards.price());
         return one;
     }
 

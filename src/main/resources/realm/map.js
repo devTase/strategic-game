@@ -38,6 +38,7 @@ const MapView = (() => {
     Ground.stretch(Realm.rules, Realm.shift);
     const [px, py] = toPlane(dx, dy); camera.x += px; camera.y += py;
     for (const m of marks) { m.x += dx; m.y += dy; }
+    ward.circle = null;
     measure();
   }
 
@@ -217,7 +218,7 @@ const MapView = (() => {
     g.setTransform(ratio * z, 0, 0, ratio * z, ratio * (width / 2 - camera.x * z), ratio * (height / 2 - camera.y * z));
     const view = { left: camera.x - width / 2 / z, right: camera.x + width / 2 / z, top: camera.y - height / 2 / z, bottom: camera.y + height / 2 / z };
     if (Ground.turn(Realm.state.season.id, Realm.state.season.isFrozen)) baseAt = -1e9;
-    Ground.draw(g, view); Ground.glitter(g, view, now); drawHunt(now);
+    Ground.draw(g, view); Ground.glitter(g, view, now); drawHunt(now); wardGround(now, seconds);
     const isNear = (px, py, margin) => px > view.left - margin && px < view.right + margin && py > view.top - margin && py < view.bottom + margin + 60;
 
     // Rings are on the ground, below everything that stands.
@@ -250,6 +251,7 @@ const MapView = (() => {
     }
     drawArrows(now); drawDust(now);
     drawFog(seconds);
+    wardDome(now);
     // In the night of the red moon, there is light at the houses.
     const lamps = Realm.state.siege.isNight ? things.filter(([, type, site]) => type === 0 && site.built === 1 && !["FARM", "SPIKES", "WALL"].includes(site.structure)).map(([, , site]) => { const s = Realm.rules.structures[site.structure].size, [x, y] = toScreen(site.x + s * .85, site.y + s * .85); return [x, y - 10 * z, (46 + s * 30) * z]; }) : [];
     Sky.draw(g, width, height, now, seconds, camera, ratio, lamps);
@@ -443,6 +445,45 @@ const MapView = (() => {
     g.lineCap = "round"; for (const [colour, w] of [["rgb(40 10 6 / .6)", 10], ["#c9322a", 6]]) { g.strokeStyle = colour; g.lineWidth = w; g.beginPath(); g.moveTo(px - 17 * k, py - 8.5 * k); g.lineTo(px + 17 * k, py + 8.5 * k); g.moveTo(px + 17 * k, py - 8.5 * k); g.lineTo(px - 17 * k, py + 8.5 * k); g.stroke(); }
   }
 
+  /** The ring of light: how much of it is there (0 to 1), and its last place, for the moment when it goes away. */
+  const ward = { part: 0, circle: null, isStart: true };
+  function wardShape() { const [cx, cy, r] = ward.circle, [x, y] = toPlane(cx, cy), wide = r * 32 * Math.SQRT2 * (1 - (1 - ward.part) ** 3); return [x, y, wide, wide / 2, wide * .62]; }
+  function wardGround(now, seconds) {
+    const circle = Realm.state.ward.circle; if (ward.isStart && circle) ward.part = 1; ward.isStart = false; ward.circle = circle ? ward.circle?.map((v, i) => v + (circle[i] - v) * Math.min(1, i < 2 ? 1 : seconds * 2)) ?? circle : ward.circle;
+    ward.part = Math.max(0, Math.min(1, ward.part + (circle ? seconds : -seconds * 1.6) * .8)); if (!ward.part) { ward.circle = null; return; }
+    const [x, y, a, b] = wardShape(), beat = .85 + Math.sin(now / 700) * .15;
+    g.save(); g.globalAlpha = ward.part;
+    g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.lineWidth = 26; g.strokeStyle = `rgb(130 216 255 / ${.13 * beat})`; g.stroke(); g.lineWidth = 11; g.strokeStyle = `rgb(170 232 255 / ${.28 * beat})`; g.stroke(); g.lineWidth = 3; g.strokeStyle = "rgb(236 252 255 / .95)"; g.stroke();
+    // Signs that go around on the ground, between two thin lines.
+    g.lineWidth = 1.4; g.strokeStyle = "rgb(200 242 255 / .6)"; g.beginPath(); g.ellipse(x, y, a - 30, b - 15, 0, 0, 7); g.stroke();
+    const many = Math.max(12, Math.round(a / 34)); g.lineWidth = 2.2; g.strokeStyle = `rgb(214 246 255 / ${.75 * beat})`; g.beginPath();
+    for (let i = 0; i < many; i++) {
+      const t = i / many * 2 * Math.PI + now / 26000, on = (far, turn) => [x + Math.cos(t + turn) * (a - far), y + Math.sin(t + turn) * (b - far / 2)], w = 7 / a;
+      const sign = [[[[8, 0], [22, 0]], [[8, 0], [14, w]], [[14, 0], [20, w]]], [[[8, -w], [22, -w]], [[8, w], [22, w]], [[10, -w], [20, w]]], [[[8, 0], [15, w]], [[15, w], [22, 0]], [[22, 0], [15, -w]], [[15, -w], [8, 0]]], [[[8, 0], [22, 0]], [[12, -w], [12, w]]]][i % 4];
+      for (const [p, q] of sign) { g.moveTo(...on(...p)); g.lineTo(...on(...q)); }
+    }
+    g.stroke(); g.restore();
+  }
+  /** The dome over the town. It is almost clear, so the player sees and selects everything below it. */
+  function wardDome(now) {
+    if (!ward.part) return;
+    const [x, y, a, b, tall] = wardShape(), top = () => { g.beginPath(); g.ellipse(x, y, a, tall, 0, Math.PI, 2 * Math.PI); g.ellipse(x, y, a, b, 0, 0, Math.PI); g.closePath(); };
+    g.save(); g.globalAlpha = ward.part;
+    const light = g.createRadialGradient(x, y - tall * .1, a * .45, x, y - tall * .1, a); light.addColorStop(0, "rgb(150 224 255 / 0)"); light.addColorStop(.7, "rgb(150 224 255 / .07)"); light.addColorStop(1, "rgb(176 236 255 / .3)");
+    top(); g.fillStyle = light; g.fill(); g.clip();
+    // Light runs up the dome.
+    g.globalCompositeOperation = "screen"; g.lineWidth = 1.5;
+    for (let i = 0; i < 9; i++) { const t = ((now / 9000 + i / 9) % 1), k = Math.cos(t * Math.PI); g.strokeStyle = `rgb(176 236 255 / ${.17 * Math.sin(t * Math.PI)})`; g.beginPath(); g.ellipse(x, y, a * Math.abs(k) + .1, tall, 0, k > 0 ? 1.5 * Math.PI : Math.PI, k > 0 ? 2 * Math.PI : 1.5 * Math.PI); g.stroke(); }
+    g.restore(); g.save(); g.globalAlpha = ward.part;
+    g.lineWidth = 7; g.strokeStyle = "rgb(150 224 255 / .16)"; g.beginPath(); g.ellipse(x, y, a, tall, 0, Math.PI, 2 * Math.PI); g.stroke(); g.lineWidth = 2; g.strokeStyle = "rgb(216 247 255 / .7)"; g.stroke();
+    // The ring gives light, so it is also bright in the fog.
+    g.lineWidth = 12; g.strokeStyle = "rgb(150 224 255 / .16)"; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.stroke(); g.lineWidth = 2.6; g.strokeStyle = "rgb(228 250 255 / .6)"; g.stroke();
+    g.lineCap = "round"; g.lineWidth = 5; g.strokeStyle = "rgb(255 255 255 / .32)"; g.beginPath(); g.ellipse(x, y, a * .93, tall * .92, 0, 1.16 * Math.PI, 1.34 * Math.PI); g.stroke();
+    // Sparks rise from the ring.
+    for (let i = 0; i < 26; i++) { const t = (now / 3200 + i * .381) % 1, turn = i * 2.4; g.fillStyle = `rgb(228 250 255 / ${(1 - t) * .8})`; g.beginPath(); g.arc(x + Math.cos(turn) * a, y + Math.sin(turn) * b - t * 46, 1.8 * (1 - t * .5), 0, 7); g.fill(); }
+    g.restore();
+  }
+
   function quake(x, y, t) {
     const k = Math.min(1, t / 1.1); g.strokeStyle = `rgb(196 170 124 / ${1 - k})`; g.lineWidth = 5 * (1 - k) + 1; g.beginPath(); g.ellipse(x, y, 14 + k * 74, 7 + k * 37, 0, 0, 7); g.stroke();
     for (let i = 0; i < 7; i++) { const a = i * .9; g.fillStyle = `rgb(126 118 104 / ${1 - k})`; g.beginPath(); g.arc(x + Math.cos(a) * k * 52, y + Math.sin(a) * k * 24 - Math.sin(k * 3.14) * 22, 2.6, 0, 7); g.fill(); }
@@ -556,6 +597,7 @@ const MapView = (() => {
     sg.setTransform(1, 0, 0, 1, 0, 0);
     for (const site of Realm.towns) house(w / 2 + (site.x + 2 - site.y - 2) * k, (site.x + site.y + 4) * k / 2, 5 * ratio, LIGHTS[site.owner]);
     for (const d of dens) { const x = w / 2 + (d.x - d.y) * k, y = (d.x + d.y + 1) * k / 2, r = 4.4 * ratio; sg.fillStyle = "#140c07"; sg.strokeStyle = "#ffb04a"; sg.lineWidth = 1.4 * ratio; sg.beginPath(); sg.moveTo(x - r, y + r * .7); sg.lineTo(x - r, y - r * .2); sg.quadraticCurveTo(x, y - r * 1.8, x + r, y - r * .2); sg.lineTo(x + r, y + r * .7); sg.closePath(); sg.fill(); sg.stroke(); }
+    const circle = Realm.state.ward.circle; if (circle) { const [cx, cy, r] = circle, wide = r * k * Math.SQRT2; sg.strokeStyle = "#d8f6ff"; sg.lineWidth = 1.6 * ratio; sg.beginPath(); sg.ellipse(w / 2 + (cx - cy) * k, (cx + cy) * k / 2, wide, wide / 2, 0, 0, 7); sg.stroke(); }
     const hunt = Realm.state.hunt; if (hunt) { const [hx, hy] = hunt.spot ?? hunt.circle, x = w / 2 + (hx - hy) * k, y = (hx + hy) * k / 2, r = (hunt.spot ? 4 : Math.max(5, hunt.circle[2] * k)) * (hunt.spot ? ratio : 1); sg.strokeStyle = "#ffd84a"; sg.lineWidth = 2 * ratio; sg.beginPath(); if (hunt.spot) { sg.moveTo(x - r, y - r); sg.lineTo(x + r, y + r); sg.moveTo(x + r, y - r); sg.lineTo(x - r, y + r); } else sg.ellipse(x, y, r * 1.41, r * .71, 0, 0, 7); sg.stroke(); }
     for (const [, , x, y] of Realm.state.bosses) skull(w / 2 + (x - y) * k, (x + y) * k / 2, 5 * ratio);
     const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([a, b]) => toMap(a, b)).map(([a, b]) => [w / 2 + (a - b) * k, (a + b) * k / 2]);

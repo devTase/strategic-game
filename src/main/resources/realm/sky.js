@@ -72,11 +72,26 @@ const Sky = (() => {
     if (flash > 0) { g.fillStyle = `rgb(226 234 255 / ${flash})`; g.fillRect(0, 0, width, height); flash -= seconds * .4; }
   }
 
+  let wardAt = -1e9;
+  /** Raises the ring of light, or gives it more time. A second click by accident must not cost gems. */
+  function protect() { if (performance.now() - wardAt < 1500) return; wardAt = performance.now(); Main.order("ward"); }
+
+  function showWard() {
+    const { ward, gems } = Realm.state, box = $("ward"), more = clock(Realm.rules.ward); box.hidden = Boolean(Realm.state.lords[0][2]);
+    const cost = [pic("sign:gem"), h("span", {}, ward.gems)], state = `cost ${gems < ward.gems ? "poor" : ""}`;
+    box.className = ward.circle ? "on" : ward.gems ? "rest" : "ready";
+    patch(box, ward.circle ? [h("div", { key: "on", class: ward.left < 600 ? "late" : null, title: "Enemies cannot come into the ring of light. It breaks if you attack a town" }, pic("sign:ward"), h("b", {}, clock(ward.left))),
+        h("button", { key: "more", class: state, title: "More time (0)", onclick: protect }, h("b", {}, `+${more}`), cost)]
+      : h("button", { key: "raise", class: ward.gems ? state : null, title: `Ring of light (0). No enemy can come into your town for ${more}`, onclick: protect }, pic("sign:ward"),
+        ward.gems ? [h("span", { title: "Free after this time" }, clock(ward.left)), h("span", { class: "pay" }, cost)] : h("b", {}, "Protect the town")));
+  }
+
   let last = null;
   /** The sounds for what changed since the last answer. */
   function receive(s, isStart) {
-    const now = { season: s.season.id, isNight: s.siege.isNight, wave: s.siege.wave };
+    const now = { season: s.season.id, isNight: s.siege.isNight, wave: s.siege.wave, isWarded: Boolean(s.ward.circle) };
     if (!isStart && last) {
+      if (now.isWarded !== last.isWarded) { wardAt = performance.now(); Sound.play(now.isWarded ? "shield" : "unshield"); }
       if (now.season !== last.season) Sound.play("season");
       if (now.isNight !== last.isNight) Sound.play(now.isNight ? "moon" : "dawn"); else if (now.isNight && now.wave > last.wave) Sound.play("howl");
     }
@@ -84,6 +99,7 @@ const Sky = (() => {
   }
 
   function show() {
+    showWard();
     const s = Realm.state, { season, siege } = s, rule = Realm.rules.seasons.find(x => x.id === season.id), weather = Realm.rules.weathers[season.weather];
     const prize = season.loot.map((amount, i) => amount > 0 && [pic(`stuff:${i}`), amount]);
     $("season").hidden = Boolean(s.lords[0][2]);
@@ -97,5 +113,5 @@ const Sky = (() => {
       h("span", { class: "pips" }, Array.from({ length: siege.waves }, (_, i) => h("i", { class: i < siege.held ? "on" : i < siege.wave ? "now" : null })))) : h("div", { key: "soon" }, h("b", {}, "Red moon"), h("span", {}, clock(siege.next))));
   }
 
-  return { draw, receive, show };
+  return { draw, receive, show, protect };
 })();

@@ -60,6 +60,8 @@ const Sound = (() => {
     howl: (c, o, t) => [0, .35, .8].forEach((x, i) => V.tone(c, o, t + x, { f: 300 + i * 34, to: 520 + i * 40, type: "triangle", len: 1.5, level: .07, rise: .5 })),
     moon: (c, o, t) => { V.bell(c, o, t, { f: 98, len: 5, level: .26 }); V.bell(c, o, t + 1.4, { f: 98, len: 5, level: .24 }); V.horn(c, o, t + .4, 38, .08, 1.6); V.horn(c, o, t + 2, 39, .08, 2); SOUNDS.howl(c, o, t + 2.4); },
     dawn: (c, o, t) => { brass(c, o, t, [[[50, 57, 62], .5], [[55, 59, 62], .5], [[57, 61, 64], .5], [[50, 57, 62, 66], 1.6]]); row(c, o, t + 1.5, [74, 78, 81, 86], .1, .14, 2); },
+    shield: (c, o, t) => { V.tone(c, o, t, { f: 147, to: 294, type: "triangle", len: 1.6, level: .13, rise: .7 }); V.hiss(c, o, t, { f: 500, to: 3600, q: 2, len: 1.4, level: .1, rise: .9 }); row(c, o, t + .5, [62, 69, 74, 78, 81], .12, .12, 2.2); V.bell(c, o, t + 1.1, { f: 587, len: 3, level: .09 }); },
+    unshield: (c, o, t) => { V.tone(c, o, t, { f: 294, to: 98, type: "triangle", len: 1.3, level: .13 }); [81, 78, 74, 69].forEach((n, i) => V.metal(c, o, t + i * .09, { f: 440 * 2 ** ((n + 12 - 69) / 12), len: .5, level: .07 })); },
     // Arena
     cheer: (c, o, t) => crowd(c, o, t, 1.6, .2),
     roars: (c, o, t) => { crowd(c, o, t, 3.4, .3); SOUNDS.triumph(c, o, t); },

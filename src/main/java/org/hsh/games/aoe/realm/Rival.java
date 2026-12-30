@@ -774,8 +774,13 @@ final class Rival implements Serializable {
         if (soldier.task == Task.IDLE && Math.hypot(x - soldier.x, y - soldier.y) > ARRIVED / 2) give(new Order.Move(List.of(soldier.id), x, y));
     }
 
+    /** Nobody starts an attack against a town in a ring of light, also not against its buildings outside. */
+    private boolean isWarded(int owner) {
+        return owner == Realm.PLAYER && realm.ward != null;
+    }
+
     private List<Site> enemySites() {
-        return realm.sites.values().stream().filter(s -> s.owner >= 0 && realm.isEnemy(id, s.owner) && !realm.lords.get(s.owner).isFallen && s.structure != Structure.SPIKES && realm.knows(lord, s)).toList();
+        return realm.sites.values().stream().filter(s -> s.owner >= 0 && realm.isEnemy(id, s.owner) && !isWarded(s.owner) && !realm.lords.get(s.owner).isFallen && s.structure != Structure.SPIKES && realm.knows(lord, s)).toList();
     }
 
     // --- Help for a friend
@@ -861,7 +866,7 @@ final class Rival implements Serializable {
         Unit first = army.getFirst();
         Site goal = realm.sites.get(waveGoal);
         if (goal == null && isAtCamp) goal = nextTent(first);
-        else if (goal == null || goal.owner >= 0 && (realm.lords.get(goal.owner).isFallen || !realm.isEnemy(id, goal.owner))) goal = nearestTown(first.x, first.y);
+        else if (goal == null || goal.owner >= 0 && (realm.lords.get(goal.owner).isFallen || !realm.isEnemy(id, goal.owner) || isWarded(goal.owner))) goal = nearestTown(first.x, first.y);
         if (goal == null || wave.size() < waveSize * .3) {
             nextWave = isAtCamp ? nextWave : realm.ticks() + level.ticksBetweenAttacks;
             give(new Order.Move(ids(army), centre.centreX(), centre.y + 6));
@@ -875,7 +880,7 @@ final class Rival implements Serializable {
         for (Unit unit : army) {
             if (unit.task == Task.FIGHT && realm.units.containsKey(unit.target)) continue;
             // Who has soldiers beside him does not hit a wall.
-            Unit enemy = realm.units.values().stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isSoldier() && !u.kind.isShip() && Math.hypot(u.x - unit.x, u.y - unit.y) < 5 && realm.isVisible(id, u.x, u.y))
+            Unit enemy = realm.units.values().stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isSoldier() && !u.kind.isShip() && Math.hypot(u.x - unit.x, u.y - unit.y) < 5 && !realm.isWarded(id, u.x, u.y) && realm.isVisible(id, u.x, u.y))
                     .min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).orElse(null);
             if (enemy != null) give(new Order.Attack(List.of(unit.id), enemy.id));
             else if (unit.task != Task.IDLE) continue;

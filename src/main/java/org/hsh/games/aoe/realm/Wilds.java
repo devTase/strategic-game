@@ -172,7 +172,7 @@ final class Wilds {
     }
 
     private boolean isFree(int x, int y) {
-        for (int ty = y - 1; ty <= y + 1; ty++) for (int tx = x - 1; tx <= x + 1; tx++) if (!realm.isOpen(tx, ty) || realm.siteAt(tx, ty) != null) return false;
+        for (int ty = y - 1; ty <= y + 1; ty++) for (int tx = x - 1; tx <= x + 1; tx++) if (!realm.isOpen(tx, ty, Realm.WILD) || realm.siteAt(tx, ty) != null) return false;
         return realm.units.values().stream().noneMatch(u -> u.owner >= 0 && Math.hypot(u.x - x, u.y - y) < GAP);
     }
 

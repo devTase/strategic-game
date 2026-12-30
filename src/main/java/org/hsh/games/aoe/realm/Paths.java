@@ -122,7 +122,7 @@ final class Paths {
 
     private boolean isEnemyWall(int x, int y, int owner) {
         Site site = realm.siteAt(x, y);
-        return site != null && site.structure.isBarrier() && realm.isEnemy(owner, site.owner);
+        return site != null && site.structure.isBarrier() && realm.isEnemy(owner, site.owner) && !realm.isWarded(owner, x + .5, y + .5);
     }
 
     private int[] way(int end, double startX, double startY, int owner) {

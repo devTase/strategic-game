@@ -265,6 +265,7 @@ final class RealmGame implements Page {
             case "hatch" -> new Order.Hatch(number(parts, 1));
             case "follow" -> new Order.Follow(Beast.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
             case "map" -> new Order.ReadMap();
+            case "ward" -> new Order.RaiseWard();
             case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
             case "climb" -> new Order.ClimbOut();
             case "renew" -> new Order.Renew();

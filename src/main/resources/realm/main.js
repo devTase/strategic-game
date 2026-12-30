@@ -462,6 +462,7 @@ const Main = (() => {
     if (Panel.isMenuOpen) { if (e.key === "Escape") { if (Realm.state.away) order("welcome"); Panel.menu(false); } return; }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
     if (digit >= 1 && digit <= Realm.state.squads.length) { if (e.ctrlKey || e.altKey) { e.preventDefault(); form(digit); } else toSquad(digit); return; }
+    if (e.key === "0") { if (!e.repeat) Sky.protect(); return; }
     if (digit) {
       if (e.ctrlKey || e.altKey) { groups[digit] = [...Realm.selection]; e.preventDefault(); }
       else if (groups[digit]) { const ids = groups[digit].filter(id => Realm.units.has(id) || Realm.sites.has(id)); choose(ids); if (e.repeat || performance.now() - (groups.at ?? 0) < 350) { const t = Realm.units.get(ids[0]) ?? Realm.sites.get(ids[0]); if (t) MapView.look(t.x, t.y); } groups.at = performance.now(); }
