@@ -2,7 +2,7 @@ package org.hsh.games.aoe.realm;
 
 import java.util.List;
 
-/** Raises the ring of light, lets it grow with the town, and ends it. */
+/** Raises the ring of light, lets it grow with the town, and ends it. A small town has one all the time. */
 final class Wards {
     static final int TICKS = 6000;
     /** After the end of a ring the next free one comes after this time. */
@@ -33,26 +33,46 @@ final class Wards {
         Site home = home();
         int gems = price();
         if (lord.id != Realm.PLAYER || home == null) return Reply.no("You need a town center.");
+        if (realm.ward != null && realm.ward.isShelter) return Reply.no("Your town is safe until level " + Upgrades.SAFE + ".");
         if (lord.gems < gems) return Reply.no("You need " + (gems - lord.gems) + " more gems.");
         lord.gems -= gems;
         if (realm.ward != null) {
             realm.ward.until += TICKS;
             return Reply.OK;
         }
-        realm.ward = new Ward(realm.ticks() + TICKS);
-        fit(home);
-        expel();
-        realm.siege.flee();
+        begin(home);
         lord.tell(Notice.Tone.GOOD, "A ring of light protects your town.", -1, -1);
         return Reply.OK;
     }
 
+    private void begin(Site home) {
+        realm.ward = new Ward(realm.ticks() + TICKS);
+        fit(home);
+        expel();
+        realm.siege.flee();
+    }
+
+    private boolean isSmall(Site home) {
+        return realm.hasShelter && home != null && realm.upgrades.town(realm.lords.getFirst()) < Upgrades.SAFE;
+    }
+
+    /** Who attacks somebody waits for a new shelter as long as for a new ring. A ring from before becomes a shelter. */
+    private void shelter(Lord lord, Site home) {
+        boolean isSmall = isSmall(home);
+        if (isSmall && realm.ward == null && realm.ticks() >= realm.wardReadyAt) begin(home);
+        if (realm.ward == null) return;
+        if (isSmall) realm.ward.until = realm.ticks() + TICKS;
+        else if (realm.ward.isShelter) lord.tell(Notice.Tone.ALARM, "Your town is level " + Upgrades.SAFE + ". Enemies can attack it when the ring of light goes away.", -1, -1);
+        realm.ward.isShelter = isSmall;
+    }
+
     /** One time each second. */
     void advance() {
-        Ward ward = realm.ward;
-        if (ward == null) return;
         Lord lord = realm.lords.getFirst();
         Site home = home();
+        shelter(lord, home);
+        Ward ward = realm.ward;
+        if (ward == null) return;
         if (home == null || realm.ticks() >= ward.until) {
             end();
             lord.tell(Notice.Tone.ALARM, "The ring of light is gone.", -1, -1);
@@ -67,7 +87,7 @@ final class Wards {
     void breakBy(int owner) {
         if (realm.ward == null || owner != Realm.PLAYER) return;
         end();
-        realm.lords.getFirst().tell(Notice.Tone.ALARM, "You attack a town, so your ring of light breaks.", -1, -1);
+        realm.lords.getFirst().tell(Notice.Tone.ALARM, realm.hasShelter && isSmall(home()) ? "You attack a town, so your ring of light breaks. It comes back after 10 minutes." : "You attack a town, so your ring of light breaks.", -1, -1);
     }
 
     private void end() {

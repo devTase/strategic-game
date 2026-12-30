@@ -26,7 +26,7 @@ const Voices = (() => {
 
   /** Comes in `rise` seconds and then fades away. */
   function fade(c, out, at, len, level, rise = .002) {
-    const gain = c.createGain();
+    const gain = c.createGain(); gain.gain.value = 0;
     gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(level, at + rise); gain.gain.exponentialRampToValueAtTime(level / 900, at + Math.max(len, rise + .01));
     gain.connect(out);
     return gain;
@@ -34,6 +34,8 @@ const Voices = (() => {
   /** Stays for the full length, as long as somebody blows or bows. */
   function hold(c, out, at, len, level, rise, fall) {
     const gain = c.createGain(), end = at + Math.max(len, rise);
+    // A sound can start one sample before its time. It must be silent then too, or there is a click.
+    gain.gain.value = 0;
     gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(level, at + rise); gain.gain.setValueAtTime(level, end); gain.gain.linearRampToValueAtTime(0, end + fall);
     gain.connect(out);
     return [gain, end + fall];

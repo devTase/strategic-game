@@ -51,6 +51,7 @@ class AgeTest {
         while (realm.people(P) < realm.room(P)) realm.add(P, Kind.MILITIA, centre.x - .5, centre.y + 1.5);
         assertTrue(order(new Order.Train(centre.id, Kind.VILLAGER)).ok());
         run(10);
+        centre.level = Upgrades.last(Age.DARK);
         assertTrue(order(new Order.Advance(centre.id)).ok());
         run(Age.FEUDAL.ticks + 10);
         assertEquals(Age.FEUDAL, lord.age);
@@ -60,6 +61,7 @@ class AgeTest {
     @Test
     void anAgeNeedsTheBuildingsOfTheOneBefore() {
         rich();
+        centre.level = Upgrades.last(Age.DARK);
         assertFalse(order(new Order.Advance(centre.id)).ok());
         Site[] places = new Site[3];
         int i = 0;

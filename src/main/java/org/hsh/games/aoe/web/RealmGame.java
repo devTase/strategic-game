@@ -4,6 +4,7 @@ import org.hsh.games.aoe.Storage;
 import org.hsh.games.aoe.realm.Away;
 import org.hsh.games.aoe.realm.Beast;
 import org.hsh.games.aoe.realm.Champion;
+import org.hsh.games.aoe.realm.Choice;
 import org.hsh.games.aoe.realm.Craft;
 import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.Folk;
@@ -65,13 +66,15 @@ final class RealmGame implements Page {
         this.seeds = seeds;
         this.clock = clock;
         realm = storage.loadRealm().orElse(null);
-        if (realm != null) return;
-        try {
-            storage.keepBrokenRealm();
-        } catch (IOException e) {
-            isSaveBroken = true;
+        if (realm == null) {
+            try {
+                storage.keepBrokenRealm();
+            } catch (IOException e) {
+                isSaveBroken = true;
+            }
+            realm = new Realm(seeds.getAsLong(), Realm.SIZE, Realm.MAX_RIVALS, Level.NORMAL);
         }
-        realm = new Realm(seeds.getAsLong(), Realm.SIZE, Realm.MAX_RIVALS, Level.NORMAL);
+        realm.shelter();
     }
 
     @Override
@@ -81,7 +84,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "stable.js", "museum.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "stable.js", "museum.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -168,6 +171,7 @@ final class RealmGame implements Page {
                 if (!SIZES.contains(size)) throw new IllegalArgumentException("Size " + size);
                 Folk folk = parts.size() > 4 ? Folk.valueOf(parts.get(4)) : Folk.HEARTH;
                 realm = new Realm(seeds.getAsLong(), size, rivals, level, folk);
+                realm.shelter();
                 game++;
                 speed = 1;
                 away = null;
@@ -182,6 +186,7 @@ final class RealmGame implements Page {
             case "widen" -> {
                 if (!realm.isSmall()) yield new Reply(false, "This land is large already.");
                 realm = realm.widen(seeds.getAsLong(), Realm.SIZE, Realm.MAX_RIVALS, Level.NORMAL);
+                realm.shelter();
                 game++;
                 save();
                 yield new Reply(true, "");
@@ -235,6 +240,7 @@ final class RealmGame implements Page {
             case "stop" -> new Order.Stop(units(parts, 1));
             case "train" -> new Order.Train(number(parts, 1), Kind.valueOf(part(parts, 2)));
             case "advance" -> new Order.Advance(number(parts, 1));
+            case "improve" -> new Order.Improve(units(parts, 1));
             case "cancel" -> new Order.Cancel(number(parts, 1), number(parts, 2));
             case "rally" -> new Order.Rally(number(parts, 1), decimal(parts, 2), decimal(parts, 3), number(parts, 4));
             case "remove" -> new Order.Remove(number(parts, 1));
@@ -266,6 +272,7 @@ final class RealmGame implements Page {
             case "follow" -> new Order.Follow(Beast.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
             case "map" -> new Order.ReadMap();
             case "ward" -> new Order.RaiseWard();
+            case "decide" -> new Order.Decide(Choice.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
             case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
             case "climb" -> new Order.ClimbOut();
             case "renew" -> new Order.Renew();

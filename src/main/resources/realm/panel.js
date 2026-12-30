@@ -64,6 +64,15 @@ const Pictures = (() => {
     poly([[7, 5], [25, 5], [24.4, 17], [16, 28], [7.6, 17]], "#2a1c11"); poly([[8.6, 6.6], [23.4, 6.6], [23, 16.4], [16, 25.8], [9, 16.4]], metal); poly([[16, 6.6], [23.4, 6.6], [23, 16.4], [16, 25.8]], "rgb(0 0 0 / .2)");
     if (!i) return; const star = (x, y, r) => poly(Array.from({ length: 10 }, (_, k) => [x + Math.sin(k * .628) * (k % 2 ? r * .45 : r), y - Math.cos(k * .628) * (k % 2 ? r * .45 : r)]), "#fff8e0"); if (i === 1) star(16, 14.6, 4.6); else if (i === 2) { star(13, 13.4, 3.4); star(19, 13.4, 3.4); } else { star(16, 10.8, 3.2); star(12.6, 15.8, 3.2); star(19.4, 15.8, 3.2); }
     if (i > 3) poly([[9, 4.6], [8, -1], [12.4, 1.8], [16, -2], [19.6, 1.8], [24, -1], [23, 4.6]], "#f0cc6a"); }; });
+  // The levels
+  const arrow = (x, y, r, colour) => { poly([[x, y - r], [x + r, y + r * .1], [x + r * .45, y + r * .1], [x + r * .45, y + r], [x - r * .45, y + r], [x - r * .45, y + r * .1], [x - r, y + r * .1]], colour); };
+  SIGNS.level = () => { poly([[16, 1.4], [29, 8.6], [29, 23.4], [16, 30.6], [3, 23.4], [3, 8.6]], "#d8b25c"); poly([[16, 4.4], [26.4, 10.2], [26.4, 21.8], [16, 27.6], [5.6, 21.8], [5.6, 10.2]], "#3a2616"); arrow(16, 15, 8.4, "#1d3a12"); arrow(16, 14.2, 8, "#8fd45c"); };
+  SIGNS.levels = () => { for (const [x, y, r] of [[9, 20, 7], [23, 20, 7], [16, 11, 8.6]]) { arrow(x, y + 1.2, r + 1, "#16240f"); arrow(x, y, r, "#8fd45c"); } };
+  // The dragon, the tournament and the plague
+  SIGNS.dragon = () => { poly([[5, 27], [8, 15], [6, 9], [12, 12], [13, 4], [18, 10], [25, 13], [30, 19], [29, 22], [21, 21], [24, 24], [17, 25], [15, 29]], "#4a4550"); poly([[8, 15], [6, 9], [12, 12], [13, 4], [18, 10]], "#c2552a"); poly([[5, 27], [8, 18], [12, 21], [12, 29]], "#d07a34"); oval(19, 14.6, 2, 1.5, "#ffd84a"); stroke([[19.4, 13.4], [19.4, 15.8]], "#1c1410", .9); oval(27.4, 18, .9, .7, "#1c1410"); poly([[24, 24], [31, 24], [28, 27], [31, 30], [22, 28]], "#ff9a2e"); };
+  SIGNS.tourney = () => { for (const k of [1, -1]) { g.save(); g.translate(16, 16); g.scale(k, 1); g.translate(-16, -16); stroke([[4, 29], [27, 4]], k > 0 ? "#e6dcc2" : "#d8b25c", 2.6); poly([[25, 8.4], [29.4, 1.6], [28, 9.8]], "#c3cad0"); g.restore(); } poly([[8, 8], [24, 8], [23.4, 19], [16, 28], [8.6, 19]], "#2a1c11"); poly([[9.6, 9.6], [16, 9.6], [16, 25.8], [10, 18.4]], "#2f6fd0"); poly([[16, 9.6], [22.4, 9.6], [22, 18.4], [16, 25.8]], "#f0e6cc"); };
+  SIGNS.plague = () => { poly([[7, 12], [13, 5], [20, 5], [25, 11], [31, 25], [18, 20], [12, 22], [7, 18]], "#e0d3b4"); poly([[18, 20], [31, 25], [24.6, 15]], "#b9a684"); oval(17, 13, 4, 4, "#3a2a18"); oval(17, 13, 2.8, 2.8, "#8fc43c"); poly([[2, 9], [28, 5], [27.4, 7.6], [3, 12]], "#7a5c40"); poly([[8, 9], [10, 1], [21, 0], [23, 7]], "#8f6d4c"); for (const [x, y, r] of [[5, 26, 2.6], [11, 28, 1.7], [4, 20, 1.4]]) oval(x, y, r, r, "#8fc43c"); };
+  ["#e9e4d6", "#3f8f45", "#2b2b30"].forEach((cloth, i) => { SIGNS[`knight${i}`] = () => { poly([[6, 14], [9, 6], [16, 3], [23, 6], [26, 14], [24, 26], [16, 30], [8, 26]], "#9aa2aa"); poly([[16, 3], [23, 6], [26, 14], [24, 26], [16, 30]], "#737b83"); poly([[8, 14], [24, 14], [23.4, 17.6], [8.6, 17.6]], "#17120d"); for (const y of [21, 24]) stroke([[12, y], [20, y]], "#3a4048", 1.3); poly([[13, 5], [11, -2], [19, -2], [28, 5], [26, 10], [19, 4]], cloth); }; });
   // Seasons, weather and the red moon
   SIGNS.ward = () => { g.save(); g.shadowColor = "#9fe6ff"; g.shadowBlur = 26; oval(16, 25, 14, 5, "rgb(150 226 255 / .35)"); g.restore(); g.lineWidth = 2; g.strokeStyle = "#e9fbff"; g.beginPath(); g.ellipse(16, 25, 14, 5, 0, 0, 7); g.stroke();
     poly([[9, 25], [9, 17], [16, 11], [23, 17], [23, 25]], "#d8b25c"); poly([[7, 18], [16, 9.5], [25, 18]], "#a2482e"); oval(16, 21, 2.2, 2.6, "#5a3a20");
@@ -197,6 +206,7 @@ const Panel = (() => {
       s.stock.map((amount, i) => h("div", { class: "stuff", title: `${STUFF[i][0].toUpperCase()}${STUFF[i].slice(1)}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, picture(`stuff:${i}`), h("b", {}, amount), h("small", {}, s.workers[i] || ""))),
       h("div", { class: `stuff ${s.people >= s.room ? "short" : ""}`, title: "People and room for people" }, picture("sign:people"), h("b", {}, `${s.people}/${s.room}`)),
       h("button", { class: "stuff", key: "gems", title: "Gems. Open your heroes (Y)", onclick: () => Hall.open() }, picture("sign:gem"), h("b", {}, s.gems)),
+      Levels.town(),
       h("span", { class: "age", title: `Age ${s.age + 1} of ${Realm.rules.ages.length}` }, Realm.rules.ages[s.age].label),
       idle > 0 && h("button", { class: "idle", key: "idle", title: "Next villager without work (.)", onclick: () => Main.nextIdle() }, picture("unit:VILLAGER"), h("b", {}, idle)),
       h("div", { class: "speeds", key: "speeds", role: "group", "aria-label": "Speed" }, [[0, "Pause"], [1, "1×"], [2, "2×"], [4, "4×"]].map(([speed, label]) =>
@@ -234,7 +244,7 @@ const Panel = (() => {
     const s = Realm.state, box = $("lords"); box.hidden = s.lords.length < 2;
     if (box.hidden) return;
     patch(box, s.lords.map(([, score, isFallen], id) => ({ id, score, isFallen })).sort((a, b) => a.isFallen - b.isFallen || b.score - a.score || a.id - b.id).map(l =>
-      h("li", { key: l.id, class: l.isFallen ? "gone" : null }, h("button", { disabled: Boolean(l.isFallen), title: l.isFallen ? "This town has fallen" : "Show this town", onclick: () => Main.toTown(l.id) }, h("i", { ink: colourOf(l.id) }), h("span", {}, Realm.rules.names[l.id]), signOf(l.id), h("b", {}, l.isFallen ? "–" : l.score)))));
+      h("li", { key: l.id, class: l.isFallen ? "gone" : null }, h("button", { disabled: Boolean(l.isFallen), title: l.isFallen ? "This town has fallen" : "Show this town", onclick: () => Main.toTown(l.id) }, h("i", { ink: colourOf(l.id) }), h("span", {}, Realm.rules.names[l.id]), !l.isFallen && h("small", { title: "Level of the town" }, s.lords[l.id][3]), signOf(l.id), h("b", {}, l.isFallen ? "–" : l.score)))));
   }
 
   /** The orders for the selection, each with its place in the grid. */
@@ -262,7 +272,7 @@ const Panel = (() => {
       Object.entries(Realm.rules.kinds).filter(([, k]) => k.home === site.structure).forEach(([name, kind], i) =>
         put(site.structure === "MARKET" ? 3 : i, { picture: `unit:${name}`, label: kind.label, price: kind.price, lock: kind.age > age ? Realm.rules.ages[kind.age].label : null, stats: kind, text: TRAVEL[name], act: isMany => Main.train(site, name, isMany ? 5 : 1) }));
       const next = Realm.rules.ages[age + 1];
-      if (site.structure === "TOWN_CENTER" && next) put(5, { picture: "sign:age", label: next.label, price: next.price, text: news(age + 1), needs: needs(age), act: () => Main.order("advance", site.id) });
+      if (site.structure === "TOWN_CENTER" && next) put(5, { picture: "sign:age", label: next.label, price: next.price, text: news(age + 1), needs: needs(age) ?? (Realm.state.level < Realm.rules.levels.last[age] ? `The Town Center needs level ${Realm.rules.levels.last[age]} first` : null), act: () => Main.order("advance", site.id) });
     }
     if (site?.built === 1 && Realm.rules.structures[site.structure].guards) {
       const most = Realm.rules.structures[site.structure].guards;
@@ -285,6 +295,7 @@ const Panel = (() => {
       put(3, { picture: "sign:board", label: "Missions", text: "Work for a squad with a hero", act: () => Missions.open() });
     }
     if (site?.built === 1 && site.structure === "MUSEUM") put(0, { picture: "sign:museum", label: "Museum", text: "Maps, collections and medals", act: () => Museum.open() });
+    if (site && !units.length) Levels.orders(site, put);
     if (units.length || site) put(14, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
     return list;
   }
@@ -310,7 +321,7 @@ const Panel = (() => {
     shown = orders();
     const slots = Array.from({ length: 15 }, (_, i) => shown.find(o => o.slot === i));
     patch($("orders"), slots.map((order, i) => order
-      ? h("button", { key: order.picture + order.label, class: `order ${order.lock ? "locked" : order.isDone ? "done" : order.price && !canPay(order.price) || order.gems > Realm.state.gems || order.needs ? "poor" : ""}`, "aria-label": order.label, "aria-pressed": order.isOn == null ? null : String(order.isOn),
+      ? h("button", { key: order.picture + order.label, class: `order ${order.lock ? "locked" : order.isDone ? "done" : order.price && !order.isPart && !canPay(order.price) || order.gems > Realm.state.gems || order.needs ? "poor" : ""}`, "aria-label": order.label, "aria-pressed": order.isOn == null ? null : String(order.isOn),
         onclick: e => run(order, e.shiftKey), onpointerenter: () => { tip = order.slot; drawTip(); }, onpointerleave: () => { tip = null; drawTip(); }, onfocus: null }, picture(order.picture + (order.picture.startsWith("site") ? `:${Realm.state.age}` : "")), h("kbd", {}, KEYS[i]), order.mark && h("em", {}, order.mark), order.pips && h("span", { class: "pips" }, Array.from({ length: order.pips[1] }, (_, k) => h("i", { class: k < order.pips[0] ? "on" : null }))))
       : h("span", { key: `empty${i}` })));
     drawTip();
@@ -355,8 +366,8 @@ const Panel = (() => {
     const site = Realm.sites.get(ids[0]), node = Realm.nodes.get(ids[0]);
     if (site) {
       const rule = Realm.rules.structures[site.structure], made = Realm.madeOf(site.structure, MapView.ageOf(site.owner));
-      patch(box, picture(`site:${site.structure}:${MapView.ageOf(site.owner)}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, made.label), owner(site), meter(site.hp / made.hp), h("p", {}, `${site.hp}/${made.hp}`),
-        site.built < 1 && [h("p", {}, "Under construction"), meter(site.built, true)]), site.built === 1 && rule.guards > 0 && site.guards && guards(site, rule), site.queue && queue(site));
+      patch(box, picture(`site:${site.structure}:${MapView.ageOf(site.owner)}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, made.label), owner(site), meter(site.hp / Realm.hpOf(site)), h("p", {}, `${site.hp}/${Realm.hpOf(site)}`),
+        site.built < 1 && [h("p", {}, "Under construction"), meter(site.built, true)]), Levels.facts(site), site.built === 1 && rule.guards > 0 && site.guards && guards(site, rule), site.queue && queue(site));
     } else if (node && Realm.denOf(node)) entrance(node);
     else if (node) {
       const rule = Realm.rules.growths[node.growth];
@@ -480,7 +491,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Sky.show(); }, notices, menu, end, offer, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

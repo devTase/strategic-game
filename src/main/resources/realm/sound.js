@@ -18,6 +18,7 @@ const Sound = (() => {
     horn: (c, o, t) => { V.horn(c, o, t, 50, .09, .4); V.horn(c, o, t + .4, 57, .1, .9); },
     coin: (c, o, t) => { for (let i = 0; i < 4; i++) V.metal(c, o, t + i * .055 + Math.random() * .02, { f: either(2300, 3300), len: .22, level: .15 }); },
     built: (c, o, t) => { knock(c, o, t, .2); knock(c, o, t + .13, .2); row(c, o, t + .26, [62, 66, 69], .06, .15, .9); },
+    level: (c, o, t) => { knock(c, o, t, .08); row(c, o, t + .1, [66, 69, 74, 78], .07, .1, .9); },
     trained: (c, o, t) => { V.drum(c, o, t, .1, 130); V.drum(c, o, t + .1, .1, 130); V.pluck(c, o, t + .2, 74, .12, .6); },
     age: (c, o, t) => { brass(c, o, t, [[[50, 57, 62], .34], [[50, 57, 62], .17], [[52, 60, 64], .5], [[55, 62, 67], .5], [[50, 57, 62, 66], 1.5]]); [0, .34, .51, 1.01, 1.51].forEach(x => V.drum(c, o, t + x, .3, 66)); row(c, o, t + 1.55, [74, 78, 81, 86, 90], .09, .1, 1.6); V.bell(c, o, t + 1.51, { f: 587, len: 3, level: .12 }); },
     triumph: (c, o, t) => { brass(c, o, t, [[[57, 62, 66], .2], [[57, 62, 66], .2], [[57, 62, 66], .2], [[60, 64, 67], .5], [[62, 66, 69], 1.2]]); [0, .2, .4, .6, 1.1].forEach(x => V.drum(c, o, t + x, .28, 62)); SOUNDS.coin(c, o, t + 1.2); SOUNDS.coin(c, o, t + 1.5); },
@@ -62,6 +63,11 @@ const Sound = (() => {
     dawn: (c, o, t) => { brass(c, o, t, [[[50, 57, 62], .5], [[55, 59, 62], .5], [[57, 61, 64], .5], [[50, 57, 62, 66], 1.6]]); row(c, o, t + 1.5, [74, 78, 81, 86], .1, .14, 2); },
     shield: (c, o, t) => { V.tone(c, o, t, { f: 147, to: 294, type: "triangle", len: 1.6, level: .13, rise: .7 }); V.hiss(c, o, t, { f: 500, to: 3600, q: 2, len: 1.4, level: .1, rise: .9 }); row(c, o, t + .5, [62, 69, 74, 78, 81], .12, .12, 2.2); V.bell(c, o, t + 1.1, { f: 587, len: 3, level: .09 }); },
     unshield: (c, o, t) => { V.tone(c, o, t, { f: 294, to: 98, type: "triangle", len: 1.3, level: .13 }); [81, 78, 74, 69].forEach((n, i) => V.metal(c, o, t + i * .09, { f: 440 * 2 ** ((n + 12 - 69) / 12), len: .5, level: .07 })); },
+    // The dragon, the tournament and the plague
+    wings: (c, o, t) => { V.hiss(c, o, t, { f: 240, to: 520, q: .7, type: "lowpass", len: .42, level: .5, rise: .16 }); V.tone(c, o, t + .08, { f: 74, to: 44, len: .24, level: .16, rise: .06 }); },
+    fanfare: (c, o, t) => brass(c, o, t, [[[62], .16], [[62], .16], [[62, 66], .16], [[57, 62, 66, 69], .55], [[62, 66], .16], [[62, 66, 69, 74], 1]]),
+    hoofs: (c, o, t) => { for (let i = 0; i < 24; i++) { const x = t + Math.floor(i / 3) * .4 + i % 3 * .095; V.tone(c, o, x, { f: either(150, 200), to: 80, len: .06, level: .16 + i * .005 }); V.hiss(c, o, x, { f: 900, q: 1.2, len: .04, level: .16 }); } },
+    plague: (c, o, t) => { V.bell(c, o, t, { f: 147, len: 3.4, level: .2 }); V.bell(c, o, t + 1.1, { f: 139, len: 3.8, level: .2 }); for (const x of [.6, .84]) V.hiss(c, o, t + x, { f: either(700, 900), q: 1.4, len: .13, level: .22, rise: .02 }); },
     // Arena
     cheer: (c, o, t) => crowd(c, o, t, 1.6, .2),
     roars: (c, o, t) => { crowd(c, o, t, 3.4, .3); SOUNDS.triumph(c, o, t); },
@@ -82,7 +88,7 @@ const Sound = (() => {
   function crowd(c, o, t, len, level) { for (const [f, q] of [[520, 2], [980, 2.4], [1700, 3]]) V.hiss(c, o, t, { f, to: f * 1.15, q, len, level: level * either(.8, 1.1), rise: len * .22 }); }
 
   /** Sounds of one name do not come nearer together than this, in milliseconds. */
-  const GAPS = { oil: 500, dig: 700, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
+  const GAPS = { wings: 400, oil: 500, dig: 700, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
   const NEW_GAP = 110;
   /** So many sounds from the map can play in one moment. A large battle must stay clear. */
   const MOST = 14;

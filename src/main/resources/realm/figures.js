@@ -343,12 +343,14 @@ const Figures = (() => {
   function dragon(o) {
     facing(o);
     const now = performance.now(), s = o.step == null ? 0 : Math.sin(o.step * 6.283), flap = Math.sin(now / (o.step == null && o.act == null ? 700 : 260)), breath = o.act == null ? 0 : Math.max(0, Math.sin(o.act * 3.1416)), isOwn = o.kind === "DRAKE", hide = isOwn ? "#3f7a52" : "#46424c", low = isOwn ? "#2a5638" : "#322f38";
-    const wing = (x, y, k, membrane, bone) => { const up = 26 + flap * 9, tip = [x - 30 * k, y - up - 6], mid = [x - 8 * k, y - up - 12]; area([[x, y], mid, tip, [x - 34 * k, y - up + 16], [x - 25 * k, y - up + 17], [x - 24 * k, y - up + 27], [x - 15 * k, y - up + 24], [x - 12 * k, y - 2]], membrane); for (const end of [tip, [x - 34 * k, y - up + 16], [x - 24 * k, y - up + 27]]) limb([mid, end], bone, 1.2); limb([[x, y], mid], bone, 2.6); };
+    const wing = (x, y, k, membrane, bone) => { const up = 26 + flap * (o.isFlying ? 24 : 9), tip = [x - 30 * k, y - up - 6], mid = [x - 8 * k, y - up - 12]; area([[x, y], mid, tip, [x - 34 * k, y - up + 16], [x - 25 * k, y - up + 17], [x - 24 * k, y - up + 27], [x - 15 * k, y - up + 24], [x - 12 * k, y - 2]], membrane); for (const end of [tip, [x - 34 * k, y - up + 16], [x - 24 * k, y - up + 27]]) limb([mid, end], bone, 1.2); limb([[x, y], mid], bone, 2.6); };
     g.beginPath(); g.moveTo(-14, -16); g.bezierCurveTo(-30, -10, -34, -2, -47, -9 + Math.sin(now / 500) * 3); g.lineWidth = 5.4; g.lineCap = "round"; g.strokeStyle = hide; g.stroke(); const ty = -9 + Math.sin(now / 500) * 3; area([[-45, ty - 1], [-54, ty - 6], [-52, ty + 4]], "#c2552a");
     wing(3, -26, .8, isOwn ? "#a8782a" : "#7a3220", isOwn ? "#2a5638" : "#2a272f");
-    limb([[-9, -14], [-11 - s * 3, -7], [-8 - s * 4, -.6]], low, 5); limb([[11, -14], [13 + s * 3, -7], [15 + s * 4, -.6]], low, 4.4);
+    if (o.isFlying) { limb([[-9, -14], [-19, -9], [-28, -11]], low, 4.6); limb([[11, -14], [6, -7.4], [0, -8]], low, 4); }
+    else { limb([[-9, -14], [-11 - s * 3, -7], [-8 - s * 4, -.6]], low, 5); limb([[11, -14], [13 + s * 3, -7], [15 + s * 4, -.6]], low, 4.4); }
     oval(0, -19, 19, 10, hide); oval(3, -14.6, 14, 5, "#d07a34"); for (let i = 0; i < 5; i++) limb([[-6 + i * 4.4, -17.6], [-7 + i * 4.4, -11.4]], "#a85a26", .8);
-    limb([[-13, -15], [-16 + s * 3, -7], [-12 + s * 4, -.2]], hide, 6); limb([[14, -15], [18 - s * 3, -7], [20 - s * 4, -.2]], hide, 5.2);
+    if (o.isFlying) { limb([[-13, -15], [-22, -11.4], [-31, -14]], hide, 5.4); limb([[14, -15], [10, -8.4], [4, -9.6]], hide, 4.6); }
+    else { limb([[-13, -15], [-16 + s * 3, -7], [-12 + s * 4, -.2]], hide, 6); limb([[14, -15], [18 - s * 3, -7], [20 - s * 4, -.2]], hide, 5.2); }
     const hx = 31 + breath * 5, hy = -40 + breath * 7;
     g.beginPath(); g.moveTo(13, -21); g.bezierCurveTo(26, -22, 20, -38, hx - 4, hy); g.lineWidth = 8.4; g.strokeStyle = hide; g.stroke(); g.beginPath(); g.moveTo(17, -18.6); g.bezierCurveTo(28, -21, 23.4, -35, hx - 1.4, hy + 2.6); g.lineWidth = 2.6; g.strokeStyle = "#d07a34"; g.stroke();
     for (const [x, y] of [[-12, -27], [-5, -29.6], [2, -30], [9, -28.4], [16.4, -27]]) area([[x - 2.4, y + 1.6], [x - 1.4, y - 4.4], [x + 2.4, y + 1.6]], "#c2552a");
@@ -436,7 +438,7 @@ const Figures = (() => {
     const isRider = RIDERS.has(o.kind), isMachine = MACHINES.has(o.kind), size = BODIES[o.kind], isBeast = isRider || Boolean(size) && !OUTFITS[o.kind];
     if (o.hero && o.glow) { g.strokeStyle = `rgb(${GLOW[o.glow]} / .85)`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, 12, 6, 0, 0, 7); g.fillStyle = `rgb(${GLOW[o.glow]} / .2)`; g.fill(); g.stroke(); }
     const wide = isMachine ? 20 : isRider ? 15 : size ? size.wide * .86 : 7;
-    oval(isBeast ? 3 : 2.4, .3, wide, isMachine ? 7 : size ? wide * .33 : isBeast ? 4 : 2.8, "rgb(16 16 6 / .32)");
+    if (!o.isFlying) oval(isBeast ? 3 : 2.4, .3, wide, isMachine ? 7 : size ? wide * .33 : isBeast ? 4 : 2.8, "rgb(16 16 6 / .32)");
     if (size?.scale) g.scale(size.scale, size.scale);
     if (TAME[o.kind]) { const k = GROWN[o.stage ?? 1]; g.scale(k, k); o = { stage: 1, ...o }; TAME[o.kind](o); g.restore(); return; }
     if (o.hero) g.scale(1.22, 1.22);
@@ -464,6 +466,7 @@ const Figures = (() => {
         oval(x + 2, y, 4, 2.2, coat[0], .55); if (isKnight) area([[x - 1, y - 2.6], [x + 3.4, y - 1.8], [x + 5.4, y + 1.4], [x + 1, y - .2]], "#b6bcc2"); area([[x - 1.6, y - 2], [x - .6, y - 5], [x + .6, y - 2.2]], coat[1]); limb([[x - 2, y - 2], [x - 5, y + 5]], "#2e1c10", 2.4); limb([[-12, -17], [-16, -12], [-16.4, -5]], "#2e1c10", 2.8);
         area([[-5, -21.6], [4, -21.6], [5, -11.4], [-6, -11.4]], o.colour); limb([[0, -20], [2, -10.4]], "#4a3826", 2.6); } });
       g.restore();
+      if (o.isAlone) { g.restore(); return; }
       g.translate(-1, -13.5); g.scale(.86, .86); const isRiding = { ...o, kind: isKnight || isCamel ? o.kind : "MILITIA", step: null };
       g.beginPath(); g.rect(-40, -60, 90, 52); g.clip(); person(isRiding);
     } else person(o);

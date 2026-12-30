@@ -11,8 +11,8 @@ final class Museum {
     }
 
     /** One time each second. */
-    static void check(Lord lord) {
-        if (lord.hasMuseum) lord.stock[Stuff.GOLD.ordinal()] += TICKET * lord.finds.size();
+    static void check(Realm realm, Lord lord) {
+        if (lord.hasMuseum) lord.stock[Stuff.GOLD.ordinal()] += TICKET * lord.finds.size() * (1 + realm.upgrades.best(lord.id, Structure.MUSEUM));
         int reached = 0;
         for (Medal medal : Medal.values()) reached += medal.level(lord);
         if (reached > lord.medalsKnown) lord.tell(Notice.Tone.GOOD, "A new medal waits for you in the museum.", -1, -1);

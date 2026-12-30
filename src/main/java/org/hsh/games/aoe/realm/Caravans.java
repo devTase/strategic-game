@@ -103,7 +103,8 @@ final class Caravans {
             return;
         }
         unit.load = Stuff.GOLD;
-        unit.amount = Math.max(1, gold(Math.hypot(home.centreX() - market.centreX(), home.centreY() - market.centreY())));
+        double more = 1 + realm.upgrades.best(unit.owner, Structure.MARKET);
+        unit.amount = Math.max(1, (int) Math.round(more * gold(Math.hypot(home.centreX() - market.centreX(), home.centreY() - market.centreY()))));
         realm.lords.get(market.owner).stock[Stuff.GOLD.ordinal()] += unit.amount * SHARE;
         realm.bond(unit.owner, market.owner).trust(market.owner, VISIT_TRUST);
     }

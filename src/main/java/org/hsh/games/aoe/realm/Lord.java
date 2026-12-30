@@ -52,6 +52,8 @@ final class Lord implements Serializable {
     /** Gold for 100 pieces of each resource on the market. */
     double[] rates = Rates.start();
     boolean hasMonument;
+    /** What the level of the monument adds to its bonus. */
+    double glory;
 
     List<Squad> squads = squads();
     /** The board with missions. */

@@ -236,6 +236,7 @@ class WallTest {
         realm.raise(P, Structure.BARRACKS, centre.x - 9, centre.y + 5);
         realm.raise(P, Structure.HERO_HALL, centre.x - 9, centre.y + 9);
         realm.raise(P, Structure.MILL, centre.x + 9, centre.y + 9);
+        centre.level = Upgrades.last(Age.DARK);
         assertTrue(order(new Order.Advance(centre.id)).ok());
         run(Age.FEUDAL.ticks + 20);
         assertEquals(Age.FEUDAL, lord.age);

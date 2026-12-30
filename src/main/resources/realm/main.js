@@ -18,7 +18,7 @@ const Realm = {
   towns: [], walls: new Map(),
   /** The name, price and health of a building change with its material. */
   madeOf(structure, age) { const rule = this.rules.structures[structure]; return rule.ages ? rule.ages[age] : rule; },
-  hpOf(site) { return this.madeOf(site.structure, MapView.ageOf(site.owner)).hp; },
+  hpOf(site) { return site.most ?? this.madeOf(site.structure, MapView.ageOf(site.owner)).hp; },
   /** First the diagonal part and then the straight one, as on the server. */
   lineOf({ from, x, y }) {
     const tiles = [[...(from ?? [x, y])]];
@@ -109,7 +109,7 @@ const Main = (() => {
       Realm.sites.set(site.id, site);
       if (Realm.rules.structures[site.structure].isBarrier || site.structure === "WATCH_TOWER") Realm.walls.set(site.y * Realm.rules.size + site.x, site);
     }
-    if (!isStart) hearSites(oldSites);
+    if (!isStart) { hearSites(oldSites); Levels.receive(oldSites); }
     Realm.towns = s.sites.filter(x => x.structure === "TOWN_CENTER");
     for (const [tick, fromX, fromY, toX, toY, by] of s.shots) { const key = `${tick} ${fromX} ${fromY}`; if (!Realm.shots.has(key) && s.tick - tick < 6) Realm.shots.set(key, { key, fromX, fromY, toX, toY, by, at: now }); }
     for (const id of Realm.selection) if (!Realm.units.has(id) && !Realm.sites.has(id) && !Realm.nodes.has(id)) Realm.selection.delete(id);
@@ -125,7 +125,7 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
-    showNotices(); Sky.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && s.isSmall) Panel.offer();
     else if (isStart) Panel.first();
@@ -155,7 +155,7 @@ const Main = (() => {
     for (const shot of Realm.shots.values()) { shot.fromX += dx; shot.fromY += dy; shot.toX += dx; shot.toY += dy; }
     for (const list of [Realm.fallen.values(), Realm.dust, Realm.gains, Realm.pings, notices.filter(x => x.x >= 0)]) for (const thing of list) move(thing);
     if (Realm.ghost?.x != null) { move(Realm.ghost); if (Realm.ghost.from) Realm.ghost.from = [Realm.ghost.from[0] + dx, Realm.ghost.from[1] + dy]; }
-    MapView.stretch(dx, dy);
+    MapView.stretch(dx, dy); Tale.stretch(dx, dy); Levels.stretch(dx, dy);
   }
 
   /** True if the player saw this place and the ground around it already, so who is new here did not walk in. */

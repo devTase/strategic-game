@@ -173,7 +173,7 @@ const MapView = (() => {
 
   /** What the hands of a unit do now. */
   function handwork(unit, now) {
-    if (unit.isWalking) return null;
+    if (unit.isWalking || Tale.isInBed(unit.id)) return null;
     const spot = unit.hero && unit.owner === 0 && unit.task !== "FIGHT" && Realm.state.hunt?.spot;
     if (spot && Math.hypot(unit.x - spot[0], unit.y - spot[1]) <= 1.6) return { act: ((now + unit.id * 371) % 950) / 950, tool: "hoe", sound: "dig" };
     const beat = ms => ((now + unit.id * 371) % ms) / ms;
@@ -200,7 +200,7 @@ const MapView = (() => {
     unit.lastAct = work?.act;
     g.save(); g.translate(x, y);
     Figures.draw(g, { id: unit.id, kind: unit.kind, stage: unit.stage, hero: unit.hero, glow: unit.hero && Realm.rules.heroes[unit.hero].rarity, colour: colourOf(unit.owner), heading: unit.heading, step: unit.isWalking ? ((now + unit.id * 97) / beat) % 1 : null, act: work?.act ?? null, tool: work?.tool, load: unit.amount > 0 ? unit.load : null });
-    g.restore();
+    g.restore(); Tale.mark(g, unit, x, y, now);
   }
 
   /** The own things, the ones of a friend, and the ones of an enemy. */
@@ -218,7 +218,7 @@ const MapView = (() => {
     g.setTransform(ratio * z, 0, 0, ratio * z, ratio * (width / 2 - camera.x * z), ratio * (height / 2 - camera.y * z));
     const view = { left: camera.x - width / 2 / z, right: camera.x + width / 2 / z, top: camera.y - height / 2 / z, bottom: camera.y + height / 2 / z };
     if (Ground.turn(Realm.state.season.id, Realm.state.season.isFrozen)) baseAt = -1e9;
-    Ground.draw(g, view); Ground.glitter(g, view, now); drawHunt(now); wardGround(now, seconds);
+    Ground.draw(g, view); Ground.glitter(g, view, now); drawHunt(now); wardGround(now, seconds); Tale.ground(g, toPlane, now);
     const isNear = (px, py, margin) => px > view.left - margin && px < view.right + margin && py > view.top - margin && py < view.bottom + margin + 60;
 
     // Rings are on the ground, below everything that stands.
@@ -251,7 +251,7 @@ const MapView = (() => {
     }
     drawArrows(now); drawDust(now);
     drawFog(seconds);
-    wardDome(now);
+    wardDome(now); Tale.air(g, toPlane, now);
     // In the night of the red moon, there is light at the houses.
     const lamps = Realm.state.siege.isNight ? things.filter(([, type, site]) => type === 0 && site.built === 1 && !["FARM", "SPIKES", "WALL"].includes(site.structure)).map(([, , site]) => { const s = Realm.rules.structures[site.structure].size, [x, y] = toScreen(site.x + s * .85, site.y + s * .85); return [x, y - 10 * z, (46 + s * 30) * z]; }) : [];
     Sky.draw(g, width, height, now, seconds, camera, ratio, lamps);
@@ -271,6 +271,7 @@ const MapView = (() => {
       if (rule.isBarrier && isWork && !site.built) continue;
       bar(x, y - Math.min(70, rule.size * 22) - 14, rule.size * 18, isWork ? site.built : site.hp / Realm.hpOf(site));
     }
+    Levels.draw(g, toPlane, isNear, camera.zoom, now);
     const hunt = Realm.state.hunt; if (hunt?.spot && hunt.dug > 0) { const [x, y] = toPlane(...hunt.spot); bar(x, y + 22, 46, hunt.dug); }
     drawMarks(now); drawGhost(); drawRally(now);
     drawSmall(now);
@@ -312,7 +313,7 @@ const MapView = (() => {
     const k = 1 / camera.zoom;
     for (const site of Realm.towns) {
       if (!site.owner) continue;
-      const size = Realm.rules.structures.TOWN_CENTER.size, [x, py] = toPlane(site.x + size / 2, site.y + size / 2), y = py - 128 - 16 * k, name = Realm.rules.names[site.owner], pact = Council.townOf(site.owner)?.pact, hasSign = pact && pact !== "WAR";
+      const size = Realm.rules.structures.TOWN_CENTER.size, [x, py] = toPlane(site.x + size / 2, site.y + size / 2), y = py - 128 - 16 * k, name = `${Realm.rules.names[site.owner]}  ${Realm.state.lords[site.owner][3]}`, pact = Council.townOf(site.owner)?.pact, hasSign = pact && pact !== "WAR";
       g.font = `600 ${15 * k}px Georgia, serif`; g.textAlign = "left"; g.textBaseline = "middle";
       const wide = g.measureText(name).width + (hasSign ? 60 : 34) * k;
       g.fillStyle = "rgb(24 15 9 / .88)"; g.strokeStyle = colourOf(site.owner); g.lineWidth = 1.6 * k; g.beginPath(); g.roundRect(x - wide / 2, y - 13 * k, wide, 26 * k, 4 * k); g.fill(); g.stroke();
@@ -403,8 +404,8 @@ const MapView = (() => {
       if (["STONE_GIANT", "TREANT", "COLOSSUS"].includes(s.by)) { quake(bx, by, t); continue; }
       if (isShot && t < .5) { g.fillStyle = `rgb(214 208 196 / ${.5 - t})`; g.beginPath(); g.arc(ax + (bx - ax) * .05, ay - 18 - t * 8, 4 + t * 12, 0, 7); g.fill(); }
       const isBolt = s.by === "BALLISTA", arc = s.by === "CATAPULT" ? 60 : isShot ? 3 : isBolt ? 9 : 22;
-      const from = ay - (isHouse(s) ? TOWER : 17);
-      const place = q => [ax + (bx - ax) * q, from + (by - 11 - from) * q - Math.sin(q * 3.1416) * arc];
+      const from = ay - (isHouse(s) ? TOWER : 17), to = by - 11 - (s.lift ??= Tale.lift(s.toX, s.toY));
+      const place = q => [ax + (bx - ax) * q, from + (to - from) * q - Math.sin(q * 3.1416) * arc];
       const [x, y] = place(k), [px, py] = place(Math.max(0, k - .09));
       if (isBall || isShot) {
         const r = s.by === "CATAPULT" ? 3.4 : isBall ? 2.8 : 1.3;
@@ -466,7 +467,8 @@ const MapView = (() => {
   }
   /** The dome over the town. It is almost clear, so the player sees and selects everything below it. */
   function wardDome(now) {
-    if (!ward.part) return;
+    // Over a small town it is there all the time, so only the ring shows it.
+    if (!ward.part || Realm.state.ward.isShelter) return;
     const [x, y, a, b, tall] = wardShape(), top = () => { g.beginPath(); g.ellipse(x, y, a, tall, 0, Math.PI, 2 * Math.PI); g.ellipse(x, y, a, b, 0, 0, Math.PI); g.closePath(); };
     g.save(); g.globalAlpha = ward.part;
     const light = g.createRadialGradient(x, y - tall * .1, a * .45, x, y - tall * .1, a); light.addColorStop(0, "rgb(150 224 255 / 0)"); light.addColorStop(.7, "rgb(150 224 255 / .07)"); light.addColorStop(1, "rgb(176 236 255 / .3)");
@@ -599,6 +601,7 @@ const MapView = (() => {
     for (const d of dens) { const x = w / 2 + (d.x - d.y) * k, y = (d.x + d.y + 1) * k / 2, r = 4.4 * ratio; sg.fillStyle = "#140c07"; sg.strokeStyle = "#ffb04a"; sg.lineWidth = 1.4 * ratio; sg.beginPath(); sg.moveTo(x - r, y + r * .7); sg.lineTo(x - r, y - r * .2); sg.quadraticCurveTo(x, y - r * 1.8, x + r, y - r * .2); sg.lineTo(x + r, y + r * .7); sg.closePath(); sg.fill(); sg.stroke(); }
     const circle = Realm.state.ward.circle; if (circle) { const [cx, cy, r] = circle, wide = r * k * Math.SQRT2; sg.strokeStyle = "#d8f6ff"; sg.lineWidth = 1.6 * ratio; sg.beginPath(); sg.ellipse(w / 2 + (cx - cy) * k, (cx + cy) * k / 2, wide, wide / 2, 0, 0, 7); sg.stroke(); }
     const hunt = Realm.state.hunt; if (hunt) { const [hx, hy] = hunt.spot ?? hunt.circle, x = w / 2 + (hx - hy) * k, y = (hx + hy) * k / 2, r = (hunt.spot ? 4 : Math.max(5, hunt.circle[2] * k)) * (hunt.spot ? ratio : 1); sg.strokeStyle = "#ffd84a"; sg.lineWidth = 2 * ratio; sg.beginPath(); if (hunt.spot) { sg.moveTo(x - r, y - r); sg.lineTo(x + r, y + r); sg.moveTo(x + r, y - r); sg.lineTo(x - r, y + r); } else sg.ellipse(x, y, r * 1.41, r * .71, 0, 0, 7); sg.stroke(); }
+    const tale = Tale.spot(); if (tale) { const [name, tx, ty] = tale, x = w / 2 + (tx - ty) * k, y = (tx + ty) * k / 2, r = 9 * ratio; sg.fillStyle = "#1d1008"; sg.strokeStyle = "#ffd35a"; sg.lineWidth = 1.4 * ratio; sg.beginPath(); sg.arc(x, y, r, 0, 7); sg.fill(); sg.stroke(); sg.drawImage(signOf(`sign:${name}`), x - r * .8, y - r * .8, r * 1.6, r * 1.6); }
     for (const [, , x, y] of Realm.state.bosses) skull(w / 2 + (x - y) * k, (x + y) * k / 2, 5 * ratio);
     const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([a, b]) => toMap(a, b)).map(([a, b]) => [w / 2 + (a - b) * k, (a + b) * k / 2]);
     sg.strokeStyle = "#f4ead0"; sg.lineWidth = ratio; sg.beginPath(); corners.forEach(([a, b], i) => i ? sg.lineTo(a, b) : sg.moveTo(a, b)); sg.closePath(); sg.stroke();

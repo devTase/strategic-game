@@ -46,6 +46,10 @@ public sealed interface Order {
     record RaiseWard() implements Order {
     }
 
+    /** The answer to the dragon, the tournament or the plague. {@code hero} rides in the tournament, and is null for all others. */
+    record Decide(Choice choice, Champion hero) implements Order {
+    }
+
     /** Sends villagers to a building that is not complete. */
     record Help(List<Integer> units, int site) implements Order {
     }
@@ -65,6 +69,10 @@ public sealed interface Order {
     }
 
     record Advance(int site) implements Order {
+    }
+
+    /** The next level for each of these buildings, as long as the town can pay. */
+    record Improve(List<Integer> sites) implements Order {
     }
 
     /** Takes one item out of the queue of a building and gives its price back. */

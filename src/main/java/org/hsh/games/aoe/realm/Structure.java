@@ -121,6 +121,23 @@ public enum Structure {
         return this == BALLISTA ? 42 : this == OIL_CAULDRON ? 30 : 20;
     }
 
+    /** What it does better with each level. Null for a building without levels, as a wall, which gets a new material with each age. */
+    public Perk perk() {
+        return switch (this) {
+            case TENT, WALL, GATE, SPIKES -> null;
+            case TOWN_CENTER -> Perk.TOWN;
+            case HOUSE -> Perk.HOME;
+            case FARM -> Perk.FIELD;
+            case MILL, LUMBER_CAMP, MINING_CAMP -> Perk.STORE;
+            case WATCH_TOWER, CASTLE, OIL_CAULDRON, BALLISTA -> Perk.ARROWS;
+            case MARKET -> Perk.TRADE;
+            case HERO_HALL -> Perk.REST;
+            case MUSEUM -> Perk.VISITORS;
+            case MONUMENT -> Perk.GLORY;
+            default -> Perk.DRILL;
+        };
+    }
+
     /** Its shot hurts everybody in this distance from the target. */
     double blast() {
         return this == OIL_CAULDRON ? 1.6 : this == BALLISTA ? .8 : 0;

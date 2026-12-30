@@ -28,7 +28,7 @@ final class Might {
     }
 
     private double bonus(Lord lord) {
-        return (lord.age.bonus + (lord.hasMonument ? MONUMENT_BONUS : 0)) / 100.0;
+        return (lord.age.bonus + (lord.hasMonument ? MONUMENT_BONUS : 0)) / 100.0 + lord.glory;
     }
 
     /** True if a hero with this talent is near the unit. A hero is near itself. */
@@ -114,7 +114,7 @@ final class Might {
     int damage(Site site, Unit enemy) {
         Lord lord = realm.lords.get(site.owner);
         double archers = site.guards.isEmpty() ? 0 : ARCHER * site.guards.stream().filter(u -> u.kind.reach > 0).count() / site.guards.size();
-        return Math.max(1, (int) Math.round((site.structure.arrows() + archers + 2 * lord.craft(Craft.WALLS)) * (1 + bonus(lord))) - armour(enemy));
+        return Math.max(1, (int) Math.round((site.structure.arrows() + archers + 2 * lord.craft(Craft.WALLS)) * (1 + bonus(lord)) * (site.structure.perk() == Perk.ARROWS ? 1 + Upgrades.bonus(site) : 1)) - armour(enemy));
     }
 
     double speed(Unit unit) {
@@ -122,13 +122,13 @@ final class Might {
         Lord lord = lord(unit);
         if (lord == null) return base;
         double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0);
-        return base * (1 + more);
+        return base * (1 + more) * (realm.tales.isSick(unit) ? Tales.SICK_WALK : 1);
     }
 
     /** Ticks for one piece of work. */
     int pace(Unit unit, Stuff stuff, int pace) {
         Lord lord = lord(unit);
-        return (int) Math.round(pace / (1 + bonus(lord) + TOOLS * lord.craft(Craft.TOOLS) + (has(lord, Talent.STEWARD, unit) ? STEWARD : 0) + (lord.feastUntil > realm.ticks() ? Goods.FEAST_BONUS : 0) + skill(lord, stuff)));
+        return (int) Math.round(pace / (1 + bonus(lord) + TOOLS * lord.craft(Craft.TOOLS) + (has(lord, Talent.STEWARD, unit) ? STEWARD : 0) + (lord.feastUntil > realm.ticks() ? Goods.FEAST_BONUS : 0) + skill(lord, stuff)) / (realm.tales.isSick(unit) ? Tales.SICK_WORK : 1));
     }
 
     private static double skill(Lord lord, Stuff stuff) {

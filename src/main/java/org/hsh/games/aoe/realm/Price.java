@@ -18,7 +18,12 @@ public record Price(int food, int wood, int gold, int stone) implements Serializ
 
     /** A part from 0 to 1, in tens. */
     Price part(double part) {
-        return part >= .999 ? this : new Price(tens(food * part), tens(wood * part), tens(gold * part), tens(stone * part));
+        return part >= .999 ? this : scaled(part);
+    }
+
+    /** Any part, in tens. */
+    Price scaled(double part) {
+        return new Price(tens(food * part), tens(wood * part), tens(gold * part), tens(stone * part));
     }
 
     private static int tens(double amount) {

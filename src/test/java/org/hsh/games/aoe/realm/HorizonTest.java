@@ -152,7 +152,7 @@ class HorizonTest {
         Realm old = storage.loadRealm().orElseThrow();
         List<Site> towers = old.sites.values().stream().filter(s -> s.structure == Structure.WATCH_TOWER).toList();
         assertFalse(towers.isEmpty());
-        assertTrue(towers.stream().allMatch(s -> s.most == s.structure.hp(old.lords.get(s.owner).age) && s.hp <= s.most));
+        assertTrue(towers.stream().allMatch(s -> s.most == s.structure.hp(old.lords.get(s.owner).age) * Upgrades.health(s.level) && s.hp <= s.most));
         run(old, Realm.TICKS_PER_SECOND);
         assertTrue(old.sites.values().stream().filter(s -> s.owner > 0).allMatch(s -> old.knows(old.lords.getFirst(), s)), "the other towns are on the map now");
         int size = old.size;

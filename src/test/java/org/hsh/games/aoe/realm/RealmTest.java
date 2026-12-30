@@ -316,6 +316,7 @@ class RealmTest {
     void aSimplePlayerReachesTheGoalsOfTheFirstAges() {
         LongStream.of(1, 2, 7).parallel().forEach(seed -> {
             Steward player = new Steward(new Realm(seed));
+            player.realm.shelter();
             player.play(36_000);
             assertTrue(player.lord().goal >= Goal.GUILDS.ordinal(), "Map " + seed + ": " + player.log);
         });

@@ -120,6 +120,8 @@ final class Valley {
         copy.isReady = site.isReady;
         copy.queue.addAll(site.queue);
         copy.progress = site.progress;
+        copy.level = site.level;
+        if (site.levelAt > 0) copy.levelAt = site.levelAt + realm.ticks() - old.ticks();
         if (site.rallyX >= 0) {
             copy.rallyX = site.rallyX + left;
             copy.rallyY = site.rallyY + top;
@@ -187,6 +189,8 @@ final class Valley {
         // The place of the treasure is not on this map.
         if (lord.hunt != null) lord.pieces += Treasure.PIECES;
         lord.hunt = null;
+        // The tournament stays behind, and its hero is at home.
+        if (old.tale != null && old.tale.hero != null) lord.hero(old.tale.hero).unit = 0;
         if (lord.delve != null) {
             lord.delve.shift(left, top, old.size, realm.size);
             lord.delve.readyAt = realm.ticks();

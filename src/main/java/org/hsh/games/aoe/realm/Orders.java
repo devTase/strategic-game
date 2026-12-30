@@ -39,6 +39,7 @@ final class Orders {
             case Order.Leave o -> leave(o);
             case Order.Train o -> train(o);
             case Order.Advance o -> advance(o);
+            case Order.Improve o -> improve(o);
             case Order.Cancel o -> cancel(o);
             case Order.Rally o -> rally(o);
             case Order.Remove o -> remove(o);
@@ -76,6 +77,7 @@ final class Orders {
             case Order.ReadMap o -> readMap();
             case Order.TakeMedal o -> takeMedal(o);
             case Order.RaiseWard o -> realm.wards.raise(lord);
+            case Order.Decide o -> realm.tales.decide(lord, o.choice(), o.hero());
             case Order.Give o -> realm.envoys.give(lord, o.lord(), o.stuff());
         };
     }
@@ -333,7 +335,27 @@ final class Orders {
             String names = landmarks.stream().map(s -> s.label.toLowerCase()).collect(Collectors.joining(", "));
             return Reply.no(landmarks.size() > lord.age.landmarksNeeded() ? "You need two of these: " + names + "." : "Build this first: " + names + ".");
         }
+        int level = Upgrades.last(lord.age);
+        if (realm.upgrades.town(lord) < level) return Reply.no("Your town center needs level " + level + " first.");
         return enqueue(site, Site.Item.of(lord.age.next()));
+    }
+
+    /** Starts as many levels as the town can pay. */
+    private Reply improve(Order.Improve o) {
+        String reason = "This has no levels.";
+        boolean isStarted = false;
+        for (int id : o.sites()) {
+            Site site = ownSite(id);
+            String obstacle = realm.upgrades.obstacle(lord, site);
+            if (obstacle == null) {
+                Price price = Upgrades.price(site, lord.age);
+                if (!lord.canPay(price)) return isStarted ? Reply.OK : Reply.no(lord.missing(price));
+                lord.pay(price);
+                realm.upgrades.start(site);
+                isStarted = true;
+            } else reason = obstacle;
+        }
+        return isStarted ? Reply.OK : Reply.no(reason);
     }
 
     private boolean hasReady(Structure structure) {

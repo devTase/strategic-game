@@ -62,6 +62,8 @@ final class Rival implements Serializable {
     private static final double MUSTER = 18;
     private static final double MUSTERED = 7;
     private static final int MUSTER_TICKS = 3000;
+    /** Thoughts between two buildings that get a better level. */
+    private static final int THOUGHTS_FOR_LEVEL = 8;
     /** Buildings that each town has one time, in the order of their use. */
     private static final List<Structure> PLAN = List.of(Structure.ARCHERY_RANGE, Structure.HERO_HALL, Structure.STABLE, Structure.BLACKSMITH, Structure.MARKET,
             Structure.CASTLE, Structure.CHURCH, Structure.SIEGE_WORKSHOP, Structure.MONUMENT);
@@ -152,6 +154,7 @@ final class Rival implements Serializable {
         guard();
         heroes();
         craft();
+        improve();
         trade();
         explore();
         defend();
@@ -228,8 +231,9 @@ final class Rival implements Serializable {
 
     private void grow() {
         if (wantsAge()) {
-            saving = lord.age.next().price;
-            give(new Order.Advance(centre.id));
+            boolean isReady = realm.upgrades.town(lord) >= Upgrades.last(lord.age);
+            saving = isReady ? lord.age.next().price : Upgrades.price(centre, lord.age);
+            give(isReady ? new Order.Advance(centre.id) : new Order.Improve(List.of(centre.id)));
         } else if (centre.queue.isEmpty() && villagers.size() < level.villagers + lord.age.ordinal()) give(new Order.Train(centre.id, Kind.VILLAGER));
     }
 
@@ -700,6 +704,28 @@ final class Rival implements Serializable {
                     closed.add(n.id);
                     give(new Order.Move(List.of(unit.id), n.x + .5, n.y + .5));
                 });
+    }
+
+    /**
+     * The town center comes first, then the building with the lowest level. It uses only what the town does not need for something else.
+     * The army comes before the levels of the other buildings.
+     * In the last age the monument comes before the levels. The town saves for both, so that it sells and buys on the market.
+     */
+    private void improve() {
+        if (villagers.size() < level.villagersForAge - 2) return;
+        if (lord.age.isLast() && count(Structure.MONUMENT) == 0) {
+            if (saving == Price.FREE) saving = Structure.MONUMENT.price;
+            return;
+        }
+        if (realm.upgrades.obstacle(lord, centre) == null) {
+            Price price = Upgrades.price(centre, lord.age);
+            if (canSpare(price)) give(new Order.Improve(List.of(centre.id)));
+            else if (saving == Price.FREE) saving = price;
+            return;
+        }
+        if (thoughts % THOUGHTS_FOR_LEVEL != 0 || lord.age.compareTo(Age.GUILDS) < 0 || soldiers.size() < level.army * 2 / 3) return;
+        sites.stream().filter(s -> s != centre && realm.upgrades.obstacle(lord, s) == null).min(Comparator.comparingInt(s -> s.level))
+                .filter(s -> canSpare(Upgrades.price(s, lord.age))).ifPresent(s -> give(new Order.Improve(List.of(s.id))));
     }
 
     private void craft() {

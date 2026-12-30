@@ -11,6 +11,8 @@ final class Ward implements Serializable {
     double radius;
     /** The tick when it goes away. */
     int until;
+    /** The free ring of a small town. It stays until the town is large enough. */
+    boolean isShelter;
 
     Ward(int until) {
         this.until = until;

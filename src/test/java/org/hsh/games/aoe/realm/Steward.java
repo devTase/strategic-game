@@ -52,7 +52,7 @@ final class Steward {
         for (Unit unit : villagers) if (unit.task == Task.IDLE) work(unit);
         boolean wantsAge = villagers.size() >= 18 && lord().age == Age.DARK;
         if (centre.queue.isEmpty() && villagers.size() < 26 && !wantsAge) realm.execute(P, new Order.Train(centre.id, Kind.VILLAGER));
-        if (wantsAge) realm.execute(P, new Order.Advance(centre.id));
+        if (wantsAge) realm.execute(P, centre.level < Upgrades.last(lord().age) ? new Order.Improve(List.of(centre.id)) : new Order.Advance(centre.id));
         boolean isBuilding = realm.sites.values().stream().anyMatch(s -> s.owner == P && !s.isReady);
         if (!isBuilding) {
             Node berries = nearest(Growth.BERRIES);

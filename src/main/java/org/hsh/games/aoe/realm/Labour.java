@@ -166,7 +166,7 @@ final class Labour {
         if (unit.way != null && !realm.walk(unit) || !isInside) return;
         // In the winter the farmer waits for the spring.
         int work = realm.skies.farm();
-        if (work > 0 && piece(unit, Stuff.FOOD, Growth.FARM_PACE * 100 / work) && unit.amount % 4 == 0 && unit.task == Task.GATHER) {
+        if (work > 0 && piece(unit, Stuff.FOOD, (int) Math.round(Growth.FARM_PACE * 100.0 / work / (1 + Upgrades.bonus(farm)))) && unit.amount % 4 == 0 && unit.task == Task.GATHER) {
             realm.routeNear(unit, farm.x + realm.random.nextInt(farm.structure.size), farm.y + realm.random.nextInt(farm.structure.size));
         }
     }
@@ -217,7 +217,7 @@ final class Labour {
             else realm.walk(unit);
             return;
         }
-        realm.lords.get(unit.owner).stock[unit.load.ordinal()] += unit.amount;
+        realm.lords.get(unit.owner).stock[unit.load.ordinal()] += unit.amount * (place.structure.perk() == Perk.STORE ? 1 + Upgrades.bonus(place) : 1);
         realm.lords.get(unit.owner).brought[unit.load.ordinal()] += unit.amount;
         realm.lords.get(unit.owner).did(Duty.values()[unit.load.ordinal()], unit.amount);
         unit.amount = 0;

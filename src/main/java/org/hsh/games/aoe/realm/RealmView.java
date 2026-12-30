@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /** What one player sees, as maps and lists for the page. It never contains a unit that the player cannot see. */
 public final class RealmView {
@@ -34,6 +35,7 @@ public final class RealmView {
             one.put("fitsInWall", s.fitsInWall());
             one.put("room", s.room);
             one.put("folk", Folk.of(s));
+            if (s.perk() != null) one.put("perk", Map.of("label", s.perk().label, "percent", s.perk().percent));
             structures.put(s.name(), one);
         }
         Map<String, Object> kinds = new LinkedHashMap<>();
@@ -83,6 +85,7 @@ public final class RealmView {
         rules.put("growths", growths);
         rules.put("ages", ages);
         rules.put("crafts", crafts);
+        rules.put("levels", Map.of("most", Upgrades.MOST, "safe", Upgrades.SAFE, "last", Arrays.stream(Age.values()).map(Upgrades::last).toList()));
         rules.put("heroes", heroes);
         rules.put("rarities", Arrays.stream(Rarity.values()).map(r -> r.label).toList());
         rules.put("slots", Arrays.stream(Slot.values()).map(s -> Map.of("id", s, "label", s.label)).toList());
@@ -127,6 +130,8 @@ public final class RealmView {
         rules.put("pieces", Treasure.PIECES);
         rules.put("siegeWarning", Siege.WARNING);
         rules.put("ward", Wards.TICKS);
+        rules.put("rideTicks", Tales.RIDE_TICKS);
+        rules.put("answerTicks", Tales.ANSWER_TICKS);
         rules.put("land", land(realm));
         return rules;
     }
@@ -155,6 +160,7 @@ public final class RealmView {
         view.put("people", realm.people(player));
         view.put("room", realm.room(player));
         view.put("age", lord.age.ordinal());
+        view.put("level", realm.upgrades.town(lord));
         view.put("gems", lord.gems);
         view.put("crafts", Arrays.stream(lord.crafts).boxed().toList());
         view.put("rates", Arrays.stream(Stuff.values()).map(s -> s == Stuff.GOLD ? List.of(0, 0) : List.of(Rates.purchase(lord.rates, s), Rates.sale(lord.rates, s))).toList());
@@ -183,16 +189,17 @@ public final class RealmView {
         view.put("medals", Arrays.stream(Medal.values()).map(m -> List.of(lord.medals[m.ordinal()], m.done(lord))).toList());
         view.put("siege", siege(realm, lord));
         view.put("ward", ward(realm));
+        view.put("tale", realm.tale == null ? null : tale(realm, lord, realm.tale));
         view.put("duel", lord.duel == null ? null : duel(realm, lord.duel));
         view.put("goal", goal(realm, lord));
-        view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0)).toList());
+        view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0, realm.upgrades.town(l))).toList());
         view.put("towns", realm.lords.stream().filter(l -> l != lord).map(l -> town(realm, lord, l)).toList());
         view.put("pacts", realm.envoys.bonds().stream().filter(b -> b.pact != Pact.WAR).map(b -> List.of(b.one, b.two, b.pact)).toList());
         view.put("traded", (int) lord.traded);
         view.put("isWon", realm.lords.size() > 1 && !lord.isFallen && realm.rivalsLeft(lord) == 0);
         view.put("notices", lord.notices.stream().map(n -> List.of(n.number(), n.tone(), n.text(), n.x(), n.y())).toList());
         view.put("units", realm.units.values().stream().filter(u -> u.owner == player || realm.isVisible(player, u.x, u.y)).map(RealmView::unit).toList());
-        view.put("sites", realm.sites.values().stream().filter(s -> s.owner == player || realm.knows(lord, s)).map(s -> site(s, s.owner == player, s.owner == player || realm.isVisible(player, s.centreX(), s.centreY()))).toList());
+        view.put("sites", realm.sites.values().stream().filter(s -> s.owner == player || realm.knows(lord, s)).map(s -> site(realm, s, s.owner == player, s.owner == player || realm.isVisible(player, s.centreX(), s.centreY()))).toList());
         view.put("nodes", realm.nodes.values().stream().filter(n -> n.revision > since && lord.explored[n.y * realm.size + n.x])
                 .map(n -> List.of(n.id, n.growth, n.x, n.y, n.amount)).toList());
         view.put("gone", realm.gone.entrySet().stream().filter(e -> e.getValue() > since).map(Map.Entry::getKey).toList());
@@ -367,8 +374,40 @@ public final class RealmView {
         Ward ward = realm.ward;
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("circle", ward == null ? null : List.of(ward.x, ward.y, ward.radius));
+        one.put("isShelter", ward != null && ward.isShelter);
         one.put("left", Math.max(0, (ward == null ? realm.wardReadyAt : ward.until) - realm.ticks()));
         one.put("gems", realm.wards.price());
+        return one;
+    }
+
+    private static Map<String, Object> tale(Realm realm, Lord lord, Tale t) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("number", t.number);
+        one.put("omen", t.omen);
+        one.put("label", t.omen.label);
+        one.put("text", t.omen.text);
+        one.put("left", Math.max(0, t.askedUntil - realm.ticks()));
+        one.put("choice", t.choice);
+        one.put("choices", t.askedUntil == 0 ? List.of() : Tales.choices(t).stream().map(c -> List.of(c, c.label, c.text, price(realm.tales.price(lord, t, c)))).toList());
+        if (t.dragon != null) one.put("dragon", List.of(round(t.dragon.x), round(t.dragon.y), t.dragon.hp, t.dragon.most, realm.ticks() < t.fireUntil ? 1 : 0, t.isLeaving ? 1 : 0));
+        if (t.omen == Omen.TOURNEY) one.put("lists", lists(realm, lord, t));
+        one.put("sick", t.sick);
+        if (t.omen == Omen.PLAGUE) one.put("rest", t.askedUntil > 0 ? 0 : Math.max(0, t.endsAt - realm.ticks()));
+        return one;
+    }
+
+    /** The result of a ride is a secret until the clash, so the answer has it only then. */
+    private static Map<String, Object> lists(Realm realm, Lord lord, Tale t) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("place", List.of(t.listsX, t.listsY));
+        one.put("hero", t.hero);
+        one.put("wins", t.wins);
+        one.put("rounds", Tales.ROUNDS);
+        int ride = t.rideAt == 0 ? -1 : realm.ticks() - t.rideAt;
+        one.put("ride", ride);
+        one.put("isHit", ride * 2 >= Tales.RIDE_TICKS ? t.isHit : null);
+        one.put("chances", (t.hero == null ? realm.tales.riders(lord) : List.of(lord.hero(t.hero))).stream().map(h -> List.of(h.champion, realm.tales.chance(lord, h, Math.min(t.wins, Tales.ROUNDS - 1)))).toList());
+        one.put("purses", IntStream.rangeClosed(1, Tales.ROUNDS).mapToObj(i -> List.of(Tales.purse(lord, i).gold(), Tales.gems(i))).toList());
         return one;
     }
 
@@ -537,7 +576,7 @@ public final class RealmView {
         return one;
     }
 
-    private static Map<String, Object> site(Site s, boolean isOwn, boolean isVisible) {
+    private static Map<String, Object> site(Realm realm, Site s, boolean isOwn, boolean isVisible) {
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("id", s.id);
         one.put("owner", s.owner);
@@ -545,9 +584,15 @@ public final class RealmView {
         one.put("x", s.x);
         one.put("y", s.y);
         one.put("hp", s.hp());
+        if (s.level > 0) {
+            one.put("level", s.level);
+            one.put("most", (int) Math.ceil(s.most));
+        }
         one.put("built", s.isReady ? 1 : round(s.work / s.structure.work));
         if (isVisible && s.structure.guards() > 0) one.put("guards", s.guards.stream().map(u -> List.of(u.id, u.kind, u.hp)).toList());
         if (!isOwn) return one;
+        if (s.level > 0 && s.isReady && s.level < Upgrades.MOST) one.put("next", price(Upgrades.price(s, realm.lords.get(s.owner).age)));
+        if (s.levelAt > 0) one.put("rise", List.of(Math.max(0, s.levelAt - realm.ticks()), Upgrades.ticks(s)));
         if (!s.queue.isEmpty()) {
             one.put("queue", s.queue.stream().map(Site.Item::name).toList());
             one.put("progress", round((double) s.progress / s.queue.getFirst().ticks()));
