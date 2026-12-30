@@ -102,6 +102,9 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 - A new `Beast` needs a function in `TAME` and a size in `BODIES` (`figures.js`). It has three stages. A new `Find` needs a sign with its name (`panel.js`).
 - A new sound is a function in `SOUNDS` (`sound.js`). `Sound.play` is for the player, and `MapView.noise` for a place on the map: it is quieter far from the middle, and silent in a pause. A name that can repeat fast needs an entry in `GAPS`. A new shot needs an entry in `SHOTS` (`map.js`), if it is not an arrow.
 - A tune in `music.js` is text: 8 bars for each part, one chord for each bar, and all bars of a tune have the same length. The strong beats must be notes of the chord. `Music.mood` tells what plays: peace, battle, boss, dungeon, arena or night. Write your own tunes.
+- The music in peace has two styles: `LOFI` (the default) and `FOLK`. The player chooses in the menu. A tune with `style: "LOFI"` plays through `Voices.tape`, which must get its `end`. In a pause the music waits (`held`), and then the same tune goes on.
+- A click or an order is one soft tap (`tap` in `sound.js`). The player hears it all the time, so keep it low and short.
+- A sound without an end, such as the rain (`Sound.rain`), is a loop and not many short sounds. It must stop in a pause.
 - You cannot hear the sound, so measure it: `Sound.mixer` and `Music.bar` also work with an `OfflineAudioContext`. The peak must stay below 0 dB, the music at about -26 dB on average, and blades above it.
 - The buildings have five looks for the ten ages (`styleOf` in `buildings.js`). Look at a new building in all five.
 - Blue shows the player, purple, yellow and teal the rivals, and red-brown the bandits. Do not use these colours of cloth for other things.

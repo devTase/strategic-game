@@ -128,5 +128,54 @@ const Voices = (() => {
   }
   function rattle(c, out, at, level) { hiss(c, out, at, { f: 7800, q: 1.4, len: .07, level }); }
 
-  return { pitch, hall, tone, hiss, growl, metal, bell, pluck, flute, fiddle, horn, drone, drum, rattle };
+  /** An electric piano: the second wave makes the start bright, and then the tone becomes round. */
+  function keys(c, out, at, note, level, len) {
+    const f = pitch(note), wave = c.createOscillator(), over = c.createOscillator(), depth = c.createGain(), end = at + len + .02;
+    wave.frequency.value = f; over.frequency.value = f; depth.gain.setValueAtTime(f * 1.3, at); depth.gain.exponentialRampToValueAtTime(f * .08, at + Math.min(len, .9));
+    over.connect(depth).connect(wave.frequency); wave.connect(fade(c, out, at, len, level, .012));
+    for (const x of [wave, over]) { x.start(at); x.stop(end); }
+    tone(c, out, at, { f: f * 4, len: .22, level: level * .07 });
+  }
+  function bass(c, out, at, note, level, len) {
+    const [gain, end] = hold(c, out, at, len * .85, level, .02, .09);
+    for (const [type, part] of [["sine", 1], ["triangle", .35]]) { const wave = c.createOscillator(), much = c.createGain(); wave.type = type; wave.frequency.value = pitch(note); much.gain.value = part; wave.connect(much).connect(gain); wave.start(at); wave.stop(end); }
+  }
+
+  const loops = new Map();
+  /** A sound without an end: some seconds of small hits. A hit that is longer than the rest goes on at the start, so nobody hears where it begins again. */
+  function loop(name, seconds, perSecond, hit) {
+    if (loops.has(name)) return loops.get(name);
+    const buffer = new AudioBuffer({ numberOfChannels: 2, length: RATE * seconds, sampleRate: RATE }), size = buffer.length;
+    for (let k = 0; k < 2; k++) {
+      const data = buffer.getChannelData(k);
+      for (let i = 0; i < seconds * perSecond; i++) { const start = Math.random() * size | 0; hit().forEach((x, j) => { data[(start + j) % size] += x; }); }
+    }
+    loops.set(name, buffer);
+    return buffer;
+  }
+  /** Repeats a sound until `ends` stops it. */
+  function endless(c, out, buffer, { level, speed = 1, side = 0, filters = [], ends }) {
+    const source = c.createBufferSource(), gain = c.createGain(), pan = c.createStereoPanner(); let last = source;
+    source.buffer = buffer; source.loop = true; source.playbackRate.value = speed; gain.gain.value = level; pan.pan.value = side;
+    for (const [type, f] of filters) { const filter = c.createBiquadFilter(); filter.type = type; filter.frequency.value = f; filter.Q.value = .5; last = last.connect(filter); }
+    last.connect(gain).connect(pan).connect(out); source.start(0, Math.random() * buffer.duration); ends.push(source);
+  }
+  /** Rain that does not stop: far away it is one soft sound, and near it is single drops. */
+  function rain(c, out) {
+    const ends = [], drops = loop("rain", 7, 70, () => { const f = 900 + Math.random() * 2600, loud = Math.random() ** 3; return Array.from({ length: 420 }, (_, i) => loud * Math.exp(-i / 75) * Math.sin(2 * Math.PI * f * i / RATE)); });
+    for (const [speed, side] of [[.83, -.7], [1.07, .7]]) endless(c, out, noise(), { level: .05, speed, side, filters: [["highpass", 380], ["lowpass", 2300]], ends });
+    endless(c, out, drops, { level: .07, filters: [["lowpass", 3400]], ends });
+    return at => { for (const x of ends) x.stop(at); };
+  }
+  /** An old tape and an old record: no high tones, a pitch that is never quite still, and some dust. */
+  function tape(c, out) {
+    const ends = [], soft = c.createBiquadFilter(), reel = c.createDelay(.1), much = c.createGain();
+    soft.type = "lowpass"; soft.frequency.value = 3000; soft.Q.value = .4; reel.delayTime.value = .02; much.gain.value = .76; soft.connect(reel).connect(much).connect(out);
+    for (const [f, sway] of [[.55, .0011], [5.3, .00006]]) { const slow = c.createOscillator(), depth = c.createGain(); slow.frequency.value = f; depth.gain.value = sway; slow.connect(depth).connect(reel.delayTime); slow.start(); ends.push(slow); }
+    endless(c, out, loop("dust", 9, 7, () => { const loud = .25 + Math.random() ** 4; return Array.from({ length: 60 }, (_, i) => loud * (Math.random() * 2 - 1) * Math.exp(-i / 12)); }), { level: .05, filters: [["highpass", 700]], ends });
+    endless(c, out, noise(), { level: .0022, filters: [["highpass", 1200], ["lowpass", 6000]], ends });
+    return { into: soft, end(at) { for (const x of ends) x.stop(at); } };
+  }
+
+  return { keys, bass, rain, tape, pitch, hall, tone, hiss, growl, metal, bell, pluck, flute, fiddle, horn, drone, drum, rattle };
 })();

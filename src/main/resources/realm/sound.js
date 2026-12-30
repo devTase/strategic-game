@@ -9,8 +9,8 @@ const Sound = (() => {
   /** Each sound is one function: the context, where it plays and when. */
   const SOUNDS = {
     // Orders and messages
-    select: (c, o, t) => V.pluck(c, o, t, 69, .09, .3),
-    order: (c, o, t) => row(c, o, t, [62, 69], .06, .1, .4),
+    select: (c, o, t) => tap(c, o, t, 370, .07),
+    order: (c, o, t) => tap(c, o, t, 294, .09),
     refused: (c, o, t) => { V.drum(c, o, t, .14, 95); V.drum(c, o, t + .1, .11, 80); },
     ready: (c, o, t) => row(c, o, t, [69, 74, 78], .07, .15, .9),
     warn: (c, o, t) => row(c, o, t, [69, 65], .16, .2, .9),
@@ -52,7 +52,6 @@ const Sound = (() => {
     // Seasons, eggs, treasures and the red moon
     season: (c, o, t) => { row(c, o, t, [62, 66, 69, 74, 78], .11, .13, 1.8); V.bell(c, o, t + .5, { f: 587, len: 2.2, level: .07 }); },
     thunder: (c, o, t) => { V.hiss(c, o, t, { f: 900, to: 90, type: "lowpass", len: 2.6, level: .3, rise: .05 }); V.tone(c, o, t + .1, { f: 60, to: 28, len: 1.8, level: .22 }); },
-    rain: (c, o, t) => V.hiss(c, o, t, { f: 3600, to: 4200, q: .3, len: 3, level: .08, rise: 1 }),
     gust: (c, o, t) => V.hiss(c, o, t, { f: 320, to: 620, q: 2.6, len: 3.4, level: .2, rise: 1.5 }),
     hatch: (c, o, t) => { [0, .16, .27].forEach(x => V.hiss(c, o, t + x, { f: 2600, q: 3, len: .05, level: .4 })); for (let i = 0; i < 3; i++) V.tone(c, o, t + .5 + i * .14, { f: 1500 + i * 220, to: 2300 + i * 200, len: .1, level: .07, rise: .02 }); row(c, o, t + .55, [69, 74, 78, 81, 86], .08, .15, 1.6); },
     dig: (c, o, t) => { V.hiss(c, o, t, { f: 620, q: .9, len: .2, level: .7, rise: .03 }); V.tone(c, o, t, { f: 130, to: 70, len: .1, level: .3 }); },
@@ -68,25 +67,20 @@ const Sound = (() => {
     great: (c, o, t) => { SOUNDS.stomp(c, o, t); V.metal(c, o, t, { f: 1100, len: .7, level: .22 }); crowd(c, o, t + .08, 1.3, .2); },
     block: (c, o, t) => { V.metal(c, o, t, { f: 620, len: .6, level: .4 }); V.tone(c, o, t, { f: 170, to: 80, len: .12, level: .3 }); crowd(c, o, t + .08, .9, .13); },
     full: (c, o, t) => row(c, o, t, [74, 81, 86], .05, .17, .8),
-    // What the player selects
-    blade: (c, o, t) => { V.hiss(c, o, t, { f: 2600, to: 6200, q: 4, len: .2, level: .24, rise: .1 }); V.metal(c, o, t + .13, { f: 2500, len: .4, level: .12 }); },
-    hoof: (c, o, t) => [0, .11, .2].forEach(x => V.hiss(c, o, t + x, { f: 950, q: 4, len: .06, level: .9 })),
-    creak: (c, o, t) => V.tone(c, o, t, { f: 118, to: 176, type: "sawtooth", len: .22, level: .08, rise: .06 }),
-    church: (c, o, t) => V.bell(c, o, t, { f: 392, len: 2.6, level: .18 }),
-    forge: (c, o, t) => { V.metal(c, o, t, { f: 980, len: .5, level: .13 }); V.metal(c, o, t + .2, { f: 980, len: .4, level: .08 }); },
-    tattoo: (c, o, t) => [0, .12, .18, .24].forEach((x, i) => V.drum(c, o, t + x, i ? .11 : .18, 120)),
     // The land
     bird: (c, o, t) => { const f = either(2400, 3600), n = 2 + Math.random() * 4 | 0; for (let i = 0; i < n; i++) V.tone(c, o, t + i * .13, { f: f * either(.94, 1.1), to: f * either(1.05, 1.35), len: .09, level: .028, rise: .02 }); },
     wave: (c, o, t) => V.hiss(c, o, t, { f: 420, to: 800, q: .4, len: 3.2, level: .07, rise: 1.3 }),
     drip: (c, o, t) => V.tone(c, o, t, { f: either(900, 1300), to: 1900, len: .07, level: .07 }),
   };
+  /** A finger on wood: short, low and soft, because the player hears it all the time. */
+  function tap(c, o, t, f, level) { f *= either(.97, 1.03); V.tone(c, o, t, { f, to: f * .8, len: .09, level, rise: .006 }); V.hiss(c, o, t, { f: 600, type: "lowpass", len: .04, level: level * .6, rise: .004 }); }
   function knock(c, o, t, level) { V.hiss(c, o, t, { f: either(1100, 1500), q: 2.2, len: .06, level }); V.tone(c, o, t, { f: either(260, 320), to: 190, len: .07, level: level * .8 }); }
   /** The lid opens, and then the prize shines. */
   function chest(c, o, t, notes) { V.tone(c, o, t, { f: 90, to: 210, type: "sawtooth", len: .3, level: .04, rise: .12 }); knock(c, o, t + .3, .24); row(c, o, t + .36, notes, .075, .17, 1.6); V.hiss(c, o, t + .36, { f: 6500, to: 9500, q: 2, len: .3 + notes.length * .1, level: .035, rise: .2 }); }
   function crowd(c, o, t, len, level) { for (const [f, q] of [[520, 2], [980, 2.4], [1700, 3]]) V.hiss(c, o, t, { f, to: f * 1.15, q, len, level: level * either(.8, 1.1), rise: len * .22 }); }
 
   /** Sounds of one name do not come nearer together than this, in milliseconds. */
-  const GAPS = { oil: 500, dig: 700, rain: 2200, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
+  const GAPS = { oil: 500, dig: 700, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
   const NEW_GAP = 110;
   /** So many sounds from the map can play in one moment. A large battle must stay clear. */
   const MOST = 14;
@@ -127,18 +121,16 @@ const Sound = (() => {
     SOUNDS[name](context, gain, now + .005);
   }
 
-  const SOUND_OF_SITE = { CHURCH: "church", BLACKSMITH: "forge", DEEP_FORGE: "forge", MARKET: "coin", CARAVANSERAI: "coin", STABLE: "hoof", TOURNEY_GROUND: "hoof", BARRACKS: "tattoo", ARCHERY_RANGE: "arrow", CASTLE: "tattoo", MEAD_HALL: "tattoo", HERO_HALL: "horn", DOCK: "splash", SIEGE_WORKSHOP: "creak", GATE: "creak", LUMBER_CAMP: "chop", TREE: "chop", MINING_CAMP: "pick", GOLD: "pick", STONE: "pick" };
-  /** What the player hears for a thing that he selects. */
-  function of(thing) {
-    if (thing.structure && thing.built < 1) return "hammer";
-    if (thing.structure || thing.growth) return SOUND_OF_SITE[thing.structure ?? thing.growth] ?? "select";
-    if (Realm.rules.bosses[thing.kind]) return "roar";
-    if (Figures.RIDERS.has(thing.kind)) return "hoof";
-    if (Figures.MACHINES.has(thing.kind) || Figures.SHIPS.has(thing.kind) || thing.kind === "CART") return "creak";
-    return thing.hero || Realm.rules.kinds[thing.kind].isSoldier ? "blade" : "select";
+  let shower = null;
+  /** The rain goes on until the level is 0. The level is 0 to 1. */
+  function rain(level) {
+    if (level === (shower?.level ?? 0)) return;
+    if (!shower) { if (!wake()) return; const gain = context.createGain(); gain.gain.value = 0; gain.connect(effects); shower = { gain, end: V.rain(context, gain) }; }
+    shower.level = level; shower.gain.gain.setTargetAtTime(level, context.currentTime, level ? 1.2 : .25);
+    if (!level) { shower.end(context.currentTime + 2); shower = null; }
   }
 
-  return { play, hit, of, SOUNDS, mixer, volume,
+  return { play, hit, rain, SOUNDS, mixer, volume,
     get isOn() { return isOn; }, toggle() { isOn = !isOn; localStorage.setItem("realm-sound", isOn ? "on" : "off"); level(); play("select"); },
     set(name, value) { volume[name] = value; localStorage.setItem(KEY, JSON.stringify(volume)); if (!isOn) { isOn = true; localStorage.setItem("realm-sound", "on"); } wake(); level(); },
     /** Where the music plays, or null if nobody can hear it. */

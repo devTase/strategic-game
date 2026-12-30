@@ -372,7 +372,7 @@ const Main = (() => {
     const now = performance.now(), thing = MapView.pick(sx, sy), isTwice = now - lastClick.at < 350 && lastClick.id === thing?.id;
     lastClick = { at: now, id: thing?.id };
     if (!thing) { if (!isMore) choose([]); return; }
-    Sound.play(Sound.of(thing));
+    Sound.play("select");
     if (thing.kind && thing.owner === 0) {
       if (isTwice) { choose(MapView.inBox(0, 0, innerWidth, innerHeight).filter(u => u.kind === thing.kind && !Realm.isTame(u)).map(u => u.id)); return; }
       if (isMore) { const ids = new Set(chosenUnits().map(u => u.id)); ids.has(thing.id) ? ids.delete(thing.id) : ids.add(thing.id); choose(ids); return; }
@@ -423,7 +423,7 @@ const Main = (() => {
     if (box.hidden) { click(last.startX, last.startY, e.shiftKey); return; }
     box.hidden = true;
     const units = MapView.inBox(Math.min(last.x, last.startX), Math.min(last.y, last.startY), Math.max(last.x, last.startX), Math.max(last.y, last.startY)).filter(u => !Realm.isTame(u)).map(u => u.id);
-    if (units.length) { Sound.play(Sound.of(Realm.units.get(units.find(id => isSoldier(Realm.units.get(id))) ?? units[0]))); choose(e.shiftKey ? [...chosenUnits().map(u => u.id), ...units] : units); } else if (!e.shiftKey) choose([]);
+    if (units.length) { Sound.play("select"); choose(e.shiftKey ? [...chosenUnits().map(u => u.id), ...units] : units); } else if (!e.shiftKey) choose([]);
   });
   canvas.addEventListener("pointercancel", () => { drag = null; box.hidden = true; canvas.classList.remove("moving"); });
   addEventListener("contextmenu", e => e.preventDefault());
