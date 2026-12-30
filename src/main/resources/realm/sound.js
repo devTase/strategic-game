@@ -1,46 +1,134 @@
 "use strict";
-/* Short sounds without files. Tools and weapons are noise, and messages are notes. */
+/* The mixer and all short sounds. Something on the map is louder in the middle of the view, and it comes from its side. */
 const Sound = (() => {
-  const NOTES = { select: [[392, 0, .05]], order: [[330, 0, .05], [440, .05, .06]], refused: [[150, 0, .12]], coin: [[988, 0, .06], [1319, .06, .16]], ready: [[523, 0, .09], [659, .08, .14]],
-    door: [[110, 0, .3], [73, .16, .5]], horn: [[196, 0, .3], [294, .22, .6]],
-    boss: [[82, 0, .7], [87, .12, .8], [62, .5, 1.1]], alarm: [[440, 0, .16], [349, .18, .16], [440, .36, .22]], age: [[262, 0, .22], [330, .2, .22], [392, .4, .22], [523, .6, .6]] };
-  const HITS = { chop: [900, .06, .16], pick: [2600, .05, .1], hammer: [1300, .05, .12], clash: [3400, .09, .13], arrow: [5200, .12, .05] };
-  const last = {};
-  let context, noise, isOn = localStorage.getItem("realm-sound") !== "off";
+  const V = Voices, KEY = "realm-volume";
+  const either = (a, b) => a + Math.random() * (b - a);
+  const row = (c, o, at, notes, step, level, len) => notes.forEach((n, i) => V.pluck(c, o, at + i * step, n, level, len));
+  const brass = (c, o, at, chords) => { let t = at; for (const [notes, len] of chords) { for (const n of notes) V.horn(c, o, t, n, .05, len); t += len; } };
 
+  /** Each sound is one function: the context, where it plays and when. */
+  const SOUNDS = {
+    // Orders and messages
+    select: (c, o, t) => V.pluck(c, o, t, 69, .09, .3),
+    order: (c, o, t) => row(c, o, t, [62, 69], .06, .1, .4),
+    refused: (c, o, t) => { V.drum(c, o, t, .14, 95); V.drum(c, o, t + .1, .11, 80); },
+    ready: (c, o, t) => row(c, o, t, [69, 74, 78], .07, .15, .9),
+    warn: (c, o, t) => row(c, o, t, [69, 65], .16, .2, .9),
+    alarm: (c, o, t) => { V.horn(c, o, t, 57, .09, .28); V.horn(c, o, t + .3, 62, .1, .7); V.drum(c, o, t, .2); V.drum(c, o, t + .3, .24); },
+    horn: (c, o, t) => { V.horn(c, o, t, 50, .09, .4); V.horn(c, o, t + .4, 57, .1, .9); },
+    coin: (c, o, t) => { for (let i = 0; i < 4; i++) V.metal(c, o, t + i * .055 + Math.random() * .02, { f: either(2300, 3300), len: .22, level: .15 }); },
+    built: (c, o, t) => { knock(c, o, t, .2); knock(c, o, t + .13, .2); row(c, o, t + .26, [62, 66, 69], .06, .15, .9); },
+    trained: (c, o, t) => { V.drum(c, o, t, .1, 130); V.drum(c, o, t + .1, .1, 130); V.pluck(c, o, t + .2, 74, .12, .6); },
+    age: (c, o, t) => { brass(c, o, t, [[[50, 57, 62], .34], [[50, 57, 62], .17], [[52, 60, 64], .5], [[55, 62, 67], .5], [[50, 57, 62, 66], 1.5]]); [0, .34, .51, 1.01, 1.51].forEach(x => V.drum(c, o, t + x, .3, 66)); row(c, o, t + 1.55, [74, 78, 81, 86, 90], .09, .1, 1.6); V.bell(c, o, t + 1.51, { f: 587, len: 3, level: .12 }); },
+    triumph: (c, o, t) => { brass(c, o, t, [[[57, 62, 66], .2], [[57, 62, 66], .2], [[57, 62, 66], .2], [[60, 64, 67], .5], [[62, 66, 69], 1.2]]); [0, .2, .4, .6, 1.1].forEach(x => V.drum(c, o, t + x, .28, 62)); SOUNDS.coin(c, o, t + 1.2); SOUNDS.coin(c, o, t + 1.5); },
+    victory: (c, o, t) => { SOUNDS.age(c, o, t); for (let i = 0; i < 6; i++) V.bell(c, o, t + 1.6 + i * .42, { f: [587, 494, 440, 392][i % 4], len: 2.4, level: .1 }); },
+    defeat: (c, o, t) => { [[50, 0], [48, .7], [45, 1.4]].forEach(([n, x]) => { V.horn(c, o, t + x, n, .08, .75); V.drum(c, o, t + x, .24, 52); }); V.bell(c, o, t + 2.2, { f: 196, len: 4, level: .16 }); },
+    door: (c, o, t) => { V.growl(c, o, t, { f: 46, len: .9, level: .1 }); V.drum(c, o, t + .75, .34, 48); V.hiss(c, o, t + .75, { f: 500, type: "lowpass", len: .4, level: .12 }); },
+    // Chests: a rare prize plays longer
+    chest0: (c, o, t) => chest(c, o, t, [74, 78, 81]),
+    chest1: (c, o, t) => chest(c, o, t, [69, 74, 78, 81, 86]),
+    chest2: (c, o, t) => { chest(c, o, t, [62, 69, 74, 78, 81, 86, 90]); V.bell(c, o, t + .95, { f: 880, len: 2, level: .09 }); },
+    chest3: (c, o, t) => { chest(c, o, t, [62, 66, 69, 74, 78, 81, 86, 90, 93, 98]); brass(c, o, t + 1.15, [[[50, 57, 62, 66], 1.3]]); V.bell(c, o, t + 1.15, { f: 1175, len: 3, level: .1 }); V.drum(c, o, t + 1.15, .3, 60); },
+    // Work
+    chop: (c, o, t) => { V.hiss(c, o, t, { f: either(700, 950), q: 1.6, len: .09, level: .42 }); V.tone(c, o, t, { f: either(190, 230), to: 110, len: .09, level: .26 }); },
+    pick: (c, o, t) => { V.metal(c, o, t, { f: either(1900, 2300), len: .2, level: .16 }); V.hiss(c, o, t, { f: 3000, q: 1, len: .05, level: .18 }); },
+    hammer: (c, o, t) => knock(c, o, t, .42),
+    // Fights
+    clash: (c, o, t) => { V.metal(c, o, t, { f: either(1500, 2500), len: either(.3, .6), level: .32 }); V.hiss(c, o, t, { f: 4600, q: .9, len: .06, level: .34 }); V.tone(c, o, t, { f: 210, to: 90, len: .08, level: .26 }); },
+    thump: (c, o, t) => { V.tone(c, o, t, { f: either(120, 160), to: 55, len: .14, level: .34 }); V.hiss(c, o, t, { f: 700, type: "lowpass", len: .08, level: .22 }); },
+    stomp: (c, o, t) => { V.tone(c, o, t, { f: 90, to: 32, len: .5, level: .42 }); V.hiss(c, o, t, { f: 420, type: "lowpass", len: .4, level: .26 }); },
+    smash: (c, o, t) => { V.tone(c, o, t, { f: 150, to: 60, len: .16, level: .3 }); for (let i = 0; i < 3; i++) V.hiss(c, o, t + i * .035, { f: either(400, 1500), q: 2, len: .1, level: .42 }); },
+    arrow: (c, o, t) => { V.hiss(c, o, t, { f: 2600, to: 900, q: 2.5, len: .22, level: .44, rise: .03 }); V.pluck(c, o, t, 45, .16, .14); },
+    fling: (c, o, t) => { knock(c, o, t, .24); V.hiss(c, o, t + .04, { f: 420, to: 1100, q: 1.4, len: .45, level: .4, rise: .16 }); },
+    gun: (c, o, t) => { V.hiss(c, o, t, { f: 5200, to: 500, type: "lowpass", len: .22, level: .44 }); V.tone(c, o, t, { f: 160, to: 50, len: .14, level: .34 }); },
+    boom: (c, o, t) => { V.hiss(c, o, t, { f: 2400, to: 120, type: "lowpass", len: .8, level: .46 }); V.tone(c, o, t, { f: 95, to: 30, len: .7, level: .5 }); },
+    fire: (c, o, t) => V.hiss(c, o, t, { f: 380, to: 1500, q: .5, len: 1, level: .34, rise: .2 }),
+    fall: (c, o, t) => { V.hiss(c, o, t, { f: 600, type: "lowpass", len: .16, level: .2 }); V.tone(c, o, t + .06, { f: 100, to: 46, len: .2, level: .24 }); },
+    splash: (c, o, t) => { V.hiss(c, o, t, { f: 1800, to: 300, q: .5, len: 1.4, level: .3, rise: .08 }); V.tone(c, o, t, { f: 80, to: 34, len: .9, level: .26 }); },
+    collapse: (c, o, t) => { V.tone(c, o, t, { f: 80, to: 28, len: 1.2, level: .42 }); for (let i = 0; i < 9; i++) V.hiss(c, o, t + i * either(.06, .12), { f: either(240, 1300), q: 1.2, len: either(.12, .4), level: .26 }); },
+    // Bosses
+    roar: (c, o, t) => { V.growl(c, o, t, { f: 88, len: 1.5, level: .3 }); V.drum(c, o, t, .4, 46); V.drum(c, o, t + .6, .32, 46); },
+    wake: (c, o, t) => { [0, .7, 1.4].forEach((x, i) => SOUNDS.stomp(c, o, t + x + i * .02)); V.growl(c, o, t + 1.6, { f: 54, len: 2.8, level: .4 }); V.horn(c, o, t + 1.6, 38, .1, 2.4); V.horn(c, o, t + 1.6, 44, .07, 2.4); V.bell(c, o, t + 1.6, { f: 110, len: 4, level: .16 }); },
+    // Arena
+    cheer: (c, o, t) => crowd(c, o, t, 1.6, .2),
+    roars: (c, o, t) => { crowd(c, o, t, 3.4, .3); SOUNDS.triumph(c, o, t); },
+    lift: (c, o, t) => { V.tone(c, o, t, { f: 220, to: 660, type: "triangle", len: .5, level: .16, rise: .3 }); V.hiss(c, o, t, { f: 600, to: 3000, q: 2, len: .5, level: .1, rise: .3 }); },
+    great: (c, o, t) => { SOUNDS.stomp(c, o, t); V.metal(c, o, t, { f: 1100, len: .7, level: .22 }); crowd(c, o, t + .08, 1.3, .2); },
+    block: (c, o, t) => { V.metal(c, o, t, { f: 620, len: .6, level: .4 }); V.tone(c, o, t, { f: 170, to: 80, len: .12, level: .3 }); crowd(c, o, t + .08, .9, .13); },
+    full: (c, o, t) => row(c, o, t, [74, 81, 86], .05, .17, .8),
+    // What the player selects
+    blade: (c, o, t) => { V.hiss(c, o, t, { f: 2600, to: 6200, q: 4, len: .2, level: .24, rise: .1 }); V.metal(c, o, t + .13, { f: 2500, len: .4, level: .12 }); },
+    hoof: (c, o, t) => [0, .11, .2].forEach(x => V.hiss(c, o, t + x, { f: 950, q: 4, len: .06, level: .9 })),
+    creak: (c, o, t) => V.tone(c, o, t, { f: 118, to: 176, type: "sawtooth", len: .22, level: .08, rise: .06 }),
+    church: (c, o, t) => V.bell(c, o, t, { f: 392, len: 2.6, level: .18 }),
+    forge: (c, o, t) => { V.metal(c, o, t, { f: 980, len: .5, level: .13 }); V.metal(c, o, t + .2, { f: 980, len: .4, level: .08 }); },
+    tattoo: (c, o, t) => [0, .12, .18, .24].forEach((x, i) => V.drum(c, o, t + x, i ? .11 : .18, 120)),
+    // The land
+    bird: (c, o, t) => { const f = either(2400, 3600), n = 2 + Math.random() * 4 | 0; for (let i = 0; i < n; i++) V.tone(c, o, t + i * .13, { f: f * either(.94, 1.1), to: f * either(1.05, 1.35), len: .09, level: .028, rise: .02 }); },
+    wave: (c, o, t) => V.hiss(c, o, t, { f: 420, to: 800, q: .4, len: 3.2, level: .07, rise: 1.3 }),
+    drip: (c, o, t) => V.tone(c, o, t, { f: either(900, 1300), to: 1900, len: .07, level: .07 }),
+  };
+  function knock(c, o, t, level) { V.hiss(c, o, t, { f: either(1100, 1500), q: 2.2, len: .06, level }); V.tone(c, o, t, { f: either(260, 320), to: 190, len: .07, level: level * .8 }); }
+  /** The lid opens, and then the prize shines. */
+  function chest(c, o, t, notes) { V.tone(c, o, t, { f: 90, to: 210, type: "sawtooth", len: .3, level: .04, rise: .12 }); knock(c, o, t + .3, .24); row(c, o, t + .36, notes, .075, .17, 1.6); V.hiss(c, o, t + .36, { f: 6500, to: 9500, q: 2, len: .3 + notes.length * .1, level: .035, rise: .2 }); }
+  function crowd(c, o, t, len, level) { for (const [f, q] of [[520, 2], [980, 2.4], [1700, 3]]) V.hiss(c, o, t, { f, to: f * 1.15, q, len, level: level * either(.8, 1.1), rise: len * .22 }); }
+
+  /** Sounds of one name do not come nearer together than this, in milliseconds. */
+  const GAPS = { chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
+  const NEW_GAP = 110;
+  /** So many sounds from the map can play in one moment. A large battle must stay clear. */
+  const MOST = 14;
+  const last = {}, volume = { effects: .8, music: .55, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+  let context, effects, music, room, isOn = localStorage.getItem("realm-sound") !== "off", busy = [];
+
+  /** The way of all sound: two controls, an echo, and a limit so that nothing is too loud. */
+  function mixer(c) {
+    const limit = c.createDynamicsCompressor(), echo = c.createConvolver(), wet = c.createGain(), end = c.createGain(), one = c.createGain(), two = c.createGain(), toRoom = c.createGain();
+    limit.threshold.value = -9; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = .003; limit.release.value = .18; limit.connect(end); end.gain.value = .75; end.connect(c.destination);
+    echo.buffer = V.hall(c, 1.8); wet.gain.value = .5; echo.connect(wet).connect(limit);
+    one.connect(limit); two.connect(limit); toRoom.gain.value = .16; one.connect(toRoom); toRoom.connect(echo);
+    const far = c.createGain(); far.gain.value = .4; two.connect(far); far.connect(echo);
+    return { effects: one, music: two, room: toRoom };
+  }
+  /** The browser permits sound only after the first click or key. */
   function wake() {
     if (!isOn || !navigator.userActivation?.hasBeenActive) return false;
-    if (!context) {
-      context = new AudioContext();
-      noise = context.createBuffer(1, context.sampleRate / 4, context.sampleRate);
-      const data = noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    }
-    context.resume();
+    if (!context) { context = new AudioContext(); ({ effects, music, room } = mixer(context)); level(); }
+    if (context.state === "suspended") context.resume();
     return true;
   }
-  function volume(level, at, length) {
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(level, at); gain.gain.exponentialRampToValueAtTime(.0005, at + length);
-    gain.connect(context.destination);
-    return gain;
+  /** The ear hears a square as an even step. */
+  function level() { if (context) for (const [bus, name] of [[effects, "effects"], [music, "music"]]) bus.gain.setTargetAtTime(isOn ? volume[name] ** 2 * 1.6 : 0, context.currentTime, .03); }
+
+  function isEarly(name) { const now = performance.now(); if (now - (last[name] ?? -1e9) < (GAPS[name] ?? NEW_GAP)) return true; last[name] = now; return false; }
+  function play(name) { if (volume.effects > 0 && wake() && !isEarly(name)) SOUNDS[name](context, effects, context.currentTime + .005); }
+
+  /** @param near 0 to 1: how near the place is to the middle of the view
+      @param side -1 to 1: from the left to the right */
+  function hit(name, near, side = 0) {
+    if (near <= .05 || volume.effects <= 0 || !wake()) return;
+    const now = context.currentTime; busy = busy.filter(x => x > now);
+    if (busy.length >= MOST || isEarly(name)) return;
+    busy.push(now + .25);
+    const gain = context.createGain(), pan = context.createStereoPanner();
+    gain.gain.value = near; pan.pan.value = Math.max(-1, Math.min(1, side)) * .7; gain.connect(pan).connect(effects);
+    SOUNDS[name](context, gain, now + .005);
   }
-  function play(name) {
-    if (!wake()) return;
-    for (const [pitch, from, length] of NOTES[name]) {
-      const tone = context.createOscillator(), at = context.currentTime + from;
-      tone.type = name === "age" || name === "alarm" || name === "boss" || name === "horn" || name === "door" ? "sawtooth" : "triangle"; tone.frequency.value = pitch;
-      tone.connect(volume(tone.type === "sawtooth" ? .035 : .08, at, length)); tone.start(at); tone.stop(at + length);
-    }
+
+  const SOUND_OF_SITE = { CHURCH: "church", BLACKSMITH: "forge", DEEP_FORGE: "forge", MARKET: "coin", CARAVANSERAI: "coin", STABLE: "hoof", TOURNEY_GROUND: "hoof", BARRACKS: "tattoo", ARCHERY_RANGE: "arrow", CASTLE: "tattoo", MEAD_HALL: "tattoo", HERO_HALL: "horn", DOCK: "splash", SIEGE_WORKSHOP: "creak", GATE: "creak", LUMBER_CAMP: "chop", TREE: "chop", MINING_CAMP: "pick", GOLD: "pick", STONE: "pick" };
+  /** What the player hears for a thing that he selects. */
+  function of(thing) {
+    if (thing.structure && thing.built < 1) return "hammer";
+    if (thing.structure || thing.growth) return SOUND_OF_SITE[thing.structure ?? thing.growth] ?? "select";
+    if (Realm.rules.bosses[thing.kind]) return "roar";
+    if (Figures.RIDERS.has(thing.kind)) return "hoof";
+    if (Figures.MACHINES.has(thing.kind) || Figures.SHIPS.has(thing.kind) || thing.kind === "CART") return "creak";
+    return thing.hero || Realm.rules.kinds[thing.kind].isSoldier ? "blade" : "select";
   }
-  /** @param near 0 to 1: how near the place is to the middle of the view */
-  function hit(name, near) {
-    const now = performance.now();
-    if (near <= .05 || now - (last[name] ?? 0) < 130 || !wake()) return;
-    last[name] = now;
-    const [pitch, length, level] = HITS[name], source = context.createBufferSource(), filter = context.createBiquadFilter();
-    source.buffer = noise; filter.type = "bandpass"; filter.frequency.value = pitch * (.9 + Math.random() * .2); filter.Q.value = 2.4;
-    source.connect(filter).connect(volume(level * near, context.currentTime, length)); source.start(0, Math.random() * .1, length);
-  }
-  return { play, hit, get isOn() { return isOn; }, toggle() { isOn = !isOn; localStorage.setItem("realm-sound", isOn ? "on" : "off"); play("select"); } };
+
+  return { play, hit, of, SOUNDS, mixer, volume,
+    get isOn() { return isOn; }, toggle() { isOn = !isOn; localStorage.setItem("realm-sound", isOn ? "on" : "off"); level(); play("select"); },
+    set(name, value) { volume[name] = value; localStorage.setItem(KEY, JSON.stringify(volume)); if (!isOn) { isOn = true; localStorage.setItem("realm-sound", "on"); } wake(); level(); },
+    /** Where the music plays, or null if nobody can hear it. */
+    get stage() { return volume.music > 0 && wake() && context.state === "running" ? { context, out: music } : null; } };
 })();

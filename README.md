@@ -44,6 +44,7 @@ The game opens in your browser and works only on your computer. The card at the 
 | `N` | The other towns: truces, alliances, gifts and tributes |
 | `U` | The dungeons and your relics |
 | `J` | The arena. In a duel, `1` is the great blow and `2` is the shield |
+| `K` | Sound and music off or on. The menu has a volume for each |
 | `O` | The merchant, the gift and the tasks of the day |
 | `.` | Next villager without work |
 | `P` | Pause |
@@ -66,6 +67,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Land that you do not know is dark, and you see units only near your own. The other towns are on your map from the start, but not their armies
 - 9 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders and trolls. They become stronger with the ages, bring gold, and never appear in the heart of a town
 - An arena for duels of heroes and squads against the other towns. Time your great blow, and lift the shield against theirs. Nobody dies there. Points bring you from Novice to Legend, and each new rank and each third win in a row brings a prize
+- Music that follows the game: quiet tunes for the village, drums for a battle, and its own music for bosses, dungeons and the arena. More instruments join in later ages. All sound is made by the page
 - 3 world bosses that wake up for 12 minutes and need more than one normal army. Ask a town at peace for help. Its army waits near the boss for your attack, and the loot is shared by the damage of each town
 - 5 bosses, from a great bear to a dragon. Everybody hears where they live. Who defeats one gets resources, gems and a chest
 - Walls and gates that you drag from tower to tower. Your people walk through a gate, and enemies must break the wall

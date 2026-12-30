@@ -59,8 +59,11 @@ const MapView = (() => {
     clamp();
   }
 
-  /** 1 in the middle of the view, 0 outside. */
+  /** 1 in the middle of the view, 0 outside. A view from far above is quieter. */
   function nearness(x, y) { const [sx, sy] = toScreen(x, y); return Math.max(0, 1 - Math.hypot((sx - width / 2) / width, (sy - height / 2) / height) * 1.3); }
+
+  /** A sound at a place of the map. In a pause the picture moves, but nobody makes a noise. */
+  function noise(name, x, y) { if (Realm.state.speed) Sound.hit(name, nearness(x, y) * Math.min(1, .35 + camera.zoom * .6), (toScreen(x, y)[0] - width / 2) / width * 2); }
 
   function picture(p, x, y) { g.drawImage(p.canvas, x + p.x, y + p.y, p.width, p.height); }
 
@@ -166,17 +169,20 @@ const MapView = (() => {
       return { act: beat(node.growth === "FISH" ? 2600 : node.growth === "BERRIES" || node.growth === "MEAT" ? 1500 : 1100), tool: TOOLS[node.growth], sound: { TREE: "chop", GOLD: "pick", STONE: "pick" }[node.growth] };
     }
     if (unit.task === "BUILD") return { act: beat(800), tool: "hammer", sound: "hammer" };
-    if (unit.task === "FIGHT") return { act: beat(1700), tool: unit.kind === "VILLAGER" ? "axe" : undefined, sound: reachOf(unit) > 0 ? null : "clash" };
+    if (unit.task === "FIGHT") return { act: beat(1700), tool: unit.kind === "VILLAGER" ? "axe" : undefined, sound: reachOf(unit) > 0 ? null : blowOf(unit) };
     return null;
   }
 
+  /** Teeth and clubs sound different from a blade, and a blade on a wall different from one on a shield. */
+  const BEASTS = new Set(["WOLF", "BOAR", "BEAR", "SPIDER", "TROLL"]);
+  const blowOf = unit => isBoss(unit) ? "stomp" : BEASTS.has(unit.kind) ? "thump" : isMachine(unit) || Realm.sites.has(unit.target) ? "smash" : BEASTS.has(Realm.units.get(unit.target)?.kind) || Realm.units.get(unit.target)?.kind === "DEER" ? "thump" : "clash";
   const isRider = unit => Figures.RIDERS.has(unit.kind), isMachine = unit => Figures.MACHINES.has(unit.kind);
   const reachOf = unit => unit.hero ? Realm.rules.heroes[unit.hero].reach : Realm.rules.kinds[unit.kind].reach;
   const isBoss = unit => Boolean(Realm.rules.bosses[unit.kind]);
   const tallOf = unit => Figures.BODIES[unit.kind]?.tall ?? (isRider(unit) ? 42 : unit.hero ? 41 : 33);
   function drawUnit(unit, now) {
     const [x, y] = toPlane(unit.x, unit.y), work = handwork(unit, now), isHorse = isRider(unit), beat = isHorse ? 420 : isMachine(unit) ? 1500 : tallOf(unit) > 48 ? 1000 : 640;
-    if (work?.sound && work.act >= .78 && (unit.lastAct ?? 1) < .78) Sound.hit(work.sound, nearness(unit.x, unit.y) * Math.min(1, camera.zoom));
+    if (work?.sound && work.act >= .78 && (unit.lastAct ?? 1) < .78) noise(work.sound, unit.x, unit.y);
     unit.lastAct = work?.act;
     g.save(); g.translate(x, y);
     Figures.draw(g, { id: unit.id, kind: unit.kind, hero: unit.hero, glow: unit.hero && Realm.rules.heroes[unit.hero].rarity, colour: colourOf(unit.owner), heading: unit.heading, step: unit.isWalking ? ((now + unit.id * 97) / beat) % 1 : null, act: work?.act ?? null, tool: work?.tool, load: unit.amount > 0 ? unit.load : null });
@@ -363,11 +369,12 @@ const MapView = (() => {
     for (let i = 0; i < 6; i++) { const q = (t * 3 + i / 6) % 1; g.strokeStyle = `rgb(236 246 246 / ${(1 - q) * (1 - t)})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x + Math.sin(i * 2.4) * wide * .6, y + Math.cos(i * 1.7) * 5, 3 + q * 9, 1.4 + q * 4, 0, 0, 7); g.stroke(); }
   }
 
+  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp" };
   function drawArrows(now) {
     for (const s of Realm.shots.values()) {
       const t = (now - s.at) / 380;
       if (t < 0 || t > 1.4) { if (t > 1.4) Realm.shots.delete(s.key); continue; }
-      if (!s.isHeard) { s.isHeard = true; Sound.hit("arrow", nearness(s.fromX, s.fromY)); }
+      if (!s.isHeard) { s.isHeard = true; noise(SHOTS[s.by] ?? "arrow", s.fromX, s.fromY); }
       const [ax, ay] = toPlane(s.fromX, s.fromY), [bx, by] = toPlane(s.toX, s.toY), k = Math.min(1, t);
       const isBall = ["CATAPULT", "CANNON", "GALLEON"].includes(s.by), isShot = ["GUNNER", "CANNON", "GALLEON"].includes(s.by), isStorm = s.by === "HERO";
       if (s.by === "DRAGON" || s.by === "HYDRA") { breathe(ax, ay, bx, by, t, s.by === "HYDRA"); continue; }
@@ -575,5 +582,5 @@ const MapView = (() => {
   }
 
   addEventListener("resize", resize);
-  return { start, stretch, draw, look, pan, zoom, pick, inBox, toMap, toScreen, smallToMap, mark, resize, ageOf, camera, canvas, small };
+  return { start, stretch, draw, noise, look, pan, zoom, pick, inBox, toMap, toScreen, smallToMap, mark, resize, ageOf, camera, canvas, small };
 })();

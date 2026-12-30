@@ -228,6 +228,9 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 #menu .end canvas { width: 96px; height: 96px; }
 #menu .end p { margin-bottom: 18px; }
 #menu .end .row { justify-content: center; }
+#menu .volumes { display: flex; gap: 28px; margin-bottom: 18px; }
+#menu .volumes label { display: flex; align-items: center; gap: 12px; flex: 1; color: var(--gold); }
+#menu .volumes input { flex: 1; min-width: 0; accent-color: var(--gold); cursor: pointer; }
 #menu .row { display: flex; gap: 10px; flex-wrap: wrap; }
 #menu .row button { padding: 8px 16px; border: 1px solid var(--line); border-radius: 4px; background: #38271a; }
 #menu .row button:hover { border-color: var(--gold); }

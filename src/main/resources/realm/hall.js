@@ -82,7 +82,7 @@ const Hall = (() => {
       h("span", { class: "words" }, h("small", {}, rarity(level)), h("b", {}, p.hero ? `${rule.label} ${rule.title}` : p.gear.name),
         h("span", {}, p.hero ? p.isNew ? "A new hero" : p.isStar ? "A new star" : own?.cardsNeeded ? `Card ${own.cards}/${own.cardsNeeded}` : "One more card" : p.gear.effect),
         p.gold > 0 && h("span", { class: "extra" }, pic("stuff:2"), `+${p.gold}`, pic("sign:gem"), `+${p.gems}`))));
-    Sound.play(level === "COMMON" ? "ready" : "age");
+    Sound.play(`chest${["COMMON", "RARE", "EPIC", "LEGENDARY"].indexOf(level)}`);
   }
 
   function showMission(p) {
@@ -90,7 +90,7 @@ const Hall = (() => {
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: `find ${p.isLost ? "COMMON lost" : "RARE"}`, onclick: () => { shown = null; $("prize").hidden = true; Missions.open(); } },
       h("span", { class: "rays" }), pic(`mission:${p.offer.mission}`), h("span", { class: "words" }, h("small", {}, p.isLost ? "No success" : "Success"), h("b", {}, rule.label), p.isLost ? h("span", {}, lost) : Missions.loot(p.offer))));
-    Sound.play(p.isLost ? "alarm" : "ready");
+    Sound.play(p.isLost ? "warn" : "chest1");
   }
 
   /** A relic works for the town from now on. */
@@ -99,7 +99,7 @@ const Hall = (() => {
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: "find LEGENDARY", onclick: () => { shown = null; $("prize").hidden = true; Dungeon.open(); } },
       h("span", { class: "rays" }), pic(`sign:${p.relic}`), h("span", { class: "words" }, h("small", {}, `Relic, level ${Realm.state.relics[i]}`), h("b", {}, relic.label), h("span", {}, relic.effect))));
-    Sound.play("age");
+    Sound.play("chest3");
   }
 
   /** What a group brings home from a dungeon. */
@@ -108,7 +108,7 @@ const Hall = (() => {
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: `find ${p.isLost ? "COMMON lost" : "EPIC"}`, onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(`growth:${den}`),
       h("span", { class: "words" }, h("small", {}, p.isLost ? "Nobody comes back" : p.fallen ? `${p.fallen} fallen` : "Everybody is back"), h("b", {}, p.title), !p.isLost && h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`))))));
-    Sound.play(p.isLost ? "alarm" : "ready");
+    Sound.play(p.isLost ? "warn" : "chest1");
   }
 
   function showGift(p) {
@@ -119,7 +119,7 @@ const Hall = (() => {
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: `find ${boss ? "LEGENDARY" : "RARE"}`, onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(boss ? `unit:${boss}` : goods[0][1]),
       h("span", { class: "words" }, h("b", {}, p.title), h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`))))));
-    Sound.play(boss ? "age" : "ready");
+    Sound.play(boss ? "triumph" : "coin");
   }
 
   return { open, close, draw, receive, signOf, get isOpen() { return isOpen; } };

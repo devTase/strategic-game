@@ -61,7 +61,7 @@ class RealmServerTest {
     @Test
     void thePageAndItsFilesAreInTheJar() throws Exception {
         assertTrue(send("GET", "/").body().contains("<title>Hearth and Crown</title>"));
-        for (String file : List.of("realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "sound.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "main.js", "icon.svg")) {
+        for (String file : List.of("realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "main.js", "icon.svg")) {
             assertEquals(200, send("GET", "/" + file).statusCode(), file);
         }
         assertEquals(404, send("GET", "/tactical.js").statusCode(), "the files of the other game are not here");

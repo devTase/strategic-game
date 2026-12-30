@@ -78,19 +78,21 @@ const Main = (() => {
       const tiles = s.rules.size ** 2; Realm.explored = new Uint8Array(tiles); Realm.visible = new Uint8Array(tiles); Realm.tiles = new Int32Array(tiles); Realm.shift = s.shift;
       MapView.start();
     } else if (s.land) stretch(s);
-    const oldAge = Realm.state?.age, oldBosses = new Set(Realm.state?.bosses.map(b => b[0]));
+    const oldAge = Realm.state?.age, oldSites = [...Realm.sites.values()], oldBosses = new Set(Realm.state?.bosses.map(b => b[0]));
     Realm.state = s; game = s.game; revision = s.revision;
     if (s.explored) for (let i = 0; i < s.explored.length; i++) { const four = parseInt(s.explored[i], 16); for (let k = 0; k < 4; k++) Realm.explored[i * 4 + k] = four >> k & 1; }
     for (const [id, growth, x, y, amount] of s.nodes) { Realm.nodes.set(id, { id, growth, x, y, amount }); Realm.tiles[y * Realm.rules.size + x] = id; }
     for (const id of s.gone) { const node = Realm.nodes.get(id); if (node) { Realm.tiles[node.y * Realm.rules.size + node.x] = 0; Realm.nodes.delete(id); } }
     for (const [tick, id, kind, owner, x, y, gold] of s.fallen) if (!Realm.fallen.has(id) && s.tick - tick < 8 && kind !== "DEER") {
       if (gold) Realm.gains.push({ x, y, gold, at: now });
+      MapView.noise(Figures.SHIPS.has(kind) ? "splash" : "fall", x, y); if (gold) MapView.noise("coin", x, y);
       Realm.fallen.set(id, { id, kind, hero: Realm.units.get(id)?.hero, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
     }
     const seen = new Set();
     for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount, hero, level, maxHp] of s.units) {
       seen.add(id);
       if (!isStart && owner < 0 && !Figures.SHIPS.has(kind) && !Realm.units.has(id) && isInSight(x, y)) Realm.dust.push({ x, y, at: now });
+      if (!isStart && owner === 0 && !Realm.units.has(id)) MapView.noise("trained", x, y);
       const unit = Realm.units.get(id) ?? { id, owner, kind, x, y, heading: (id * 1.7) % 6.28 - 3.14, toX: x, toY: y };
       Object.assign(unit, { fromX: unit.x, fromY: unit.y, toX: x, toY: y, from: now, hp, task, isWalking: walks === 1, target, load, amount, hero, level, maxHp: maxHp ?? Realm.rules.kinds[kind].hp });
       Realm.units.set(id, unit);
@@ -100,6 +102,7 @@ const Main = (() => {
       Realm.sites.set(site.id, site);
       if (Realm.rules.structures[site.structure].isBarrier || site.structure === "WATCH_TOWER") Realm.walls.set(site.y * Realm.rules.size + site.x, site);
     }
+    if (!isStart) hearSites(oldSites);
     Realm.towns = s.sites.filter(x => x.structure === "TOWN_CENTER");
     for (const [tick, fromX, fromY, toX, toY, by] of s.shots) { const key = `${tick} ${fromX} ${fromY}`; if (!Realm.shots.has(key) && s.tick - tick < 6) Realm.shots.set(key, { key, fromX, fromY, toX, toY, by, at: now }); }
     for (const id of Realm.selection) if (!Realm.units.has(id) && !Realm.sites.has(id) && !Realm.nodes.has(id)) Realm.selection.delete(id);
@@ -110,10 +113,10 @@ const Main = (() => {
       if (isStart) continue;
       notices.push({ key: number, tone, text, x, y, at: now });
       if (tone === "ALARM" && x >= 0) Realm.pings.push({ x, y, at: now });
-      Sound.play(tone === "ALARM" ? "alarm" : "ready");
+      Sound.play(tone !== "ALARM" ? "ready" : isAttacked(x, y) ? "alarm" : "warn");
     }
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
-    if (!isStart && s.bosses.some(b => !oldBosses.has(b[0]))) Sound.play("boss");
+    const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
     showNotices(); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
@@ -121,9 +124,19 @@ const Main = (() => {
     else if (isStart) Panel.first();
     const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
     // A victory from before does not come again each time that the page opens.
-    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "age" : "alarm"); Missions.close(); Hall.close(); Merchant.close(); Council.close(); Dungeon.close(); Arena.close(); Panel.end(end); }
+    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "victory" : "defeat"); Missions.close(); Hall.close(); Merchant.close(); Council.close(); Dungeon.close(); Arena.close(); Panel.end(end); }
     ended = end;
   }
+
+  /** A building that is complete, and one that falls. A gate in a wall takes the place of its piece, so nothing falls there. */
+  function hearSites(before) {
+    for (const old of before) {
+      const site = Realm.sites.get(old.id), rule = Realm.rules.structures[old.structure];
+      if (site ? site.owner === 0 && old.built < 1 && site.built === 1 && !rule.isBarrier : old.built === 1 && Realm.visible[old.y * Realm.rules.size + old.x] && !Realm.walls.has(old.y * Realm.rules.size + old.x)) MapView.noise(site ? "built" : "collapse", old.x + rule.size / 2, old.y + rule.size / 2);
+    }
+  }
+  /** True if an enemy is near this place. The horn is for them, and not for a town without houses. */
+  function isAttacked(x, y) { return x >= 0 && [...Realm.units.values()].some(u => u.kind !== "DEER" && Realm.isEnemy(0, u.owner) && Math.hypot(u.x - x, u.y - y) < 14); }
 
   /** New land appeared. All that the page knows moves with the old land, and the camera too. */
   function stretch(s) {
@@ -352,7 +365,7 @@ const Main = (() => {
     const now = performance.now(), thing = MapView.pick(sx, sy), isTwice = now - lastClick.at < 350 && lastClick.id === thing?.id;
     lastClick = { at: now, id: thing?.id };
     if (!thing) { if (!isMore) choose([]); return; }
-    Sound.play("select");
+    Sound.play(Sound.of(thing));
     if (thing.kind && thing.owner === 0) {
       if (isTwice) { choose(MapView.inBox(0, 0, innerWidth, innerHeight).filter(u => u.kind === thing.kind).map(u => u.id)); return; }
       if (isMore) { const ids = new Set(chosenUnits().map(u => u.id)); ids.has(thing.id) ? ids.delete(thing.id) : ids.add(thing.id); choose(ids); return; }
@@ -403,7 +416,7 @@ const Main = (() => {
     if (box.hidden) { click(last.startX, last.startY, e.shiftKey); return; }
     box.hidden = true;
     const units = MapView.inBox(Math.min(last.x, last.startX), Math.min(last.y, last.startY), Math.max(last.x, last.startX), Math.max(last.y, last.startY)).map(u => u.id);
-    if (units.length) { Sound.play("select"); choose(e.shiftKey ? [...chosenUnits().map(u => u.id), ...units] : units); } else if (!e.shiftKey) choose([]);
+    if (units.length) { Sound.play(Sound.of(Realm.units.get(units.find(id => isSoldier(Realm.units.get(id))) ?? units[0]))); choose(e.shiftKey ? [...chosenUnits().map(u => u.id), ...units] : units); } else if (!e.shiftKey) choose([]);
   });
   canvas.addEventListener("pointercancel", () => { drag = null; box.hidden = true; canvas.classList.remove("moving"); });
   addEventListener("contextmenu", e => e.preventDefault());
@@ -454,6 +467,7 @@ const Main = (() => {
     else if (e.key === ".") nextIdle();
     else if (e.repeat) return;
     else if (e.key.toLowerCase() === "p") order("speed", Realm.state.speed ? 0 : 1);
+    else if (e.key.toLowerCase() === "k") Sound.toggle();
     else if (e.key.toLowerCase() === "y") Hall.open();
     else if (e.key.toLowerCase() === "m") Missions.open();
     else if (e.key.toLowerCase() === "o") Merchant.open();

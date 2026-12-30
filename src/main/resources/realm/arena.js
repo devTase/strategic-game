@@ -5,7 +5,7 @@ const Arena = (() => {
   const W = 900, H = 340, FLOOR = 170;
   let isOpen = false, asked = false, last = 0, g, before = 0, own = null;
   /** Where each one stands in the picture, the hits that the page knows, and who is on the ground. */
-  let places = new Map(), blows = new Map(), fallen = new Map(), known = new Map(), number = null, walls = null, isShown = false;
+  let places = new Map(), blows = new Map(), fallen = new Map(), known = new Map(), number = null, walls = null, isShown = false, heard = null;
 
   function open() { Hall.close(); Missions.close(); Merchant.close(); Council.close(); Dungeon.close(); isOpen = true; asked = false; box.hidden = false; draw(); box.querySelector(".close")?.focus(); requestAnimationFrame(frame); }
   function close() { isOpen = false; box.hidden = true; }
@@ -18,7 +18,7 @@ const Arena = (() => {
     const d = s.duel;
     if (isStart) { last = d?.number ?? 0; number = null; }
     if (!d) { number = null; return; }
-    if (d.number !== number) { number = d.number; places = new Map(); blows = new Map(); fallen = new Map(); known = new Map(); isShown = isOver(d); }
+    if (d.number !== number) { number = d.number; places = new Map(); blows = new Map(); fallen = new Map(); known = new Map(); isShown = isOver(d); heard = null; }
     if (d.number > last) { last = d.number; if (!isOpen) open(); }
     const now = performance.now(), alive = new Set(d.sides.flatMap(x => x.people.map(p => p[0])));
     for (const [id, x] of known) if (!alive.has(id) && !fallen.has(id)) fallen.set(id, { ...x, at: now });
@@ -27,10 +27,14 @@ const Arena = (() => {
       const id = `${tick} ${from} ${to}`;
       if (blows.has(id) || tick > s.tick) continue;
       blows.set(id, { from, to, amount, isGreat, isBlocked, at: now });
-      if (isOpen) Sound.hit(isGreat ? "pick" : "clash", isGreat ? 1.6 : .7);
+      if (isOpen && amount >= 0) Sound.hit(isGreat ? isBlocked ? "block" : "great" : (d.sides.flatMap(x => x.people).find(p => p[0] === from)?.[5] ?? 0) > 0 ? "arrow" : "clash", isGreat ? 1 : .6, d.sides[0].people.some(p => p[0] === to) ? -.4 : .4);
     }
     for (const [id, blow] of blows) if (now - blow.at > 1400) blows.delete(id);
-    if (isOver(d) && !isShown) { isShown = true; if (isOpen) Sound.play(d.winner === d.sides[0].lord ? "age" : "alarm"); }
+    if (isOver(d) && !isShown) { isShown = true; if (isOpen) Sound.play(d.winner === d.sides[0].lord ? "roars" : "defeat"); }
+    // The player hears when the enemy lifts its weapon, when the own bar is full and when the fight begins.
+    const [one, two] = d.sides, sign = { lift: two.lift > 0, full: one.fury >= Realm.rules.ring.full, cheer: d.start === 0 && !isOver(d) };
+    if (isOpen && !isOver(d)) for (const name of Object.keys(sign)) if (sign[name] && heard && !heard[name]) Sound.play(name);
+    heard = sign;
   }
 
   function button() {

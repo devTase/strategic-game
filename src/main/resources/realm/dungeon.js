@@ -30,7 +30,7 @@ const Dungeon = (() => {
     if (!d) { if (room && isOpen) close(); room = null; return; }
     if (d.number > last) { last = d.number; Sound.play("door"); open(); }
     const now = performance.now(), key = `${d.number} ${d.room}`;
-    if (key !== room) { room = key; entered = now; places = new Map(); blows = new Map(); falls = []; known = []; }
+    if (key !== room) { if (isOpen && room && d.room > 1) Sound.play("door"); room = key; entered = now; places = new Map(); blows = new Map(); falls = []; known = []; }
     const alive = new Set([...d.people, ...d.foes].map(x => x[0]));
     for (const x of known) if (!alive.has(x[0]) && places.has(x[0])) falls.push({ ...places.get(x[0]), kind: x[1], hero: x[0] > 0 ? x[4] : "", at: now });
     known = [...d.people, ...d.foes];
