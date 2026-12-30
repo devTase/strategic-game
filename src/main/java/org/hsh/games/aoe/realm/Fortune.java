@@ -110,7 +110,7 @@ final class Fortune {
         show(lord, new Prize(++lord.prize, null, false, false, null, 0, 0, null, false, 0, null, null, relic));
     }
 
-    private static void show(Lord lord, Prize prize) {
+    static void show(Lord lord, Prize prize) {
         lord.prizes.addLast(prize);
         while (lord.prizes.size() > MAX_PRIZES) lord.prizes.removeFirst();
     }

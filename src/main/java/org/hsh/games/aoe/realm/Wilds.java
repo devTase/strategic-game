@@ -138,7 +138,8 @@ final class Wilds {
         return true;
     }
 
-    private void put(Kind kind, int count, int tile) {
+    /** A group of enemies around a tile. */
+    void put(Kind kind, int count, int tile) {
         for (int i = 0; i < count; i++) {
             int x = tile % realm.size + realm.wildLuck.nextInt(5) - 2;
             int y = tile / realm.size + realm.wildLuck.nextInt(5) - 2;

@@ -64,6 +64,40 @@ const Pictures = (() => {
     poly([[7, 5], [25, 5], [24.4, 17], [16, 28], [7.6, 17]], "#2a1c11"); poly([[8.6, 6.6], [23.4, 6.6], [23, 16.4], [16, 25.8], [9, 16.4]], metal); poly([[16, 6.6], [23.4, 6.6], [23, 16.4], [16, 25.8]], "rgb(0 0 0 / .2)");
     if (!i) return; const star = (x, y, r) => poly(Array.from({ length: 10 }, (_, k) => [x + Math.sin(k * .628) * (k % 2 ? r * .45 : r), y - Math.cos(k * .628) * (k % 2 ? r * .45 : r)]), "#fff8e0"); if (i === 1) star(16, 14.6, 4.6); else if (i === 2) { star(13, 13.4, 3.4); star(19, 13.4, 3.4); } else { star(16, 10.8, 3.2); star(12.6, 15.8, 3.2); star(19.4, 15.8, 3.2); }
     if (i > 3) poly([[9, 4.6], [8, -1], [12.4, 1.8], [16, -2], [19.6, 1.8], [24, -1], [23, 4.6]], "#f0cc6a"); }; });
+  // Seasons, weather and the red moon
+  SIGNS.SPRING = () => { stroke([[4, 28], [14, 18], [28, 12]], "#5a3a20", 2.6); stroke([[14, 18], [17, 8]], "#5a3a20", 1.8); for (const [x, y, r] of [[17, 8, 4.6], [25, 12, 4.6], [9, 21, 3.8]]) { for (let i = 0; i < 5; i++) oval(x + Math.cos(i * 1.257 - 1.57) * r * .62, y + Math.sin(i * 1.257 - 1.57) * r * .62, r * .5, r * .5, "#f6b8c8"); oval(x, y, r * .3, r * .3, "#f0c850"); } };
+  SIGNS.SUMMER = () => { for (let i = 0; i < 8; i++) { const a = i * .785; stroke([[16 + Math.cos(a) * 10.4, 16 + Math.sin(a) * 10.4], [16 + Math.cos(a) * 14, 16 + Math.sin(a) * 14]], "#f6c454", 2.8); } oval(16, 16, 7.6, 7.6, "#ffd84a"); oval(14, 14, 3, 2.6, "#fff3b8"); };
+  SIGNS.AUTUMN = () => { poly([[16, 2], [19.4, 9], [25, 6.4], [23.6, 13], [30, 15.6], [23, 19.4], [24.6, 25], [17.4, 23], [16, 26], [14.6, 23], [7.4, 25], [9, 19.4], [2, 15.6], [8.4, 13], [7, 6.4], [12.6, 9]], "#d0642a"); poly([[16, 2], [19.4, 9], [25, 6.4], [23.6, 13], [30, 15.6], [23, 19.4], [24.6, 25], [17.4, 23], [16, 26]], "#b04a20"); stroke([[16, 7], [16, 31]], "#f0b860", 1.4); stroke([[16, 18], [24, 13]], "#f0b860", 1); stroke([[16, 18], [8, 13]], "#f0b860", 1); };
+  SIGNS.WINTER = () => { for (let i = 0; i < 3; i++) { const a = i * 1.047, c = Math.cos(a), s = Math.sin(a); stroke([[16 - c * 13, 16 - s * 13], [16 + c * 13, 16 + s * 13]], "#dff2fa", 2.2); for (const k of [-1, 1]) for (const d of [-.6, .6]) stroke([[16 + c * 8 * k, 16 + s * 8 * k], [16 + c * 8 * k + Math.cos(a + d) * 4.6 * k, 16 + s * 8 * k + Math.sin(a + d) * 4.6 * k]], "#a8dcf0", 1.7); } };
+  const cloud = colour => { oval(11, 13, 7, 6, colour); oval(20, 11, 8, 7, colour); oval(16, 16, 13, 5, colour); };
+  SIGNS.RAIN = () => { cloud("#b9c6d0"); for (const x of [8, 15, 22]) stroke([[x + 1.6, 23], [x - .6, 29]], "#5cb8e0", 2); };
+  SIGNS.STORM = () => { cloud("#7d8a98"); poly([[17, 17], [10, 25], [15, 25], [12, 32], [22, 22.6], [17, 22.6], [21, 17]], "#ffd84a"); };
+  SIGNS.SNOW = () => { cloud("#dfe8ee"); for (const [x, y] of [[9, 25], [16, 28], [23, 25]]) oval(x, y, 1.9, 1.9, "#fff"); };
+  SIGNS.moon = () => { oval(16, 16, 14.4, 14.4, "rgb(200 40 24 / .3)"); oval(16, 16, 11, 11, "#c9412c"); oval(14, 14, 8, 8, "#e0654a"); for (const [x, y, r] of [[12, 12, 2.2], [19, 18, 2.8], [18, 10.6, 1.4], [11, 19.4, 1.6]]) oval(x, y, r, r * .9, "#a5301f"); };
+  // Eggs, one colour for each rarity
+  [["#e8dcc0", "#b99a68"], ["#a9dcea", "#4a94ae"], ["#d6b4ee", "#8a4fb4"], ["#ffd873", "#c8642a"]].forEach(([shell, spot], i) => { SIGNS[`egg${i}`] = () => {
+    if (i > 2) { g.save(); g.shadowColor = "#ffc84a"; g.shadowBlur = 8; } g.beginPath(); g.moveTo(16, 3); g.bezierCurveTo(24, 3, 27.4, 14, 26.6, 20); g.bezierCurveTo(26, 27, 21, 29.6, 16, 29.6); g.bezierCurveTo(11, 29.6, 6, 27, 5.4, 20); g.bezierCurveTo(4.6, 14, 8, 3, 16, 3); g.fillStyle = shell; g.fill(); if (i > 2) g.restore();
+    for (const [x, y, r] of [[11, 13, 2.4], [20, 10.4, 1.8], [18, 19, 3], [10.4, 22, 1.8], [23, 23, 1.7]]) i > 2 ? poly([[x, y - r * 1.3], [x + r, y], [x, y + r * 1.3], [x - r, y]], spot) : oval(x, y, r, r * .9, spot); oval(11, 9.6, 2.2, 3.4, "rgb(255 255 255 / .55)"); }; });
+  // The hunt and the museum
+  SIGNS.piece = () => { poly([[4, 5], [13, 7], [20, 4], [28, 6], [27, 14], [29, 21], [27, 28], [18, 26], [11, 29], [4, 26], [6, 18]], "#e2cf9a"); poly([[20, 4], [28, 6], [27, 14], [29, 21], [27, 28], [18, 26], [20, 16]], "#cdb678"); g.setLineDash([2.4, 2.6]); stroke([[8, 23], [12, 15], [18, 18], [22, 12]], "#7a4a24", 1.6); g.setLineDash([]); stroke([[20, 9], [25, 14]], "#c9322a", 2.2); stroke([[25, 9], [20, 14]], "#c9322a", 2.2); };
+  SIGNS.museum = () => { poly([[2, 12], [16, 3], [30, 12]], "#e0d6bc"); poly([[6, 11], [16, 5], [26, 11]], "#b8ab8c"); for (const x of [5, 11.6, 18.2, 24.8]) poly([[x, 13], [x + 3, 13], [x + 3, 25], [x, 25]], "#efe8d6"); poly([[2, 25], [30, 25], [30, 29], [2, 29]], "#c9bfa4"); };
+  SIGNS.GOLDEN_CROWN = () => { SIGNS.CROWN(); oval(16, 21, 2.2, 2.2, "#c23a3a"); };
+  SIGNS.SCEPTRE = () => { stroke([[7, 28], [21, 11]], "#c8952c", 3.6); stroke([[7, 28], [21, 11]], "#ffe08a", 1.2); oval(23, 8.6, 6, 6, "#e08a24"); oval(21.6, 7, 2.4, 2.2, "#ffd27a"); };
+  SIGNS.SIGNET = () => { g.beginPath(); g.arc(16, 19, 9, 0, 7); g.strokeStyle = "#e8b83a"; g.lineWidth = 3.6; g.stroke(); poly([[9, 5], [23, 5], [25, 11], [16, 16], [7, 11]], "#b8242e"); poly([[9, 5], [23, 5], [16, 10]], "#ee7a78"); };
+  SIGNS.SICKLE = () => { g.beginPath(); g.moveTo(11, 21); g.bezierCurveTo(-2, 6, 16, -3, 28, 7); g.bezierCurveTo(17, 3, 9, 10, 14, 19); g.closePath(); g.fillStyle = "#dfe6ec"; g.fill(); stroke([[12, 20], [18, 29]], "#7a5230", 4); };
+  SIGNS.CAULDRON = () => { oval(16, 18, 12, 10, "#a8692a"); oval(12, 17, 4, 6, "#cf9250"); oval(16, 10, 11, 3.4, "#5a3416"); oval(16, 9.6, 12, 3.2, "rgb(207 146 80 / .9)"); oval(16, 9.8, 9.4, 2.2, "#3a200c"); stroke([[8, 26], [6, 30]], "#a8692a", 2.6); stroke([[24, 26], [26, 30]], "#a8692a", 2.6); };
+  SIGNS.HARVEST_IDOL = () => { poly([[10, 30], [12, 14], [20, 14], [22, 30]], "#c89a4a"); oval(16, 9, 5.4, 6, "#dcb468"); for (const k of [-1, 1]) { stroke([[16 + k * 4, 17], [16 + k * 11, 10]], "#c89a4a", 2.8); for (let i = 0; i < 3; i++) oval(16 + k * (10.6 + i * .7), 8 - i * 2.4, 1.4, 1.8, "#f0d060"); } oval(14, 8.4, .9, .9, "#3a2410"); oval(18, 8.4, .9, .9, "#3a2410"); };
+  SIGNS.HORNED_HELM = () => { for (const k of [-1, 1]) { g.save(); g.translate(16, 0); g.scale(k, 1); g.beginPath(); g.moveTo(8, 16); g.bezierCurveTo(15, 16, 16, 9, 13, 3); g.bezierCurveTo(13, 9, 10, 11, 7, 11); g.closePath(); g.fillStyle = "#efe4c8"; g.fill(); g.restore(); } poly([[7, 25], [7, 15], [11, 8], [21, 8], [25, 15], [25, 25]], "#9aa4ae"); poly([[16, 8], [21, 8], [25, 15], [25, 25], [16, 25]], "#727c86"); poly([[14.4, 8], [17.6, 8], [17.6, 28], [14.4, 28]], "#d8b25c"); stroke([[7, 18], [25, 18]], "#d8b25c", 2); };
+  SIGNS.WAR_HORN = () => { g.save(); g.scale(1, .92); SIGNS.horn(); g.restore(); stroke([[8, 21], [12, 17.6]], "#e8b83a", 2.4); stroke([[17, 24], [18, 19]], "#e8b83a", 2.4); };
+  SIGNS.RUNE_AXE = () => { stroke([[9, 30], [19, 4]], "#6d4a2a", 3.2); g.beginPath(); g.moveTo(16, 8); g.bezierCurveTo(23, 3, 30, 7, 30, 15); g.bezierCurveTo(27, 19, 19, 20, 13, 16); g.closePath(); g.fillStyle = "#c3cad0"; g.fill(); stroke([[21, 9], [23, 15]], "#4ac8e8", 1.5); stroke([[25.4, 9], [24, 12], [27, 15]], "#4ac8e8", 1.5); };
+  SIGNS.COMPASS = () => { oval(16, 16, 13, 13, "#c8952c"); oval(16, 16, 10.4, 10.4, "#1d2c4a"); poly([[16, 6.6], [18, 16], [14, 16]], "#e0503a"); poly([[16, 25.4], [18, 16], [14, 16]], "#f4ead0"); for (const [x, y] of [[10, 11], [22, 12], [11, 21], [21, 21]]) oval(x, y, .9, .9, "#ffe08a"); };
+  SIGNS.LANTERN = () => { g.beginPath(); g.arc(16, 7, 4.4, 3.14, 0); g.strokeStyle = "#8a6a2a"; g.lineWidth = 1.8; g.stroke(); poly([[9, 11], [16, 5], [23, 11]], "#8a6a2a"); poly([[10, 11], [22, 11], [23, 26], [9, 26]], "#ffcf5a"); poly([[14, 15], [18, 15], [19, 23], [13, 23]], "#fff6c8"); for (const x of [10, 16, 22]) stroke([[x, 11], [x, 26]], "#6d5020", 1.4); poly([[8, 26], [24, 26], [25, 29], [7, 29]], "#8a6a2a"); };
+  SIGNS.SEA_SHELL = () => { for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(16, 28); g.quadraticCurveTo(16 + i * 5.4, 18, 16 + i * 3.7, 6 + Math.abs(i) * 1.9); g.quadraticCurveTo(16 + (i + 1) * 3.7, 5 + Math.abs(i) * 1.9, 16 + (i + 1) * 3, 12); g.closePath(); g.fillStyle = i % 2 ? "#f4b8a4" : "#f8d8c8"; g.fill(); } oval(16, 28, 4.4, 2.2, "#e08a74"); };
+  // A medal hangs on a ribbon. Its number is its metal: nothing, bronze, silver or gold.
+  ["#4a3a2a", "#b9753a", "#b9c2ca", "#f0c04a"].forEach((metal, i) => { SIGNS[`medal${i}`] = () => {
+    const isReal = i > 0; poly([[8, 1], [15, 1], [18, 14], [13, 16]], isReal ? "#2f6fd0" : "#2c241c"); poly([[24, 1], [17, 1], [14, 14], [19, 16]], isReal ? "#8c2f2a" : "#241c16");
+    oval(16, 20.6, 9.6, 9.6, isReal ? "rgb(0 0 0 / .35)" : "#120b06"); oval(16, 20, 9.2, 9.2, metal); oval(16, 20, 6.8, 6.8, isReal ? "rgb(0 0 0 / .16)" : "#33271c");
+    poly(Array.from({ length: 10 }, (_, k) => { const r = k % 2 ? 2.4 : 5.6, a = k * Math.PI / 5 - Math.PI / 2; return [16 + Math.cos(a) * r, 20.4 + Math.sin(a) * r]; }), isReal ? "#fff6d8" : "#4a3a2a"); }; });
   function box(front, lid, band) {
     poly([[4, 15], [28, 15], [27, 28], [5, 28]], front); poly([[4, 15], [6, 7], [26, 7], [28, 15]], lid); stroke([[4, 15], [28, 15]], band, 2);
     for (const x of [9, 23]) stroke([[x, 8], [x, 27]], band, 2); poly([[13.4, 12.6], [18.6, 12.6], [18.6, 19.4], [13.4, 19.4]], "#ffe08a"); poly([[15.3, 14.6], [16.7, 14.6], [16.7, 17.6], [15.3, 17.6]], "#4a2e16");
@@ -91,6 +125,10 @@ const Pictures = (() => {
       Figures.draw(g, { kind: "HERO", hero: name, colour: colourOf(more || 0), heading: .6, step: null, act: null, load: null });
       return;
     }
+    if (type === "pet") {
+      const { tall, wide } = Figures.BODIES[name], isFlying = name === "FALCON", k = Math.min(size * .8 / tall, size * .42 / wide) * (isFlying ? 2.1 : name === "DRAKE" ? 1.45 : 1.1); g.translate(size / 2, isFlying ? size * .52 + 26 * k : size * .5 + tall * k * .4); g.scale(k, k);
+      Figures.draw(g, { kind: name, stage: Number(more ?? 1), colour: colourOf(0), heading: .6, step: null, act: null, load: null }); return;
+    }
     if (type === "unit") {
       const isRider = Figures.RIDERS.has(name), isMachine = Figures.MACHINES.has(name), body = Figures.BODIES[name], isBeast = Boolean(body), scale = isRider ? 2.5 : isMachine ? 2.7 : body ? Math.min(3.8, size * .43 / body.wide, size * .84 / body.tall) : 3.8;
       g.translate(size / 2, size * (isRider ? .95 : isMachine ? .8 : isBeast ? Math.min(.94, .5 + body.tall * scale / size * .5) : .96)); g.scale(scale, scale);
@@ -100,7 +138,7 @@ const Pictures = (() => {
     const p = type === "site" ? Art.building(name, Number(more ?? 0), 1, Realm.rules.structures[name].size) : Art.growth(name, 1);
     const isDen = Boolean(Realm.rules.dens[name]), wide = type === "site" ? Realm.rules.structures[name].size * 64 : isDen ? 104 : 56, tall = type === "site" ? p.extra.height + Realm.rules.structures[name].size * 32 : isDen ? 88 : name === "TREE" ? 76 : name === "CHEST" ? 48 : 40;
     const scale = size * .94 / Math.max(wide, tall), low = type === "site" ? Realm.rules.structures[name].size * 32 : isDen ? 22 : name === "TREE" ? 10 : 16;
-    g.translate(size / 2, size / 2 + (tall / 2 - low) * scale); g.scale(scale, scale); g.drawImage(p.canvas, p.x, p.y, p.width, p.height);
+    g.translate(size / 2, size / 2 + (tall / 2 - low) * scale); g.scale(scale, scale); g.drawImage(p.canvas, p.x, p.y, p.width, p.height); if (p.extra?.turn) Art.bow(g, ...p.extra.turn, .5, 0);
   }
   return { paint };
 })();
@@ -134,8 +172,9 @@ const Scenes = (() => {
 const Panel = (() => {
   const $ = id => document.getElementById(id);
   const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"];
-  /** The buildings have two pages: for the town and for the war. */
-  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"]];
+  /** The buildings have three pages. */
+  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"], ["SPIKES", "OIL_CAULDRON", "BALLISTA", "MUSEUM"]];
+  const PAGES = [["site:HOUSE", "Buildings for the town"], ["site:BARRACKS", "Buildings for war and sea"], ["site:OIL_CAULDRON", "Traps and the museum"]];
   const CRAFTS = { BLADES: "attack", POINTS: "reach", MAIL: "armour", TOOLS: "tools", CARTS: "cart", WALLS: "walls" };
   const STUFF = ["food", "wood", "gold", "stone"];
   /** What the new kinds are for. */
@@ -197,15 +236,16 @@ const Panel = (() => {
 
   /** The orders for the selection, each with its place in the grid. */
   function orders() {
-    const units = Main.chosenUnits(), site = Main.chosenSite(), age = Realm.state.age, list = [];
+    const units = Main.chosenUnits(), site = Main.chosenSite(), age = Realm.state.age, list = [], pet = [...Realm.selection].map(id => Realm.units.get(id)).find(u => u && Realm.isTame(u));
     const put = (slot, order) => list.push({ slot, ...order });
     if (units.some(u => u.kind === "VILLAGER")) {
       [...HOMES[page].map((name, i) => [name, i]), [ownFolk().seat, 13]].forEach(([name, i]) => {
         const rule = Realm.rules.structures[name], made = Realm.madeOf(name, age);
         put(i, { picture: `site:${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, isOn: Realm.ghost?.structure === name, act: () => Main.place(name) });
       });
-      put(12, { picture: page ? "site:HOUSE" : "site:BARRACKS", label: page ? "Buildings for the town" : "Buildings for war and sea", act: () => { page = 1 - page; tip = null; Realm.ghost = null; drawOrders(); } });
+      const next = (page + 1) % HOMES.length; put(12, { picture: PAGES[next][0], label: PAGES[next][1], act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } });
     }
+    if (pet?.owner === 0) put(0, { picture: "sign:egg1", label: "Companions", act: () => Stable.open() });
     if (units.length) put(10, { picture: "sign:stop", label: "Stop", act: () => Main.command("stop") });
     if (units.some(Main.isSoldier)) put(11, { picture: "sign:march", label: "March", text: "Walk to a place and fight every enemy on the way", isOn: Realm.isAiming, act: () => Main.aim() });
     if (units.some(Main.canJoin) && !units.some(u => u.kind === "VILLAGER")) {
@@ -241,6 +281,7 @@ const Panel = (() => {
       put(2, { picture: "sign:royal", label: "Royal chest", text: "Always rare or better", gems: Realm.rules.chest.gems, act: () => Main.order("chest", "royal") });
       put(3, { picture: "sign:board", label: "Missions", text: "Work for a squad with a hero", act: () => Missions.open() });
     }
+    if (site?.built === 1 && site.structure === "MUSEUM") put(0, { picture: "sign:museum", label: "Museum", text: "Maps, collections and medals", act: () => Museum.open() });
     if (units.length || site) put(14, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
     return list;
   }
@@ -288,8 +329,8 @@ const Panel = (() => {
   const facts = kind => kind.attack > 0 && h("ul", { class: "stats" }, kind.attack > 0 && h("li", { title: "Attack" }, picture("sign:attack"), kind.attack), h("li", { title: "Armour" }, picture("sign:armour"), kind.armour), kind.reach > 0 && h("li", { title: "Range" }, picture("sign:reach"), kind.reach));
   const meter = (part, isGold) => h("div", { class: `meter ${isGold ? "gold" : ""}` }, h("i", { fill: `${Math.max(0, Math.min(1, part)) * 100}%` }));
 
-  const nameOf = u => u.hero ? Realm.rules.heroes[u.hero].label : Realm.rules.kinds[u.kind].label;
-  const faceOf = (u, owner = 0) => u.hero ? `hero:${u.hero}:${owner}` : `unit:${u.kind}:${owner}`;
+  const nameOf = u => Realm.isTame(u) ? Realm.beastOf(u).names[u.stage] : u.hero ? Realm.rules.heroes[u.hero].label : Realm.rules.kinds[u.kind].label;
+  const faceOf = (u, owner = 0) => Realm.isTame(u) ? `pet:${u.kind}:${u.stage}` : u.hero ? `hero:${u.hero}:${owner}` : `unit:${u.kind}:${owner}`;
 
   /** The name of a rival. The things of the player and of nobody need none. */
   const owner = thing => thing.owner > 0 && h("p", { class: "owner" }, h("i", { ink: colourOf(thing.owner) }), Realm.rules.names[thing.owner]);
@@ -303,7 +344,7 @@ const Panel = (() => {
     if (units.length === 1) {
       if (Realm.rules.bosses[units[0].kind]) { patch(box, boss(units[0].id, units[0].kind, units[0])); return; }
       const [u] = units, mine = u.owner === 0 && Realm.state.heroes.find(x => x.unit === u.id), kind = mine ? { ...mine, reach: Realm.rules.heroes[u.hero].reach } : Realm.rules.kinds[u.kind];
-      patch(box, picture(faceOf(u, u.owner), { class: "face" }), h("div", { class: "facts" }, h("h2", {}, nameOf(u)), owner(u), u.hero && h("p", {}, `Level ${u.level}`), meter(u.hp / u.maxHp), h("p", {}, `${u.hp}/${u.maxHp}`), kind.attack > 0 && (!u.hero || mine) && facts(kind),
+      patch(box, picture(faceOf(u, u.owner), { class: "face" }), h("div", { class: "facts" }, h("h2", {}, nameOf(u)), owner(u), (u.hero || Realm.isTame(u)) && h("p", {}, `Level ${u.level}`), meter(u.hp / u.maxHp), h("p", {}, `${u.hp}/${u.maxHp}`), kind.attack > 0 && (!u.hero || mine) && facts(kind),
         u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))),
         u.hero && h("div", { class: "facts wide" }, h("p", {}, Realm.rules.heroes[u.hero].talent), mine && h("ul", { class: "worn" }, mine.gear.map(x => h("li", { class: x.rarity, title: `${x.name}: ${x.effect}` }, picture(Hall.signOf(x.slot))))), mine && h("button", { class: "plain", onclick: () => Hall.open(u.hero) }, "Equipment")));
       return;
@@ -380,7 +421,7 @@ const Panel = (() => {
     const box = $("menu"); box.hidden = !isOpen;
     if (!isOpen) return;
     const HELP = [["Click", "Select. Drag for a group, two clicks for all of the same type"], ["Right click", "Order: walk, gather, build, attack. For a building: where new units go"], ["Drag with the right button", "Move the map. Also with the arrows or two fingers"], ["Wheel, pinch, + −", "Zoom"],
-      ["March, then click", "Soldiers fight every enemy on the way"], ["Wall, then drag", "Build a line of pieces. It holds on to towers and other walls. Two clicks do the same"], ["Gate on a wall", "Your people and your friends walk through it"], ["Name at the bottom right", "Show this town"], ["N", "The other towns: truces, alliances and gifts"], ["Cart or merchant ship", "Right click on the market or the dock of a town at peace"], ["Right click on your own trader", "Soldiers walk with it and protect it"], ["Boat, then right click on fish", "It catches them and brings them to the dock"], ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], ["Dungeon", "Send a hero with soldiers into it. Choose the doors, and use the war cry when it is dangerous"], ["U", "The dungeons and your relics"], ["J", "The arena. 1 is the great blow, 2 is the shield"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"], ["K", "Sound and music off or on"]];
+      ["March, then click", "Soldiers fight every enemy on the way"], ["Wall, then drag", "Build a line of pieces. It holds on to towers and other walls. Two clicks do the same"], ["L and I", "Your companions, and the museum with your maps and medals"], ["Gate on a wall", "Your people and your friends walk through it"], ["Name at the bottom right", "Show this town"], ["N", "The other towns: truces, alliances and gifts"], ["Cart or merchant ship", "Right click on the market or the dock of a town at peace"], ["Right click on your own trader", "Soldiers walk with it and protect it"], ["Boat, then right click on fish", "It catches them and brings them to the dock"], ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], ["Dungeon", "Send a hero with soldiers into it. Choose the doors, and use the war cry when it is dangerous"], ["U", "The dungeons and your relics"], ["J", "The arena. 1 is the great blow, 2 is the shield"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"], ["K", "Sound and music off or on"]];
     patch(box, h("div", {}, h("h1", {}, "Hearth and Crown"), h("dl", {}, HELP.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("div", { class: "volumes" }, [["effects", "Sounds"], ["music", "Music"]].map(([name, label]) => h("label", {}, label, h("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round(Sound.volume[name] * 100), oninput: e => { Sound.set(name, e.target.value / 100); $("menu").querySelector(".mute").textContent = "Sound on"; }, onchange: () => name === "effects" && Sound.play("coin") })))),
       h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { class: "mute", onclick: () => { Sound.toggle(); menu(true); } }, Sound.isOn ? "Sound on" : "Sound off"),
@@ -435,7 +476,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); }, notices, menu, end, offer, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Sky.show(); }, notices, menu, end, offer, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

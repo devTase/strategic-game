@@ -18,6 +18,8 @@ final class Quests {
     private static final double HOME = 16;
     /** After a defeat one of this many soldiers does not come back. */
     private static final int LOSS = 4;
+    /** The chance in percent that a squad brings a piece of a treasure map. */
+    private static final int PIECE_CHANCE = 45;
     /** The way home of a squad that the player calls back. */
     private static final int WAY_HOME = 200;
 
@@ -130,6 +132,7 @@ final class Quests {
         if (!isLost) lord.did(Duty.MISSION, 1);
         realm.fortune.reward(lord, offer, isLost, before - people.size());
         lord.tell(isLost ? Notice.Tone.ALARM : Notice.Tone.GOOD, "Squad " + squad.number + (isLost ? " comes home without success." : " comes home with its prize."), home.centreX(), home.centreY());
+        if (!isLost) realm.treasure.perhaps(lord, PIECE_CHANCE, home.centreX(), home.centreY());
         if (!isLost && offer.mission().hasChest) realm.fortune.open(lord, offer.mission().isLong(), home.centreX(), home.centreY());
     }
 }

@@ -11,7 +11,8 @@
 <canvas id="map" tabindex="0" aria-label="Map"></canvas>
 <div id="box" hidden></div>
 <header id="top"></header>
-<section id="goal" aria-label="Next goal" hidden></section>
+<div id="status"><div id="season"></div><section id="goal" aria-label="Next goal" hidden></section></div>
+<div id="siege" role="status" hidden></div>
 <ol id="notices" role="status"></ol>
 <ol id="heroes" aria-label="Squads and heroes" hidden></ol>
 <div id="visit" hidden></div>
@@ -28,6 +29,8 @@
 <section id="council" role="dialog" aria-modal="true" aria-label="Other towns" hidden></section>
 <section id="dungeon" role="dialog" aria-modal="true" aria-label="Dungeons" hidden></section>
 <section id="arena" role="dialog" aria-modal="true" aria-label="Arena" hidden></section>
+<section id="stable" role="dialog" aria-modal="true" aria-label="Companions" hidden></section>
+<section id="museum" role="dialog" aria-modal="true" aria-label="Museum" hidden></section>
 <div id="prize" role="status" hidden></div>
 <section id="menu" role="dialog" aria-modal="true" aria-label="Menu" hidden></section>
 <script src="dom.js"></script>
@@ -44,6 +47,9 @@
 <script src="council.js"></script>
 <script src="dungeon.js"></script>
 <script src="arena.js"></script>
+<script src="sky.js"></script>
+<script src="stable.js"></script>
+<script src="museum.js"></script>
 <script src="main.js"></script>
 <script src="music.js"></script>
 </body>

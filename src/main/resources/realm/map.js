@@ -85,16 +85,27 @@ const MapView = (() => {
     flags.forEach(([fx, fy], i) => flag(x + fx, y + fy, colourOf(site.owner), now + i * 700 + site.id * 130));
     for (const [sx, sy] of smoke) puff(x + sx, y + sy, now + site.id * 977);
     for (const [fx, fy] of fire) flame(x + fx, y + fy, now);
+    if (p.extra.turn) drawBow(site, x + p.extra.turn[0], y + p.extra.turn[1], now);
     if (sails) drawSails(x + sails[0], y + sails[1], now);
     if (rule.guards && site.guards) drawGuards(site, x, y + 16 - TOWER, now);
     if (site.hp < Realm.hpOf(site) * .5) flame(x, y + rule.size * 14 - 20, now + site.id);
   }
 
+  const isHouse = shot => !shot.by || Boolean(Realm.rules.structures[shot.by]);
+  /** The large bow of a ballista tower looks at its last target. */
+  function drawBow(site, x, y, now) {
+    const [cx, cy] = [site.x + 1, site.y + 1]; let shot = null;
+    for (const s of Realm.shots.values()) if (isHouse(s) && Math.abs(s.fromX - cx) < .1 && Math.abs(s.fromY - cy) < .1 && (!shot || s.at > shot.at)) shot = s;
+    if (shot) { const [dx, dy] = toPlane(shot.toX - cx, shot.toY - cy); turns[site.id] = Math.atan2(dy, dx); }
+    Art.bow(g, x, y, turns[site.id] ?? .5, shot ? Math.max(0, 1 - (now - shot.at) / 500) : 0);
+  }
+  const turns = {};
+
   /** The guards stand on top of their tower and look at what they shoot at. */
   function drawGuards(site, x, y, now) {
     const [cx, cy] = [site.x + .5, site.y + .5];
     let shot = null;
-    for (const s of Realm.shots.values()) if (!s.by && Math.abs(s.fromX - cx) < .1 && Math.abs(s.fromY - cy) < .1 && now - s.at < 900 && (!shot || s.at > shot.at)) shot = s;
+    for (const s of Realm.shots.values()) if (isHouse(s) && Math.abs(s.fromX - cx) < .1 && Math.abs(s.fromY - cy) < .1 && now - s.at < 900 && (!shot || s.at > shot.at)) shot = s;
     let heading = .6 + Math.sin(now / 4000 + site.id) * 2;
     if (shot) { const [dx, dy] = toPlane(shot.toX - cx, shot.toY - cy); heading = Math.atan2(dy * 1.6, dx); }
     [[0, -4], [-8, 2], [8, 2]].slice(0, site.guards.length).forEach(([dx, dy], i) => {
@@ -162,6 +173,8 @@ const MapView = (() => {
   /** What the hands of a unit do now. */
   function handwork(unit, now) {
     if (unit.isWalking) return null;
+    const spot = unit.hero && unit.owner === 0 && unit.task !== "FIGHT" && Realm.state.hunt?.spot;
+    if (spot && Math.hypot(unit.x - spot[0], unit.y - spot[1]) <= 1.6) return { act: ((now + unit.id * 371) % 950) / 950, tool: "hoe", sound: "dig" };
     const beat = ms => ((now + unit.id * 371) % ms) / ms;
     if (unit.task === "GATHER") {
       const node = Realm.nodes.get(unit.target);
@@ -174,8 +187,8 @@ const MapView = (() => {
   }
 
   /** Teeth and clubs sound different from a blade, and a blade on a wall different from one on a shield. */
-  const BEASTS = new Set(["WOLF", "BOAR", "BEAR", "SPIDER", "TROLL"]);
-  const blowOf = unit => isBoss(unit) ? "stomp" : BEASTS.has(unit.kind) ? "thump" : isMachine(unit) || Realm.sites.has(unit.target) ? "smash" : BEASTS.has(Realm.units.get(unit.target)?.kind) || Realm.units.get(unit.target)?.kind === "DEER" ? "thump" : "clash";
+  const BEASTS = new Set(["WOLF", "BOAR", "BEAR", "SPIDER", "TROLL", "GHOUL", "TAME_WOLF", "FALCON", "TAME_BEAR", "WHITE_STAG", "GRIFFIN"]);
+  const blowOf = unit => isBoss(unit) || unit.kind === "REAVER" ? "stomp" : BEASTS.has(unit.kind) ? "thump" : isMachine(unit) || Realm.sites.has(unit.target) ? "smash" : BEASTS.has(Realm.units.get(unit.target)?.kind) || Realm.units.get(unit.target)?.kind === "DEER" ? "thump" : "clash";
   const isRider = unit => Figures.RIDERS.has(unit.kind), isMachine = unit => Figures.MACHINES.has(unit.kind);
   const reachOf = unit => unit.hero ? Realm.rules.heroes[unit.hero].reach : Realm.rules.kinds[unit.kind].reach;
   const isBoss = unit => Boolean(Realm.rules.bosses[unit.kind]);
@@ -185,7 +198,7 @@ const MapView = (() => {
     if (work?.sound && work.act >= .78 && (unit.lastAct ?? 1) < .78) noise(work.sound, unit.x, unit.y);
     unit.lastAct = work?.act;
     g.save(); g.translate(x, y);
-    Figures.draw(g, { id: unit.id, kind: unit.kind, hero: unit.hero, glow: unit.hero && Realm.rules.heroes[unit.hero].rarity, colour: colourOf(unit.owner), heading: unit.heading, step: unit.isWalking ? ((now + unit.id * 97) / beat) % 1 : null, act: work?.act ?? null, tool: work?.tool, load: unit.amount > 0 ? unit.load : null });
+    Figures.draw(g, { id: unit.id, kind: unit.kind, stage: unit.stage, hero: unit.hero, glow: unit.hero && Realm.rules.heroes[unit.hero].rarity, colour: colourOf(unit.owner), heading: unit.heading, step: unit.isWalking ? ((now + unit.id * 97) / beat) % 1 : null, act: work?.act ?? null, tool: work?.tool, load: unit.amount > 0 ? unit.load : null });
     g.restore();
   }
 
@@ -203,7 +216,8 @@ const MapView = (() => {
     const z = camera.zoom;
     g.setTransform(ratio * z, 0, 0, ratio * z, ratio * (width / 2 - camera.x * z), ratio * (height / 2 - camera.y * z));
     const view = { left: camera.x - width / 2 / z, right: camera.x + width / 2 / z, top: camera.y - height / 2 / z, bottom: camera.y + height / 2 / z };
-    Ground.draw(g, view); Ground.glitter(g, view, now);
+    if (Ground.turn(Realm.state.season.id, Realm.state.season.isFrozen)) baseAt = -1e9;
+    Ground.draw(g, view); Ground.glitter(g, view, now); drawHunt(now);
     const isNear = (px, py, margin) => px > view.left - margin && px < view.right + margin && py > view.top - margin && py < view.bottom + margin + 60;
 
     // Rings are on the ground, below everything that stands.
@@ -236,6 +250,9 @@ const MapView = (() => {
     }
     drawArrows(now); drawDust(now);
     drawFog(seconds);
+    // In the night of the red moon, there is light at the houses.
+    const lamps = Realm.state.siege.isNight ? things.filter(([, type, site]) => type === 0 && site.built === 1 && !["FARM", "SPIKES", "WALL"].includes(site.structure)).map(([, , site]) => { const s = Realm.rules.structures[site.structure].size, [x, y] = toScreen(site.x + s * .85, site.y + s * .85); return [x, y - 10 * z, (46 + s * 30) * z]; }) : [];
+    Sky.draw(g, width, height, now, seconds, camera, ratio, lamps);
     drawTowns(); drawLairs(now); drawGains(now);
 
     for (const thing of Realm.units.values()) {
@@ -252,6 +269,7 @@ const MapView = (() => {
       if (rule.isBarrier && isWork && !site.built) continue;
       bar(x, y - Math.min(70, rule.size * 22) - 14, rule.size * 18, isWork ? site.built : site.hp / Realm.hpOf(site));
     }
+    const hunt = Realm.state.hunt; if (hunt?.spot && hunt.dug > 0) { const [x, y] = toPlane(...hunt.spot); bar(x, y + 22, 46, hunt.dug); }
     drawMarks(now); drawGhost(); drawRally(now);
     drawSmall(now);
   }
@@ -369,7 +387,7 @@ const MapView = (() => {
     for (let i = 0; i < 6; i++) { const q = (t * 3 + i / 6) % 1; g.strokeStyle = `rgb(236 246 246 / ${(1 - q) * (1 - t)})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x + Math.sin(i * 2.4) * wide * .6, y + Math.cos(i * 1.7) * 5, 3 + q * 9, 1.4 + q * 4, 0, 0, 7); g.stroke(); }
   }
 
-  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp" };
+  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", DRAKE: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt" };
   function drawArrows(now) {
     for (const s of Realm.shots.values()) {
       const t = (now - s.at) / 380;
@@ -378,10 +396,12 @@ const MapView = (() => {
       const [ax, ay] = toPlane(s.fromX, s.fromY), [bx, by] = toPlane(s.toX, s.toY), k = Math.min(1, t);
       const isBall = ["CATAPULT", "CANNON", "GALLEON"].includes(s.by), isShot = ["GUNNER", "CANNON", "GALLEON"].includes(s.by), isStorm = s.by === "HERO";
       if (s.by === "DRAGON" || s.by === "HYDRA") { breathe(ax, ay, bx, by, t, s.by === "HYDRA"); continue; }
+      if (s.by === "DRAKE") { g.save(); g.translate(ax, ay); g.scale(.55, .55); breathe(0, 0, (bx - ax) / .55, (by - ay) / .55, t, false); g.restore(); continue; }
+      if (s.by === "OIL_CAULDRON") { pour(ax, ay, bx, by, t); continue; }
       if (["STONE_GIANT", "TREANT", "COLOSSUS"].includes(s.by)) { quake(bx, by, t); continue; }
       if (isShot && t < .5) { g.fillStyle = `rgb(214 208 196 / ${.5 - t})`; g.beginPath(); g.arc(ax + (bx - ax) * .05, ay - 18 - t * 8, 4 + t * 12, 0, 7); g.fill(); }
-      const arc = s.by === "CATAPULT" ? 60 : isShot ? 3 : 22;
-      const from = ay - (s.by ? 17 : TOWER);
+      const isBolt = s.by === "BALLISTA", arc = s.by === "CATAPULT" ? 60 : isShot ? 3 : isBolt ? 9 : 22;
+      const from = ay - (isHouse(s) ? TOWER : 17);
       const place = q => [ax + (bx - ax) * q, from + (by - 11 - from) * q - Math.sin(q * 3.1416) * arc];
       const [x, y] = place(k), [px, py] = place(Math.max(0, k - .09));
       if (isBall || isShot) {
@@ -390,6 +410,7 @@ const MapView = (() => {
         else if (isBall) { g.fillStyle = `rgb(150 124 84 / ${1.4 - t})`; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(bx + Math.cos(i * 1.3) * (t - 1) * 34, by - 8 - Math.sin(i * 1.3) * (t - 1) * 16, 5, 0, 7); g.fill(); } }
         continue;
       }
+      if (isBolt) { if (t <= 1) { const [qx, qy] = place(Math.max(0, k - .13)); g.strokeStyle = "#5a3a20"; g.lineWidth = 2.8; g.lineCap = "round"; g.beginPath(); g.moveTo(qx, qy); g.lineTo(x, y); g.stroke(); g.strokeStyle = "#dfe3e7"; g.beginPath(); g.moveTo(px + (x - px) * .6, py + (y - py) * .6); g.lineTo(x, y); g.stroke(); } continue; }
       if (isStorm) { g.strokeStyle = "rgb(255 238 170 / .4)"; g.lineWidth = 4; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); }
       g.strokeStyle = isStorm ? "#fff3c0" : "#3e2a18"; g.lineWidth = 1.3; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
     }
@@ -403,6 +424,25 @@ const MapView = (() => {
       g.fillStyle = isPoison ? `rgb(${Math.round(190 - q * 90)} ${Math.round(235 - q * 60)} ${Math.round(90 - q * 30)} / ${.55 * fade})` : `rgb(${255} ${Math.round(210 - q * 120)} ${Math.round(90 - q * 60)} / ${.62 * fade})`; g.beginPath(); g.arc(mouth[0] + (bx - mouth[0]) * q, mouth[1] + (by - 8 - mouth[1]) * q + wave, wide, 0, 7); g.fill();
     }
   }
+  /** Hot oil falls from the wall and burns on the ground. */
+  function pour(ax, ay, bx, by, t) {
+    const fall = Math.min(1, t * 1.9);
+    for (let i = 0; i < 10; i++) { const q = Math.max(0, fall - i * .045), x = ax + (bx - ax) * q + Math.sin(i * 2.1) * 4 * q, y = ay - 52 + (by - ay + 50) * q * q; g.fillStyle = i % 3 ? "#e08a24" : "#ffd270"; g.beginPath(); g.ellipse(x, y, 2.4, 4.4, 0, 0, 7); g.fill(); }
+    if (fall < 1) return;
+    const k = (t - .52) / .88; g.fillStyle = `rgb(224 128 30 / ${.75 * (1 - k)})`; g.beginPath(); g.ellipse(bx, by, 16 + k * 32, 8 + k * 16, 0, 0, 7); g.fill();
+    for (let i = 0; i < 6; i++) puffOf(bx + Math.cos(i * 1.05) * 22, by + Math.sin(i * 1.05) * 10 - k * 24, 4 + k * 6, .45 * (1 - k));
+  }
+  function puffOf(x, y, r, part) { g.fillStyle = `rgb(236 226 206 / ${Math.max(0, part)})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+
+  /** The part of the land where the treasure is, and the X when a hero sees it. */
+  function drawHunt(now) {
+    const hunt = Realm.state.hunt; if (!hunt) return;
+    const [cx, cy, r] = hunt.circle, [x, y] = toPlane(cx, cy), wide = r * 32 * Math.SQRT2;
+    if (!hunt.spot) { g.save(); g.fillStyle = "rgb(240 200 98 / .1)"; g.beginPath(); g.ellipse(x, y, wide, wide / 2, 0, 0, 7); g.fill(); g.setLineDash([16, 12]); g.lineDashOffset = -now / 40; g.strokeStyle = "rgb(250 214 110 / .9)"; g.lineWidth = 3; g.stroke(); g.restore(); return; }
+    const [px, py] = toPlane(...hunt.spot), k = 1 + Math.sin(now / 300) * .06;
+    g.lineCap = "round"; for (const [colour, w] of [["rgb(40 10 6 / .6)", 10], ["#c9322a", 6]]) { g.strokeStyle = colour; g.lineWidth = w; g.beginPath(); g.moveTo(px - 17 * k, py - 8.5 * k); g.lineTo(px + 17 * k, py + 8.5 * k); g.moveTo(px + 17 * k, py - 8.5 * k); g.lineTo(px - 17 * k, py + 8.5 * k); g.stroke(); }
+  }
+
   function quake(x, y, t) {
     const k = Math.min(1, t / 1.1); g.strokeStyle = `rgb(196 170 124 / ${1 - k})`; g.lineWidth = 5 * (1 - k) + 1; g.beginPath(); g.ellipse(x, y, 14 + k * 74, 7 + k * 37, 0, 0, 7); g.stroke();
     for (let i = 0; i < 7; i++) { const a = i * .9; g.fillStyle = `rgb(126 118 104 / ${1 - k})`; g.beginPath(); g.arc(x + Math.cos(a) * k * 52, y + Math.sin(a) * k * 24 - Math.sin(k * 3.14) * 22, 2.6, 0, 7); g.fill(); }
@@ -447,7 +487,7 @@ const MapView = (() => {
   function drawGhost() {
     const ghost = Realm.ghost;
     if (!ghost?.structure || ghost.x == null) return;
-    if (ghost.structure === "WALL") { drawWallGhost(ghost); return; }
+    if (Realm.isLine(ghost.structure)) { drawWallGhost(ghost); return; }
     const size = Realm.rules.structures[ghost.structure].size, [x, y] = toPlane(ghost.x, ghost.y);
     reachRing(ghost.structure, ghost.x, ghost.y);
     const fits = ghost.structure !== "DOCK" || Realm.isCoast(ghost.x, ghost.y);
@@ -460,21 +500,21 @@ const MapView = (() => {
 
   /** The complete line of a new wall, its price, and the piece or the tower that its end holds on to. */
   function drawWallGhost(ghost) {
-    const line = Realm.lineOf(ghost), tiles = new Set(line.map(([x, y]) => y * Realm.rules.size + x)), free = line.filter(([x, y]) => Realm.isFree(x, y, "WALL"));
+    const line = Realm.lineOf(ghost), tiles = new Set(line.map(([x, y]) => y * Realm.rules.size + x)), free = line.filter(([x, y]) => Realm.isFree(x, y, ghost.structure)), isWall = ghost.structure === "WALL";
     for (const [x, y] of line) {
-      const isFree = Realm.isFree(x, y, "WALL");
+      const isFree = Realm.isFree(x, y, ghost.structure);
       if (!isFree && Realm.walls.has(y * Realm.rules.size + x)) continue;
       trace([[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => toPlane(x + a, y + b))); g.fillStyle = isFree ? "rgb(120 200 90 / .42)" : "rgb(214 60 40 / .5)"; g.fill();
     }
     g.globalAlpha = .78;
-    for (const [x, y] of free.sort((a, b) => a[0] + a[1] - b[0] - b[1])) picture(Art.barrier("WALL", Realm.state.age, maskOf(x, y, 0, tiles)), ...toPlane(x, y));
+    for (const [x, y] of free.sort((a, b) => a[0] + a[1] - b[0] - b[1])) picture(isWall ? Art.barrier("WALL", Realm.state.age, maskOf(x, y, 0, tiles)) : Art.building(ghost.structure, Realm.state.age, x * 7 + y * 3, 1), ...toPlane(x, y));
     g.globalAlpha = 1;
     for (const [x, y] of [ghost.from ?? [], [ghost.x, ghost.y]]) {
-      if (x == null || !Realm.walls.has(y * Realm.rules.size + x)) continue;
+      if (x == null || !isWall || !Realm.walls.has(y * Realm.rules.size + x)) continue;
       const [px, py] = toPlane(x + .5, y + .5); g.strokeStyle = "#f0cf62"; g.lineWidth = 2.4; g.beginPath(); g.ellipse(px, py, 27, 13.5, 0, 0, 7); g.stroke();
     }
     if (!free.length) return;
-    const price = Realm.rules.structures.WALL.ages[Realm.state.age].price.map(p => p * free.length), names = ["food", "wood", "gold", "stone"], isPoor = price.some((p, i) => p > Realm.state.stock[i]);
+    const price = Realm.madeOf(ghost.structure, Realm.state.age).price.map(p => p * free.length), names = ["food", "wood", "gold", "stone"], isPoor = price.some((p, i) => p > Realm.state.stock[i]);
     const [px, py] = toPlane(ghost.x + .5, ghost.y + .5), k = 1 / camera.zoom, text = price.map((p, i) => p && `${p} ${names[i]}`).filter(Boolean).join(", ");
     g.font = `600 ${14 * k}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; const wide = g.measureText(text).width + 18 * k, y = py - 46 - 16 * k;
     g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(px - wide / 2, y - 12 * k, wide, 24 * k, 4 * k); g.fill(); g.fillStyle = isPoor ? "#ff8a6c" : "#f4ead0"; g.fillText(text, px, y + .5 * k);
@@ -491,10 +531,13 @@ const MapView = (() => {
   }
 
   const LAND = { g: [98, 118, 50], d: [146, 124, 76], s: [190, 168, 118], f: [112, 146, 140], w: [52, 96, 126], o: [30, 78, 112], n: [222, 228, 236] };
+  /** What the season changes on the small map. */
+  const YEAR = { SPRING: { g: [92, 130, 56] }, SUMMER: {}, AUTUMN: { g: [150, 104, 44] }, WINTER: { g: [206, 214, 224], d: [178, 170, 152] } };
   function paintBase() {
+    const LOOK = { ...LAND, ...YEAR[Ground.season], ...Realm.state.season.isFrozen && { w: [166, 200, 220] } };
     const n = Realm.rules.size, bg = base.getContext("2d"), image = bg.createImageData(n, n), data = image.data;
     const paint = (i, c, k = 1) => { data[i * 4] = c[0] * k; data[i * 4 + 1] = c[1] * k; data[i * 4 + 2] = c[2] * k; };
-    for (let i = 0; i < n * n; i++) { data[i * 4 + 3] = 255; if (Realm.explored[i]) paint(i, LAND[Realm.rules.land[i]], Realm.visible[i] ? 1.1 : .72); else paint(i, [14, 11, 8]); }
+    for (let i = 0; i < n * n; i++) { data[i * 4 + 3] = 255; if (Realm.explored[i]) paint(i, LOOK[Realm.rules.land[i]], Realm.visible[i] ? 1.1 : .72); else paint(i, [14, 11, 8]); }
     const TINT = { TREE: [44, 70, 30], GOLD: [240, 200, 70], STONE: [190, 190, 186], BERRIES: [186, 60, 80], MEAT: [170, 80, 60], CHEST: [255, 226, 120], FISH: [150, 196, 210] };
     chests = []; dens = [];
     for (const node of Realm.nodes.values()) { if (Realm.denOf(node)) { dens.push(node); continue; } paint(node.y * n + node.x, TINT[node.growth]); if (node.growth === "CHEST") chests.push(node); }
@@ -513,6 +556,7 @@ const MapView = (() => {
     sg.setTransform(1, 0, 0, 1, 0, 0);
     for (const site of Realm.towns) house(w / 2 + (site.x + 2 - site.y - 2) * k, (site.x + site.y + 4) * k / 2, 5 * ratio, LIGHTS[site.owner]);
     for (const d of dens) { const x = w / 2 + (d.x - d.y) * k, y = (d.x + d.y + 1) * k / 2, r = 4.4 * ratio; sg.fillStyle = "#140c07"; sg.strokeStyle = "#ffb04a"; sg.lineWidth = 1.4 * ratio; sg.beginPath(); sg.moveTo(x - r, y + r * .7); sg.lineTo(x - r, y - r * .2); sg.quadraticCurveTo(x, y - r * 1.8, x + r, y - r * .2); sg.lineTo(x + r, y + r * .7); sg.closePath(); sg.fill(); sg.stroke(); }
+    const hunt = Realm.state.hunt; if (hunt) { const [hx, hy] = hunt.spot ?? hunt.circle, x = w / 2 + (hx - hy) * k, y = (hx + hy) * k / 2, r = (hunt.spot ? 4 : Math.max(5, hunt.circle[2] * k)) * (hunt.spot ? ratio : 1); sg.strokeStyle = "#ffd84a"; sg.lineWidth = 2 * ratio; sg.beginPath(); if (hunt.spot) { sg.moveTo(x - r, y - r); sg.lineTo(x + r, y + r); sg.moveTo(x + r, y - r); sg.lineTo(x - r, y + r); } else sg.ellipse(x, y, r * 1.41, r * .71, 0, 0, 7); sg.stroke(); }
     for (const [, , x, y] of Realm.state.bosses) skull(w / 2 + (x - y) * k, (x + y) * k / 2, 5 * ratio);
     const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([a, b]) => toMap(a, b)).map(([a, b]) => [w / 2 + (a - b) * k, (a + b) * k / 2]);
     sg.strokeStyle = "#f4ead0"; sg.lineWidth = ratio; sg.beginPath(); corners.forEach(([a, b], i) => i ? sg.lineTo(a, b) : sg.moveTo(a, b)); sg.closePath(); sg.stroke();
@@ -565,12 +609,13 @@ const MapView = (() => {
   }
   /** A gate opens for the people of its town and their friends. */
   const isGateOpen = site => [...Realm.units.values()].some(u => !Realm.isEnemy(u.owner, site.owner) && Math.abs(u.x - site.x - .5) < 1.5 && Math.abs(u.y - site.y - .5) < 1.5);
-  const siteArt = site => Realm.rules.structures[site.structure].isBarrier ? Art.barrier(site.structure, ageOf(site.owner), maskOf(site.x, site.y, site.owner), site.structure === "GATE" && isGateOpen(site)) : Art.building(site.structure, ageOf(site.owner), site.x * 7 + site.y * 3, Realm.rules.structures[site.structure].size);
+  const siteArt = site => Realm.rules.structures[site.structure].isBarrier ? Art.barrier(site.structure, ageOf(site.owner), maskOf(site.x, site.y, site.owner), site.structure === "GATE" && isGateOpen(site)) : Art.building(site.structure, ageOf(site.owner), site.x * 7 + site.y * 3, Realm.rules.structures[site.structure].size, Ground.season === "WINTER");
   const ageOf = owner => Realm.state.lords[owner]?.[0] ?? 0;
   /** The place without the land that came later, so a tree keeps its shape. */
   const oldX = node => node.x - Realm.shift[0] + 9000, oldY = node => node.y - Realm.shift[1] + 9000;
-  const nodeLook = node => oldX(node) * 5 + oldY(node) * 11;
-  const nodeArt = node => Art.growth(node.growth, nodeLook(node), node.growth === "TREE" && Ground.codeAt(node.x, node.y) === "n");
+  /** Mixed, so the trees of one colour do not stand in lines. */
+  const nodeLook = node => { const n = Math.imul(oldX(node) + 7, 73856093) ^ Math.imul(oldY(node) + 3, 19349663); return (Math.imul(n ^ n >>> 15, 0x45d9f3b) >>> 8); };
+  const nodeArt = node => Art.growth(node.growth, nodeLook(node), node.growth !== "TREE" ? "" : Ground.codeAt(node.x, node.y) === "n" ? "SNOW" : Ground.season === "SUMMER" ? "" : Ground.season);
   /** Trees do not stand exactly in the middle, so a forest has no lines. */
   function nodePlace(node) {
     const [x, y] = toPlane(node.x + .5, node.y + .5);

@@ -53,11 +53,22 @@ public final class Realm implements Serializable {
     private static final double SQUAD_WAY = 30;
     /** Ticks between two looks at what each player sees. */
     private static final int SIGHT_TICKS = 5;
+    /** The first weather lasts so long. */
+    private static final int FIRST_WEATHER = 900;
+    /** The player finds the first egg in this chest at the latest. */
+    private static final int CHEST_WITH_EGG = 2;
+    /** The chance in percent for a piece of a treasure map in a chest. */
+    private static final int PIECE_CHANCE = 40;
+    /** Spikes make an enemy slower. */
+    private static final double SPIKES = .5;
     /** The player knows the land around another town center up to this distance. */
     private static final int TOWN_NEWS = 13;
 
-    /** An arrow, a stone or a ball in the air, for the page. {@code by} is null for a building. */
-    public record Shot(int tick, double fromX, double fromY, double toX, double toY, Kind by) implements Serializable {
+    /** An arrow, a stone or a ball in the air, for the page. {@code by} is null for a building, and {@code from} for a unit. */
+    public record Shot(int tick, double fromX, double fromY, double toX, double toY, Kind by, Structure from) implements Serializable {
+        Shot(int tick, double fromX, double fromY, double toX, double toY, Kind by) {
+            this(tick, fromX, fromY, toX, toY, by, null);
+        }
     }
 
     /** A unit that fell, for the page, and the gold for the town that defeated it. */
@@ -109,12 +120,28 @@ public final class Realm implements Serializable {
     transient Sea sea;
     transient Depths depths;
     transient Arena arena;
+    transient Skies skies;
+    transient Stable stable;
+    transient Treasure treasure;
+    transient Siege siege;
     /** What each two towns are to each other: the one of towns a and b is at {@code a * TOWNS + b} and at {@code b * TOWNS + a}. */
     private Bond[] bonds;
     /** The chance for the enemies that appear. It has its own numbers, so it does not change the fights of the others. */
     Random wildLuck;
     /** The same for the dungeons. */
     Random deepLuck;
+    /** The season, the tick of its start, and the winters that are over. */
+    Season season = Season.SPRING;
+    int seasonAt;
+    int years;
+    Weather weather = Weather.CLEAR;
+    int weatherUntil = FIRST_WEATHER;
+    /** The rivers are ice, so people walk on them. */
+    boolean isFrozen;
+    private transient boolean ignoresIce;
+    /** The chance for the weather. */
+    Random skyLuck;
+    Night night = new Night();
     /** When the player looked at the town for the last time, in the milliseconds of the caller, or 0. */
     private long leftAt;
 
@@ -133,6 +160,7 @@ public final class Realm implements Serializable {
         random = new Random(seed);
         wildLuck = new Random(seed * 31 + 7);
         deepLuck = new Random(seed * 37 + 11);
+        skyLuck = new Random(seed * 41 + 13);
         this.size = size;
         land = new Terrain[size * size];
         nodeAt = new int[size * size];
@@ -200,6 +228,10 @@ public final class Realm implements Serializable {
         caravans = new Caravans(this);
         depths = new Depths(this);
         arena = new Arena(this);
+        skies = new Skies(this);
+        stable = new Stable(this);
+        treasure = new Treasure(this);
+        siege = new Siege(this);
         if (land[0] != null) sea = new Sea(this);
     }
 
@@ -209,6 +241,14 @@ public final class Realm implements Serializable {
         if (size == 0) size = (int) Math.sqrt(land.length);
         if (rivals == null) rivals = new ArrayList<>();
         boolean hasHeroes = lords.getFirst().heroes != null;
+        if (season == null) {
+            season = Season.SPRING;
+            seasonAt = tick;
+            weather = Weather.CLEAR;
+            weatherUntil = tick + FIRST_WEATHER;
+            skyLuck = new Random(41L * tick + 13);
+            night = new Night();
+        }
         for (Lord lord : lords) {
             lord.update();
             if (lord.seen != null) continue;
@@ -262,6 +302,8 @@ public final class Realm implements Serializable {
         if (lord.isFallen) return new Away(seconds, stock, prize);
         for (Hero hero : lord.heroes) hero.readyAt -= passed;
         for (Squad squad : lord.squads) squad.endsAt -= passed;
+        lord.eggs.replaceAll(e -> e.sooner(passed));
+        for (Pet pet : lord.pets) pet.readyAt -= passed;
         lord.boardUntil -= passed;
         lord.waresUntil -= passed;
         for (Unit unit : units.values()) if (unit.owner == PLAYER) unit.hp = unit.maxHp();
@@ -298,9 +340,12 @@ public final class Realm implements Serializable {
             if (!site.queue.isEmpty()) train(site);
             if (site.canShoot()) battle.guard(site);
         }
+        battle.sting();
         if (tick % SIGHT_TICKS == 0) look();
         if (tick % TICKS_PER_SECOND != 0) return;
         lords.forEach(this::checkTown);
+        skies.advance();
+        siege.advance();
         envoys.advance();
         wilds.advance();
         caravans.ambush();
@@ -310,9 +355,14 @@ public final class Realm implements Serializable {
         if (tick % CHEST_TICKS == 0 && nodes.values().stream().filter(n -> n.growth == Growth.CHEST).count() < size / CHEST_TILES) fortune.hide(1);
         for (Lord lord : lords) {
             if (lord.isFallen) continue;
-            lord.count();
+            lord.count(season == Season.WINTER);
             quests.check(lord);
             merchant.check(lord);
+        }
+        if (!lords.getFirst().isFallen) {
+            stable.check(lords.getFirst());
+            treasure.check(lords.getFirst());
+            Museum.check(lords.getFirst());
         }
         checkGoal(lords.getFirst());
         Horizon.check(this);
@@ -346,8 +396,9 @@ public final class Realm implements Serializable {
             lord.notices.addAll(notices);
             for (Squad squad : lord.squads) if (squad.journey != null) for (Unit unit : squad.journey.people()) unit.shift(dx, dy, old, now);
             if (lord.delve != null) lord.delve.shift(dx, dy, old, now);
+            if (lord.hunt != null) lord.hunt.shift(dx, dy);
         }
-        shots.replaceAll(s -> new Shot(s.tick, s.fromX + dx, s.fromY + dy, s.toX + dx, s.toY + dy, s.by));
+        shots.replaceAll(s -> new Shot(s.tick, s.fromX + dx, s.fromY + dy, s.toX + dx, s.toY + dy, s.by, s.from));
         fallen.replaceAll(f -> new Fallen(f.tick, f.id, f.kind, f.owner, f.x + dx, f.y + dy, f.by, f.gold));
         for (Rival rival : rivals) rival.shift(dx, dy, old, now);
         size = now;
@@ -443,6 +494,8 @@ public final class Realm implements Serializable {
         lord.chests++;
         lord.did(Duty.CHEST, 1);
         fortune.open(lord, false, unit.x, unit.y);
+        treasure.perhaps(lord, PIECE_CHANCE, unit.x, unit.y);
+        if (lord.id == PLAYER && lord.lastEgg == 0 && lord.chests >= CHEST_WITH_EGG) stable.find(lord, false, unit.x, unit.y);
     }
 
     /** Churches, monks and some heroes heal, and heroes also heal alone. */
@@ -454,6 +507,8 @@ public final class Realm implements Serializable {
         for (Site site : sites.values()) for (Unit unit : site.guards) unit.hp = Math.min(unit.maxHp(), unit.hp + 1);
         for (Unit unit : units.values()) {
             if (unit.kind == Kind.MONK) heal(unit.owner, unit.x, unit.y, MONK_RANGE);
+            if (unit.kind == Kind.WHITE_STAG) heal(unit.owner, unit.x, unit.y, Stable.STAG_RANGE);
+            if (unit.pet != null && unit.task != Task.FIGHT) unit.hp = Math.min(unit.maxHp(), unit.hp + 1 + unit.maxHp() / 60);
             if (unit.hero == null) continue;
             if (unit.hero.champion.talent == Talent.HEALER) heal(unit.owner, unit.x, unit.y, Talent.RANGE);
             if (unit.task != Task.FIGHT) unit.hp = Math.min(unit.maxHp(), unit.hp + 1 + unit.maxHp() / 100);
@@ -496,7 +551,7 @@ public final class Realm implements Serializable {
     boolean isOpen(int x, int y, int owner) {
         if (!isInside(x, y)) return false;
         int tile = y * size + x;
-        if (!land[tile].isOpen) return false;
+        if (!land[tile].isOpen && (!isFrozen || ignoresIce || land[tile] != Terrain.WATER)) return false;
         if (nodeAt[tile] != 0 && nodes.get(nodeAt[tile]).growth.blocks) return false;
         if (siteAt[tile] == 0) return true;
         Site site = sites.get(siteAt[tile]);
@@ -505,7 +560,12 @@ public final class Realm implements Serializable {
 
     /** A ship can be here. */
     boolean isWater(int x, int y) {
-        return isInside(x, y) && land[y * size + x].isWet() && siteAt[y * size + x] == 0;
+        return isInside(x, y) && land[y * size + x].isWet() && siteAt[y * size + x] == 0 && !isIce(x, y);
+    }
+
+    /** Water where people can walk now. The deep water never freezes. */
+    boolean isIce(int x, int y) {
+        return isFrozen && isInside(x, y) && land[y * size + x] == Terrain.WATER;
     }
 
     private boolean isOpen(int x, int y, Unit unit) {
@@ -543,7 +603,7 @@ public final class Realm implements Serializable {
                 if (!lord.explored[tile]) return "Explore this place first.";
                 if (!isDock && !land[tile].canBuild) return "The ground is too wet here.";
                 Site site = sites.get(siteAt[tile]);
-                boolean isOwnWall = site != null && site.structure == Structure.WALL && site.owner == lord.id && (structure == Structure.GATE || structure == Structure.WATCH_TOWER);
+                boolean isOwnWall = site != null && site.structure == Structure.WALL && site.owner == lord.id && structure.fitsInWall();
                 if (nodeAt[tile] != 0 || site != null && !isOwnWall) return "Something is in the way.";
             }
         }
@@ -582,7 +642,7 @@ public final class Realm implements Serializable {
         for (int radius = 0; radius < 8; radius++) {
             for (int ty = (int) y - radius; ty <= y + radius; ty++) {
                 for (int tx = (int) x - radius; tx <= x + radius; tx++) {
-                    if (isOpen(tx, ty) && nodeAt[ty * size + tx] == 0 && siteAt[ty * size + tx] == 0) return grow(growth, tx, ty);
+                    if (isOpen(tx, ty) && !isIce(tx, ty) && nodeAt[ty * size + tx] == 0 && siteAt[ty * size + tx] == 0) return grow(growth, tx, ty);
                 }
             }
         }
@@ -665,6 +725,7 @@ public final class Realm implements Serializable {
         units.remove(unit.id);
         fallen.add(new Fallen(tick, unit.id, unit.kind, unit.owner, unit.x, unit.y, by, gold));
         if (unit.hero != null) tire(unit);
+        if (unit.pet != null) stable.tire(unit);
     }
 
     /** A hero who fell must rest. */
@@ -724,7 +785,7 @@ public final class Realm implements Serializable {
         int away = 0;
         for (Squad squad : owner < 0 ? List.<Squad>of() : lords.get(owner).squads) if (squad.journey != null) for (Unit unit : squad.journey.people()) if (unit.hero == null) away++;
         if (owner >= 0 && lords.get(owner).delve != null) for (Unit unit : lords.get(owner).delve.people) if (unit.hero == null) away++;
-        return away + guards(owner) + (int) units.values().stream().filter(u -> u.owner == owner && u.hero == null).count();
+        return away + guards(owner) + (int) units.values().stream().filter(u -> u.owner == owner && u.hero == null && u.pet == null).count();
     }
 
     int room(int owner) {
@@ -830,10 +891,18 @@ public final class Realm implements Serializable {
         return unit.way != null;
     }
 
-    /** True if somebody can walk from a building to this tile, when no wall is in between. */
+    /** True if somebody can walk from a building to this tile, when no wall is in between and the rivers are not frozen. */
     boolean hasWay(Site site, int tile) {
+        ignoresIce = true;
         int door = doorTo(site, site.centreX(), site.y + site.structure.size + 1);
-        return paths.find(door % size + .5, door / size + .5, new Paths.Goal(tile % size, tile / size, tile % size, tile / size, 0), null, false, Paths.NOBODY, true) != null;
+        boolean hasWay = paths.find(door % size + .5, door / size + .5, new Paths.Goal(tile % size, tile / size, tile % size, tile / size, 0), null, false, Paths.NOBODY, true) != null;
+        ignoresIce = false;
+        return hasWay;
+    }
+
+    /** Sends somebody against a unit or a building, through every wall on the way. */
+    void assault(Unit unit, int target) {
+        battle.attack(unit, target);
     }
 
     /** Starts the way to a point, or to the nearest place that the unit can reach. */
@@ -924,7 +993,7 @@ public final class Realm implements Serializable {
             unit.stand();
             return true;
         }
-        double speed = might.speed(unit);
+        double speed = might.speed(unit) * skies.speed(unit) * (battle.spikes(unit) == null ? 1 : SPIKES);
         double left = (unit.pace > 0 && unit.task == Task.MOVE ? Math.min(unit.pace, speed) : speed) * (land[unit.tileY() * size + unit.tileX()] == Terrain.FORD ? .6 : 1);
         while (left > 0 && unit.step < unit.way.length) {
             int tile = unit.way[unit.step];
@@ -1022,6 +1091,7 @@ public final class Realm implements Serializable {
             return;
         }
         lord.hasMonument = sites.values().stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.MONUMENT);
+        lord.hasMuseum = sites.values().stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.MUSEUM);
         lord.hasSeat = sites.values().stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == lord.folk.seat);
         if (lord.hasSeat && lord.folk == Folk.STONE) {
             lord.stock[Stuff.GOLD.ordinal()] += Folk.FORGE;

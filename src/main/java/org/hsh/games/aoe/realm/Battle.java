@@ -18,7 +18,6 @@ final class Battle {
     private static final double GUARD_LEASH = 13;
     /** Soldiers who destroyed a building go on with the next one in this distance. */
     private static final double NEXT_SITE = 9;
-    private static final int TOWER_PAUSE = 20;
     private static final int ALARM_TICKS = 150;
     private static final int TENT_GOLD = 150;
     private static final int HERO_GEMS = 5;
@@ -34,6 +33,13 @@ final class Battle {
     /** The damage to a boss that a town needs for a part of the loot, and for the royal chest of a titan. */
     private static final double LEAST_PART = .05;
     private static final double ROYAL_PART = .2;
+    /** The chance in percent that a boss has an egg or a piece of a map. Titans always have both. */
+    private static final int EGG_CHANCE = 50;
+    private static final int PIECE_CHANCE = 60;
+    /** The spikes hurt who stands on them each half second, and break a little each time. */
+    private static final int SPIKES_TICKS = 5;
+    private static final int SPIKES_DAMAGE = 5;
+    private static final int SPIKES_WEAR = 3;
 
     private final Realm realm;
     private List<Unit> people = List.of();
@@ -53,7 +59,7 @@ final class Battle {
                 return;
             }
         }
-        if (unit.owner != Realm.WILD) return;
+        if (unit.owner != Realm.WILD || unit.horde > 0) return;
         boolean isFar = Math.hypot(unit.x - unit.homeX, unit.y - unit.homeY) > 5;
         if (!isFar && realm.random.nextInt(24) != 0) return;
         unit.task = Task.MOVE;
@@ -148,7 +154,7 @@ final class Battle {
         if (unit.wait > 0) return;
         unit.wait = unit.kind.pause;
         Boss boss = Boss.of(unit.kind);
-        double blast = boss == null ? 0 : boss.blast;
+        double blast = boss != null ? boss.blast : unit.kind == Kind.DRAKE ? Stable.FIRE : 0;
         if (reach >= 3 || blast > 0) realm.shots.add(new Realm.Shot(realm.ticks(), unit.x, unit.y, enemy != null ? enemy.x : site.centreX(), enemy != null ? enemy.y : site.centreY(), unit.kind));
         if (enemy == null) {
             hit(site, unit);
@@ -165,7 +171,7 @@ final class Battle {
     }
 
     private boolean isTooFar(Unit unit) {
-        return (unit.owner == Realm.WILD || unit.isGuard) && Math.hypot(unit.x - unit.homeX, unit.y - unit.homeY) > (unit.isGuard ? GUARD_LEASH : LEASH);
+        return (unit.owner == Realm.WILD && unit.horde == 0 || unit.isGuard) && Math.hypot(unit.x - unit.homeX, unit.y - unit.homeY) > (unit.isGuard ? GUARD_LEASH : LEASH);
     }
 
     private void chase(Unit unit, Unit enemy, Site site) {
@@ -276,6 +282,8 @@ final class Battle {
             flee(enemy, by);
             return;
         }
+        // The horde goes on to its target, whatever the towers do.
+        if (by == null && enemy.horde > 0) return;
         // Who gets a hit hits back, but an order of the player to move is stronger.
         boolean isFree = enemy.task == Task.IDLE || enemy.task == Task.GATHER || enemy.task == Task.CARRY || enemy.task == Task.BUILD;
         // An enemy from the wild also goes to a tower that shoots at it, but a person is more important.
@@ -310,6 +318,8 @@ final class Battle {
             lord.refund(loot);
             lord.gems += gems;
             if (boss.isTitan()) lord.titans++;
+            if (lord == best) realm.stable.perhaps(lord, boss.isTitan() ? 100 : EGG_CHANCE, boss.isRoyal, unit.x, unit.y);
+            realm.treasure.perhaps(lord, boss.isTitan() ? 100 : PIECE_CHANCE, unit.x, unit.y);
             realm.fortune.show(lord, (others.isEmpty() ? "You" : "You and " + String.join(" and ", others)) + " defeat " + boss.kind.label, loot, gems);
             if (boss.isTitan() || lord == best) realm.fortune.open(lord, boss.isTitan() ? part >= ROYAL_PART : boss.isRoyal, unit.x, unit.y);
             for (Lord other : winners) if (other != lord && !realm.isEnemy(lord.id, other.id)) realm.bond(lord.id, other.id).trust(lord.id, TOGETHER);
@@ -367,6 +377,10 @@ final class Battle {
             unit.hp += hero.hp() - before;
             lord.tell(Notice.Tone.GOOD, hero.champion.label + " is now level " + hero.level + ".", unit.x, unit.y);
         }
+        for (Pet pet : lord.pets) {
+            Unit unit = realm.units.get(pet.unit);
+            if (unit != null && Math.hypot(unit.x - x, unit.y - y) <= LESSON_RANGE) realm.stable.teach(lord, pet, lesson);
+        }
     }
 
     private void loseHero(Unit unit, Unit by) {
@@ -379,8 +393,8 @@ final class Battle {
 
     /** The soldiers at a building that fell attack the next one of the same owner. */
     private void nextSite(Site fallen) {
-        if (fallen.structure.isBarrier()) return;
-        Site next = realm.sites.values().stream().filter(s -> s.owner == fallen.owner && !s.structure.isBarrier())
+        if (fallen.structure.isBarrier() || fallen.structure == Structure.SPIKES) return;
+        Site next = realm.sites.values().stream().filter(s -> s.owner == fallen.owner && !s.structure.isBarrier() && s.structure != Structure.SPIKES)
                 .filter(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()) < NEXT_SITE)
                 .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()))).orElse(null);
         if (next == null) return;
@@ -405,8 +419,31 @@ final class Battle {
             site.wait = WATCH_TICKS;
             return;
         }
-        site.wait = TOWER_PAUSE / Math.max(1, site.guards.size());
-        realm.shots.add(new Realm.Shot(realm.ticks(), site.centreX(), site.centreY(), enemy.x, enemy.y, null));
+        site.wait = site.structure.pause() / Math.max(1, site.guards.size());
+        realm.shots.add(new Realm.Shot(realm.ticks(), site.centreX(), site.centreY(), enemy.x, enemy.y, null, site.structure));
+        double blast = site.structure.blast();
+        List<Unit> others = blast == 0 ? List.of() : realm.units.values().stream()
+                .filter(u -> u != enemy && u.kind != Kind.DEER && realm.isEnemy(site.owner, u.owner) && Math.hypot(u.x - enemy.x, u.y - enemy.y) <= blast).toList();
         hit(enemy, realm.might.damage(site, enemy), null, site.owner, site.id);
+        for (Unit other : others) hit(other, realm.might.damage(site, other), null, site.owner, site.id);
+    }
+
+    /** Null if nobody hurts this unit from below its feet. */
+    Site spikes(Unit unit) {
+        if (unit.kind.isShip()) return null;
+        Site site = realm.siteAt(unit.tileX(), unit.tileY());
+        return site != null && site.structure == Structure.SPIKES && site.isReady && realm.isEnemy(site.owner, unit.owner) ? site : null;
+    }
+
+    /** Who stands on the spikes of an enemy. */
+    void sting() {
+        if (realm.ticks() % SPIKES_TICKS != 0) return;
+        for (Unit unit : List.copyOf(realm.units.values())) {
+            Site site = spikes(unit);
+            if (site == null || unit.kind == Kind.DEER) continue;
+            hit(unit, SPIKES_DAMAGE + realm.lords.get(site.owner).age.ordinal(), null, site.owner, site.id);
+            site.hp -= SPIKES_WEAR;
+            if (site.hp <= 0) realm.remove(site);
+        }
     }
 }

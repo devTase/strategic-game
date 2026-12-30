@@ -19,8 +19,27 @@ public sealed interface Order {
     record Build(List<Integer> units, Structure structure, int x, int y) implements Order {
     }
 
-    /** A line of wall pieces between two tiles, both included. What stands there already becomes a part of the wall. */
-    record Wall(List<Integer> units, int fromX, int fromY, int toX, int toY) implements Order {
+    /** A line of pieces of a wall, or of spikes, between two tiles, both included. What stands there already becomes a part of the wall. */
+    record Wall(List<Integer> units, int fromX, int fromY, int toX, int toY, Structure piece) implements Order {
+        Wall(List<Integer> units, int fromX, int fromY, int toX, int toY) {
+            this(units, fromX, fromY, toX, toY, Structure.WALL);
+        }
+    }
+
+    /** An egg that is not ready costs gems. */
+    record Hatch(int egg) implements Order {
+    }
+
+    /** Gives an animal to a hero. {@code hero} is null if it stays in the stable. */
+    record Follow(Beast beast, Champion hero) implements Order {
+    }
+
+    /** Starts the hunt for the treasure of a complete map. */
+    record ReadMap() implements Order {
+    }
+
+    /** Takes the gems for the next level of a medal. */
+    record TakeMedal(Medal medal) implements Order {
     }
 
     /** Sends villagers to a building that is not complete. */

@@ -49,6 +49,18 @@ const Sound = (() => {
     // Bosses
     roar: (c, o, t) => { V.growl(c, o, t, { f: 88, len: 1.5, level: .3 }); V.drum(c, o, t, .4, 46); V.drum(c, o, t + .6, .32, 46); },
     wake: (c, o, t) => { [0, .7, 1.4].forEach((x, i) => SOUNDS.stomp(c, o, t + x + i * .02)); V.growl(c, o, t + 1.6, { f: 54, len: 2.8, level: .4 }); V.horn(c, o, t + 1.6, 38, .1, 2.4); V.horn(c, o, t + 1.6, 44, .07, 2.4); V.bell(c, o, t + 1.6, { f: 110, len: 4, level: .16 }); },
+    // Seasons, eggs, treasures and the red moon
+    season: (c, o, t) => { row(c, o, t, [62, 66, 69, 74, 78], .11, .13, 1.8); V.bell(c, o, t + .5, { f: 587, len: 2.2, level: .07 }); },
+    thunder: (c, o, t) => { V.hiss(c, o, t, { f: 900, to: 90, type: "lowpass", len: 2.6, level: .3, rise: .05 }); V.tone(c, o, t + .1, { f: 60, to: 28, len: 1.8, level: .22 }); },
+    rain: (c, o, t) => V.hiss(c, o, t, { f: 3600, to: 4200, q: .3, len: 3, level: .08, rise: 1 }),
+    gust: (c, o, t) => V.hiss(c, o, t, { f: 320, to: 620, q: 2.6, len: 3.4, level: .2, rise: 1.5 }),
+    hatch: (c, o, t) => { [0, .16, .27].forEach(x => V.hiss(c, o, t + x, { f: 2600, q: 3, len: .05, level: .4 })); for (let i = 0; i < 3; i++) V.tone(c, o, t + .5 + i * .14, { f: 1500 + i * 220, to: 2300 + i * 200, len: .1, level: .07, rise: .02 }); row(c, o, t + .55, [69, 74, 78, 81, 86], .08, .15, 1.6); },
+    dig: (c, o, t) => { V.hiss(c, o, t, { f: 620, q: .9, len: .2, level: .7, rise: .03 }); V.tone(c, o, t, { f: 130, to: 70, len: .1, level: .3 }); },
+    oil: (c, o, t) => V.hiss(c, o, t, { f: 5200, to: 2400, q: .6, len: 1.1, level: .28, rise: .12 }),
+    bolt: (c, o, t) => { knock(c, o, t, .36); V.hiss(c, o, t + .02, { f: 1700, to: 500, q: 1.6, len: .34, level: .46, rise: .03 }); V.pluck(c, o, t, 33, .22, .3); },
+    howl: (c, o, t) => [0, .35, .8].forEach((x, i) => V.tone(c, o, t + x, { f: 300 + i * 34, to: 520 + i * 40, type: "triangle", len: 1.5, level: .07, rise: .5 })),
+    moon: (c, o, t) => { V.bell(c, o, t, { f: 98, len: 5, level: .26 }); V.bell(c, o, t + 1.4, { f: 98, len: 5, level: .24 }); V.horn(c, o, t + .4, 38, .08, 1.6); V.horn(c, o, t + 2, 39, .08, 2); SOUNDS.howl(c, o, t + 2.4); },
+    dawn: (c, o, t) => { brass(c, o, t, [[[50, 57, 62], .5], [[55, 59, 62], .5], [[57, 61, 64], .5], [[50, 57, 62, 66], 1.6]]); row(c, o, t + 1.5, [74, 78, 81, 86], .1, .14, 2); },
     // Arena
     cheer: (c, o, t) => crowd(c, o, t, 1.6, .2),
     roars: (c, o, t) => { crowd(c, o, t, 3.4, .3); SOUNDS.triumph(c, o, t); },
@@ -74,7 +86,7 @@ const Sound = (() => {
   function crowd(c, o, t, len, level) { for (const [f, q] of [[520, 2], [980, 2.4], [1700, 3]]) V.hiss(c, o, t, { f, to: f * 1.15, q, len, level: level * either(.8, 1.1), rise: len * .22 }); }
 
   /** Sounds of one name do not come nearer together than this, in milliseconds. */
-  const GAPS = { chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
+  const GAPS = { oil: 500, dig: 700, rain: 2200, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
   const NEW_GAP = 110;
   /** So many sounds from the map can play in one moment. A large battle must stay clear. */
   const MOST = 14;

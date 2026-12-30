@@ -61,7 +61,11 @@ public final class Unit implements Serializable {
     int[] harm;
     /** A titan goes away at this tick. 0 for all others. */
     int leavesAt;
-    /** The health of a titan, which grows with the age of the town that it visits. 0 for all others. */
+    /** Null for everybody who is not an animal from an egg. */
+    Pet pet;
+    /** The wave of the red moon that it came with, or 0. */
+    int horde;
+    /** The health of a titan or of the horde, which grows with the age of the town that it visits. 0 for all others. */
     int most;
 
     Unit(int id, int owner, Kind kind, double x, double y) {
@@ -88,7 +92,7 @@ public final class Unit implements Serializable {
     }
 
     public int maxHp() {
-        return hero != null ? hero.hp() : most > 0 ? most : kind.hp;
+        return hero != null ? hero.hp() : pet != null ? pet.hp() : most > 0 ? most : kind.hp;
     }
 
     double reach() {

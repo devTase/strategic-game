@@ -92,6 +92,8 @@ final class Rival implements Serializable {
     private int friend;
     private int preySince;
     private boolean isHunt;
+    /** Its farmers do other work until the spring. */
+    private boolean isWinter;
 
     // What it knows in this thought.
     private transient Realm realm;
@@ -458,6 +460,7 @@ final class Rival implements Serializable {
         for (int i = 0; i < 4; i++) if (lord.stock[i] > 600) wishes[i] *= .3;
         double[] workers = new double[4];
         for (Unit unit : villagers) if (unit.job != 0) workers[stuffOf(unit)]++;
+        season(wishes, workers);
         for (Unit unit : villagers) {
             if (unit.task == Task.IDLE) employ(unit, wishes, workers);
         }
@@ -472,6 +475,33 @@ final class Rival implements Serializable {
         if (most == least || workers[most] < 2) return;
         int from = most;
         villagers.stream().filter(u -> u.job != 0 && u.task == Task.GATHER && u.amount == 0 && stuffOf(u) == from).findFirst().ifPresent(u -> employ(u, wishes, workers));
+    }
+
+    /** Farms give nothing in the winter, so the farmers cut trees and dig. In the spring some of them go back. */
+    private void season(double[] wishes, double[] workers) {
+        int food = Stuff.FOOD.ordinal();
+        if (realm.skies.farm() == 0) {
+            isWinter = true;
+            // The farms that are there still count for the wish, so not everybody looks for food.
+            if (nearest(Growth.BERRIES) == null) wishes[food] = 0;
+            for (Unit unit : villagers) {
+                if (unit.job == 0 || unit.jobGrowth != null || unit.task != Task.GATHER) continue;
+                workers[food]--;
+                employ(unit, wishes, workers);
+            }
+            return;
+        }
+        if (!isWinter) return;
+        isWinter = false;
+        double all = Arrays.stream(wishes).sum();
+        for (Unit unit : villagers) {
+            if (workers[food] >= villagers.size() * wishes[food] / all) return;
+            if (unit.job == 0 || unit.jobGrowth == null || unit.jobGrowth.stuff == Stuff.FOOD || unit.task != Task.GATHER || unit.amount > 0) continue;
+            int old = stuffOf(unit);
+            if (!farm(unit)) return;
+            workers[old]--;
+            workers[food]++;
+        }
     }
 
     private double stoneWish() {
@@ -511,6 +541,7 @@ final class Rival implements Serializable {
     }
 
     private boolean farm(Unit unit) {
+        if (realm.skies.farm() == 0) return false;
         for (Site site : sites) {
             if (site.structure != Structure.FARM || !site.isReady || villagers.stream().anyMatch(u -> u.job == site.id)) continue;
             return give(new Order.Gather(List.of(unit.id), site.id)).ok();
@@ -744,7 +775,7 @@ final class Rival implements Serializable {
     }
 
     private List<Site> enemySites() {
-        return realm.sites.values().stream().filter(s -> s.owner >= 0 && realm.isEnemy(id, s.owner) && !realm.lords.get(s.owner).isFallen && realm.knows(lord, s)).toList();
+        return realm.sites.values().stream().filter(s -> s.owner >= 0 && realm.isEnemy(id, s.owner) && !realm.lords.get(s.owner).isFallen && s.structure != Structure.SPIKES && realm.knows(lord, s)).toList();
     }
 
     // --- Help for a friend
@@ -817,7 +848,8 @@ final class Rival implements Serializable {
             boolean isCamp = goal == null;
             // Bandits are for the time between two attacks, or for a town that knows no other town.
             if (isCamp && home.size() >= CAMP_ARMY && (realm.ticks() < nextWave || enemySites().isEmpty())) goal = nearestCamp();
-            if (goal == null) return;
+            // Nobody marches below the red moon.
+            if (goal == null || !isCamp && realm.siege.isNight()) return;
             // Some stay and guard the town.
             wave.addAll(ids(home.subList(home.size() / 6, home.size())));
             waveSize = wave.size();

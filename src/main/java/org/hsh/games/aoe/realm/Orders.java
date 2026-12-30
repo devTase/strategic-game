@@ -71,13 +71,17 @@ final class Orders {
             case Order.OpenDoor o -> openDoor(o);
             case Order.WarCry o -> cry();
             case Order.ClimbOut o -> climbOut();
+            case Order.Hatch o -> hatch(o);
+            case Order.Follow o -> follow(o);
+            case Order.ReadMap o -> readMap();
+            case Order.TakeMedal o -> takeMedal(o);
             case Order.Give o -> realm.envoys.give(lord, o.lord(), o.stuff());
         };
     }
 
     /** The own units of an order. Some can be dead since the player gave it. */
     private List<Unit> own(List<Integer> ids) {
-        return ids.stream().distinct().map(realm.units::get).filter(Objects::nonNull).filter(u -> u.owner == lord.id).toList();
+        return ids.stream().distinct().map(realm.units::get).filter(Objects::nonNull).filter(u -> u.owner == lord.id && u.pet == null).toList();
     }
 
     private List<Unit> villagers(List<Integer> ids) {
@@ -163,7 +167,7 @@ final class Orders {
     }
 
     private Site found(Structure structure, Price price, int x, int y) {
-        // A gate or a tower takes the place of a piece of the wall.
+        // A gate, a tower or a cauldron takes the place of a piece of the wall.
         Site wall = realm.siteAt(x, y);
         if (wall != null) {
             if (!wall.isReady) lord.refund(wall.paid());
@@ -182,12 +186,15 @@ final class Orders {
         if (!realm.isInside(o.fromX(), o.fromY()) || !realm.isInside(o.toX(), o.toY())) return Reply.no("That is outside the map.");
         List<int[]> line = line(o.fromX(), o.fromY(), o.toX(), o.toY());
         if (line.size() > MAX_WALL) return Reply.no("This wall is too long. Build it in two parts.");
-        List<int[]> free = line.stream().filter(t -> realm.obstacle(lord, Structure.WALL, t[0], t[1]) == null).toList();
-        if (free.isEmpty()) return Reply.no(realm.obstacle(lord, Structure.WALL, o.toX(), o.toY()));
-        Price price = Structure.WALL.price(lord.age);
+        Structure piece = o.piece();
+        if (piece != Structure.WALL && piece != Structure.SPIKES) return Reply.no("You cannot build a line of this.");
+        if (piece.age.compareTo(lord.age) > 0) return Reply.no("You need the " + piece.age.label + ".");
+        List<int[]> free = line.stream().filter(t -> realm.obstacle(lord, piece, t[0], t[1]) == null).toList();
+        if (free.isEmpty()) return Reply.no(realm.obstacle(lord, piece, o.toX(), o.toY()));
+        Price price = piece.price(lord.age);
         Price all = price.times(free.size());
         if (!lord.canPay(all)) return Reply.no(lord.missing(all));
-        List<Site> pieces = free.stream().map(t -> found(Structure.WALL, price, t[0], t[1])).toList();
+        List<Site> pieces = free.stream().map(t -> found(piece, price, t[0], t[1])).toList();
         for (int i = 0; i < group.size(); i++) labour.startBuilding(group.get(i), pieces.get(i * pieces.size() / group.size()));
         return Reply.OK;
     }
@@ -593,6 +600,47 @@ final class Orders {
         return Reply.OK;
     }
 
+    /** An egg that is not ready costs gems. */
+    private Reply hatch(Order.Hatch o) {
+        Egg egg = lord.eggs.stream().filter(e -> e.id() == o.egg()).findFirst().orElse(null);
+        if (egg == null) return Reply.no("This egg is not in your stable.");
+        int gems = egg.gems(realm.ticks());
+        if (lord.gems < gems) return Reply.no("You need " + (gems - lord.gems) + " more gems.");
+        lord.gems -= gems;
+        realm.stable.hatch(lord, egg);
+        return Reply.OK;
+    }
+
+    private Reply follow(Order.Follow o) {
+        Pet pet = lord.pet(o.beast());
+        if (pet == null) return Reply.no("You do not have this animal.");
+        if (o.hero() != null && lord.hero(o.hero()) == null) return Reply.no("This hero is not in your town.");
+        if (pet.master == o.hero()) return Reply.OK;
+        // Two animals change their heroes.
+        for (Pet other : lord.pets) if (o.hero() != null && other.master == o.hero()) {
+            other.master = pet.master;
+            realm.stable.leave(other);
+        }
+        pet.master = o.hero();
+        realm.stable.leave(pet);
+        return Reply.OK;
+    }
+
+    private Reply readMap() {
+        String obstacle = realm.treasure.obstacle(lord);
+        if (obstacle != null) return Reply.no(obstacle);
+        if (!realm.treasure.start(lord)) return Reply.no("Nobody can read this map now.");
+        lord.tell(Notice.Tone.GOOD, "The map shows a first place.", lord.hunt.circleX, lord.hunt.circleY);
+        return Reply.OK;
+    }
+
+    private Reply takeMedal(Order.TakeMedal o) {
+        int index = o.medal().ordinal();
+        if (lord.medals[index] >= o.medal().level(lord)) return Reply.no("You do not have this medal yet.");
+        lord.gems += Medal.GEMS[lord.medals[index]++];
+        return Reply.OK;
+    }
+
     private Gear gear(int id) {
         return lord.bag.stream().filter(g -> g.id() == id).findFirst().orElse(null);
     }
@@ -635,6 +683,7 @@ final class Orders {
         }
         Unit unit = realm.units.get(o.id());
         if (unit == null || unit.owner != lord.id) return Reply.no("This is not yours.");
+        if (unit.pet != null) return Reply.no("Nobody sends this animal away.");
         if (unit.kind == Kind.VILLAGER && realm.units.values().stream().filter(u -> u.owner == lord.id && u.kind == Kind.VILLAGER).count() == 1) {
             return Reply.no("You need your last villager.");
         }

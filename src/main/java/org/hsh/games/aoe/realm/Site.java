@@ -92,7 +92,7 @@ public final class Site implements Serializable {
 
     /** A person can walk over it. A wall that is not complete stops nobody. */
     boolean isFlat() {
-        return structure == Structure.FARM || structure.isBarrier() && !isReady;
+        return structure == Structure.FARM || structure == Structure.SPIKES || structure.isBarrier() && !isReady;
     }
 
     public int hp() {

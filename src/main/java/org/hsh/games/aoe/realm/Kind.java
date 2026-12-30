@@ -57,7 +57,17 @@ public enum Kind {
     /** The titans. They are too strong for one town. */
     TREANT("Elderroot, the Walking Oak", null, null, Price.FREE, 0, 2300, 15, 1, 0, 32, .06, 8),
     HYDRA("Mirefang, the Hydra", null, null, Price.FREE, 0, 5500, 19, 2, 3, 20, .08, 9),
-    COLOSSUS("Emberhulk, the Burning Colossus", null, null, Price.FREE, 0, 11_000, 30, 3, 0, 34, .065, 9);
+    COLOSSUS("Emberhulk, the Burning Colossus", null, null, Price.FREE, 0, 11_000, 30, 3, 0, 34, .065, 9),
+    /** The animals from eggs. {@link Pet} makes them stronger with each level. */
+    TAME_WOLF("Wolf", null, null, Price.FREE, 0, 70, 7, 0, 0, 16, .16, 7),
+    FALCON("Falcon", null, null, Price.FREE, 0, 45, 6, 0, 0, 11, .22, 12),
+    TAME_BEAR("Bear", null, null, Price.FREE, 0, 140, 11, 1, 0, 24, .145, 6),
+    WHITE_STAG("White Stag", null, null, Price.FREE, 0, 100, 6, 0, 0, 20, .17, 8),
+    GRIFFIN("Griffin", null, null, Price.FREE, 0, 140, 13, 1, 0, 18, .19, 10),
+    DRAKE("Dragon", null, null, Price.FREE, 0, 125, 13, 1, 3.5, 26, .155, 9),
+    /** They come only with the red moon. */
+    GHOUL("Ghoul", null, null, Price.FREE, 0, 38, 5, 0, 0, 17, .115, 6),
+    REAVER("The Red Reaver", null, null, Price.FREE, 0, 320, 15, 2, 0, 22, .095, 8);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -106,7 +116,12 @@ public enum Kind {
 
     /** Can be in a squad: soldiers on land, heroes and monks. */
     boolean canJoin() {
-        return !isWorker() && !isTrader() && !isShip();
+        return !isWorker() && !isTrader() && !isShip() && !isTame();
+    }
+
+    /** An animal from an egg. It follows a hero and takes no orders. */
+    public boolean isTame() {
+        return compareTo(TAME_WOLF) >= 0 && compareTo(DRAKE) <= 0;
     }
 
     /** A church cannot heal wood. */
@@ -142,7 +157,7 @@ public enum Kind {
     }
 
     private boolean isBeast() {
-        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == DRAGON || this == HYDRA;
+        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == GHOUL || this == DRAGON || this == HYDRA;
     }
 
     /** Looks for enemies without an order. A ram is only for buildings. */
@@ -163,7 +178,7 @@ public enum Kind {
 
     /** More damage to a building. */
     int bonusAgainstWalls() {
-        return this == HAMMERER ? 8 : this == RAM ? 45 : this == CATAPULT ? 25 : this == CANNON || this == GALLEON ? 45 : 0;
+        return this == HAMMERER ? 8 : this == REAVER ? 20 : this == RAM ? 45 : this == CATAPULT ? 25 : this == CANNON || this == GALLEON ? 45 : 0;
     }
 
     /** What a hero learns when this unit falls. */
@@ -171,9 +186,11 @@ public enum Kind {
         return switch (this) {
             case DEER -> 0;
             case WOLF, BOAR -> 8;
-            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER -> 14;
+            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, GHOUL -> 14;
             case BEAR, SPIDER, PIRATE -> 20;
             case TROLL -> 45;
+            case REAVER -> 90;
+            case TAME_WOLF, TAME_BEAR, FALCON, WHITE_STAG, GRIFFIN, DRAKE -> 30;
             case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON -> 150;
             case TREANT, HYDRA, COLOSSUS -> 500;
             case HERO -> 80;
@@ -184,11 +201,12 @@ public enum Kind {
     /** The gold that a town gets for this enemy. A boss has its own loot. */
     int bounty() {
         return switch (this) {
-            case WOLF, BOAR -> 5;
+            case WOLF, BOAR, GHOUL -> 5;
             case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER -> 8;
             case BEAR, SPIDER -> 12;
             case TROLL -> 30;
             case PIRATE -> 40;
+            case REAVER -> 60;
             default -> 0;
         };
     }

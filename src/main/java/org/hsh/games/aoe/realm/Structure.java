@@ -33,7 +33,12 @@ public enum Structure {
     TOURNEY_GROUND("Tournament Ground", Age.FEUDAL, 3, 800, 450, new Price(0, 200, 0, 0), 0, 6, "All your riders hit 10% harder, trains Lancers"),
     GREAT_OAK("Great Oak", Age.FEUDAL, 3, 800, 450, new Price(0, 200, 0, 0), 0, 11, "All your archers hit 10% harder, trains Longbowmen"),
     DEEP_FORGE("Deep Forge", Age.FEUDAL, 3, 900, 450, new Price(0, 200, 0, 0), 0, 6, "Gives gold and stone without work, trains Hammerers"),
-    CARAVANSERAI("Caravanserai", Age.FEUDAL, 3, 800, 450, new Price(0, 200, 0, 0), 0, 6, "Gives gold without work, trains Camel Archers");
+    CARAVANSERAI("Caravanserai", Age.FEUDAL, 3, 800, 450, new Price(0, 200, 0, 0), 0, 6, "Gives gold without work, trains Camel Archers"),
+    MUSEUM("Museum", Age.FEUDAL, 3, 800, 500, new Price(0, 200, 100, 0), 0, 6, "Shows what your heroes dig up. Complete collections help your town for ever"),
+    /** The defences against the red moon. */
+    SPIKES("Spikes", Age.FEUDAL, 1, 60, 40, new Price(0, 12, 0, 0), 0, 2, "Hurts and slows every enemy who walks over it, until it breaks"),
+    OIL_CAULDRON("Oil Cauldron", Age.FEUDAL, 1, 520, 260, new Price(0, 60, 0, 60), 0, 5, "Pours hot oil on all enemies beside it. It can stand in a wall"),
+    BALLISTA("Ballista Tower", Age.CASTLES, 2, 1100, 700, new Price(0, 200, 80, 120), 0, 12, "Shoots heavy bolts very far, and needs no guards");
 
     public final String label;
     /** Null if a player cannot build it. */
@@ -61,6 +66,11 @@ public enum Structure {
     /** Its material, and with it the name, the price and the strength, changes with the age of the town. */
     public boolean hasMaterial() {
         return isBarrier() || this == WATCH_TOWER;
+    }
+
+    /** Villagers build it in a line, and only the last piece is news. */
+    boolean isPiece() {
+        return isBarrier() || this == SPIKES;
     }
 
     /** A piece of a wall. Without a gap between two pieces nobody walks through. */
@@ -98,12 +108,27 @@ public enum Structure {
 
     /** Damage of the arrows of this building. 0 if it does not shoot. */
     public int arrows() {
-        return this == CASTLE ? 13 : this == WATCH_TOWER ? 8 : this == TOWN_CENTER ? 7 : 0;
+        return this == BALLISTA ? 38 : this == OIL_CAULDRON ? 16 : this == CASTLE ? 13 : this == WATCH_TOWER ? 8 : this == TOWN_CENTER ? 7 : 0;
     }
 
     /** Distance in tiles from the middle of the building. */
     public double range() {
-        return this == WATCH_TOWER ? 9 : 8;
+        return this == WATCH_TOWER ? 9 : this == BALLISTA ? 12 : this == OIL_CAULDRON ? 2.4 : 8;
+    }
+
+    /** Ticks between two shots. */
+    int pause() {
+        return this == BALLISTA ? 42 : this == OIL_CAULDRON ? 30 : 20;
+    }
+
+    /** Its shot hurts everybody in this distance from the target. */
+    double blast() {
+        return this == OIL_CAULDRON ? 1.6 : this == BALLISTA ? .8 : 0;
+    }
+
+    /** Can take the place of a piece of an own wall. */
+    public boolean fitsInWall() {
+        return this == GATE || this == WATCH_TOWER || this == OIL_CAULDRON;
     }
 
     /** Soldiers that can stand on it. Without a guard such a building does not shoot, and each guard makes it faster. */

@@ -37,6 +37,9 @@ function assign(element, name, value) {
   else element.setAttribute(name, value);
 }
 
+/** The windows of the game. Only one of them is open. */
+const Books = { all: [], close() { for (const book of this.all) book.close(); } };
+
 /** 3:05 or 2:10:00 */
 function clock(ticks) {
   const all = Math.ceil(ticks / Realm.rules.ticksPerSecond), two = n => String(n).padStart(2, "0");

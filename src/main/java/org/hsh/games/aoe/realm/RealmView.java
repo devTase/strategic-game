@@ -31,6 +31,7 @@ public final class RealmView {
             one.put("takes", s.takes().stream().map(Stuff::ordinal).toList());
             if (s.hasMaterial()) one.put("ages", Arrays.stream(Age.values()).map(a -> Map.of("label", s.label(a), "hp", s.hp(a), "price", price(s.price(a)))).toList());
             one.put("isBarrier", s.isBarrier());
+            one.put("fitsInWall", s.fitsInWall());
             one.put("room", s.room);
             one.put("folk", Folk.of(s));
             structures.put(s.name(), one);
@@ -54,6 +55,7 @@ public final class RealmView {
             one.put("isTrader", k.isTrader());
             one.put("isWorker", k.isWorker());
             one.put("isSoldier", k.isSoldier());
+            one.put("isTame", k.isTame());
             one.put("folk", Folk.of(k));
             kinds.put(k.name(), one);
         }
@@ -111,6 +113,19 @@ public final class RealmView {
         rules.put("missions", missions);
         rules.put("ranks", Arrays.stream(Rank.values()).map(r -> Map.of("label", r.label, "points", r.points, "gems", r.gems, "chest", r.isRoyal ? "royal" : "chest")).toList());
         rules.put("ring", Map.of("full", (int) Arena.FULL, "lift", Arena.LIFT, "most", Arena.MOST));
+        rules.put("seasons", Arrays.stream(Season.values()).map(s -> Map.of("id", s, "label", s.label, "effect", s.effect, "feast", s.feast, "task", s.duty.label, "ticks", s.ticks)).toList());
+        rules.put("weathers", Arrays.stream(Weather.values()).collect(Collectors.toMap(Weather::name, w -> Map.of("label", w.label, "effect", w.effect))));
+        Map<String, Object> beasts = new LinkedHashMap<>();
+        for (Beast b : Beast.values()) beasts.put(b.name(), Map.of("kind", b.kind, "rarity", b.rarity, "effect", b.effect, "names", b.names));
+        rules.put("beasts", beasts);
+        rules.put("nests", Stable.NESTS);
+        rules.put("eggs", Arrays.stream(Egg.TICKS).boxed().toList());
+        rules.put("troves", Arrays.stream(Trove.values()).map(t -> Map.of("id", t, "label", t.label, "effect", t.effect, "finds", t.finds())).toList());
+        rules.put("finds", Arrays.stream(Find.values()).collect(Collectors.toMap(Find::name, f -> f.label)));
+        rules.put("medals", Arrays.stream(Medal.values()).map(m -> Map.of("id", m, "label", m.label, "text", m.text, "amounts", Arrays.stream(m.amounts).boxed().toList())).toList());
+        rules.put("medalGems", Arrays.stream(Medal.GEMS).boxed().toList());
+        rules.put("pieces", Treasure.PIECES);
+        rules.put("siegeWarning", Siege.WARNING);
         rules.put("land", land(realm));
         return rules;
     }
@@ -157,6 +172,15 @@ public final class RealmView {
         // Everybody hears where a boss lives. How it is now needs somebody who sees it.
         view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> boss(realm, u)).toList());
         view.put("arena", arena(realm, lord));
+        view.put("season", season(realm, lord));
+        view.put("eggs", lord.eggs.stream().map(e -> List.of(e.id(), e.rarity(), Math.max(0, e.readyAt() - realm.ticks()), e.gems(realm.ticks()))).toList());
+        view.put("pets", lord.pets.stream().map(p -> pet(realm, p)).toList());
+        view.put("pieces", lord.pieces);
+        view.put("hunt", lord.hunt == null ? null : hunt(lord.hunt));
+        view.put("finds", lord.finds);
+        view.put("hasMuseum", lord.hasMuseum);
+        view.put("medals", Arrays.stream(Medal.values()).map(m -> List.of(lord.medals[m.ordinal()], m.done(lord))).toList());
+        view.put("siege", siege(realm, lord));
         view.put("duel", lord.duel == null ? null : duel(realm, lord.duel));
         view.put("goal", goal(realm, lord));
         view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0)).toList());
@@ -171,7 +195,7 @@ public final class RealmView {
                 .map(n -> List.of(n.id, n.growth, n.x, n.y, n.amount)).toList());
         view.put("gone", realm.gone.entrySet().stream().filter(e -> e.getValue() > since).map(Map.Entry::getKey).toList());
         view.put("shots", realm.shots.stream().filter(s -> realm.isVisible(player, s.toX(), s.toY()) || realm.isVisible(player, s.fromX(), s.fromY()))
-                .map(s -> List.of(s.tick(), round(s.fromX()), round(s.fromY()), round(s.toX()), round(s.toY()), s.by() == null ? "" : s.by().name())).toList());
+                .map(s -> List.of(s.tick(), round(s.fromX()), round(s.fromY()), round(s.toX()), round(s.toY()), s.by() != null ? s.by().name() : s.from() == null ? "" : s.from().name())).toList());
         view.put("fallen", realm.fallen.stream().filter(f -> realm.isVisible(player, f.x(), f.y()))
                 .map(f -> List.of(f.tick(), f.id(), f.kind(), f.owner(), round(f.x()), round(f.y()), f.by() == player ? f.gold() : 0)).toList());
         if (lord.exploredRevision > since) {
@@ -280,10 +304,68 @@ public final class RealmView {
         return text.toString();
     }
 
+    private static Map<String, Object> season(Realm realm, Lord lord) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("id", realm.season);
+        one.put("left", Math.max(0, realm.seasonAt + realm.season.ticks - realm.ticks()));
+        one.put("year", realm.years + 1);
+        one.put("weather", realm.weather);
+        one.put("isFrozen", realm.isFrozen);
+        one.put("done", Math.min(realm.skies.feast(lord), realm.season.amount(lord)));
+        one.put("amount", realm.season.amount(lord));
+        one.put("isDone", lord.isFeastDone);
+        one.put("loot", price(Merchant.scaled(lord, realm.season.loot)));
+        one.put("gems", realm.season.gems);
+        return one;
+    }
+
+    private static Map<String, Object> pet(Realm realm, Pet p) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("beast", p.beast);
+        one.put("level", p.level);
+        one.put("stage", p.stage());
+        one.put("next", p.nextStage());
+        one.put("experience", p.level == Pet.MAX_LEVEL ? 1 : round((double) p.experience / p.needed()));
+        one.put("hp", p.hp());
+        one.put("attack", p.attack());
+        one.put("master", p.master);
+        one.put("unit", p.unit);
+        one.put("rest", p.unit != 0 ? 0 : Math.max(0, p.readyAt - realm.ticks()));
+        return one;
+    }
+
+    /** The place itself is a secret until a hero is near it. */
+    private static Map<String, Object> hunt(Hunt h) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("step", h.step);
+        one.put("steps", Hunt.STEPS);
+        one.put("clue", h.clue);
+        one.put("circle", List.of(round(h.circleX), round(h.circleY), Treasure.CIRCLE));
+        one.put("spot", h.isSeen ? List.of(h.x + .5, h.y + .5) : null);
+        one.put("dug", round((double) h.dug / Treasure.DIG));
+        return one;
+    }
+
+    private static Map<String, Object> siege(Realm realm, Lord lord) {
+        Night night = realm.night;
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("isNight", realm.siege.isNight());
+        one.put("next", night.nextAt == 0 ? -1 : Math.max(0, night.nextAt - realm.ticks()));
+        one.put("wave", night.wave);
+        one.put("waves", night.waves);
+        one.put("left", realm.siege.isNight() ? realm.siege.left() : 0);
+        one.put("until", night.wave < night.waves ? Math.max(0, night.waveAt - realm.ticks()) : 0);
+        one.put("held", realm.siege.isNight() ? realm.siege.held() : 0);
+        one.put("best", lord.bestNight);
+        return one;
+    }
+
+    /** Hero, level, most health and stage are only there for who has them. */
     private static List<Object> unit(Unit u) {
         boolean isFull = u.amount > 0 && u.load != null;
         List<Object> one = new ArrayList<>(List.of(u.id, u.owner, u.kind, round(u.x), round(u.y), u.hp, u.task, u.isWalking() ? 1 : 0, u.target, isFull ? u.load.ordinal() : -1, u.amount));
         if (u.hero != null) one.addAll(List.of(u.hero.champion, u.hero.level, u.maxHp()));
+        else if (u.pet != null) one.addAll(List.of("", u.pet.level, u.maxHp(), u.pet.stage()));
         else if (u.most > 0) one.addAll(List.of("", 0, u.most));
         return one;
     }
@@ -436,6 +518,10 @@ public final class RealmView {
         one.put("title", p.title());
         one.put("loot", p.loot() == null ? null : price(p.loot()));
         one.put("relic", p.relic());
+        one.put("egg", p.egg());
+        one.put("beast", p.beast());
+        one.put("stage", p.stage());
+        one.put("find", p.find());
         return one;
     }
 

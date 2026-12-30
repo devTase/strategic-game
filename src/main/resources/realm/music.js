@@ -23,6 +23,9 @@ const Music = (() => {
     IRON_GATE: { mood: "BATTLE", beat: .2, meter: 6, root: 40, key: { F: 1 },
       A: ["Em D Em Bm C D Bm Em", "E2 G B2 e|d2 A F3|E2 G B2 e|f2 d B3|e2 c G2 c|d2 f a3|f2 d B2 d|e6"],
       B: ["G D Am Em C D Bm Em", "g2 d B2 d|f2 d A3|e2 c A2 c|B6|g2 e c2 e|f2 a f2 d|d2 B F2 B|e6"] },
+    RED_MOON: { mood: "NIGHT", beat: .24, meter: 4, root: 38, key: { B: -1 },
+      A: ["Dm Dm Bb Am Gm Dm Am Dm", "D2 A2 d4|f2 e2 d4|d2 B2 F4|E2 A2 c4|G2 B2 d4|f2 d2 A4|c2 A2 E4|D8"],
+      B: ["F C Dm Bb Gm Dm Am Dm", "c2 f2 c4|e2 c2 G4|f2 e2 d4|f2 d2 B4|g2 f2 d4|a4 f4|e2 d2 c4|d8"] },
     OLD_POWER: { mood: "BOSS", beat: .32, meter: 4, root: 36, key: { E: -1, A: -1, B: -1 },
       A: ["Cm Cm Ab Gm Cm Ab Fm Gm", "C4 E2 D2|C4 G4|A4 G2 E2|G6 z2|c4 B2 A2|A2 G2 E4|F2 A2 c2 A2|G8"],
       B: ["Fm Cm Ab Gm Fm Cm Gm Cm", "c4 A4|G2 E2 C4|c2 e2 c2 A2|B4 G4|c4 A4|G2 c2 e4|d2 B2 G2 B2|c8"] },
@@ -31,7 +34,7 @@ const Music = (() => {
       B: ["Am Em F Em Am Dm F Em", "c4 A4|B6 z2|A2 F2 C4|E8|z4 A4|F4 D4|C2 F2 A4|z4 E4"] },
   };
   /** A town in peace has some time without music. */
-  const REST = [9, 22], FORMS = { PEACE: "AABA", BATTLE: "AABB", BOSS: "AABB", DUNGEON: "AB", ARENA: "AABB" };
+  const REST = [9, 22], FORMS = { PEACE: "AABA", BATTLE: "AABB", NIGHT: "AABB", BOSS: "AABB", DUNGEON: "AB", ARENA: "AABB" };
   const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
   /** The bars of a part: the chord, and the notes with their place and length in eighths. */
@@ -52,7 +55,7 @@ const Music = (() => {
   const near = (level, part = .12) => level * (1 + (Math.random() - .5) * 2 * part);
   /** Plays one bar. `turn` is the number of the part in this tune, and `age` goes from 0 to 9. */
   function bar(c, out, start, tune, { chord: [root, third, fifth], notes, length }, { mood, turn, index, age, isLast }) {
-    const step = tune.beat, isLoud = mood === "BATTLE" || mood === "BOSS" || mood === "ARENA", at = x => start + x * step + Math.random() * .008;
+    const step = tune.beat, isLoud = mood === "BATTLE" || mood === "BOSS" || mood === "ARENA" || mood === "NIGHT", at = x => start + x * step + Math.random() * .008;
     const lead = (voice, shift, level, long = 1) => { for (const n of notes) voice(c, out, at(n.at), n.note + shift, near(level) * (n.at === 0 ? 1.12 : 1), n.eighths * step * long); };
     const strum = (x, tones, level) => tones.forEach((n, i) => V.pluck(c, out, at(x) + i * .022, n, near(level), 2));
 
@@ -107,6 +110,7 @@ const Music = (() => {
   function mood(now) {
     if (Arena.isOpen && Realm.state.duel && Realm.state.duel.winner < 0) return "ARENA";
     if (Dungeon.isOpen && Realm.state.delve) return "DUNGEON";
+    if (Realm.state.siege.isNight) return "NIGHT";
     return now - foughtAt < CALM ? isBossFight ? "BOSS" : "BATTLE" : "PEACE";
   }
 
@@ -158,6 +162,9 @@ const Music = (() => {
     nature = now + 1400 + Math.random() * 3600;
     if (Dungeon.isOpen && Realm.state.delve) { Sound.hit("drip", .4 + Math.random() * .6, Math.random() * 2 - 1); return; }
     if (now - foughtAt < CALM || !Realm.state.speed || Arena.isOpen) return;
+    const { weather, id } = Realm.state.season;
+    if (weather === "RAIN" || weather === "STORM") { nature = now + 2300; Sound.hit("rain", 1, Math.random() * .6 - .3); return; }
+    if (weather === "SNOW" || id === "WINTER" && Math.random() < .3) { Sound.hit("gust", .5 + Math.random() * .5, Math.random() * 2 - 1); return; }
     const [x, y] = MapView.toMap(innerWidth / 2, innerHeight / 2), n = Realm.rules.size; let trees = 0, water = 0;
     for (let i = 0; i < 24; i++) {
       const a = x + (Math.random() - .5) * 18 | 0, b = y + (Math.random() - .5) * 18 | 0;
@@ -165,7 +172,7 @@ const Music = (() => {
       if (Realm.nodeAt(a, b)?.growth === "TREE") trees++; else if ("ow".includes(Ground.codeAt(a, b))) water++;
     }
     if (water > 3 && Math.random() < .7) Sound.hit("wave", Math.min(1, water / 12), Math.random() - .5);
-    else if (trees && Math.random() < .3 + trees / 12) Sound.hit("bird", .5 + Math.random() * .5, Math.random() * 2 - 1);
+    else if (trees && id !== "WINTER" && Math.random() < .3 + trees / 12) Sound.hit("bird", .5 + Math.random() * .5, Math.random() * 2 - 1);
   }
 
   setInterval(tick, TICK);

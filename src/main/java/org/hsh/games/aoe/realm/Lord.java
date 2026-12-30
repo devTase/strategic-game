@@ -107,6 +107,28 @@ final class Lord implements Serializable {
     /** The level of each {@link Relic}. */
     int[] relics = new int[Relic.values().length];
 
+    /** The eggs and the animals from them. */
+    List<Egg> eggs = new ArrayList<>();
+    int lastEgg;
+    List<Pet> pets = new ArrayList<>();
+    /** Pieces of treasure maps, the hunt that goes on, or null, and how many treasures the town has. */
+    int pieces;
+    Hunt hunt;
+    int hunts;
+    /** The things for the museum. */
+    List<Find> finds = new ArrayList<>();
+    boolean hasMuseum;
+    /** The level of each {@link Medal} for which the town has its gems, and all levels that it heard about. */
+    int[] medals = new int[Medal.values().length];
+    int medalsKnown;
+    /** The most waves that the town held in one siege night. */
+    int bestNight;
+    /** What the town did of the task of the festival before this season. */
+    int feastFrom;
+    boolean isFeastDone;
+    /** Festivals that the town celebrated. */
+    int feasts;
+
     /** What the villagers brought home in this second, and in a normal second of the last minutes. */
     double[] brought = new double[Stuff.values().length];
     double[] income = new double[Stuff.values().length];
@@ -135,6 +157,14 @@ final class Lord implements Serializable {
         if (relics == null) relics = new int[Relic.values().length];
         if (ringAt == null) ringAt = new int[Realm.MAX_RIVALS + 1];
         deeds = Arrays.copyOf(deeds, Duty.values().length);
+        if (eggs == null) {
+            eggs = new ArrayList<>();
+            pets = new ArrayList<>();
+            finds = new ArrayList<>();
+            medals = new int[0];
+            feastFrom = deeds[Season.SPRING.duty.ordinal()];
+        }
+        medals = Arrays.copyOf(medals, Medal.values().length);
     }
 
     private void addSquads() {
@@ -183,15 +213,20 @@ final class Lord implements Serializable {
         return heroes.stream().filter(h -> h.champion == champion).findFirst().orElse(null);
     }
 
+    /** Null if the town does not have this animal. */
+    Pet pet(Beast beast) {
+        return pets.stream().filter(p -> p.beast == beast).findFirst().orElse(null);
+    }
+
     /** Null if there is no squad with this number. */
     Squad squad(int number) {
         return number >= 1 && number <= Squad.COUNT ? squads.get(number - 1) : null;
     }
 
-    /** One time each second. */
-    void count() {
+    /** One time each second. In the winter the farms rest, but the town does not forget what they give. */
+    void count(boolean isWinter) {
         for (int i = 0; i < income.length; i++) {
-            income[i] += (brought[i] - income[i]) / INCOME_SECONDS;
+            if (!isWinter || i != Stuff.FOOD.ordinal() || brought[i] > income[i]) income[i] += (brought[i] - income[i]) / INCOME_SECONDS;
             brought[i] = 0;
         }
     }

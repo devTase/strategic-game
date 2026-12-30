@@ -144,7 +144,8 @@ final class Labour {
         }
         // To the centre of the tile first, so people do not work on top of each other.
         if (unit.way != null && !realm.walk(unit)) return;
-        if (piece(unit, node.growth.stuff, node.growth.pace)) realm.take(node);
+        int pace = node.growth == Growth.FISH ? node.growth.pace * 100 / realm.season.fish : node.growth.pace;
+        if (piece(unit, node.growth.stuff, pace)) realm.take(node);
     }
 
     private void farm(Unit unit, Site farm) {
@@ -163,7 +164,9 @@ final class Labour {
             return;
         }
         if (unit.way != null && !realm.walk(unit) || !isInside) return;
-        if (piece(unit, Stuff.FOOD, Growth.FARM_PACE) && unit.amount % 4 == 0 && unit.task == Task.GATHER) {
+        // In the winter the farmer waits for the spring.
+        int work = realm.skies.farm();
+        if (work > 0 && piece(unit, Stuff.FOOD, Growth.FARM_PACE * 100 / work) && unit.amount % 4 == 0 && unit.task == Task.GATHER) {
             realm.routeNear(unit, farm.x + realm.random.nextInt(farm.structure.size), farm.y + realm.random.nextInt(farm.structure.size));
         }
     }
@@ -269,7 +272,7 @@ final class Labour {
         site.hp = Math.min(site.most, site.hp + part * site.most * .9 / site.structure.work);
         if (site.work < site.structure.work) return;
         site.finish();
-        if (site.structure.isBarrier()) {
+        if (site.structure.isPiece()) {
             finishWall(unit, site);
             return;
         }
@@ -283,8 +286,8 @@ final class Labour {
     /** One piece of a wall. The player hears only about the last one. */
     private void finishWall(Unit unit, Site piece) {
         after(unit, piece);
-        realm.clear(piece);
-        if (realm.sites.values().stream().anyMatch(s -> s.owner == piece.owner && !s.isReady && s.structure.isBarrier())) return;
+        if (piece.structure.isBarrier()) realm.clear(piece);
+        if (realm.sites.values().stream().anyMatch(s -> s.owner == piece.owner && !s.isReady && s.structure.isPiece())) return;
         Lord lord = realm.lords.get(piece.owner);
         lord.did(Duty.BUILD, 1);
         lord.tell(Notice.Tone.NEWS, piece.structure.label(lord.age) + " complete.", piece.centreX(), piece.centreY());
@@ -292,7 +295,7 @@ final class Labour {
 
     /** Builders share a wall: each one takes a piece that nobody builds. */
     private double share(Site site, Unit unit) {
-        return site.structure.isBarrier() && realm.units.values().stream().anyMatch(u -> u != unit && u.task == Task.BUILD && u.target == site.id) ? SHARED_PIECE : 0;
+        return site.structure.isPiece() && realm.units.values().stream().anyMatch(u -> u != unit && u.task == Task.BUILD && u.target == site.id) ? SHARED_PIECE : 0;
     }
 
     /** A builder looks for the work that fits to the new building. */

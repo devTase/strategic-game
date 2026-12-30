@@ -2,11 +2,13 @@ package org.hsh.games.aoe.web;
 
 import org.hsh.games.aoe.Storage;
 import org.hsh.games.aoe.realm.Away;
+import org.hsh.games.aoe.realm.Beast;
 import org.hsh.games.aoe.realm.Champion;
 import org.hsh.games.aoe.realm.Craft;
 import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.Folk;
 import org.hsh.games.aoe.realm.Level;
+import org.hsh.games.aoe.realm.Medal;
 import org.hsh.games.aoe.realm.Order;
 import org.hsh.games.aoe.realm.Price;
 import org.hsh.games.aoe.realm.Realm;
@@ -79,7 +81,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "stable.js", "museum.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -224,7 +226,7 @@ final class RealmGame implements Page {
             case "march" -> new Order.March(units(parts, 3), decimal(parts, 1), decimal(parts, 2));
             case "gather" -> new Order.Gather(units(parts, 2), number(parts, 1));
             case "build" -> new Order.Build(units(parts, 4), Structure.valueOf(part(parts, 1)), number(parts, 2), number(parts, 3));
-            case "wall" -> new Order.Wall(units(parts, 5), number(parts, 1), number(parts, 2), number(parts, 3), number(parts, 4));
+            case "wall" -> new Order.Wall(units(parts, 5), number(parts, 1), number(parts, 2), number(parts, 3), number(parts, 4), parts.size() > 6 ? Structure.valueOf(part(parts, 6)) : Structure.WALL);
             case "help" -> new Order.Help(units(parts, 2), number(parts, 1));
             case "attack" -> new Order.Attack(units(parts, 2), number(parts, 1));
             case "deliver" -> new Order.Deliver(units(parts, 2), number(parts, 1));
@@ -260,6 +262,10 @@ final class RealmGame implements Page {
             case "shield" -> new Order.LiftShield();
             case "yield" -> new Order.LeaveArena();
             case "arms" -> new Order.CallToArms(number(parts, 1), number(parts, 2));
+            case "hatch" -> new Order.Hatch(number(parts, 1));
+            case "follow" -> new Order.Follow(Beast.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
+            case "map" -> new Order.ReadMap();
+            case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
             case "climb" -> new Order.ClimbOut();
             case "renew" -> new Order.Renew();
             case "gift" -> new Order.TakeGift();

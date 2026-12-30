@@ -16,7 +16,7 @@ const Dungeon = (() => {
   /** Where each one stands in the picture, the hits that the page knows, and who fell. */
   let places = new Map(), blows = new Map(), falls = [], room = null, entered = 0, walls = null, known = [];
 
-  function open() { Hall.close(); Missions.close(); Merchant.close(); Council.close(); Arena.close(); isOpen = true; asked = false; box.hidden = false; draw(); box.querySelector(".close")?.focus(); requestAnimationFrame(frame); }
+  function open() { Books.close(); isOpen = true; asked = false; box.hidden = false; draw(); box.querySelector(".close")?.focus(); requestAnimationFrame(frame); }
   function close() { isOpen = false; box.hidden = true; }
   async function act(...parts) { asked = false; if (await Main.order(...parts)) Sound.play(parts[0] === "cry" ? "horn" : "order"); }
 

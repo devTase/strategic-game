@@ -22,6 +22,8 @@ const Ground = (() => {
   /** Finished parts, and rough ones that show at once while the map moves. */
   const parts = new Map(), rough = new Map();
   let seenX = 0, seenY = 0;
+  /** The season of the land, and the parts that still show the season before. They change one after the other. */
+  let season = "SUMMER", isFrozen = false, look = "SUMMER false";
   let size = 0, land = "", water, sand, dry, ford, snow, sea, shiftX = 0, shiftY = 0;
 
   function start(rules, shift) {
@@ -45,6 +47,15 @@ const Ground = (() => {
     }
   }
 
+  /** The colours of grass and dry land, the parts of 100 with snow, and how much of the green is orange. */
+  const YEAR = { SPRING: { grass: [-10, 12, 2], snow: 0, rust: 0 }, SUMMER: { grass: [0, 0, 0], snow: 0, rust: 0 }, AUTUMN: { grass: [22, -4, -4], snow: 0, rust: .5 }, WINTER: { grass: [6, 2, 14], snow: 1, rust: 0 } };
+  /** True if the land looks different now. */
+  function turn(name, isIce) {
+    if (name === season && isIce === isFrozen) return false;
+    season = name; isFrozen = isIce; look = `${name} ${isIce}`;
+    return true;
+  }
+
   /** The value between the centres of four tiles. */
   function smooth(layer, x, y) {
     x = Math.max(0, Math.min(size - 1.001, x - .5)); y = Math.max(0, Math.min(size - 1.001, y - .5));
@@ -57,7 +68,8 @@ const Ground = (() => {
 
   function paint(cx, cy, SCALE) {
     const width = PART * TILE_W * SCALE, height = PART * TILE_H * SCALE;
-    const canvas = document.createElement("canvas");
+    const canvas = document.createElement("canvas"), year = YEAR[season];
+    canvas.look = look;
     canvas.width = width + 4; canvas.height = height + 4;
     const g = canvas.getContext("2d"), image = g.createImageData(width + 4, height + 4), data = image.data;
     const [ox, oy] = toPlane(cx * PART, cy * PART), [mx, my] = toPlane(shiftX, shiftY);
@@ -75,11 +87,15 @@ const Ground = (() => {
         // Grass, with darker and yellow areas, and short blades.
         const blade = (grain - .5) * 26 + (fine - .5) * 20;
         let r = 92 + wide * 38 + (patch - .5) * 26 + blade, gr = 116 + wide * 22 + (patch - .5) * 20 + blade, b = 46 + wide * 12 + (patch - .5) * 10 + blade * .6;
+        r += year.grass[0]; gr += year.grass[1]; b += year.grass[2];
+        if (year.rust) { const k = step(.38, .72, patch) * year.rust; r += (164 + blade - r) * k; gr += (98 + blade * .8 - gr) * k; b += (40 + blade * .5 - b) * k; }
         r += (156 + blade * .8 + patch * 14 - r) * dust * .85; gr += (132 + blade * .8 + patch * 10 - gr) * dust * .85; b += (82 + blade * .6 - b) * dust * .85;
-        const white = step(.3, .7, smooth(snow, bx, by) + (fine - .5) * .5) * (1 - patch * .12);
+        // In the winter the snow lies everywhere, but thin on the ways and in some places.
+        const white = Math.max(step(.3, .7, smooth(snow, bx, by) + (fine - .5) * .5) * (1 - patch * .12), year.snow * step(.16, .46, wide * .5 + patch * .5 + (fine - .5) * .22) * (.93 - dust * .4));
         r += (226 + (grain - .5) * 16 + wide * 8 - r) * white; gr += (232 + (grain - .5) * 15 + wide * 6 - gr) * white; b += (240 + (grain - .5) * 12 - b) * white;
         const shore = Math.max(step(.2, .75, beach + (fine - .5) * .35), step(.08, .4, wet));
-        r += (198 + (grain - .5) * 22 - r) * shore; gr += (176 + (grain - .5) * 20 - gr) * shore; b += (126 + (grain - .5) * 16 - b) * shore;
+        const cold = year.snow * .5;
+        r += (198 + (grain - .5) * 22 + 26 * cold - r) * shore; gr += (176 + (grain - .5) * 20 + 52 * cold - gr) * shore; b += (126 + (grain - .5) * 16 + 112 * cold - b) * shore;
         if (wet > .3) {
           const shallow = smooth(ford, bx, by), deep = step(.42, 1, wet) * (1 - shallow * .8), cover = step(.36, .47, wet);
           const pebble = shallow > .2 && fine > .62 ? 26 * shallow : 0, wave = (Noise(x * 2.2 + 7, y * 5) - .5) * 14;
@@ -88,6 +104,12 @@ const Ground = (() => {
           const edge = 1 - step(.3, .4, wet); // wet sand
           r *= .82 + edge * .18; gr *= .82 + edge * .18; b *= .84 + edge * .16;
           r += (wr - r) * cover; gr += (wg - gr) * cover; b += (wb - b) * cover;
+          if (isFrozen && salt < .5) {
+            // Ice: pale blue, darker over deep water, with white cracks and some snow on it.
+            const crack = Math.abs(Noise(x * 1.3 + 200, y * 1.3 + 40) - .5) < .012 || Math.abs(Noise(x * 2.7 + 20, y * 2.7 + 90) - .5) < .012 ? 34 : 0, drift = step(.58, .74, patch) * .75, k = cover * (1 - salt * 2);
+            const ir = 176 - 34 * deep + crack + (232 - 176) * drift, ig = 206 - 24 * deep + crack + (238 - 206) * drift, ib = 222 - 14 * deep + crack + (244 - 222) * drift;
+            r += (ir + (grain - .5) * 8 - r) * k; gr += (ig + (grain - .5) * 8 - gr) * k; b += (ib + (grain - .5) * 6 - b) * k;
+          }
           if (salt > .02) {
             // The sea is green at the coast and dark blue far out, with foam where it touches the sand.
             const far = step(.75, 1, salt) * (.62 + wide * .38), swell = (Noise(x * .9 + 31, y * 2.1) - .5) * 20 + wave * .6, k = step(.02, .5, salt) * cover;
@@ -111,7 +133,7 @@ const Ground = (() => {
   function decorate(g, x, y) {
     const code = land[y * size + x], random = randomOf((y - shiftY) * 4099 + x - shiftX);
     if (code === "w" || code === "o") return;
-    const count = code === "g" ? 5 : code === "n" ? 2 : code === "d" ? 3 : 1;
+    const isSnowy = season === "WINTER", count = code === "g" ? isSnowy ? 3 : season === "SPRING" ? 7 : 5 : code === "n" ? 2 : code === "d" ? 3 : 1;
     for (let i = 0; i < count; i++) {
       const [px, py] = toPlane(x + .2 + random() * .6, y + .2 + random() * .6), what = random();
       if (code === "f" || code === "s" || code === "n" || what > .93) {
@@ -119,11 +141,11 @@ const Ground = (() => {
         const r = .8 + random() * 1.3;
         g.fillStyle = "rgb(60 50 35 / .3)"; g.beginPath(); g.ellipse(px + .7, py + .5, r * 1.3, r * .7, 0, 0, 7); g.fill();
         g.fillStyle = `rgb(${150 + random() * 40} ${146 + random() * 30} ${132 + random() * 20})`; g.beginPath(); g.ellipse(px, py, r * 1.2, r * .8, 0, 0, 7); g.fill();
-      } else if (what > .86 && code === "g") {
-        g.fillStyle = ["#e9dfc0", "#d9b74a", "#c9785a", "#b9a3d0"][random() * 4 | 0];
+      } else if (!isSnowy && what > (season === "SPRING" ? .6 : .86) && code === "g") {
+        g.fillStyle = (season === "AUTUMN" ? ["#c8642a", "#d99a34", "#a8432a", "#e0b84a"] : season === "SPRING" ? ["#fff4f8", "#f2d04a", "#f0a0b8", "#c8a8e8"] : ["#e9dfc0", "#d9b74a", "#c9785a", "#b9a3d0"])[random() * 4 | 0];
         for (let k = 0; k < 4; k++) g.fillRect(px + random() * 7 - 3, py + random() * 4 - 2, .9, .9);
       } else {
-        g.lineWidth = .6; g.strokeStyle = code === "d" ? "rgb(122 108 52 / .75)" : random() > .5 ? "rgb(62 88 30 / .8)" : "rgb(150 164 84 / .7)";
+        g.lineWidth = .6; g.strokeStyle = isSnowy ? "rgb(116 112 84 / .7)" : season === "AUTUMN" && random() > .4 ? "rgb(150 96 40 / .8)" : code === "d" ? "rgb(122 108 52 / .75)" : random() > .5 ? "rgb(62 88 30 / .8)" : "rgb(150 164 84 / .7)";
         g.beginPath();
         for (let k = -2; k <= 2; k++) { g.moveTo(px + k * .7, py); g.quadraticCurveTo(px + k * .8, py - 2, px + k * 1.5, py - 2.6 - random() * 2); }
         g.stroke();
@@ -146,10 +168,11 @@ const Ground = (() => {
         if (px + half < view.left || px - half > view.right || py > view.bottom || py + PART * TILE_H < view.top) continue;
         const key = cy * last + cx;
         let part = parts.get(key), SCALE = FINE;
-        if (!part && budget-- > 0) part = paint(cx, cy, FINE);
+        // A part of the season before stays until there is time for a new one.
+        if ((!part || part.look !== look) && budget-- > 0) part = paint(cx, cy, FINE);
         if (part) { parts.delete(key); parts.set(key, part); used++; rough.delete(key); } // the last used ones are at the end
         else {
-          missing++; SCALE = ROUGH; part = rough.get(key) ?? paint(cx, cy, ROUGH);
+          missing++; SCALE = ROUGH; part = rough.get(key); if (part?.look !== look) part = paint(cx, cy, ROUGH);
           rough.delete(key); rough.set(key, part);
         }
         g.drawImage(part, px - half - 2 / SCALE, py - 2 / SCALE, part.width / SCALE, part.height / SCALE);
@@ -168,7 +191,7 @@ const Ground = (() => {
     for (let y = Math.max(0, cy - reach | 0); y < Math.min(size, cy + reach); y++) {
       for (let x = Math.max(0, cx - reach | 0); x < Math.min(size, cx + reach); x++) {
         const i = y * size + x;
-        if (!water[i]) continue;
+        if (!water[i] || isFrozen && !sea[i]) continue;
         const [px, py] = toPlane(x + .5, y + .5);
         if (px < view.left - 40 || px > view.right + 40 || py < view.top - 20 || py > view.bottom + 20) continue;
         for (let k = 0; k < 2; k++) {
@@ -182,5 +205,5 @@ const Ground = (() => {
     }
   }
 
-  return { start, stretch, draw, glitter, get size() { return size; }, codeAt: (x, y) => land[y * size + x] };
+  return { start, stretch, turn, draw, glitter, get season() { return season; }, isIce: (x, y) => isFrozen && land[y * size + x] === "w", get size() { return size; }, codeAt: (x, y) => land[y * size + x] };
 })();

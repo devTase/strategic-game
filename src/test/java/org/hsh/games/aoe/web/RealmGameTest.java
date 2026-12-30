@@ -54,4 +54,15 @@ class RealmGameTest {
         now += 600_000;
         assertTrue(game.state("").contains("\"seconds\":600"), "a closed page is a break too");
     }
+
+    @Test
+    void theOrdersOfTheStableAndTheMuseumTellWhatIsMissing() {
+        RealmGame game = start();
+        String state = game.state("");
+        for (String part : List.of("season", "eggs", "pets", "pieces", "finds", "medals", "siege")) assertTrue(state.contains("\"" + part + "\""), part);
+        for (String order : List.of("hatch/5", "follow/WOLF", "follow/WOLF/WYNN", "map", "medal/BUILDER", "wall/10/10/12/10/1/SPIKES")) {
+            String answer = game.act(List.of(order.split("/")));
+            assertTrue(answer.contains("false"), order + " " + answer);
+        }
+    }
 }

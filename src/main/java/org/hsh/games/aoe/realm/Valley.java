@@ -134,6 +134,12 @@ final class Valley {
     }
 
     private void move(Unit unit) {
+        if (unit.horde > 0) return;
+        if (unit.pet != null) {
+            // It comes again beside its hero.
+            unit.pet.unit = 0;
+            return;
+        }
         Unit copy = new Unit(unit.id + shift, unit.owner, unit.kind, unit.x + left, unit.y + top);
         copy.hp = unit.hp;
         copy.homeX = unit.homeX + left;
@@ -175,6 +181,12 @@ final class Valley {
         for (Hero hero : lord.heroes) hero.readyAt = 0;
         for (Squad squad : lord.squads) squad.endsAt += realm.ticks() - old.ticks();
         lord.boardUntil = 0;
+        lord.eggs.replaceAll(e -> e.sooner(old.ticks() - realm.ticks()));
+        for (Pet pet : lord.pets) pet.readyAt = 0;
+        lord.feastFrom = lord.deeds[realm.season.duty.ordinal()];
+        // The place of the treasure is not on this map.
+        if (lord.hunt != null) lord.pieces += Treasure.PIECES;
+        lord.hunt = null;
         if (lord.delve != null) {
             lord.delve.shift(left, top, old.size, realm.size);
             lord.delve.readyAt = realm.ticks();

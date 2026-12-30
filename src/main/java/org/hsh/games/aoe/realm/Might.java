@@ -63,7 +63,8 @@ final class Might {
 
     private double attack(Unit unit) {
         Lord lord = lord(unit);
-        double base = unit.hero != null ? unit.hero.attack() : unit.kind.attack;
+        double base = unit.hero != null ? unit.hero.attack() : unit.pet != null ? unit.pet.attack() : unit.kind.attack;
+        if (unit.horde > 0) base *= Siege.strength(realm.lords.getFirst().age);
         if (lord == null || !unit.kind.isSoldier()) return base;
         base += lord.craft(unit.reach() > 0 ? Craft.POINTS : Craft.BLADES);
         return base * (1 + bonus(lord) + (has(lord, Talent.BANNER, unit) ? BANNER : 0) + (isLed(lord, unit) ? LED : 0) + (lord.drumsUntil > realm.ticks() ? Goods.DRUMS_BONUS : 0) + skill(lord, unit));
@@ -71,7 +72,7 @@ final class Might {
 
     /** What the people of the town and its relics add to a hit. */
     private double skill(Lord lord, Unit unit) {
-        double skill = Relic.HIT * lord.relic(Relic.CROWN);
+        double skill = Relic.HIT * lord.relic(Relic.CROWN) + Museum.bonus(lord, Trove.WARRIORS);
         if (unit.hero != null) return skill + Relic.HERO * lord.relic(Relic.HEART);
         if (unit.kind.isSpecial()) skill += Folk.GROWTH * (lord.age.ordinal() - 1);
         if (lord.folk == Folk.NORTH && unit.kind.isFoot()) skill += Folk.FOOT;
@@ -82,7 +83,7 @@ final class Might {
 
     int armour(Unit unit) {
         Lord lord = lord(unit);
-        int base = unit.hero != null ? unit.hero.armour() : unit.kind.armour;
+        int base = unit.hero != null ? unit.hero.armour() : unit.pet != null ? unit.pet.armour() : unit.kind.armour;
         if (lord == null || !unit.kind.isSoldier()) return base;
         return base + lord.craft(Craft.MAIL) + (has(lord, Talent.SHIELD, unit) ? SHIELD : 0) + (lord.folk == Folk.LION && unit.kind.isRider() ? Folk.RIDER_ARMOUR : 0);
     }
@@ -120,7 +121,7 @@ final class Might {
         double base = unit.hero != null ? unit.hero.speed() : unit.kind.speed;
         Lord lord = lord(unit);
         if (lord == null) return base;
-        double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0);
+        double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0);
         return base * (1 + more);
     }
 
@@ -132,9 +133,9 @@ final class Might {
 
     private static double skill(Lord lord, Stuff stuff) {
         return switch (stuff) {
-            case FOOD -> Relic.FIELD * lord.relic(Relic.DISC) + (lord.folk == Folk.HEARTH ? Folk.FARM : 0);
-            case WOOD -> Relic.FIELD * lord.relic(Relic.DISC) + (lord.folk == Folk.WOOD ? Folk.LUMBER : 0);
-            case GOLD, STONE -> Relic.MINE * lord.relic(Relic.LAMP) + (lord.folk == Folk.STONE ? Folk.MINE : 0);
+            case FOOD -> Relic.FIELD * lord.relic(Relic.DISC) + (lord.folk == Folk.HEARTH ? Folk.FARM : 0) + Museum.bonus(lord, Trove.HARVEST);
+            case WOOD -> Relic.FIELD * lord.relic(Relic.DISC) + (lord.folk == Folk.WOOD ? Folk.LUMBER : 0) + Museum.bonus(lord, Trove.HARVEST);
+            case GOLD, STONE -> Relic.MINE * lord.relic(Relic.LAMP) + (lord.folk == Folk.STONE ? Folk.MINE : 0) + Museum.bonus(lord, Trove.KINGS);
         };
     }
 

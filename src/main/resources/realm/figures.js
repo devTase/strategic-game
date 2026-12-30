@@ -36,6 +36,8 @@ const Figures = (() => {
     SKELETON: { tunic: "#4f4638", shade: "#372f26", hat: "skull", ...bones(), weapon: "sword" },
     SKELETON_ARCHER: { tunic: "#3f4a44", shade: "#2b332f", hat: "skull", ...bones(), weapon: "bow" },
     BANDIT_QUEEN: { tunic: "#4a2a26", shade: "#331b18", hat: "circlet", hair: "#c4502c", sleeves: true, weapon: "sword", shield: "round", trim: "#e8c766", cape: "#8c3a2c" },
+    GHOUL: { tunic: "#4a2420", shade: "#32160f", hat: "bald", hair: "#2a1712", skin: "#a9b08c", skinDark: "#838a68", legs: ["#6f7658", "#949b78"], weapon: "claws" },
+    REAVER: { tunic: "#5a1414", shade: "#3a0b0b", hat: "helmet", skin: "#d8cdb0", skinDark: "#a89c80", mail: true, sleeves: true, long: true, weapon: "scythe", trim: "#ff5a3a", cape: "#7a1212" },
     BONE_KING: { tunic: "#3d3554", shade: "#2a2440", hat: "skull", crown: true, ...bones(), mail: true, long: true, weapon: "soul", trim: "#7fd0a6", cape: "#241d38" },
   };
 
@@ -59,8 +61,11 @@ const Figures = (() => {
   const BODIES = {
     DEER: { tall: 22, wide: 14 }, WOLF: { tall: 18, wide: 14 }, BOAR: { tall: 18, wide: 14 }, BEAR: { tall: 27, wide: 19 }, SPIDER: { tall: 19, wide: 18 }, SPIDER_QUEEN: { tall: 48, wide: 42, scale: 2.2 }, TROLL: { tall: 50, wide: 17 },
     GREAT_BEAR: { tall: 50, wide: 34, scale: 1.85 }, BANDIT_QUEEN: { tall: 47, wide: 16, scale: 1.5 }, BONE_KING: { tall: 62, wide: 20, scale: 1.9 }, STONE_GIANT: { tall: 84, wide: 32, scale: 1.25 }, DRAGON: { tall: 82, wide: 62, scale: 1.3 }, TREANT: { tall: 128, wide: 50, scale: 1.45 }, HYDRA: { tall: 116, wide: 72, scale: 1.75 }, COLOSSUS: { tall: 142, wide: 54, scale: 2.1 },
+    TAME_WOLF: { tall: 22, wide: 15 }, FALCON: { tall: 44, wide: 13 }, TAME_BEAR: { tall: 28, wide: 20 }, WHITE_STAG: { tall: 32, wide: 16 }, GRIFFIN: { tall: 44, wide: 25 }, DRAKE: { tall: 46, wide: 32 }, REAVER: { tall: 58, wide: 18, scale: 1.55 },
     CART: { tall: 30, wide: 27 }, FISHING_BOAT: { tall: 36, wide: 21 }, MERCHANT_SHIP: { tall: 62, wide: 34 }, GALLEY: { tall: 58, wide: 38 }, GALLEON: { tall: 84, wide: 46 }, PIRATE: { tall: 60, wide: 36 },
   };
+  /** How large a tame animal is in each stage of its life. */
+  const GROWN = [.68, .88, 1.12];
   const RIDERS = new Set(["SCOUT", "KNIGHT", "ROYAL_KNIGHT", "LANCER", "CAMEL_ARCHER"]), MACHINES = new Set(["RAM", "CATAPULT", "CANNON"]), SHIPS = new Set(["FISHING_BOAT", "MERCHANT_SHIP", "GALLEY", "GALLEON", "PIRATE"]);
 
   function tool(name, x, y, angle) {
@@ -79,6 +84,8 @@ const Figures = (() => {
     else if (name === "bright") { limb([[0, 1], [0, -14.5]], "rgb(255 232 150 / .45)", 4.6); limb([[0, 1], [0, -14]], "#fffbe6", 2); limb([[-2.8, 0], [2.8, 0]], "#e8b83a", 1.7); limb([[0, 0], [0, 2.8]], "#5a3a20", 1.8); }
     else if (name === "soul") { limb([[0, 1], [0, -15]], "rgb(120 230 170 / .4)", 4.6); limb([[0, 1], [0, -14.5]], "#c8f6dc", 1.9); limb([[-3, 0], [3, 0]], "#6b7077", 1.7); limb([[0, 0], [0, 2.8]], "#2a2440", 1.8); }
     else if (name === "crossbow" || name === "gun") { g.rotate(-angle); if (name === "gun") { limb([[-6, 1.4], [2, 0]], "#7d5a36", 2.6); limb([[0, -.4], [12, -1.4]], "#6b7077", 1.9); } else { limb([[-5, 1], [7, 0]], "#7d5a36", 2.2); g.beginPath(); g.moveTo(5, -6.4); g.quadraticCurveTo(9.4, 0, 5, 6.4); g.strokeStyle = "#565b62"; g.lineWidth = 1.6; g.stroke(); limb([[5, -6.4], [1, 0], [5, 6.4]], "#e6dcc2", .5); } }
+    else if (name === "claws") for (const x of [-2, 0, 2]) limb([[x * .5, 0], [x, -4.6]], "#e8e0c4", 1);
+    else if (name === "scythe") { limb([[0, 9], [0, -18]], "#3a2a22", 1.6); g.beginPath(); g.moveTo(-1, -18); g.quadraticCurveTo(8, -21, 12, -11); g.quadraticCurveTo(7, -16.4, -1, -15); g.closePath(); g.fillStyle = "#ff6a4a"; g.fill(); }
     else if (name === "bow") { g.beginPath(); g.arc(-3, 0, 8.4, -1.15, 1.15); g.strokeStyle = "#6d4524"; g.lineWidth = 1.5; g.stroke(); limb([[.4, -7.6], [.4, 7.6]], "#e6dcc2", .5); }
     g.restore();
   }
@@ -299,12 +306,46 @@ const Figures = (() => {
     neck(1, false); neck(3, false); neck(4, false);
   }
 
+  /** Gold and cloth for an animal that is grown up. */
+  const pride = (o, long, tall) => { if (o.stage > 0) area([[-long * .5, -tall - 6.4], [long * .4, -tall - 6.4], [long * .5, -tall + 1.6], [-long * .6, -tall + 1.6]], o.colour); if (o.stage > 1) limb([[-long * .6, -tall + 1.4], [long * .5, -tall + 1.4]], "#f0c850", 1.3); };
+
+  function tameWolf(o) {
+    const [body, belly, low, back] = o.stage > 1 ? ["#4a4e5a", "#8f929c", "#3b3e48", "#2c2e37"] : ["#8d8a80", "#d8d2c0", "#77736a", "#5c5951"];
+    beast(o, { long: 8, tall: 7, body, belly, legs: [low, back], neck: [1.14, .66], width: 1.1, head(x, y) {
+      pride(o, 8, 7); limb([[-7, -9], [-12, -9.4], [-14.4, -12.6]], low, 3); oval(x + 1.2, y, 3.3, 2.6, body); area([[x + 2.6, y - 1.1], [x + 6.8, y + .6], [x + 2.4, y + 1.9]], belly); oval(x + 6.5, y + .5, .8, .7, "#1c1a1a");
+      for (const e of [-.8, 1.4]) area([[x + e - 1.1, y - 1.6], [x + e, y - 5.4], [x + e + 1.2, y - 1.8]], low); oval(x + 2.6, y - .6, .6, .6, "#6ad0ff"); limb([[x - 2.6, y + 1.4], [x - .4, y + 3.4]], o.colour, 1.8); } });
+  }
+  function tameBear(o) {
+    beast(o, { long: 11.5, tall: 8, body: "#8a5f3a", belly: "#6d4826", legs: ["#74502f", "#573a20"], neck: [1.05, .42], width: 2.6, head(x, y) {
+      pride(o, 11, 9); if (o.stage > 1) { area([[x - 2.6, y - 4.4], [x + 3.4, y - 4.6], [x + 4.4, y - .6], [x - 2.4, y]], "#b6bcc2"); limb([[-9, -17], [-2, -18.6], [6, -17]], "#b6bcc2", 2.6); }
+      oval(x + 1.5, y, 4.6, 4.2, "#8a5f3a"); oval(x + 5.4, y + 1.2, 2.6, 2, "#c0986c"); oval(x + 7.4, y + .6, .9, .8, "#1c1410"); oval(x + 3, y - 1, .6, .6, "#1c1410"); for (const e of [-1.4, 1.8]) { oval(x + e, y - 3.8, 1.6, 1.6, "#6d4826"); oval(x + e, y - 3.8, .8, .8, "#c0986c"); } limb([[x - 3.4, y + 2.6], [x - .8, y + 4.6]], o.colour, 2); } });
+  }
+  function stag(o) {
+    const glow = .3 + Math.sin(performance.now() / 700) * .1; if (o.stage > 0) { g.fillStyle = `rgb(210 240 255 / ${glow * .5})`; g.beginPath(); g.ellipse(0, -11, 19, 15, 0, 0, 7); g.fill(); }
+    beast(o, { long: 8.6, tall: 10, body: "#f0ece2", belly: "#ffffff", legs: ["#dcd6c8", "#bdb7a9"], neck: [1.2, 1.05], head(x, y) {
+      pride(o, 7, 10); oval(x + 1.6, y, 3.1, 2, "#f0ece2", .3); oval(x + 4, y + .7, 1, .8, "#6d5a48"); oval(x + 2, y - .5, .5, .6, "#3a5a78");
+      const horn = o.stage > 1 ? "#f0c850" : "#cdbb98"; if (o.stage) for (const k of [0, 1.7]) { limb([[x - .4 + k, y - 1.5], [x - 2.4 + k * 1.6, y - 6.6], [x + k * 2.4, y - 10.4]], horn, 1.1); limb([[x - 1.8 + k * 1.3, y - 5], [x - 4.6 + k * 1.6, y - 7.6]], horn, .9); limb([[x - 1.6 + k * 1.7, y - 7.8], [x + 2.4 + k * 1.4, y - 8.6]], horn, .9); }
+      else for (const k of [0, 1.8]) oval(x - .6 + k, y - 2.6, .8, 1.8, "#dcd6c8"); limb([[x - 2.6, y + 2], [x, y + 3.2]], o.colour, 1.5); oval(-9.4, -11.6, 1.8, 1.4, "#fff"); } });
+  }
+  function falcon(o) {
+    facing(o); const now = performance.now(), flap = Math.sin(now / 95) * (o.stage > 1 ? .75 : 1), y = -26 + Math.sin(now / 420) * 2.4 + (o.act == null ? 0 : Math.max(0, Math.sin(o.act * 3.14)) * 15), dark = o.stage > 1 ? "#3c4a68" : "#6b4a30", pale = o.stage > 1 ? "#b9d2ee" : "#e0c8a0";
+    const wing = (k, colour) => { area([[1, y - 1], [-4 * k, y - 4 - flap * 8], [-12 * k, y - 3 - flap * 13], [-10 * k, y + 1 - flap * 7], [-5, y + 2]], colour); limb([[1, y - 1], [-4 * k, y - 4 - flap * 8], [-12 * k, y - 3 - flap * 13]], dark, 1); };
+    wing(.72, dark); area([[-6, y], [-13, y - 1.6], [-12.4, y + 2.6]], dark); oval(0, y, 6.4, 3, pale); oval(-1, y - 1, 5.6, 2, dark); oval(6, y - 1.8, 2.6, 2.3, dark); oval(6.8, y - 1.2, 1.6, 1.2, pale); area([[8, y - 2], [11, y - .8], [8, y]], "#f0b83a"); oval(6.8, y - 2.4, .5, .5, "#fff"); limb([[-1, y + 2.8], [-1.4, y + 5]], "#f0b83a", .9); if (o.stage > 0) limb([[3.4, y - 2.4], [3.8, y + 1.2]], o.colour, 1.7); wing(1, o.stage > 1 ? "#5a6e96" : "#8d6642");
+  }
+  function griffin(o) {
+    const flap = Math.sin(performance.now() / (o.step == null ? 620 : 210)), body = "#c8964a", feather = o.stage > 1 ? "#f4e6c0" : "#e8dcc4";
+    beast(o, { long: 11, tall: 10, body, belly: "#a87834", legs: ["#b08240", "#8a6430"], neck: [1.1, .8], width: 1.7, head(x, y) {
+      limb([[-10, -13], [-17, -11], [-18, -17]], "#b08240", 1.8); oval(-18, -18, 2, 2.4, "#7a5226"); pride(o, 9, 10);
+      const wing = (k, colour) => { const up = 13 + flap * 7; area([[3, -14], [-3 * k, -15 - up], [-19 * k, -19 - up], [-17 * k, -12 - up * .6], [-13 * k, -9 - up * .5], [-6, -11]], colour); for (let i = 1; i < 4; i++) limb([[-1 - i * 1.6, -14], [-(5 + i * 4) * k, -13 - up * (.9 - i * .08)]], "rgb(110 80 40 / .5)", .7); };
+      wing(.7, "#b9a888"); oval(x - 1, y + 2, 4.4, 5, feather); oval(x + 1.6, y - 1.6, 4, 3.6, feather); area([[x + 4.4, y - 3], [x + 9, y - .4], [x + 7.6, y + 2], [x + 4.4, y + .8]], "#e8a83a"); oval(x + 3, y - 2.4, .7, .7, "#1c1410"); area([[x - 1, y - 4.4], [x - 2.6, y - 8.6], [x + 1.4, y - 5]], feather); if (o.stage > 1) area([[x - 1.6, y - 4.6], [x - 1.4, y - 9], [x + .4, y - 6.8], [x + 1.8, y - 9.6], [x + 3.2, y - 6.8], [x + 5, y - 9], [x + 4.8, y - 4.6]], "#f0c850"); wing(1, feather); } });
+  }
+
   function dragon(o) {
     facing(o);
-    const now = performance.now(), s = o.step == null ? 0 : Math.sin(o.step * 6.283), flap = Math.sin(now / (o.step == null && o.act == null ? 700 : 260)), breath = o.act == null ? 0 : Math.max(0, Math.sin(o.act * 3.1416)), hide = "#46424c", low = "#322f38";
+    const now = performance.now(), s = o.step == null ? 0 : Math.sin(o.step * 6.283), flap = Math.sin(now / (o.step == null && o.act == null ? 700 : 260)), breath = o.act == null ? 0 : Math.max(0, Math.sin(o.act * 3.1416)), isOwn = o.kind === "DRAKE", hide = isOwn ? "#3f7a52" : "#46424c", low = isOwn ? "#2a5638" : "#322f38";
     const wing = (x, y, k, membrane, bone) => { const up = 26 + flap * 9, tip = [x - 30 * k, y - up - 6], mid = [x - 8 * k, y - up - 12]; area([[x, y], mid, tip, [x - 34 * k, y - up + 16], [x - 25 * k, y - up + 17], [x - 24 * k, y - up + 27], [x - 15 * k, y - up + 24], [x - 12 * k, y - 2]], membrane); for (const end of [tip, [x - 34 * k, y - up + 16], [x - 24 * k, y - up + 27]]) limb([mid, end], bone, 1.2); limb([[x, y], mid], bone, 2.6); };
     g.beginPath(); g.moveTo(-14, -16); g.bezierCurveTo(-30, -10, -34, -2, -47, -9 + Math.sin(now / 500) * 3); g.lineWidth = 5.4; g.lineCap = "round"; g.strokeStyle = hide; g.stroke(); const ty = -9 + Math.sin(now / 500) * 3; area([[-45, ty - 1], [-54, ty - 6], [-52, ty + 4]], "#c2552a");
-    wing(3, -26, .8, "#7a3220", "#2a272f");
+    wing(3, -26, .8, isOwn ? "#a8782a" : "#7a3220", isOwn ? "#2a5638" : "#2a272f");
     limb([[-9, -14], [-11 - s * 3, -7], [-8 - s * 4, -.6]], low, 5); limb([[11, -14], [13 + s * 3, -7], [15 + s * 4, -.6]], low, 4.4);
     oval(0, -19, 19, 10, hide); oval(3, -14.6, 14, 5, "#d07a34"); for (let i = 0; i < 5; i++) limb([[-6 + i * 4.4, -17.6], [-7 + i * 4.4, -11.4]], "#a85a26", .8);
     limb([[-13, -15], [-16 + s * 3, -7], [-12 + s * 4, -.2]], hide, 6); limb([[14, -15], [18 - s * 3, -7], [20 - s * 4, -.2]], hide, 5.2);
@@ -313,7 +354,8 @@ const Figures = (() => {
     for (const [x, y] of [[-12, -27], [-5, -29.6], [2, -30], [9, -28.4], [16.4, -27]]) area([[x - 2.4, y + 1.6], [x - 1.4, y - 4.4], [x + 2.4, y + 1.6]], "#c2552a");
     area([[hx - 6, hy - 4], [hx + 3, hy - 5], [hx + 13, hy - .6], [hx + 12.4, hy + 1.6], [hx - 4, hy + 3]], hide); area([[hx - 4, hy + 2.6], [hx + 11, hy + 2.4 + breath * 4], [hx + 9, hy + 4 + breath * 5], [hx - 3, hy + 5]], low); if (breath > .2) oval(hx + 9, hy + 3 + breath * 2, 3.4, 2, "#ffb03a");
     for (const y of [-4, -2]) limb([[hx - 4, hy + y], [hx - 13, hy + y - 5]], "#e6dcc2", 1.7); oval(hx + 3.4, hy - 2.2, 1.4, 1, "#ffd84a"); limb([[hx + 3.6, hy - 3], [hx + 3.6, hy - 1.4]], "#1c1410", .7);
-    wing(-1, -27, 1, "#a2472a", "#3a3640");
+    if (isOwn) limb([[16, -24.6], [22, -20.4]], o.colour, 3);
+    wing(-1, -27, 1, isOwn ? "#d8a240" : "#a2472a", isOwn ? "#356a48" : "#3a3640");
   }
 
   /** A horse in front of a cart. A cart on its way home has gold in it. */
@@ -385,6 +427,8 @@ const Figures = (() => {
     }
   }
 
+  const TAME = { TAME_WOLF: tameWolf, FALCON: falcon, TAME_BEAR: tameBear, WHITE_STAG: stag, GRIFFIN: griffin, DRAKE(o) { g.scale(.52, .52); dragon(o); } };
+
   function draw(context, o) {
     g = context;
     g.save();
@@ -394,6 +438,7 @@ const Figures = (() => {
     const wide = isMachine ? 20 : isRider ? 15 : size ? size.wide * .86 : 7;
     oval(isBeast ? 3 : 2.4, .3, wide, isMachine ? 7 : size ? wide * .33 : isBeast ? 4 : 2.8, "rgb(16 16 6 / .32)");
     if (size?.scale) g.scale(size.scale, size.scale);
+    if (TAME[o.kind]) { const k = GROWN[o.stage ?? 1]; g.scale(k, k); o = { stage: 1, ...o }; TAME[o.kind](o); g.restore(); return; }
     if (o.hero) g.scale(1.22, 1.22);
     if (o.kind === "DEER") beast(o, { long: 8, tall: 9, body: "#a87a4a", belly: "#dcc39a", legs: ["#8a6038", "#6f4c2c"], neck: [1.2, 1.05], head(x, y) {
       oval(x + 1.6, y, 2.9, 1.9, "#a87a4a", .3); oval(x + 3.8, y + .7, 1, .8, "#4a3220"); limb([[x - .4, y - 1.4], [x - 1.6, y - 5.4], [x + .6, y - 8]], "#d8c39c", 1); limb([[x + .8, y - 1.6], [x + 1.4, y - 5.8], [x + 4, y - 7.6]], "#d8c39c", 1); limb([[x - 1.4, y - 5], [x - 3.6, y - 6.8]], "#d8c39c", .9);

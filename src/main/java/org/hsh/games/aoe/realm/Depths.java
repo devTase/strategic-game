@@ -33,6 +33,8 @@ final class Depths {
     /** The gems of a guarded treasure and of the boss. */
     private static final int HOARD_GEMS = 2;
     private static final int BOSS_GEMS = 10;
+    /** The chance in percent that a boss guards an egg. */
+    private static final int EGG_CHANCE = 70;
     /** One of so many guarded treasures has a chest too. */
     private static final int CHEST = 3;
     private static final double SPRING = .45;
@@ -401,6 +403,8 @@ final class Depths {
         if (!delve.isWon) return;
         lord.dens++;
         relic(lord, delve.den.relic, x, y);
+        realm.treasure.piece(lord, x, y);
+        realm.stable.perhaps(lord, EGG_CHANCE, true, x, y);
         realm.fortune.open(lord, true, x, y);
     }
 

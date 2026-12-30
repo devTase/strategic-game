@@ -7,7 +7,7 @@ const Hall = (() => {
   const signOf = slot => `sign:${SIGNS[slot]}`;
   let isOpen = false, hero = null, gear = null, last = 0, waiting = [], shown = null, shownAt = 0;
 
-  function open(id) { Missions.close(); Merchant.close(); Council.close(); Dungeon.close(); Arena.close(); isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
+  function open(id) { Books.close(); isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
   function close() { isOpen = false; $("hall").hidden = true; }
 
   const pic = (name, props) => Panel.picture(name, props);
@@ -74,6 +74,7 @@ const Hall = (() => {
     shown = p; shownAt = performance.now();
     if (p.offer) { showMission(p); return; }
     if (p.relic) { showRelic(p); return; }
+    if (p.egg || p.beast || p.find) { showNews(p); return; }
     if (p.title) { showGift(p); return; }
     const rule = p.hero && Realm.rules.heroes[p.hero], level = rule ? rule.rarity : p.gear.rarity, own = p.hero && Realm.state.heroes.find(x => x.id === p.hero);
     $("prize").hidden = false;
@@ -102,6 +103,18 @@ const Hall = (() => {
     Sound.play("chest3");
   }
 
+  /** An egg, an animal, or a thing for the museum. */
+  function showNews(p) {
+    const beast = p.beast && Realm.rules.beasts[p.beast], level = p.egg ?? beast?.rarity ?? "LEGENDARY", number = ["COMMON", "RARE", "EPIC", "LEGENDARY"].indexOf(level), trove = p.find && Realm.rules.troves.find(t => t.finds.includes(p.find));
+    const [picture, small, big, text] = p.egg ? [`sign:egg${number}`, rarity(level), "An egg", "It hatches in your stable"] : beast ? [`pet:${beast.kind}:${p.stage}`, rarity(level), beast.names[p.stage], p.isNew ? beast.effect : p.isStar ? "Grows up and is much stronger" : "Learns from its little brother"]
+      : [`sign:${p.find}`, trove.label, Realm.rules.finds[p.find], `${trove.finds.filter(f => Realm.state.finds.includes(f)).length} of ${trove.finds.length}`];
+    $("prize").hidden = false;
+    patch($("prize"), h("button", { key: p.number, class: `find ${level}`, onclick: () => { shown = null; $("prize").hidden = true; p.find ? Museum.open() : Stable.open(); } }, h("span", { class: "rays" }), pic(picture),
+      h("span", { class: "words" }, h("small", {}, small), h("b", {}, big), h("span", {}, text), p.find && h("ul", { class: "loot" }, goodsOf(p)))));
+    Sound.play(beast ? "hatch" : p.find ? "chest3" : `chest${number}`);
+  }
+  const goodsOf = p => p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0).map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`));
+
   /** What a group brings home from a dungeon. */
   function showDen(p, den) {
     const goods = p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0);
@@ -116,10 +129,11 @@ const Hall = (() => {
     if (den) { showDen(p, den); return; }
     const goods = p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0);
     const boss = Object.keys(Realm.rules.bosses).find(kind => p.title.endsWith(Realm.rules.kinds[kind].label));
+    const season = Realm.rules.seasons.find(s => s.feast === p.title), isNight = / waves$/.test(p.title), large = boss ? `unit:${boss}` : season ? `sign:${season.id}` : isNight ? "sign:moon" : goods[0][1];
     $("prize").hidden = false;
-    patch($("prize"), h("button", { key: p.number, class: `find ${boss ? "LEGENDARY" : "RARE"}`, onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(boss ? `unit:${boss}` : goods[0][1]),
+    patch($("prize"), h("button", { key: p.number, class: `find ${boss || isNight ? "LEGENDARY" : "RARE"}`, onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(large),
       h("span", { class: "words" }, h("b", {}, p.title), h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`))))));
-    Sound.play(boss ? "triumph" : "coin");
+    Sound.play(boss || isNight || season ? "triumph" : "coin");
   }
 
   return { open, close, draw, receive, signOf, get isOpen() { return isOpen; } };

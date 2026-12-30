@@ -71,9 +71,12 @@ class RingTest {
 
     @Test
     void aRivalClosesAHoleAndRepairsAPiece() {
-        Realm realm = oldTown(34, Level.NORMAL);
+        // In the winter the ice is a way into a town at a river, so this is in the spring.
+        Realm realm = oldTown(37, Level.NORMAL);
+        assertFalse(realm.isFrozen);
         int id = 1;
-        while (centre(realm, id) == null || isOpen(realm, centre(realm, id), Realm.PLAYER)) id++;
+        while (id <= 3 && (centre(realm, id) == null || isOpen(realm, centre(realm, id), Realm.PLAYER))) id++;
+        assertTrue(id <= 3, "one town is closed");
         List<Site> walls = own(realm, id, Structure.WALL);
         Site gone = walls.getFirst();
         Site hurt = walls.getLast();

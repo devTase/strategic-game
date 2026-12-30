@@ -9,6 +9,11 @@ const Realm = {
   selection: new Set(), ghost: null, explored: null, visible: null, tiles: null,
   /** Tiles of new land in front of the first map. */
   shift: [0, 0],
+  /** Walls and spikes come in lines. */
+  isLine: structure => structure === "WALL" || structure === "SPIKES",
+  isTame: unit => unit.stage != null,
+  /** The animal of the stable that a unit is. */
+  beastOf(unit) { return Object.values(this.rules.beasts).find(b => b.kind === unit.kind); },
   /** All town centers, and what a wall holds on to: the walls, gates and towers by their tile. */
   towns: [], walls: new Map(),
   /** The name, price and health of a building change with its material. */
@@ -36,7 +41,7 @@ const Realm = {
   isFree(x, y, structure) {
     const n = this.rules.size;
     if (x < 0 || y < 0 || x >= n || y >= n || !this.explored[y * n + x] || !(structure === "DOCK" ? "owfs" : "gdsn").includes(Ground.codeAt(x, y)) || this.nodeAt(x, y)) return false;
-    if (["GATE", "WATCH_TOWER"].includes(structure)) { const wall = this.walls.get(y * n + x); if (wall?.structure === "WALL" && wall.owner === 0) return true; }
+    if (["GATE", "WATCH_TOWER", "OIL_CAULDRON"].includes(structure)) { const wall = this.walls.get(y * n + x); if (wall?.structure === "WALL" && wall.owner === 0) return true; }
     for (const site of this.sites.values()) { const s = this.rules.structures[site.structure].size; if (x >= site.x && y >= site.y && x < site.x + s && y < site.y + s) return false; }
     return true;
   },
@@ -69,6 +74,8 @@ const Main = (() => {
     setTimeout(poll, isLost ? 1000 : POLL);
   }
 
+  Books.all.push(Hall, Missions, Merchant, Council, Dungeon, Arena, Stable, Museum);
+
   function receive(s) {
     const now = performance.now(), isStart = s.isFresh;
     if (isStart) {
@@ -89,12 +96,12 @@ const Main = (() => {
       Realm.fallen.set(id, { id, kind, hero: Realm.units.get(id)?.hero, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
     }
     const seen = new Set();
-    for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount, hero, level, maxHp] of s.units) {
+    for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount, hero, level, maxHp, stage] of s.units) {
       seen.add(id);
       if (!isStart && owner < 0 && !Figures.SHIPS.has(kind) && !Realm.units.has(id) && isInSight(x, y)) Realm.dust.push({ x, y, at: now });
       if (!isStart && owner === 0 && !Realm.units.has(id)) MapView.noise("trained", x, y);
       const unit = Realm.units.get(id) ?? { id, owner, kind, x, y, heading: (id * 1.7) % 6.28 - 3.14, toX: x, toY: y };
-      Object.assign(unit, { fromX: unit.x, fromY: unit.y, toX: x, toY: y, from: now, hp, task, isWalking: walks === 1, target, load, amount, hero, level, maxHp: maxHp ?? Realm.rules.kinds[kind].hp });
+      Object.assign(unit, { fromX: unit.x, fromY: unit.y, toX: x, toY: y, from: now, hp, task, isWalking: walks === 1, target, load, amount, hero, level, stage, maxHp: maxHp ?? Realm.rules.kinds[kind].hp });
       Realm.units.set(id, unit);
     }
     for (const id of Realm.units.keys()) if (!seen.has(id)) Realm.units.delete(id);
@@ -118,13 +125,13 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
-    showNotices(); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Sky.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && s.isSmall) Panel.offer();
     else if (isStart) Panel.first();
     const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
     // A victory from before does not come again each time that the page opens.
-    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "victory" : "defeat"); Missions.close(); Hall.close(); Merchant.close(); Council.close(); Dungeon.close(); Arena.close(); Panel.end(end); }
+    if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "victory" : "defeat"); Books.close(); Panel.end(end); }
     ended = end;
   }
 
@@ -195,7 +202,7 @@ const Main = (() => {
 
   // --- Selection and orders
 
-  const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0);
+  const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0 && !Realm.isTame(u));
   const chosenSite = () => { const site = Realm.sites.get([...Realm.selection][0]); return site?.owner === 0 ? site : null; };
   function choose(ids) { Realm.selection = new Set(ids); Realm.lair = null; Realm.ghost = null; Realm.isAiming = false; Panel.draw(); }
   const ruleOf = u => Realm.rules.kinds[u.kind], isSoldier = u => Boolean(u.hero) || ruleOf(u).isSoldier, canJoin = u => !ruleOf(u).isShip && !ruleOf(u).isTrader && !ruleOf(u).isWorker;
@@ -275,7 +282,7 @@ const Main = (() => {
     const size = Realm.rules.structures[Realm.ghost.structure].size, [x, y] = MapView.toMap(sx, sy);
     Realm.ghost.x = Math.round(x - size / 2); Realm.ghost.y = Math.round(y - size / 2);
     const { structure } = Realm.ghost;
-    if (structure !== "WALL" && structure !== "GATE" && structure !== "WATCH_TOWER") return;
+    if (!["WALL", "GATE", "WATCH_TOWER", "OIL_CAULDRON"].includes(structure)) return;
     // A wall holds on to towers first. A gate or a tower goes into a wall that is already there.
     let best = null, least = structure === "WALL" ? GLUE : 1;
     for (const site of Realm.walls.values()) {
@@ -287,9 +294,9 @@ const Main = (() => {
   }
   /** The end of a line. With a drag the next wall can start everywhere, and with two clicks it starts where this one ended. */
   async function endWall(isDrag) {
-    const { from, x, y } = Realm.ghost, builders = chosenUnits().filter(u => u.kind === "VILLAGER");
+    const { from, x, y, structure } = Realm.ghost, builders = chosenUnits().filter(u => u.kind === "VILLAGER");
     Realm.ghost.from = isDrag ? null : [x, y];
-    if (await order("wall", ...from, x, y, list(builders))) Sound.play("order");
+    if (await order("wall", ...from, x, y, list(builders), structure)) Sound.play("order");
   }
   /** The mouse is free at once. If the server refuses the place, the building is on the mouse again. */
   async function build(isMore) {
@@ -367,7 +374,7 @@ const Main = (() => {
     if (!thing) { if (!isMore) choose([]); return; }
     Sound.play(Sound.of(thing));
     if (thing.kind && thing.owner === 0) {
-      if (isTwice) { choose(MapView.inBox(0, 0, innerWidth, innerHeight).filter(u => u.kind === thing.kind).map(u => u.id)); return; }
+      if (isTwice) { choose(MapView.inBox(0, 0, innerWidth, innerHeight).filter(u => u.kind === thing.kind && !Realm.isTame(u)).map(u => u.id)); return; }
       if (isMore) { const ids = new Set(chosenUnits().map(u => u.id)); ids.has(thing.id) ? ids.delete(thing.id) : ids.add(thing.id); choose(ids); return; }
     }
     choose([thing.id]);
@@ -383,7 +390,7 @@ const Main = (() => {
     // The right button moves the map if the mouse moves, and gives an order if it does not.
     if (e.button === 2 || e.ctrlKey) { drag = { type: "order", x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
     if (e.button !== 0) return;
-    if (Realm.ghost?.structure === "WALL") {
+    if (Realm.isLine(Realm.ghost?.structure)) {
       moveGhost(e.clientX, e.clientY);
       const isStart = !Realm.ghost.from; if (isStart) Realm.ghost.from = [Realm.ghost.x, Realm.ghost.y];
       drag = { type: "wall", isStart, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return;
@@ -415,7 +422,7 @@ const Main = (() => {
     if (last?.type !== "box") return;
     if (box.hidden) { click(last.startX, last.startY, e.shiftKey); return; }
     box.hidden = true;
-    const units = MapView.inBox(Math.min(last.x, last.startX), Math.min(last.y, last.startY), Math.max(last.x, last.startX), Math.max(last.y, last.startY)).map(u => u.id);
+    const units = MapView.inBox(Math.min(last.x, last.startX), Math.min(last.y, last.startY), Math.max(last.x, last.startX), Math.max(last.y, last.startY)).filter(u => !Realm.isTame(u)).map(u => u.id);
     if (units.length) { Sound.play(Sound.of(Realm.units.get(units.find(id => isSoldier(Realm.units.get(id))) ?? units[0]))); choose(e.shiftKey ? [...chosenUnits().map(u => u.id), ...units] : units); } else if (!e.shiftKey) choose([]);
   });
   canvas.addEventListener("pointercancel", () => { drag = null; box.hidden = true; canvas.classList.remove("moving"); });
@@ -450,6 +457,8 @@ const Main = (() => {
     if (Dungeon.isOpen) { Dungeon.key(e); return; }
     if (Arena.isOpen) { Arena.key(e); return; }
     if (Merchant.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "o") Merchant.close(); return; }
+    if (Stable.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "l") Stable.close(); return; }
+    if (Museum.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "i") Museum.close(); return; }
     if (Panel.isMenuOpen) { if (e.key === "Escape") { if (Realm.state.away) order("welcome"); Panel.menu(false); } return; }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
     if (digit >= 1 && digit <= Realm.state.squads.length) { if (e.ctrlKey || e.altKey) { e.preventDefault(); form(digit); } else toSquad(digit); return; }
@@ -472,6 +481,8 @@ const Main = (() => {
     else if (e.key.toLowerCase() === "m") Missions.open();
     else if (e.key.toLowerCase() === "o") Merchant.open();
     else if (e.key.toLowerCase() === "u") Dungeon.open();
+    else if (e.key.toLowerCase() === "l") Stable.open();
+    else if (e.key.toLowerCase() === "i") Museum.open();
     else if (e.key.toLowerCase() === "j") { if (Realm.state.towns.length) Arena.open(); }
     else if (e.key.toLowerCase() === "n") { if (Realm.state.towns.length) Council.open(); }
     else if (e.key.toLowerCase() === "h") { const site = home(); if (site) choose([site.id]); }

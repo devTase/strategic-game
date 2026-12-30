@@ -10,7 +10,7 @@ const Art = (() => {
   const STYLES = 5, styleOf = age => Math.min(STYLES - 1, Math.ceil((age ?? 0) / 2));
   const ROOFS = { tiles: TILES, slate: SLATE, copper: COPPER, gilt: GILT }, WALLS = { stone: STONE, brick: BRICK, marble: MARBLE };
   const roofOf = style => ["thatch", "tiles", "slate", "copper", "gilt"][style], bodyOf = style => ["logs", "plaster", "stone", "brick", "marble"][style], baseOf = style => style > 3 ? "marble" : "stone";
-  let g, random, style = 0;
+  let g, random, style = 0, isWhite = false;
 
   // --- Tools. A point is [u, v, z]: two lengths in tiles and a height in pixels.
   const at = (u, v, z = 0) => [(u - v) * 32, (u + v) * 16 - z];
@@ -81,6 +81,14 @@ const Art = (() => {
       const colour = ROOFS[material];
       pieces(q, dark(colour, shade), Math.max(4, Math.round(long / 3.6)), Math.max(4, Math.round(length * 9)), { jitter: 17, gap: .5 });
     }
+    if (isWhite) snowOn(q, shade);
+  }
+
+  /** Snow from the ridge down, with an uneven end, so the roof is still there below it. */
+  function snowOn(q, shade) {
+    const n = 14, white = [238, 243, 250].map(v => v * (.8 + shade * .2)), low = Array.from({ length: n + 1 }, (_, i) => inside(q, i / n, .62 + random() * .26));
+    shape([q[0], q[1], ...low.reverse()], css(white, 0, .93));
+    for (let i = 0; i < 16; i++) line([inside(q, random(), random() * .5), inside(q, random(), random() * .5)], css(white, -14, .18), 1.4);
   }
 
   /** A roof with two sides. {@code axis} is the direction of the ridge. */
@@ -134,6 +142,7 @@ const Art = (() => {
     }
     const tall = rx * 2.1, c = roof === "thatch" ? THATCH : ROOFS[roof], cone = g.createLinearGradient(x - rx, 0, x + rx, 0); cone.addColorStop(0, css(c, 24)); cone.addColorStop(.5, css(c)); cone.addColorStop(1, css(c, -58));
     g.fillStyle = cone; g.beginPath(); g.ellipse(x, y - z1, rx * 1.18, ry * 1.18, 0, 0, Math.PI); g.lineTo(x, y - z1 - tall); g.closePath(); g.fill();
+    if (isWhite) { g.fillStyle = "rgb(238 243 250 / .92)"; g.beginPath(); g.moveTo(x, y - z1 - tall); for (let k = -4; k <= 4; k++) g.lineTo(x + k / 4 * rx * .8, y - z1 - tall * .32 + Math.sqrt(16 - k * k) / 4 * ry * .8 + k % 2 * 3); g.closePath(); g.fill(); }
     for (let k = 1; k < 5; k++) { g.strokeStyle = css(c, -46, .5); g.lineWidth = .7; g.beginPath(); g.ellipse(x, y - z1 - tall * k / 5, rx * 1.18 * (1 - k / 5), ry * 1.18 * (1 - k / 5), 0, 0, Math.PI); g.stroke(); }
     if (style > 2) knob([x, y - z1 - tall]);
   }
@@ -218,8 +227,51 @@ const Art = (() => {
     merlon(u1 - .12, v1 - .12);
   }
 
+  /** Sharp logs that look out of the ground in all directions. */
+  function spikeAt(u, v, du, dv, tall) { const [x, y] = at(u, v), [tx, ty] = at(u + du, v + dv, tall); line([[x, y], [tx, ty]], css(BEAM, -6), 3.4); line([[x - .6, y - .4], [tx, ty]], css(WOOD, 34), 1.5); shape([[tx - 1.5, ty + 3], [tx + (tx - x) * .24, ty - 4.4], [tx + 1.5, ty + 2]], "#e8d8b0"); }
+
   // --- The buildings. {@code age} 0 has wood and straw, and 1 has stone and tiles. The result has places for things that move.
   const PLANS = {
+    MUSEUM(age) {
+      const body = age > 2 ? bodyOf(age) : "stone", roof = roofOf(Math.max(1, age));
+      yard(3, [150, 138, 112]); shadow(.4, .5, 2.6, 2.2, 62);
+      for (let i = 0; i < 3; i++) box(.24 + i * .06, .4 + i * .04, 2.76 - i * .06, 2.62 - i * .1, i * 3, i * 3 + 3, baseOf(age));
+      box(.5, .6, 2.5, 2, 9, 42, body); door("left", 1.3, 1.7, 2.01, 34); for (const v of [.85, 1.4]) glass("right", v, v + .28, 2.5, 18, 36);
+      // Six columns carry the roof above the door.
+      const [u0, u1, v] = [.42, 2.52, 2.32];
+      for (let i = 0; i < 6; i++) {
+        const u = u0 + .08 + (u1 - u0 - .16) * i / 5, [x, y] = at(u, v, 9), light = g.createLinearGradient(x - 3.6, 0, x + 3.6, 0); light.addColorStop(0, "#efe8d6"); light.addColorStop(.6, "#cfc6b0"); light.addColorStop(1, "#8f8874");
+        g.fillStyle = light; g.fillRect(x - 3, y - 31, 6, 31); g.fillStyle = "#e6dec8"; g.fillRect(x - 4.4, y - 34, 8.8, 3.4); g.fillRect(x - 4.2, y - 2.4, 8.4, 2.8);
+      }
+      box(u0 - .06, .5, u1 + .08, v + .12, 43, 49, baseOf(age)); gable(u0 - .06, .5, u1 + .08, v + .12, 49, 26, "v", roof, "plaster", .06);
+      const [cx, cy] = at((u0 + u1) / 2, v + .14, 60); g.fillStyle = "#8a6a2a"; g.beginPath(); g.arc(cx, cy, 6.4, 0, 7); g.fill(); g.fillStyle = "#f0cc6a"; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill(); shape([[cx - 3, cy + 2.4], [cx - 3.4, cy - 2], [cx - 1.4, cy], [cx, cy - 3.4], [cx + 1.4, cy], [cx + 3.4, cy - 2], [cx + 3, cy + 2.4]], "#8a5a1c");
+      for (const [u, w] of [[.34, 2.76], [2.72, 2.76]]) { const [x, y] = at(u, w); shape([[x - 5, y], [x - 4, y - 9], [x + 4, y - 9], [x + 5, y]], "#b0a890"); g.fillStyle = "#c8a24a"; g.beginPath(); g.ellipse(x, y - 15, 3, 6.4, 0, 0, 7); g.fill(); g.beginPath(); g.arc(x, y - 23, 2.6, 0, 7); g.fill(); }
+      return { flags: [at(.6, 2.3, 66), at(2.5, 2.3, 66)], height: 100 };
+    },
+    SPIKES() {
+      yard(1, EARTH, .7);
+      for (const [u, v] of [[.2, .24], [.5, .16], [.8, .24], [.14, .55], [.46, .5], [.8, .56], [.22, .84], [.54, .82], [.84, .86]]) { const a = random() * .16 - .08; spikeAt(u, v, .1 + a, .08 - a, 13 + random() * 4); }
+      line([at(.08, .4), at(.92, .4)], css(BEAM), 2); line([at(.08, .72), at(.92, .72)], css(BEAM, 8), 2);
+      return { flags: [], height: 18, isFlat: true };
+    },
+    OIL_CAULDRON(age) {
+      const body = age ? age > 1 ? bodyOf(age) : "stone" : "logs", tall = 40;
+      yard(1, STONE, .6); shadow(.14, .14, .86, .86, 50);
+      box(.08, .08, .92, .92, 0, 6, "stone"); box(.14, .14, .86, .86, 6, tall, body); top(.08, .08, .92, .92, tall, [128, 122, 110]);
+      battlements(.08, .08, .92, .92, tall);
+      // Two posts hold the pot above its fire.
+      const [x, y] = at(.5, .5, tall + 4); line([[x - 13, y + 2], [x - 13, y - 21]], "#3a3230", 2.6); line([[x + 13, y + 2], [x + 13, y - 21]], "#3a3230", 2.6); line([[x - 14, y - 20], [x + 14, y - 20]], "#544a46", 2.4);
+      const pot = g.createLinearGradient(x - 11, 0, x + 11, 0); pot.addColorStop(0, "#6b6460"); pot.addColorStop(.5, "#403a38"); pot.addColorStop(1, "#1d1917");
+      g.fillStyle = pot; g.beginPath(); g.ellipse(x, y - 9, 11, 9, 0, 0, 7); g.fill(); g.fillStyle = "#8a827c"; g.beginPath(); g.ellipse(x, y - 14.5, 10, 3.6, 0, 0, 7); g.fill(); g.fillStyle = "#e08a24"; g.beginPath(); g.ellipse(x, y - 14.4, 8, 2.6, 0, 0, 7); g.fill(); g.fillStyle = "#ffd270"; g.beginPath(); g.ellipse(x - 2, y - 14.8, 3, 1, 0, 0, 7); g.fill();
+      return { fire: [[x - 4, y + 3], [x + 4, y + 3]], smoke: [[x, y - 16]], height: 74 };
+    },
+    BALLISTA(age) {
+      const body = age > 2 ? bodyOf(age) : "stone", tall = 66;
+      yard(2, STONE, .6); shadow(.3, .3, 1.7, 1.7, 80);
+      box(.2, .2, 1.8, 1.8, 0, 10, "stone"); box(.32, .32, 1.68, 1.68, 10, tall, body); door("left", .84, 1.16, 1.68, 24); windowAt("right", .6, .78, 1.68, 34, 48); windowAt("right", 1.2, 1.38, 1.68, 34, 48);
+      box(.2, .2, 1.8, 1.8, tall, tall + 9, body); top(.2, .2, 1.8, 1.8, tall + 9, [128, 122, 110]); battlements(.2, .2, 1.8, 1.8, tall + 9);
+      return { flags: [at(.36, .36, tall + 14)], turn: at(1, 1, tall + 16), height: 118 };
+    },
     TOWN_CENTER(age) {
       const roof = roofOf(age), body = bodyOf(age);
       yard(4); shadow(.5, .5, 3, 2.9, 74); shadow(.4, 2.9, 3.5, 3.4, 20);
@@ -293,12 +345,18 @@ const Art = (() => {
       return { height: 46 };
     },
     FARM() {
-      const soil = [116, 86, 54];
+      const soil = isWhite ? [196, 190, 182] : [116, 86, 54];
       shape([at(.05, .05), at(2.95, .05), at(2.95, 2.95), at(.05, 2.95)], css(soil));
       for (let i = 0; i < 500; i++) { const [x, y] = at(.08 + random() * 2.84, .08 + random() * 2.84); g.fillStyle = css(soil, (random() - .5) * 40, .7); g.fillRect(x, y, 2.2, 1); }
       for (let r = 0; r < 12; r++) {
         const v = .2 + r * .238;
-        line([at(.12, v + .06), at(2.88, v + .06)], css(soil, -30, .8), 1.8);
+        line([at(.12, v + .06), at(2.88, v + .06)], css(soil, isWhite ? -48 : -30, isWhite ? .5 : .8), 1.8);
+        if (isWhite) {
+          // Only short dry stalks in rows of snow.
+          line([at(.1, v + .16), at(2.9, v + .16)], css([232, 238, 246], 0, .95), 5.4);
+          for (let u = .15; u < 2.9; u += .16) { const [x, y] = at(u + random() * .1, v); line([[x, y], [x + random() * 2 - 1, y - 2 - random() * 2.4]], css([150, 122, 72], random() * 24 - 12), .9); }
+          continue;
+        }
         for (let u = .15; u < 2.9; u += .075) {
           const [x, y] = at(u + random() * .04, v), tall = 5 + random() * 3, ripe = Noise(u * 1.3 + 5, v * 1.3) * .8 + random() * .3;
           const c = [126 + ripe * 92, 134 + ripe * 40, 48 + ripe * 24];
@@ -680,14 +738,16 @@ const Art = (() => {
   }
 
   /** The picture of a building: {canvas, x, y, width, height} from the first corner of its area, and the places that move. */
-  function building(name, age, look, size) {
+  function building(name, age, look, size, isSnowy = false) {
     if (name === "WALL" || name === "GATE") return barrier(name, age, 1 << 2 | 1 << 5);
     const step = styleOf(age);
-    return once(`${name} ${step} ${look % 2}`, () => {
+    return once(`${name} ${step} ${look % 2} ${isSnowy}`, () => {
       const width = size * 64 + 100, height = size * 32 + 200, x = -width / 2, y = -180; style = step;
       const [canvas, context] = canvasFor(width, height, -x, -y);
       g = context; random = randomOf(name.length * 31 + look % 2);
+      isWhite = isSnowy;
       const extra = PLANS[name](step, look % 2);
+      isWhite = false;
       return { canvas, x, y, width, height: height, extra };
     });
   }
@@ -758,7 +818,7 @@ const Art = (() => {
       for (let i = 0; i < 46; i++) { const a = random() * 6.28, r = Math.sqrt(random()); g.fillStyle = ["#ffe08a", "#e8b83a", "#c8952c"][i % 3]; g.beginPath(); g.ellipse(Math.cos(a) * r * 24, 15 + Math.sin(a) * r * 5 - (1 - r) * 4, 2, 1.1, 0, 0, 7); g.fill(); }
       line([[-34, -8], [-28, -18], [-31, -27]], "#ff8a3a", 1.6); line([[34, -4], [30, -14], [35, -24]], "#ff8a3a", 1.6);
     },
-    TREE(look) {
+    TREE(look, season) {
       const tall = .85 + random() * .35;
       g.fillStyle = "rgb(20 24 8 / .3)"; g.beginPath(); g.ellipse(9, 1, 19 * tall, 8 * tall, -.12, 0, 7); g.fill();
       if (look % 3 === 2) {
@@ -771,8 +831,14 @@ const Art = (() => {
         line([[0, -62 * tall], [0, -68 * tall]], css(colour, 14), 1.4);
         return;
       }
-      const colour = [[72, 96, 38], [86, 104, 42]][look % 3];
+      const colour = (season === "AUTUMN" ? [[178, 88, 32], [196, 142, 46], [158, 58, 34]][(look + (look / 3 | 0)) % 3] : season === "SPRING" ? [[232, 172, 190], [112, 140, 54], [92, 128, 48]][(look + (look / 3 | 0)) % 3] : [[72, 96, 38], [86, 104, 42]][look % 3]);
       line([[0, 1], [.5, -20 * tall]], "#4a3320", 5); line([[-1.4, 1], [-.8, -18 * tall]], "#7d5b3a", 1.4); line([[0, -14 * tall], [9, -26 * tall]], "#4a3320", 2.4); line([[0, -13 * tall], [-9, -25 * tall]], "#4a3320", 2.4);
+      if (season === "WINTER") {
+        // Only the branches are left, with snow on them.
+        const branch = (x, y, a, long, wide) => { const ex = x + Math.cos(a) * long, ey = y + Math.sin(a) * long; line([[x, y], [ex, ey]], "#4a3626", wide); line([[x, y - wide * .45], [ex, ey - wide * .45]], "rgb(240 245 251 / .9)", wide * .5); if (long > 5) for (const d of [-.55 - random() * .25, .4 + random() * .3]) branch(ex, ey, a + d, long * .68, wide * .66); };
+        for (const a of [-2.2, -1.57, -.95]) branch(0, -15 * tall, a, 13 * tall, 2.7);
+        return;
+      }
       leaves(8 * tall, -28 * tall, 12 * tall, dark(colour, .85), 14); leaves(-9 * tall, -29 * tall, 12.5 * tall, colour, 14); leaves(0, -40 * tall, 15 * tall, colour, 20);
     },
     BERRIES() {
@@ -823,13 +889,13 @@ const Art = (() => {
   const DENS = new Set(["OLD_MINE", "CRYPT", "NEST", "TEMPLE", "VAULT"]);
 
   /** The picture of a tree or a mine. Its place is the middle of the tile. */
-  function growth(name, look, isSnow = false) {
-    const looks = name === "TREE" ? 9 : 3, isDen = DENS.has(name);
-    return once(`${name} ${look % looks} ${isSnow}`, () => {
+  function growth(name, look, season = "") {
+    const looks = name === "TREE" ? 9 : 3, isDen = DENS.has(name), isSnow = season === "SNOW" || season === "WINTER" && (look % looks) % 3 === 2;
+    return once(`${name} ${look % looks} ${name === "TREE" ? season : ""}`, () => {
       const width = isDen ? 136 : 76, height = isDen ? 112 : 104, x = isDen ? -64 : -36, y = -84;
       const [canvas, context] = canvasFor(width, height, -x, -y);
       g = context; random = randomOf(look % looks * 7 + name.length);
-      GROWTHS[name](look % looks);
+      GROWTHS[name](look % looks, season);
       if (isSnow && name === "TREE") {
         g.globalCompositeOperation = "source-atop";
         for (let i = 0; i < 230; i++) { const a = random() * 6.283, d = Math.sqrt(random()) * 21; g.fillStyle = `rgb(238 243 250 / ${.35 + random() * .5})`; g.beginPath(); g.ellipse(Math.cos(a) * d - 3, -37 + Math.sin(a) * d * 1.2, 1.6 + random() * 2.6, .9 + random() * 1.1, -.3, 0, 7); g.fill(); }
@@ -839,5 +905,13 @@ const Art = (() => {
     });
   }
 
-  return { building, barrier, growth, at, styleOf, SIDES };
+  /** The large bow of a ballista tower, with its foot at (x, y). {@code back} is 1 right after a shot, and 0 when the next bolt is there. */
+  function bow(g, x, y, a, back) {
+    const p = (along, side) => [x + Math.cos(a) * along - Math.sin(a) * side, y + (Math.sin(a) * along + Math.cos(a) * side) * .7];
+    const draw = (points, colour, w) => { g.beginPath(); points.forEach(([u, v], i) => i ? g.lineTo(u, v) : g.moveTo(u, v)); g.strokeStyle = colour; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.stroke(); };
+    draw([[x, y + 12], [x, y]], "#4a3320", 5); draw([p(-15 - back * 3, 0), p(17 - back * 3, 0)], "#6d4a2a", 5); draw([p(5, -21), p(12, -11), p(14, 0), p(12, 11), p(5, 21)], "#8a5a30", 3.4); draw([p(5, -21), p(-10 + back * 14, 0), p(5, 21)], "#e6dcc2", 1);
+    if (!back) { draw([p(-10, 0), p(20, 0)], "#d8c9a0", 1.8); draw([p(17, -2.4), p(22, 0), p(17, 2.4)], "#c6cacf", 2); }
+  }
+
+  return { building, barrier, growth, bow, at, styleOf, SIDES };
 })();

@@ -34,6 +34,7 @@ The game opens in your browser and works only on your computer. The card at the 
 | Right click on the entrance of a dungeon | The selected heroes and soldiers go in |
 | Right click on fish | The selected fishing boats bring it to the dock |
 | Wall, then drag from one point to another | Build a line of wall. The ends hold on to towers and other walls. Two clicks do the same |
+| Spikes, then drag | Put a line of spikes in the way of your enemies |
 | Click on a town in the list at the bottom right | Show this town |
 | `Q` to `B` | The orders at the bottom left |
 | `H` | Town center |
@@ -43,6 +44,8 @@ The game opens in your browser and works only on your computer. The card at the 
 | `M` | Missions |
 | `N` | The other towns: truces, alliances, gifts and tributes |
 | `U` | The dungeons and your relics |
+| `L` | The companions: eggs and animals |
+| `I` | The museum: the treasure map, the collections and the medals |
 | `J` | The arena. In a duel, `1` is the great blow and `2` is the shield |
 | `K` | Sound and music off or on. The menu has a volume for each |
 | `O` | The merchant, the gift and the tasks of the day |
@@ -66,6 +69,12 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - The land grows when your people come near its edge, up to 25 times the area of the large map. The new land has snow, dry plains, rivers, camps and chests
 - Land that you do not know is dark, and you see units only near your own. The other towns are on your map from the start, but not their armies
 - 9 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders and trolls. They become stronger with the ages, bring gold, and never appear in the heart of a town
+- Four seasons in a year of 18 minutes. The land, the trees and the roofs change, and there is rain, snow and storms. Farms bring more in the autumn and nothing in the winter, so fill your stores. In the winter the rivers freeze, and everybody can walk over the ice
+- A festival in each season, with a task for the town and a prize
+- Eggs from bosses, dungeons and chests. They hatch in your stable: a wolf, a falcon, a bear, a white stag, a griffin or a dragon. Each one follows a hero, fights, gets levels and grows up two times. A hurt animal rests and comes back
+- Treasure maps in three pieces. A hero follows three clues and digs at the X, but somebody guards the treasure
+- A museum for 12 old things in four collections. A complete collection makes your town better for the whole game. 12 medals in bronze, silver and gold bring gems
+- Nights of the red moon. Hordes attack in waves, more each time, and the Red Reaver leads the last one. The prize grows with the waves that you hold. Spikes, cauldrons with hot oil and ballista towers help you
 - An arena for duels of heroes and squads against the other towns. Time your great blow, and lift the shield against theirs. Nobody dies there. Points bring you from Novice to Legend, and each new rank and each third win in a row brings a prize
 - Music that follows the game: quiet tunes for the village, drums for a battle, and its own music for bosses, dungeons and the arena. More instruments join in later ages. All sound is made by the page
 - 3 world bosses that wake up for 12 minutes and need more than one normal army. Ask a town at peace for help. Its army waits near the boss for your attack, and the loot is shared by the damage of each town
@@ -82,7 +91,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - A merchant with six wares that change after 12 minutes: resources, things and cards for heroes, chests, a feast for the villagers and drums for the soldiers. Two of the wares are always on sale
 - A gift for each day that you play. After seven days the gifts start again, and a missed day loses nothing
 - Three tasks each day for gems, and a chest for all three
-- 18 buildings, from the house to the castle and the monument
+- 22 buildings, from the house to the castle and the monument
 - 21 types of people, machines and ships, from the villager to the royal knight and the galleon, and one more for each people
 - A blacksmith with 6 crafts, and a market where prices move
 - 36 goals, from the first berries to the last rival

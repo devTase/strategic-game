@@ -205,5 +205,6 @@ class RealmServerTest {
         }
         assertEquals(400, send("POST", "/api/duel/1/0/NOBODY").statusCode());
         assertEquals(200, send("GET", "/arena.js").statusCode());
+        for (String file : java.util.List.of("sky.js", "stable.js", "museum.js")) assertEquals(200, send("GET", "/" + file).statusCode());
     }
 }
