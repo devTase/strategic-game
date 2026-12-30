@@ -673,11 +673,13 @@ final class Rival implements Serializable {
             lord.heroes.stream().filter(h -> h.unit == 0 && h.readyAt <= realm.ticks()).max(Comparator.comparingInt(Rival::worth)).ifPresent(h -> give(new Order.Summon(h.champion)));
         }
         duel();
-        for (Hero hero : lord.heroes) {
+        // A power can defeat a boss, and its chest can bring a new hero.
+        for (Hero hero : List.copyOf(lord.heroes)) {
             Unit unit = realm.units.get(hero.unit);
             if (unit == null) continue;
             Gear better = lord.bag.stream().filter(g -> !hero.gear.containsKey(g.slot()) || hero.gear.get(g.slot()).power() < g.power()).findFirst().orElse(null);
             if (better != null) give(new Order.Equip(hero.champion, better.id()));
+            if (realm.powers.isWorth(hero)) give(new Order.UsePower(hero.champion));
             if (unit.task == Task.IDLE && !wave.contains(unit.id) && dangers.isEmpty() && unit.hp > unit.maxHp() * .7) fetch(unit);
         }
         if (lord.bag.size() > Fortune.BAG / 2) give(new Order.SellGear(lord.bag.stream().min(Comparator.comparingInt(Gear::power)).orElseThrow().id()));

@@ -24,6 +24,8 @@ final class Hero implements Serializable {
     int unit;
     /** The hero can leave the hall from this tick on. */
     int readyAt;
+    /** The hero can use the {@link Power} from this tick on. */
+    int powerAt;
     /** The squad of the hero while it is in the hall, so it comes back to the same one. */
     int squad;
 

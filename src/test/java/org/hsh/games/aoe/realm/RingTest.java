@@ -69,14 +69,21 @@ class RingTest {
         assertTrue(closed.size() >= 2, closed + " are closed for enemies");
     }
 
+    /** The first town that is closed for the player, or 0. */
+    private static int closedTown(Realm realm) {
+        for (int id = 1; id <= 3; id++) if (centre(realm, id) != null && !isOpen(realm, centre(realm, id), Realm.PLAYER)) return id;
+        return 0;
+    }
+
     @Test
     void aRivalClosesAHoleAndRepairsAPiece() {
         // In the winter the ice is a way into a town at a river, so this is in the spring.
-        Realm realm = oldTown(37, Level.NORMAL);
+        Realm realm = oldTown(24, Level.NORMAL);
+        // A war can open a wall again, so this waits for the first town that is closed.
+        for (int minute = 24; minute < 45 && (realm.isFrozen || closedTown(realm) == 0); minute++) run(realm, 600);
         assertFalse(realm.isFrozen);
-        int id = 1;
-        while (id <= 3 && (centre(realm, id) == null || isOpen(realm, centre(realm, id), Realm.PLAYER))) id++;
-        assertTrue(id <= 3, "one town is closed");
+        int id = closedTown(realm);
+        assertTrue(id > 0, "one town is closed");
         List<Site> walls = own(realm, id, Structure.WALL);
         Site gone = walls.getFirst();
         Site hurt = walls.getLast();

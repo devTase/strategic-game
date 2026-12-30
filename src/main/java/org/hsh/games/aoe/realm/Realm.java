@@ -45,10 +45,6 @@ public final class Realm implements Serializable {
     private static final int FISH_RANGE = 24;
     /** The place for a unit of a group is not farther away than this. */
     private static final int GROUP_RANGE = 12;
-    /** Without the player the villagers do this part of their work, and only for so many seconds. */
-    private static final double WORK_PART = 32;
-    private static final int WORK_SECONDS = 8 * 3600;
-    private static final int MAX_REST = 30 * 24 * 3600;
     /** A new soldier walks to its squad if the squad is not farther away than this. */
     private static final double SQUAD_WAY = 30;
     /** Ticks between two looks at what each player sees. */
@@ -126,6 +122,7 @@ public final class Realm implements Serializable {
     transient Siege siege;
     transient Wards wards;
     transient Tales tales;
+    transient Powers powers;
     transient Upgrades upgrades;
     /** The town of the player is safe until it has the level {@link Upgrades#SAFE}. */
     boolean hasShelter;
@@ -156,6 +153,8 @@ public final class Realm implements Serializable {
     int taleAt;
     int lastTale;
     Omen lastOmen;
+    /** The powers of heroes that go on now, or that the page still shows. */
+    List<Spell> spells = new ArrayList<>();
     /** When the player looked at the town for the last time, in the milliseconds of the caller, or 0. */
     private long leftAt;
 
@@ -248,6 +247,7 @@ public final class Realm implements Serializable {
         siege = new Siege(this);
         wards = new Wards(this);
         tales = new Tales(this);
+        powers = new Powers(this);
         upgrades = new Upgrades(this);
         if (land[0] != null) sea = new Sea(this);
     }
@@ -272,6 +272,7 @@ public final class Realm implements Serializable {
             lord.seen = new LinkedHashSet<>();
             for (Site site : sites.values()) if (touches(lord.explored, site, size)) lord.seen.add(site.id);
         }
+        if (spells == null) spells = new ArrayList<>();
         if (wildLuck == null) wildLuck = new Random(31L * tick + 7);
         if (deepLuck == null) deepLuck = new Random(37L * tick + 11);
         for (Site site : sites.values()) {
@@ -303,32 +304,9 @@ public final class Realm implements Serializable {
         leftAt = time;
     }
 
-    /**
-     * The time without the player. The villagers work slowly, missions and tired heroes go on with full speed, and
-     * everybody gets healthy. The rivals and the bandits rest too, so nobody loses something.
-     */
+    /** The time without the player: see {@link Absence}. */
     public Away rest(long seconds) {
-        Lord lord = lords.getFirst();
-        int prize = lord.prize;
-        List<Integer> stock = new ArrayList<>();
-        int passed = (int) (Math.min(seconds, MAX_REST) * TICKS_PER_SECOND);
-        for (Stuff stuff : Stuff.values()) {
-            double gain = lord.isFallen ? 0 : lord.income[stuff.ordinal()] * Math.min(seconds, WORK_SECONDS) / WORK_PART;
-            lord.stock[stuff.ordinal()] += gain;
-            stock.add((int) Math.round(gain));
-        }
-        if (lord.isFallen) return new Away(seconds, stock, prize);
-        for (Hero hero : lord.heroes) hero.readyAt -= passed;
-        for (Site site : sites.values()) if (site.owner == PLAYER && site.levelAt > 0) site.levelAt = Math.max(tick + 1, site.levelAt - passed);
-        for (Squad squad : lord.squads) squad.endsAt -= passed;
-        lord.eggs.replaceAll(e -> e.sooner(passed));
-        for (Pet pet : lord.pets) pet.readyAt -= passed;
-        lord.boardUntil -= passed;
-        lord.waresUntil -= passed;
-        for (Unit unit : units.values()) if (unit.owner == PLAYER) unit.hp = unit.maxHp();
-        quests.check(lord);
-        merchant.check(lord);
-        return new Away(seconds, stock, prize);
+        return new Absence(this).pass(seconds);
     }
 
     /** A new real day brings a gift and three tasks. The engine has no clock, so the caller counts the days. */
@@ -361,6 +339,7 @@ public final class Realm implements Serializable {
             if (site.levelAt > 0 && tick >= site.levelAt) upgrades.finish(site);
         }
         battle.sting();
+        powers.advance();
         tales.advance();
         if (tick % SIGHT_TICKS == 0) look();
         if (tick % TICKS_PER_SECOND != 0) return;
@@ -424,6 +403,7 @@ public final class Realm implements Serializable {
         fallen.replaceAll(f -> new Fallen(f.tick, f.id, f.kind, f.owner, f.x + dx, f.y + dy, f.by, f.gold));
         for (Rival rival : rivals) rival.shift(dx, dy, old, now);
         if (ward != null) ward.shift(dx, dy);
+        for (Spell spell : spells) spell.shift(dx, dy);
         if (tale != null) tale.shift(dx, dy, old, now);
         size = now;
         shiftX += dx;
@@ -453,6 +433,7 @@ public final class Realm implements Serializable {
     private void act(Unit unit) {
         if (unit.wait > 0) unit.wait--;
         if (unit.hero != null) open(unit);
+        if (powers.isFrozen(unit)) return;
         if (tales.isInBed(unit)) {
             unit.stand();
             return;
@@ -1049,12 +1030,17 @@ public final class Realm implements Serializable {
         else if (unit.task == Task.BUILD) unit.stand();
     }
 
+    Battle battle() {
+        return battle;
+    }
+
     /** One step on the way. True at the end of it. */
     boolean walk(Unit unit) {
         if (unit.way == null || unit.step >= unit.way.length) {
             unit.stand();
             return true;
         }
+        if (powers.isHeld(unit)) return false;
         double speed = might.speed(unit) * skies.speed(unit) * (battle.spikes(unit) == null ? 1 : SPIKES);
         double left = (unit.pace > 0 && unit.task == Task.MOVE ? Math.min(unit.pace, speed) : speed) * (land[unit.tileY() * size + unit.tileX()] == Terrain.FORD ? .6 : 1);
         while (left > 0 && unit.step < unit.way.length) {

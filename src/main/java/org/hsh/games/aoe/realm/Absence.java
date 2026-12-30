@@ -1,0 +1,56 @@
+package org.hsh.games.aoe.realm;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The time without the player. The villagers work slowly, missions and tired heroes go on with full speed, and
+ * everybody gets healthy. The rivals and the bandits rest too, so nobody loses something.
+ */
+final class Absence {
+    /** The villagers do this part of their work, and only for so many seconds. */
+    private static final double WORK_PART = 32;
+    private static final int WORK_SECONDS = 8 * 3600;
+    private static final int MAX_REST = 30 * 24 * 3600;
+
+    private final Realm realm;
+    private final Lord lord;
+
+    Absence(Realm realm) {
+        this.realm = realm;
+        this.lord = realm.lords.getFirst();
+    }
+
+    Away pass(long seconds) {
+        int prize = lord.prize;
+        List<Integer> stock = work(Math.min(seconds, WORK_SECONDS));
+        if (!lord.isFallen) rest((int) (Math.min(seconds, MAX_REST) * Realm.TICKS_PER_SECOND));
+        return new Away(seconds, stock, prize);
+    }
+
+    private List<Integer> work(long seconds) {
+        List<Integer> stock = new ArrayList<>();
+        for (Stuff stuff : Stuff.values()) {
+            double gain = lord.isFallen ? 0 : lord.income[stuff.ordinal()] * seconds / WORK_PART;
+            lord.stock[stuff.ordinal()] += gain;
+            stock.add((int) Math.round(gain));
+        }
+        return stock;
+    }
+
+    private void rest(int passed) {
+        for (Hero hero : lord.heroes) {
+            hero.readyAt -= passed;
+            hero.powerAt -= passed;
+        }
+        for (Site site : realm.sites.values()) if (site.owner == lord.id && site.levelAt > 0) site.levelAt = Math.max(realm.ticks() + 1, site.levelAt - passed);
+        for (Squad squad : lord.squads) squad.endsAt -= passed;
+        lord.eggs.replaceAll(e -> e.sooner(passed));
+        for (Pet pet : lord.pets) pet.readyAt -= passed;
+        lord.boardUntil -= passed;
+        lord.waresUntil -= passed;
+        for (Unit unit : realm.units.values()) if (unit.owner == lord.id) unit.hp = unit.maxHp();
+        realm.quests.check(lord);
+        realm.merchant.check(lord);
+    }
+}

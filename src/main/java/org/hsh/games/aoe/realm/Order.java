@@ -46,6 +46,10 @@ public sealed interface Order {
     record RaiseWard() implements Order {
     }
 
+    /** The hero uses the {@link Power}. */
+    record UsePower(Champion hero) implements Order {
+    }
+
     /** The answer to the dragon, the tournament or the plague. {@code hero} rides in the tournament, and is null for all others. */
     record Decide(Choice choice, Champion hero) implements Order {
     }

@@ -88,7 +88,7 @@ const Sound = (() => {
   function crowd(c, o, t, len, level) { for (const [f, q] of [[520, 2], [980, 2.4], [1700, 3]]) V.hiss(c, o, t, { f, to: f * 1.15, q, len, level: level * either(.8, 1.1), rise: len * .22 }); }
 
   /** Sounds of one name do not come nearer together than this, in milliseconds. */
-  const GAPS = { wings: 400, oil: 500, dig: 700, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
+  const GAPS = { lightning: 700, tremor: 700, rally: 1200, volley: 900, harvest: 1200, prayer: 900, wings: 400, oil: 500, dig: 700, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
   const NEW_GAP = 110;
   /** So many sounds from the map can play in one moment. A large battle must stay clear. */
   const MOST = 14;
@@ -138,7 +138,7 @@ const Sound = (() => {
     if (!level) { shower.end(context.currentTime + 2); shower = null; }
   }
 
-  return { play, hit, rain, SOUNDS, mixer, volume,
+  return { play, hit, rain, SOUNDS, parts: { either, row, brass, knock, crowd }, mixer, volume,
     get isOn() { return isOn; }, toggle() { isOn = !isOn; localStorage.setItem("realm-sound", isOn ? "on" : "off"); level(); play("select"); },
     set(name, value) { volume[name] = value; localStorage.setItem(KEY, JSON.stringify(volume)); if (!isOn) { isOn = true; localStorage.setItem("realm-sound", "on"); } wake(); level(); },
     /** Where the music plays, or null if nobody can hear it. */

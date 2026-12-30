@@ -263,8 +263,9 @@ final class Battle {
     }
 
     /** @param by null for the arrow of a building. {@code from} is the number of the unit or the building */
-    private void hit(Unit enemy, int damage, Unit by, int owner, int from) {
+    void hit(Unit enemy, int force, Unit by, int owner, int from) {
         if (realm.isWarded(owner, enemy.x, enemy.y)) return;
+        int damage = enemy.kind.isSoldier() && realm.powers.has(Power.WALL, enemy) ? Math.max(1, (int) (force * Powers.WALL_PART)) : force;
         if (owner >= 0 && Boss.of(enemy.kind) != null) enemy.harm(owner, Math.min(damage, enemy.hp));
         enemy.hp -= damage;
         if (enemy.owner >= 0) alarm(enemy.owner, words(enemy.kind), enemy.x, enemy.y);
@@ -357,9 +358,13 @@ final class Battle {
     }
 
     private void hit(Site site, Unit by) {
+        hit(site, by, realm.might.damage(by, site));
+    }
+
+    void hit(Site site, Unit by, int damage) {
         if (isWarded(by.owner, null, site)) return;
         if (site.owner > Realm.PLAYER) realm.wards.breakBy(by.owner);
-        site.hp -= realm.might.damage(by, site);
+        site.hp -= damage;
         if (site.owner >= 0) alarm(site.owner, site.structure.label(realm.lords.get(site.owner).age) + " under attack.", site.centreX(), site.centreY());
         if (site.hp > 0) return;
         realm.remove(site);

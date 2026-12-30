@@ -72,10 +72,6 @@ public final class RealmView {
             for (int level = 1; level <= Craft.LEVELS; level++) levels.add(Map.of("price", price(c.price(level)), "age", Craft.age(level).ordinal()));
             crafts.put(c.name(), Map.of("label", c.label, "effect", c.effect, "levels", levels));
         }
-        Map<String, Object> heroes = new LinkedHashMap<>();
-        for (Champion c : Champion.values()) {
-            heroes.put(c.name(), Map.of("label", c.label, "title", c.title, "rarity", c.rarity, "talent", c.talent.effect, "reach", c.reach));
-        }
         Map<String, Object> rules = new LinkedHashMap<>();
         rules.put("size", realm.size);
         rules.put("names", realm.lords.stream().map(Lord::name).toList());
@@ -86,7 +82,7 @@ public final class RealmView {
         rules.put("ages", ages);
         rules.put("crafts", crafts);
         rules.put("levels", Map.of("most", Upgrades.MOST, "safe", Upgrades.SAFE, "last", Arrays.stream(Age.values()).map(Upgrades::last).toList()));
-        rules.put("heroes", heroes);
+        rules.put("heroes", HeroView.rules());
         rules.put("rarities", Arrays.stream(Rarity.values()).map(r -> r.label).toList());
         rules.put("slots", Arrays.stream(Slot.values()).map(s -> Map.of("id", s, "label", s.label)).toList());
         rules.put("chest", Map.of("gold", Fortune.CHEST.gold(), "gems", Fortune.ROYAL_CHEST));
@@ -164,7 +160,7 @@ public final class RealmView {
         view.put("gems", lord.gems);
         view.put("crafts", Arrays.stream(lord.crafts).boxed().toList());
         view.put("rates", Arrays.stream(Stuff.values()).map(s -> s == Stuff.GOLD ? List.of(0, 0) : List.of(Rates.purchase(lord.rates, s), Rates.sale(lord.rates, s))).toList());
-        view.put("heroes", lord.heroes.stream().map(h -> hero(realm, h)).toList());
+        view.put("heroes", lord.heroes.stream().map(h -> HeroView.hero(realm, h)).toList());
         view.put("bag", lord.bag.stream().map(RealmView::gear).toList());
         view.put("prizes", lord.prizes.stream().map(RealmView::prize).toList());
         view.put("squads", lord.squads.stream().map(s -> squad(realm, lord, s)).toList());
@@ -205,6 +201,7 @@ public final class RealmView {
         view.put("gone", realm.gone.entrySet().stream().filter(e -> e.getValue() > since).map(Map.Entry::getKey).toList());
         view.put("shots", realm.shots.stream().filter(s -> realm.isVisible(player, s.toX(), s.toY()) || realm.isVisible(player, s.fromX(), s.fromY()))
                 .map(s -> List.of(s.tick(), round(s.fromX()), round(s.fromY()), round(s.toX()), round(s.toY()), s.by() != null ? s.by().name() : s.from() == null ? "" : s.from().name())).toList());
+        view.put("spells", realm.spells.stream().filter(s -> s.owner == player || realm.isVisible(player, s.x, s.y)).map(s -> HeroView.spell(realm, s)).toList());
         view.put("fallen", realm.fallen.stream().filter(f -> realm.isVisible(player, f.x(), f.y()))
                 .map(f -> List.of(f.tick(), f.id(), f.kind(), f.owner(), round(f.x()), round(f.y()), f.by() == player ? f.gold() : 0)).toList());
         if (lord.exploredRevision > since) {
@@ -461,23 +458,6 @@ public final class RealmView {
         return one;
     }
 
-    private static Map<String, Object> hero(Realm realm, Hero h) {
-        Map<String, Object> one = new LinkedHashMap<>();
-        one.put("id", h.champion);
-        one.put("level", h.level);
-        one.put("experience", round((double) h.experience / h.needed()));
-        one.put("stars", h.stars);
-        one.put("cards", h.cards);
-        one.put("cardsNeeded", h.cardsNeeded());
-        one.put("hp", h.hp());
-        one.put("attack", h.attack());
-        one.put("armour", h.armour());
-        one.put("unit", h.unit);
-        one.put("rest", h.unit != 0 ? 0 : Math.max(0, h.readyAt - realm.ticks()));
-        one.put("gear", h.gear.values().stream().map(RealmView::gear).toList());
-        return one;
-    }
-
     private static Map<String, Object> squad(Realm realm, Lord lord, Squad s) {
         List<Unit> units = realm.quests.units(lord, s.number);
         List<Unit> all = s.journey == null ? units : s.journey.people();
@@ -550,7 +530,7 @@ public final class RealmView {
         return Map.of("gifts", gifts, "taken", taken, "isGiftReady", lord.isGiftReady, "errands", errands);
     }
 
-    private static Map<String, Object> gear(Gear g) {
+    static Map<String, Object> gear(Gear g) {
         return Map.of("id", g.id(), "slot", g.slot(), "rarity", g.rarity(), "name", g.name(), "effect", g.effect(), "power", g.power(), "gold", g.rarity().gold);
     }
 
@@ -627,7 +607,7 @@ public final class RealmView {
         return view;
     }
 
-    private static double round(double value) {
+    static double round(double value) {
         return Math.round(value * 1000) / 1000.0;
     }
 }

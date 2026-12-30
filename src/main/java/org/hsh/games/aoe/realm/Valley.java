@@ -180,7 +180,10 @@ final class Valley {
         lord.lastAlarm = realm.ticks();
         lord.ageAt = realm.ticks();
         lord.notices.clear();
-        for (Hero hero : lord.heroes) hero.readyAt = 0;
+        for (Hero hero : lord.heroes) {
+            hero.readyAt = 0;
+            hero.powerAt = 0;
+        }
         for (Squad squad : lord.squads) squad.endsAt += realm.ticks() - old.ticks();
         lord.boardUntil = 0;
         lord.eggs.replaceAll(e -> e.sooner(old.ticks() - realm.ticks()));

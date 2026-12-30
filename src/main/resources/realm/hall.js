@@ -38,7 +38,8 @@ const Hall = (() => {
         h("p", {}, `Level ${x.level}`), Panel.meter(x.experience, true),
         h("p", {}, x.cardsNeeded ? `Cards for the next star: ${x.cards}/${x.cardsNeeded}` : "All stars"),
         h("ul", { class: "stats" }, h("li", { title: "Health" }, pic("sign:heart"), x.hp), h("li", { title: "Attack" }, pic("sign:attack"), x.attack), h("li", { title: "Armour" }, pic("sign:armour"), x.armour), rule.reach > 0 && h("li", { title: "Range" }, pic("sign:reach"), rule.reach)),
-        h("p", { class: "talent" }, rule.talent)),
+        h("p", { class: "talent" }, rule.talent),
+        h("div", { class: "gift", title: `Again after ${rule.power.rest / 10} seconds` }, pic(`sign:p${rule.power.id}`), h("p", {}, h("b", {}, rule.power.label), rule.power.effect))),
       h("ul", { class: "slots" }, Realm.rules.slots.map(slot => { const worn = x.gear.find(g => g.slot === slot.id); return h("li", { key: slot.id, class: worn?.rarity }, pic(signOf(slot.id), { class: worn ? null : "none" }), h("span", {}, worn ? [h("b", {}, worn.name), h("small", {}, worn.effect)] : h("small", {}, slot.label))); })),
       h("div", { class: "do" }, x.unit < 0 ? h("button", { class: "main", onclick: () => { close(); Missions.open(); } }, "On a mission") : x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
         : x.rest > 0 ? h("p", {}, `Rests for ${clock(x.rest)}`)

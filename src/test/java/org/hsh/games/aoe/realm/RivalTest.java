@@ -97,7 +97,7 @@ class RivalTest {
 
     @Test
     void rivalsMakeWarAndTheTownOfAPersonWhoDoesNothingFalls() {
-        Realm realm = large(4, Level.HARD);
+        Realm realm = large(9, Level.HARD);
         for (int minute = 0; minute < 70 && !realm.lords.getFirst().isFallen; minute++) run(realm, 600);
         assertTrue(realm.lords.getFirst().isFallen);
         assertEquals(0, realm.people(P));

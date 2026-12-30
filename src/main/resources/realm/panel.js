@@ -152,33 +152,7 @@ const Pictures = (() => {
     const scale = size * .94 / Math.max(wide, tall), low = type === "site" ? Realm.rules.structures[name].size * 32 : isDen ? 22 : name === "TREE" ? 10 : 16;
     g.translate(size / 2, size / 2 + (tall / 2 - low) * scale); g.scale(scale, scale); g.drawImage(p.canvas, p.x, p.y, p.width, p.height); if (p.extra?.turn) Art.bow(g, ...p.extra.turn, .5, 0);
   }
-  return { paint };
-})();
-
-/** The picture of each mission, 192 x 85. */
-const Scenes = (() => {
-  const W = 192, H = 85.4;
-  let g;
-  const poly = (points, colour) => { g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = colour; g.fill(); };
-  const oval = (x, y, rx, ry, colour) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fillStyle = colour; g.fill(); };
-  function sky(high, low) { const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, high); s.addColorStop(1, low); g.fillStyle = s; g.fillRect(0, 0, W, H); }
-  function hills(base, height, colour, shift) { const points = [[0, H]]; for (let x = 0; x <= W; x += 6) points.push([x, base - height * (.5 + .5 * Math.sin(x * .035 + shift) * Math.cos(x * .017 + shift * 2))]); points.push([W, H]); poly(points, colour); }
-  function mountains(base, colour, snow, tops) { for (const [x, top, half] of tops) { poly([[x - half, base], [x, top], [x + half, base]], colour); const k = .36; poly([[x - half * k, top + (base - top) * k], [x, top], [x + half * k, top + (base - top) * k], [x + half * .12, top + (base - top) * .28], [x - half * .1, top + (base - top) * .42]], snow); } }
-  function figure(kind, x, y, scale, isLeft, colour) { g.save(); g.translate(x, y); g.scale(scale, scale); Figures.draw(g, { kind, colour: colour ?? colourOf(0), heading: isLeft ? Math.PI - .5 : .5, step: null, act: null, load: null }); g.restore(); }
-  function art(p, x, y, scale) { g.save(); g.translate(x, y); g.scale(scale, scale); g.drawImage(p.canvas, p.x, p.y, p.width, p.height); g.restore(); }
-  const house = (name, x, y, scale, age = 2) => art(Art.building(name, age, 1, Realm.rules.structures[name].size), x, y, scale), tree = (seed, x, y, scale) => art(Art.growth("TREE", seed), x, y, scale);
-  const SCENES = {
-    WOLVES() { sky("#2b3350", "#8a6d78"); oval(150, 18, 9, 9, "#f2e8c4"); hills(54, 16, "#38473f", 1); hills(66, 8, "#2d3a2a", 3); for (const [s, x, y] of [[1, 18, 62], [2, 44, 58], [3, 72, 63], [4, 128, 60], [5, 158, 64], [6, 182, 60]]) tree(s, x, y, .62); figure("WOLF", 96, 74, 1.5, true, colourOf(-1)); figure("WOLF", 134, 80, 1.7, true, colourOf(-1)); },
-    MERCHANTS() { sky("#8fc0dc", "#f0e2b8"); hills(52, 18, "#8fae68", 2); hills(64, 8, "#6f9448", 0); poly([[0, 74], [W, 64], [W, 78], [0, H]], "#c4a878"); house("MARKET", 158, 50, .34); figure("VILLAGER", 30, 80, 1.3); g.save(); g.translate(48, 48); g.scale(1.15, 1.15); poly([[3, 10], [26, 10], [23, 20], [6, 20]], "#8a6238"); for (const x of [9, 20]) { oval(x, 23, 5, 5, "#4a3420"); oval(x, 23, 3, 3, "#a5774a"); } oval(10, 8, 5, 4.4, "#c9b58a"); oval(18, 7, 5, 4.4, "#b85c3c"); g.restore(); figure("SPEARMAN", 100, 78, 1.35); },
-    PILGRIMS() { sky("#f0c890", "#f6ecd0"); oval(40, 40, 13, 13, "#fff4d0"); hills(56, 20, "#b6b070", 4); hills(68, 8, "#92a058", 1); poly([[0, H], [70, 66], [150, 58], [162, 60], [96, 72], [60, H]], "#d9c498"); house("CHURCH", 156, 50, .4); for (const [x, y] of [[40, 80], [66, 76], [90, 72]]) figure("MONK", x, y, 1.2); },
-    FORT() { sky("#54324a", "#d8794c"); hills(50, 20, "#5a4038", 2); hills(70, 8, "#4a3a28", 5); for (let x = 60; x < 150; x += 7) poly([[x, 66], [x, 40], [x + 3.4, 34], [x + 6.8, 40], [x + 6.8, 66]], x % 2 ? "#6d4a2a" : "#7a5633"); poly([[96, 66], [96, 46], [116, 46], [116, 66]], "#2a1a10"); house("TENT", 34, 60, .7); figure("BANDIT", 84, 78, 1.35, true, colourOf(-1)); figure("BANDIT_ARCHER", 130, 79, 1.35, true, colourOf(-1)); },
-    RUINS() { sky("#9aa8a0", "#dcd8bc"); hills(56, 16, "#7d8c64", 3); hills(68, 8, "#66784a", 0); for (const [x, top] of [[36, 22], [64, 40], [124, 16], [152, 32]]) { poly([[x, 68], [x + 1, top + 3], [x + 5, top], [x + 9, top + 4], [x + 11, top + 1], [x + 12, 68]], "#b8b6a8"); poly([[x + 8, 68], [x + 8, top + 4], [x + 11, top + 1], [x + 12, 68]], "#94927f"); poly([[x - 2, 68], [x + 14, 68], [x + 14, 72], [x - 2, 72]], "#a4a292"); } poly([[120, 18], [168, 34], [168, 40], [120, 24]], "#c6c4b4"); tree(9, 14, 70, .5); art(Art.growth("CHEST", 1), 94, 70, .8); },
-    TOURNAMENT() { sky("#7db4dc", "#e6ecd8"); hills(54, 12, "#86ab5c", 1); poly([[0, 62], [W, 62], [W, H], [0, H]], "#a8bc68"); for (let i = 0; i < 8; i++) { const x = 6 + i * 24; poly([[x, 60], [x, 30], [x + 1.6, 30], [x + 1.6, 60]], "#6d4a2a"); poly([[x + 1.6, 31], [x + 14, 35], [x + 1.6, 39]], i % 2 ? "#f0e4c8" : "#d8b25c"); } poly([[0, 66], [W, 66], [W, 68.4], [0, 68.4]], "#8a6238"); figure("KNIGHT", 58, 80, 1.15); figure("KNIGHT", 134, 80, 1.15, true, "#e8e0cc"); },
-    BEAST() { sky("#101a2c", "#3c5a66"); oval(38, 18, 8, 8, "#dfe8e0"); mountains(56, "#26343e", "#5a6e78", [[20, 26, 40], [160, 20, 50]]); poly([[0, 54], [W, 54], [W, H], [0, H]], "#1b3440"); const skin = "#2f6b52"; for (const [x, r] of [[128, 15], [156, 11], [178, 7]]) { g.beginPath(); g.arc(x, 66, r, Math.PI, 0); g.lineWidth = r * .62; g.strokeStyle = skin; g.stroke(); } g.beginPath(); g.moveTo(98, 70); g.bezierCurveTo(108, 50, 74, 48, 84, 28); g.lineWidth = 12; g.strokeStyle = skin; g.stroke(); poly([[92, 18], [96, 32], [78, 36], [58, 32], [60, 27], [76, 20]], "#3a7d60"); poly([[92, 18], [100, 10], [96, 24]], "#c8b06a"); oval(80, 25, 2.2, 2.2, "#ffd84a"); for (const y of [70, 76, 81]) poly([[20, y], [W - 14, y], [W - 40, y + 1.4], [44, y + 1.4]], "rgb(170 210 220 / .22)"); },
-    CROWN() { sky("#a8c8dc", "#eef2f0"); mountains(66, "#7d8ea0", "#f4f8fa", [[36, 14, 54], [150, 8, 62], [96, 28, 50]]); hills(74, 10, "#e8eef0", 2); g.save(); g.translate(96, 60); oval(0, 9, 22, 4, "rgb(90 110 130 / .35)"); poly([[-17, 8], [-20, -12], [-9, -3], [0, -18], [9, -3], [20, -12], [17, 8]], "#e8b83a"); poly([[-17, 8], [17, 8], [17, 3], [-17, 3]], "#b8842a"); for (const [x, y, c] of [[-20, -13, "#c23a3a"], [0, -19, "#3aa0b8"], [20, -13, "#c23a3a"]]) oval(x, y, 2.6, 2.6, c); g.restore(); },
-    ISLAND() { sky("#8ba4b0", "#d6dcd4"); poly([[0, 56], [W, 56], [W, H], [0, H]], "#5b8494"); g.save(); g.beginPath(); g.ellipse(126, 62, 52, 9, 0, 0, 7); g.fillStyle = "#cbb98a"; g.fill(); g.beginPath(); g.ellipse(126, 58, 44, 8, 0, 0, 7); g.fillStyle = "#7b9a54"; g.fill(); g.restore(); mountains(57, "#8d8a80", "#b8b6aa", [[132, 26, 24]]); for (const [s, x, y] of [[2, 98, 60], [5, 112, 63], [7, 152, 61]]) tree(s, x, y, .55); poly([[18, 70], [54, 70], [47, 78], [25, 78]], "#6d4a2a"); poly([[35, 68], [35, 40], [37, 40], [37, 68]], "#4a3420"); poly([[38, 42], [56, 62], [38, 64]], "#f0e4c8"); for (const [x, y, w] of [[60, 48, 46], [150, 40, 60], [20, 58, 40], [170, 66, 44]]) oval(x, y, w, 5, "rgb(236 240 236 / .4)"); },
-  };
-  return { paint(canvas, name) { g = canvas; SCENES[name](); } };
+  return { paint, SIGNS, pen: { poly, oval, stroke, get g() { return g; } } };
 })();
 
 const Panel = (() => {
@@ -221,7 +195,8 @@ const Panel = (() => {
   function squad(x) {
     return h("li", { key: `squad${x.number}`, class: "team" }, h("button", { class: `hero ${x.leader ? Realm.rules.heroes[x.leader].rarity : "COMMON"} ${x.mission ? "resting" : ""}`, "aria-label": `Squad ${x.number}`, "aria-pressed": String(!x.mission && x.count > 0 && Main.isChosen(x)), title: x.mission ? Realm.rules.missions[x.mission].label : `Squad ${x.number}: ${x.count} units. Two clicks show the place`, onclick: () => Main.toSquad(x.number) },
       picture(squadFace(x)), h("b", { class: "number" }, x.number), h("em", {}, x.count), x.mission ? h("small", {}, clock(x.left)) : h("i", { fill: `${x.hp * 100}%` })),
-      x.missing > 0 && h("button", { class: `more ${canPay(x.price) ? "" : "poor"}`, title: `Train ${x.missing} missing`, onclick: () => Main.order("refill", x.number) }, `+${x.missing}`));
+      x.missing > 0 && h("button", { class: `more ${canPay(x.price) ? "" : "poor"}`, title: `Train ${x.missing} missing`, onclick: () => Main.order("refill", x.number) }, `+${x.missing}`),
+      Realm.state.heroes.filter(y => x.units.includes(y.unit)).map(Powers.button));
   }
 
   /** The squads, and the heroes who are in no squad, for a fast look and a fast click. */
@@ -230,8 +205,8 @@ const Panel = (() => {
     const hasHall = [...Realm.sites.values()].some(x => x.owner === 0 && x.structure === "HERO_HALL" && x.built === 1), places = Realm.rules.ages[s.age].heroes - s.heroes.filter(x => x.unit).length;
     const list = s.heroes.filter(x => x.unit > 0 && !led.has(x.unit) || x.rest > 0), canGo = hasHall && s.squads.some(Missions.isReady), ready = s.heroes.filter(x => !x.unit && !x.rest);
     box.hidden = s.lords[0][2] || !squads.length && !list.length && !(hasHall && ready.length && places > 0);
-    patch(box, squads.map(squad), list.map(x => { const unit = Realm.units.get(x.unit), rule = Realm.rules.heroes[x.id]; return h("li", { key: x.id }, h("button", { class: `hero ${rule.rarity} ${x.unit ? "" : "resting"}`, title: `${rule.label} ${rule.title}`, onclick: () => x.unit ? Main.toHero(x.unit) : Hall.open(x.id), ondblclick: () => Hall.open(x.id) },
-      picture(`hero:${x.id}`), h("b", {}, x.level), x.unit ? h("i", { fill: `${unit ? unit.hp / unit.maxHp * 100 : 0}%` }) : h("small", {}, clock(x.rest)))); }),
+    patch(box, squads.map(squad), list.map(x => { const unit = Realm.units.get(x.unit), rule = Realm.rules.heroes[x.id]; return h("li", { key: x.id, class: "team" }, h("button", { class: `hero ${rule.rarity} ${x.unit ? "" : "resting"}`, title: `${rule.label} ${rule.title}`, onclick: () => x.unit ? Main.toHero(x.unit) : Hall.open(x.id), ondblclick: () => Hall.open(x.id) },
+      picture(`hero:${x.id}`), h("b", {}, x.level), x.unit ? h("i", { fill: `${unit ? unit.hp / unit.maxHp * 100 : 0}%` }) : h("small", {}, clock(x.rest))), Powers.button(x)); }),
       hasHall && ready.length > 0 && places > 0 && h("li", { key: "call" }, h("button", { class: "call", onclick: () => Hall.open(ready[0].id) }, "Call a hero")),
       canGo && h("li", { key: "board" }, h("button", { class: "call", onclick: () => Missions.open() }, "Missions")));
   }
@@ -258,6 +233,7 @@ const Panel = (() => {
       });
       const next = (page + 1) % HOMES.length; put(12, { picture: PAGES[next][0], label: PAGES[next][1], act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } });
     }
+    if (!units.some(u => u.kind === "VILLAGER")) Powers.orders(units, put);
     if (pet?.owner === 0) put(0, { picture: "sign:egg1", label: "Companions", act: () => Stable.open() });
     if (units.length) put(10, { picture: "sign:stop", label: "Stop", act: () => Main.command("stop") });
     if (units.some(Main.isSoldier)) put(11, { picture: "sign:march", label: "March", text: "Walk to a place and fight every enemy on the way", isOn: Realm.isAiming, act: () => Main.aim() });
@@ -321,7 +297,7 @@ const Panel = (() => {
     shown = orders();
     const slots = Array.from({ length: 15 }, (_, i) => shown.find(o => o.slot === i));
     patch($("orders"), slots.map((order, i) => order
-      ? h("button", { key: order.picture + order.label, class: `order ${order.lock ? "locked" : order.isDone ? "done" : order.price && !order.isPart && !canPay(order.price) || order.gems > Realm.state.gems || order.needs ? "poor" : ""}`, "aria-label": order.label, "aria-pressed": order.isOn == null ? null : String(order.isOn),
+      ? h("button", { key: order.picture + order.label, class: `order ${order.lock ? "locked" : order.isDone ? "done" : order.price && !order.isPart && !canPay(order.price) || order.gems > Realm.state.gems || order.needs || order.isWaiting ? "poor" : ""}`, "aria-label": order.label, "aria-pressed": order.isOn == null ? null : String(order.isOn),
         onclick: e => run(order, e.shiftKey), onpointerenter: () => { tip = order.slot; drawTip(); }, onpointerleave: () => { tip = null; drawTip(); }, onfocus: null }, picture(order.picture + (order.picture.startsWith("site") ? `:${Realm.state.age}` : "")), h("kbd", {}, KEYS[i]), order.mark && h("em", {}, order.mark), order.pips && h("span", { class: "pips" }, Array.from({ length: order.pips[1] }, (_, k) => h("i", { class: k < order.pips[0] ? "on" : null }))))
       : h("span", { key: `empty${i}` })));
     drawTip();

@@ -218,7 +218,7 @@ const MapView = (() => {
     g.setTransform(ratio * z, 0, 0, ratio * z, ratio * (width / 2 - camera.x * z), ratio * (height / 2 - camera.y * z));
     const view = { left: camera.x - width / 2 / z, right: camera.x + width / 2 / z, top: camera.y - height / 2 / z, bottom: camera.y + height / 2 / z };
     if (Ground.turn(Realm.state.season.id, Realm.state.season.isFrozen)) baseAt = -1e9;
-    Ground.draw(g, view); Ground.glitter(g, view, now); drawHunt(now); wardGround(now, seconds); Tale.ground(g, toPlane, now);
+    Ground.draw(g, view); Ground.glitter(g, view, now); drawHunt(now); wardGround(now, seconds); Tale.ground(g, toPlane, now); Spells.ground(g, toPlane, now);
     const isNear = (px, py, margin) => px > view.left - margin && px < view.right + margin && py > view.top - margin && py < view.bottom + margin + 60;
 
     // Rings are on the ground, below everything that stands.
@@ -251,7 +251,7 @@ const MapView = (() => {
     }
     drawArrows(now); drawDust(now);
     drawFog(seconds);
-    wardDome(now); Tale.air(g, toPlane, now);
+    wardDome(now); Spells.air(g, toPlane, now); Tale.air(g, toPlane, now);
     // In the night of the red moon, there is light at the houses.
     const lamps = Realm.state.siege.isNight ? things.filter(([, type, site]) => type === 0 && site.built === 1 && !["FARM", "SPIKES", "WALL"].includes(site.structure)).map(([, , site]) => { const s = Realm.rules.structures[site.structure].size, [x, y] = toScreen(site.x + s * .85, site.y + s * .85); return [x, y - 10 * z, (46 + s * 30) * z]; }) : [];
     Sky.draw(g, width, height, now, seconds, camera, ratio, lamps);

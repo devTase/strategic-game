@@ -84,7 +84,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "stable.js", "museum.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "scenes.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "stable.js", "museum.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -272,6 +272,7 @@ final class RealmGame implements Page {
             case "follow" -> new Order.Follow(Beast.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
             case "map" -> new Order.ReadMap();
             case "ward" -> new Order.RaiseWard();
+            case "power" -> new Order.UsePower(Champion.valueOf(part(parts, 1)));
             case "decide" -> new Order.Decide(Choice.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
             case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
             case "climb" -> new Order.ClimbOut();

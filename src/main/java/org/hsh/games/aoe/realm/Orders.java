@@ -77,6 +77,7 @@ final class Orders {
             case Order.ReadMap o -> readMap();
             case Order.TakeMedal o -> takeMedal(o);
             case Order.RaiseWard o -> realm.wards.raise(lord);
+            case Order.UsePower o -> realm.powers.use(lord, o.hero());
             case Order.Decide o -> realm.tales.decide(lord, o.choice(), o.hero());
             case Order.Give o -> realm.envoys.give(lord, o.lord(), o.stuff());
         };

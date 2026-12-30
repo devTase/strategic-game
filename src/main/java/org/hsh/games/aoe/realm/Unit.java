@@ -65,6 +65,9 @@ public final class Unit implements Serializable {
     Pet pet;
     /** The wave of the red moon that it came with, or 0. */
     int horde;
+    /** A power holds it at its place until this tick, and until the second one it does nothing at all. */
+    int heldUntil;
+    int frozenUntil;
     /** The health of a titan or of the horde, which grows with the age of the town that it visits. 0 for all others. */
     int most;
 

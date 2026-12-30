@@ -67,7 +67,7 @@ final class Might {
         if (unit.horde > 0) base *= Siege.strength(realm.lords.getFirst().age);
         if (lord == null || !unit.kind.isSoldier()) return base;
         base += lord.craft(unit.reach() > 0 ? Craft.POINTS : Craft.BLADES);
-        return base * (1 + bonus(lord) + (has(lord, Talent.BANNER, unit) ? BANNER : 0) + (isLed(lord, unit) ? LED : 0) + (lord.drumsUntil > realm.ticks() ? Goods.DRUMS_BONUS : 0) + skill(lord, unit));
+        return base * (1 + bonus(lord) + (has(lord, Talent.BANNER, unit) ? BANNER : 0) + (isLed(lord, unit) ? LED : 0) + (realm.powers.has(Power.BANNER, unit) ? Powers.BANNER_HIT : 0) + (lord.drumsUntil > realm.ticks() ? Goods.DRUMS_BONUS : 0) + skill(lord, unit));
     }
 
     /** What the people of the town and its relics add to a hit. */
@@ -121,14 +121,14 @@ final class Might {
         double base = unit.hero != null ? unit.hero.speed() : unit.kind.speed;
         Lord lord = lord(unit);
         if (lord == null) return base;
-        double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0);
+        double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0) + (realm.powers.has(Power.WIND, unit) ? Powers.WIND_WALK : 0);
         return base * (1 + more) * (realm.tales.isSick(unit) ? Tales.SICK_WALK : 1);
     }
 
     /** Ticks for one piece of work. */
     int pace(Unit unit, Stuff stuff, int pace) {
         Lord lord = lord(unit);
-        return (int) Math.round(pace / (1 + bonus(lord) + TOOLS * lord.craft(Craft.TOOLS) + (has(lord, Talent.STEWARD, unit) ? STEWARD : 0) + (lord.feastUntil > realm.ticks() ? Goods.FEAST_BONUS : 0) + skill(lord, stuff)) / (realm.tales.isSick(unit) ? Tales.SICK_WORK : 1));
+        return (int) Math.round(pace / (1 + bonus(lord) + TOOLS * lord.craft(Craft.TOOLS) + (has(lord, Talent.STEWARD, unit) ? STEWARD : 0) + (realm.powers.has(Power.HARVEST, unit) ? Powers.HARVEST_WORK : 0) + (lord.feastUntil > realm.ticks() ? Goods.FEAST_BONUS : 0) + skill(lord, stuff)) / (realm.tales.isSick(unit) ? Tales.SICK_WORK : 1));
     }
 
     private static double skill(Lord lord, Stuff stuff) {
