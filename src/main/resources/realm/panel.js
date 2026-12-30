@@ -179,7 +179,7 @@ const Panel = (() => {
     patch($("top"),
       s.stock.map((amount, i) => h("div", { class: "stuff", title: `${STUFF[i][0].toUpperCase()}${STUFF[i].slice(1)}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, picture(`stuff:${i}`), h("b", {}, amount), h("small", {}, s.workers[i] || ""))),
       h("div", { class: `stuff ${s.people >= s.room ? "short" : ""}`, title: "People and room for people" }, picture("sign:people"), h("b", {}, `${s.people}/${s.room}`)),
-      h("button", { class: "stuff", key: "gems", title: "Gems. Open your heroes (Y)", onclick: () => Hall.open() }, picture("sign:gem"), h("b", {}, s.gems)),
+      h("button", { class: "stuff", key: "gems", title: "Gems. Open your heroes (Y)", onclick: () => Hall.open() }, picture("sign:gem"), h("b", {}, s.isAdmin ? "∞" : s.gems)),
       Levels.town(),
       h("span", { class: "age", title: `Age ${s.age + 1} of ${Realm.rules.ages.length}` }, Realm.rules.ages[s.age].label),
       idle > 0 && h("button", { class: "idle", key: "idle", title: "Next villager without work (.)", onclick: () => Main.nextIdle() }, picture("unit:VILLAGER"), h("b", {}, idle)),

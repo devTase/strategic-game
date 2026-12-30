@@ -152,6 +152,27 @@ class HeroTest {
     }
 
     @Test
+    void aHeroGivesAThingBack() {
+        Unit unit = call(Champion.ODO);
+        int hp = unit.hero.hp();
+        Gear coat = new Gear(1, Slot.ARMOUR, Rarity.EPIC, 8);
+        lord.bag.add(coat);
+        assertFalse(order(new Order.TakeOff(Champion.ODO, Slot.ARMOUR)).ok(), "the hero wears nothing");
+        assertTrue(order(new Order.Equip(Champion.ODO, 1)).ok());
+        unit.hp = unit.hero.hp() / 2;
+        assertTrue(order(new Order.TakeOff(Champion.ODO, Slot.ARMOUR)).ok());
+        assertEquals(List.of(coat), lord.bag);
+        assertTrue(unit.hero.gear.isEmpty());
+        assertEquals(hp, unit.hero.hp());
+        assertEquals(hp / 2.0, unit.hp, 1, "the same part of the health");
+        assertTrue(order(new Order.Equip(Champion.ODO, 1)).ok());
+        assertEquals(unit.hero.hp() / 2.0, unit.hp, 2, "clothes do not heal");
+        while (lord.bag.size() < Fortune.BAG) lord.bag.add(new Gear(10 + lord.bag.size(), Slot.CHARM, Rarity.COMMON, 1));
+        assertFalse(order(new Order.TakeOff(Champion.ODO, Slot.ARMOUR)).ok(), "the bag is full");
+        assertEquals(coat, unit.hero.gear.get(Slot.ARMOUR));
+    }
+
+    @Test
     void theChancesOfAllChestsAreComplete() {
         assertEquals(100, Arrays.stream(Rarity.values()).mapToInt(r -> r.normal).sum());
         assertEquals(100, Arrays.stream(Rarity.values()).mapToInt(r -> r.royal).sum());

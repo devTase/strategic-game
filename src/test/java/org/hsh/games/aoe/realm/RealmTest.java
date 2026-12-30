@@ -372,7 +372,7 @@ class RealmTest {
                 case 12 -> new Order.Trade(Stuff.values()[random.nextInt(Stuff.values().length)], random.nextBoolean());
                 case 13 -> new Order.OpenChest(random.nextBoolean());
                 case 14 -> new Order.Summon(Champion.values()[random.nextInt(Champion.values().length)]);
-                case 15 -> new Order.Equip(Champion.values()[random.nextInt(Champion.values().length)], random.nextInt(60));
+                case 15 -> random.nextInt(3) == 0 ? new Order.TakeOff(Champion.values()[random.nextInt(Champion.values().length)], Slot.values()[random.nextInt(Slot.values().length)]) : new Order.Equip(Champion.values()[random.nextInt(Champion.values().length)], random.nextInt(60));
                 case 16 -> random.nextInt(4) == 0 ? new Order.SellGear(random.nextInt(60)) : new Order.March(group, x, y);
                 case 21 -> new Order.Recall(random.nextInt(6));
                 case 18 -> new Order.Form(random.nextInt(6), random.nextInt(5) == 0 ? List.of() : all.stream().filter(id -> random.nextInt(3) == 0).toList());

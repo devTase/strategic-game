@@ -47,8 +47,9 @@ final class Orders {
             case Order.Trade o -> trade(o);
             case Order.OpenChest o -> openChest(o);
             case Order.Summon o -> summon(o);
-            case Order.Equip o -> equip(o);
-            case Order.SellGear o -> sellGear(o);
+            case Order.Equip o -> new Wardrobe(realm, lord).equip(o);
+            case Order.TakeOff o -> new Wardrobe(realm, lord).takeOff(o);
+            case Order.SellGear o -> new Wardrobe(realm, lord).sell(o);
             case Order.Form o -> form(o);
             case Order.Refill o -> refill(o);
             case Order.Send o -> send(o);
@@ -416,27 +417,6 @@ final class Orders {
         return Reply.OK;
     }
 
-    private Reply equip(Order.Equip o) {
-        Hero hero = lord.hero(o.hero());
-        Gear gear = gear(o.gear());
-        if (hero == null || gear == null) return Reply.no("This is not in your bag.");
-        int before = hero.hp();
-        lord.bag.remove(gear);
-        Gear old = hero.gear.put(gear.slot(), gear);
-        if (old != null) lord.bag.add(old);
-        Unit unit = realm.units.get(hero.unit);
-        if (unit != null) unit.hp = Math.clamp(unit.hp + hero.hp() - before, 1, hero.hp());
-        return Reply.OK;
-    }
-
-    private Reply sellGear(Order.SellGear o) {
-        Gear gear = gear(o.gear());
-        if (gear == null) return Reply.no("This is not in your bag.");
-        lord.bag.remove(gear);
-        lord.stock[Stuff.GOLD.ordinal()] += gear.rarity().gold;
-        return Reply.OK;
-    }
-
     private Reply form(Order.Form o) {
         Squad squad = lord.squad(o.squad());
         if (squad == null) return Reply.no("There is no such squad.");
@@ -639,10 +619,6 @@ final class Orders {
         if (!realm.treasure.start(lord)) return Reply.no("Nobody can read this map now.");
         lord.tell(Notice.Tone.GOOD, "The map shows a first place.", lord.hunt.circleX, lord.hunt.circleY);
         return Reply.OK;
-    }
-
-    private Gear gear(int id) {
-        return lord.bag.stream().filter(g -> g.id() == id).findFirst().orElse(null);
     }
 
     private Reply enqueue(Site site, Site.Item item) {

@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.web;
 
 import org.hsh.games.aoe.Storage;
+import org.hsh.games.aoe.realm.Admin;
 import org.hsh.games.aoe.realm.Away;
 import org.hsh.games.aoe.realm.Beast;
 import org.hsh.games.aoe.realm.Champion;
@@ -15,6 +16,7 @@ import org.hsh.games.aoe.realm.Price;
 import org.hsh.games.aoe.realm.Realm;
 import org.hsh.games.aoe.realm.RealmView;
 import org.hsh.games.aoe.realm.Reply;
+import org.hsh.games.aoe.realm.Slot;
 import org.hsh.games.aoe.realm.Structure;
 import org.hsh.games.aoe.realm.Stuff;
 import org.hsh.games.aoe.realm.Wish;
@@ -47,6 +49,8 @@ final class RealmGame implements Page {
     private final LongSupplier seeds;
     /** The time in milliseconds. */
     private final LongSupplier clock;
+    /** The gems of the player never end. */
+    private final boolean isAdmin;
     private Realm realm;
     /** A different number for each valley, so the page knows when it must start from zero. */
     private int game = 1;
@@ -59,11 +63,12 @@ final class RealmGame implements Page {
     private Away away;
     private int absences;
 
-    RealmGame(Storage storage, LongSupplier seeds) {
-        this(storage, seeds, System::currentTimeMillis);
+    RealmGame(Storage storage, LongSupplier seeds, boolean isAdmin) {
+        this(storage, seeds, System::currentTimeMillis, isAdmin);
     }
 
-    RealmGame(Storage storage, LongSupplier seeds, LongSupplier clock) {
+    RealmGame(Storage storage, LongSupplier seeds, LongSupplier clock, boolean isAdmin) {
+        this.isAdmin = isAdmin;
         this.storage = storage;
         this.seeds = seeds;
         this.clock = clock;
@@ -150,6 +155,7 @@ final class RealmGame implements Page {
     public synchronized String state(String query) {
         silence = 0;
         rest();
+        if (isAdmin) Admin.refill(realm);
         long since = 0;
         if (query != null && query.matches("\\d{1,9}-\\d{1,18}")) {
             String[] parts = query.split("-");
@@ -159,6 +165,7 @@ final class RealmGame implements Page {
         view.put("game", game);
         view.put("speed", speed);
         view.put("isSaveBroken", isSaveBroken);
+        view.put("isAdmin", isAdmin);
         view.put("isFresh", since == 0);
         if (since == 0) view.put("rules", RealmView.rules(realm));
         view.putAll(RealmView.state(realm, Realm.PLAYER, since));
@@ -168,6 +175,7 @@ final class RealmGame implements Page {
 
     @Override
     public synchronized String act(List<String> parts) {
+        if (isAdmin) Admin.refill(realm);
         Reply reply = switch (parts.getFirst()) {
             case "speed" -> {
                 int wish = number(parts, 1);
@@ -261,6 +269,7 @@ final class RealmGame implements Page {
             case "sell" -> new Order.Trade(Stuff.valueOf(part(parts, 1)), true);
             case "chest" -> new Order.OpenChest(part(parts, 1).equals("royal"));
             case "summon" -> new Order.Summon(Champion.valueOf(part(parts, 1)));
+            case "takeoff" -> new Order.TakeOff(Champion.valueOf(part(parts, 1)), Slot.valueOf(part(parts, 2)));
             case "equip" -> new Order.Equip(Champion.valueOf(part(parts, 1)), number(parts, 2));
             case "sellgear" -> new Order.SellGear(number(parts, 1));
             case "form" -> new Order.Form(number(parts, 1), parts.size() > 2 ? units(parts, 2) : List.of());

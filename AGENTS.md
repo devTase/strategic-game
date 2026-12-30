@@ -13,6 +13,7 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 | Run one test class | `mvn -B test -Dtest=WarTest` |
 | Play | `./play` (builds the jar again if a source is newer) |
 | Play for a test | `NEON_HOME=<temporary folder> ./play --no-open --port 7790 --seed 7` |
+| Play as an admin, with gems that never end | `./play --admin` |
 | Neon Rebellion in a terminal | `./play --console` |
 | Neon Rebellion as an agent | `NEON_HOME=<temporary folder> ./play --plain --seed 7` |
 | Neon Rebellion in the browser | `NEON_HOME=<temporary folder> ./play --web --no-open --port 7788 --seed 7` |
@@ -104,6 +105,8 @@ Two strategy games in one jar, in Java 21. The language of the games, the code a
 - `Realm.dawn(day)` starts a new real day, and `RealmGame` counts the days. A `Duty` counts in `lord.deeds` where it occurs. Put a new `Duty` at the end of its enum, and offer it only to a town that can do it.
 - `Realm.rest(seconds)` gives the time without the player: a small part of the income for a maximum of 8 hours, missions and the rest of heroes at full speed, and no enemies. The engine has no clock, so `RealmGame` measures this time. Its tests give it a clock.
 - An age or a craft needs no room, so it goes before a unit in the queue that waits for room.
+- `Wardrobe` has the things of the heroes. A hero keeps the same part of the health when armour comes or goes, so clothes do not heal.
+- `Admin` fills the gems of the player. Only the option `--admin` of the start turns it on, and the page cannot ask for it: keep this rule when the game goes online.
 - Diamonds are for Neon Rebellion, gems for this game. Both come only from the game. Do not add real money or a payment.
 - Each game has its own `size` (`Realm.WORLD`, `Realm.SIZE`, `Realm.HUGE`, or `Realm.SMALL` in saves of the first version). All except a world grow during the game. Use `realm.size` in the logic, and do not keep it or a tile number for later. It must be a multiple of 8, because the page paints the ground in parts of 8 tiles.
 - `Horizon` adds 80 tiles to the map, up to `LIMIT`. New land on the low side moves everything: `Realm.stretch` does this. If you add a class or a field with a place on the map, move it there. The page gets the new `land` and `shift` from `RealmView` and does the same in `stretch` of `main.js`.

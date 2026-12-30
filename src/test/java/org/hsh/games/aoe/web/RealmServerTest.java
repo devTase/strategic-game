@@ -29,7 +29,7 @@ class RealmServerTest {
 
     @BeforeEach
     void start() throws IOException {
-        server = WebServer.realm(0, new Storage(folder), () -> 7);
+        server = WebServer.realm(0, new Storage(folder), () -> 7, false);
         server.start();
     }
 

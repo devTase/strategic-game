@@ -24,6 +24,7 @@ import java.util.Locale;
 public final class Game {
     private static final String USAGE = """
             (no arguments)       play the medieval game in the browser
+              --admin            play the medieval game with gems that never end
               --console          play Neon Rebellion in this terminal
               --web              play Neon Rebellion in the browser
               --port N           port on this computer (7777)
@@ -70,7 +71,7 @@ public final class Game {
         WebServer server;
         try {
             server = options.web ? new WebServer(options.port, Storage.standard(), Game::today, options::seed, System::currentTimeMillis)
-                    : WebServer.realm(options.port, Storage.standard(), options::seed);
+                    : WebServer.realm(options.port, Storage.standard(), options::seed, options.admin);
         } catch (BindException e) {
             throw new IllegalArgumentException("Port " + options.port + " is in use. Choose a different one with --port.");
         }
@@ -103,6 +104,7 @@ public final class Game {
         private boolean plain;
         private boolean simulate;
         private boolean web;
+        private boolean admin;
         private boolean console;
         private boolean open = true;
         private int port = WebServer.DEFAULT_PORT;
@@ -126,6 +128,7 @@ public final class Game {
                     case "--help", "-h" -> options.help = true;
                     case "--plain" -> options.plain = true;
                     case "--simulate" -> options.simulate = true;
+                    case "--admin" -> options.admin = true;
                     case "--web" -> options.web = true;
                     case "--console" -> options.console = true;
                     case "--no-open" -> options.open = false;

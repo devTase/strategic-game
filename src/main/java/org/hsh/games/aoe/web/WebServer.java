@@ -55,9 +55,9 @@ public final class WebServer implements AutoCloseable {
         server.createContext("/", this::answer);
     }
 
-    /** The medieval game. */
-    public static WebServer realm(int port, Storage storage, LongSupplier seeds) throws IOException {
-        return new WebServer(port, new RealmGame(storage, seeds));
+    /** The medieval game. The gems of an admin never end. */
+    public static WebServer realm(int port, Storage storage, LongSupplier seeds, boolean isAdmin) throws IOException {
+        return new WebServer(port, new RealmGame(storage, seeds, isAdmin));
     }
 
     public void start() {

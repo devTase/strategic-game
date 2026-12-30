@@ -16,7 +16,16 @@ class RealmGameTest {
     private long now = 1_700_000_000_000L;
 
     private RealmGame start() {
-        return new RealmGame(new Storage(folder), () -> 7, () -> now);
+        return new RealmGame(new Storage(folder), () -> 7, () -> now, false);
+    }
+
+    @Test
+    void theGemsOfAnAdminNeverEnd() {
+        assertTrue(start().state("").contains("\"gems\":0,"));
+        RealmGame game = new RealmGame(new Storage(folder), () -> 7, () -> now, true);
+        assertTrue(game.state("").contains("\"gems\":9999,"));
+        assertTrue(game.act(List.of("renew")).contains("true"));
+        assertTrue(game.state("").contains("\"gems\":9999,"));
     }
 
     @Test

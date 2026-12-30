@@ -115,6 +115,10 @@ public sealed interface Order {
     record Equip(Champion hero, int gear) implements Order {
     }
 
+    /** Puts a thing of a hero in the bag. */
+    record TakeOff(Champion hero, Slot slot) implements Order {
+    }
+
     record SellGear(int gear) implements Order {
     }
 

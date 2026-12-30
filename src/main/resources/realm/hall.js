@@ -40,12 +40,15 @@ const Hall = (() => {
         h("ul", { class: "stats" }, h("li", { title: "Health" }, pic("sign:heart"), x.hp), h("li", { title: "Attack" }, pic("sign:attack"), x.attack), h("li", { title: "Armour" }, pic("sign:armour"), x.armour), rule.reach > 0 && h("li", { title: "Range" }, pic("sign:reach"), rule.reach)),
         h("p", { class: "talent" }, rule.talent),
         h("div", { class: "gift", title: `Again after ${rule.power.rest / 10} seconds` }, pic(`sign:p${rule.power.id}`), h("p", {}, h("b", {}, rule.power.label), rule.power.effect))),
-      h("ul", { class: "slots" }, Realm.rules.slots.map(slot => { const worn = x.gear.find(g => g.slot === slot.id); return h("li", { key: slot.id, class: worn?.rarity }, pic(signOf(slot.id), { class: worn ? null : "none" }), h("span", {}, worn ? [h("b", {}, worn.name), h("small", {}, worn.effect)] : h("small", {}, slot.label))); })),
+      h("ul", { class: "slots" }, Realm.rules.slots.map(slot => { const worn = x.gear.find(g => g.slot === slot.id); return h("li", { key: slot.id, class: worn?.rarity }, pic(signOf(slot.id), { class: worn ? null : "none" }), h("span", {}, worn ? [h("b", {}, worn.name), h("small", {}, worn.effect)] : h("small", {}, slot.label)), worn && h("button", { title: "Put it in the bag", "aria-label": `Take off: ${worn.name}`, onclick: () => takeOff(x.id, worn) }, pic("sign:remove"))); })),
       h("div", { class: "do" }, x.unit < 0 ? h("button", { class: "main", onclick: () => { close(); Missions.open(); } }, "On a mission") : x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
         : x.rest > 0 ? h("p", {}, `Rests for ${clock(x.rest)}`)
         : hasHall && h("button", { class: "main", onclick: async () => { if (await Main.order("summon", x.id)) close(); } }, "Call to the map"),
         h("p", {}, `${Realm.state.heroes.filter(y => y.unit).length} of ${places} on the map`)));
   }
+
+  /** The thing is the selected one in the bag then, so a different hero can get it at once. */
+  async function takeOff(id, worn) { if (await Main.order("takeoff", id, worn.slot)) gear = worn.id; }
 
   function bag(s, hasHero) {
     if (!s.bag.some(g => g.id === gear)) gear = null;
@@ -59,7 +62,7 @@ const Hall = (() => {
     const { gold, gems } = Realm.rules.chest;
     return h("section", { class: "shop" },
       h("button", { class: s.stock[2] < gold ? "poor" : null, onclick: () => Main.order("chest", "normal") }, pic("sign:chest"), h("span", {}, h("b", {}, "Chest"), h("small", {}, pic("stuff:2"), gold))),
-      h("button", { class: s.gems < gems ? "poor" : null, title: "Always rare or better", onclick: () => Main.order("chest", "royal") }, pic("sign:royal"), h("span", {}, h("b", {}, "Royal chest"), h("small", {}, pic("sign:gem"), `${s.gems}/${gems}`))));
+      h("button", { class: s.gems < gems ? "poor" : null, title: "Always rare or better", onclick: () => Main.order("chest", "royal") }, pic("sign:royal"), h("span", {}, h("b", {}, "Royal chest"), h("small", {}, pic("sign:gem"), s.isAdmin ? gems : `${s.gems}/${gems}`))));
   }
 
   /** New prizes come one after the other. Those from before the page opened do not come again. */

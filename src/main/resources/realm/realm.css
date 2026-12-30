@@ -143,6 +143,9 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .slots .none { opacity: .22; filter: grayscale(1); }
 .slots span { display: flex; flex-direction: column; line-height: 1.2; }
 .slots b { font-weight: 600; color: var(--rare); }
+.slots button { flex: none; margin-left: auto; padding: 6px; border-radius: 4px; line-height: 0; opacity: .6; }
+.slots button:is(:hover, :focus-visible) { background: #4a2a1a; opacity: 1; }
+.slots button canvas { width: 18px; height: 18px; }
 .slots small { font-size: 13px; color: var(--soft); }
 .details .do { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
 .book button.main, .choice button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 4px; background: #38271a; }
