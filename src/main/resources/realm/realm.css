@@ -469,7 +469,7 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .besieged #prize { top: 146px; }
 @media (max-width: 1500px) { #siege { top: 112px; } .besieged #prize { top: 200px; } }
 
-:is(#stable, #museum) { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(8 5 2 / .6); z-index: 3; }
+:is(#stable, #museum, #saga) { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(8 5 2 / .6); z-index: 3; }
 :is(.ranch, .gallery) { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
 :is(.ranch, .gallery) :is(ul, ol) { list-style: none; }
 :is(.ranch, .gallery) button:not(.plain, .mini) { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 4px; background: #38271a; }
@@ -555,3 +555,33 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .gift { display: flex; align-items: center; gap: 9px; }
 .gift canvas { flex: none; width: 38px; height: 38px; padding: 4px; border: 1px solid var(--gold); border-radius: 50%; background: radial-gradient(#6b4a22, #24170d); }
 .gift b { display: block; color: var(--text); }
+
+.book.road { display: flex; flex-direction: column; gap: 8px; width: min(980px, 96vw); font-variant-numeric: tabular-nums; }
+.book.road :is(ul, ol) { list-style: none; } .book.road header { gap: 16px; }
+.book.road .fame { display: flex; align-items: center; gap: 8px; } .fame canvas { width: 30px; height: 30px; } .fame .meter { width: 170px; height: 11px; }
+.book.road header .main { display: flex; align-items: center; gap: 6px; padding: 3px 12px; } .book.road header .main canvas { width: 28px; height: 28px; }
+.land { position: relative; border: 2px solid var(--line); border-radius: 6px; overflow: hidden; aspect-ratio: 936 / 348; flex: none; }
+.land > canvas { display: block; width: 100%; height: 100%; }
+.land li { position: absolute; width: 58px; height: 58px; transform: translate(-50%, -50%); }
+.land li.large { width: 92px; height: 92px; z-index: 1; }
+.land button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; border: 2px solid #7d6546; border-radius: 50%; background: radial-gradient(circle at 50% 36%, #4d3825, #1b120a 78%); box-shadow: 0 3px 7px rgb(0 0 0 / .55); }
+.land button { overflow: hidden; } .land button:disabled { cursor: default; }
+.land button canvas { width: 34px; height: 34px; } .land .large canvas { width: 80px; height: 80px; }
+.land small { margin-top: -5px; font-size: 13px; font-weight: 600; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.land .pair { display: flex; } .land .pair canvas { width: 28px; height: 28px; } .land .pair canvas + canvas { margin-left: -7px; }
+.land .large button { border-color: #c79a4a; border-width: 3px; background: radial-gradient(circle at 50% 36%, #80602f, #24170c 78%); }
+.land .ready { border-color: #ffe9a4; background: radial-gradient(circle at 50% 36%, #b98a36, #4a3114 80%); box-shadow: 0 0 0 3px rgb(255 216 115 / .35), 0 0 22px 3px #ffc84a; animation: beckon 1.5s ease-in-out infinite; }
+.land .ready:hover { filter: brightness(1.15); }
+@keyframes beckon { 50% { transform: scale(1.09); } }
+.land .taken { opacity: .55; filter: saturate(.4); }
+.land .tick { position: absolute; right: -1px; bottom: -3px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: #4f8f30; color: #fff; font-size: 13px; }
+.land li.flag { width: 58px; height: 58px; z-index: 2; transform: translate(-25%, -92%); pointer-events: none; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .6)); } .land .flag canvas { width: 58px; height: 58px; }
+.land .large .tick { right: 6px; bottom: 2px; }
+.ways { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ways li, .ways button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 40px; line-height: 1.12; font-size: 13.5px; text-align: left; }
+.ways li { padding: 0 9px 0 5px; border: 1px solid var(--line); border-radius: 5px; background: #1d130b; } .ways canvas { flex: none; width: 30px; height: 30px; }
+.ways span { flex: 1; min-width: 0; } .ways small { display: block; color: var(--soft); font-size: 12px; } .ways b { color: var(--gold); font-weight: 600; font-size: 15px; }
+.ways .done { opacity: .5; } .ways li:has(button):hover { border-color: var(--gold); }
+#visit .road .meter { position: absolute; left: 3px; right: 3px; bottom: 3px; width: auto; height: 6px; }
+@media (max-height: 800px) { .book.road { gap: 6px; padding: 10px 18px 12px; } .ways li, .ways button { min-height: 34px; } }
+@media (prefers-reduced-motion: reduce) { .land .ready { animation: none; } }

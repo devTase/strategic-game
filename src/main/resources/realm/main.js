@@ -74,7 +74,9 @@ const Main = (() => {
     setTimeout(poll, isLost ? 1000 : POLL);
   }
 
-  Books.all.push(Hall, Missions, Merchant, Council, Dungeon, Arena, Stable, Museum);
+  Books.all.push(Hall, Missions, Merchant, Council, Dungeon, Arena, Stable, Museum, Saga);
+  /** The letter that opens and closes a window. */
+  const LETTERS = { y: Hall, m: Missions, n: Council, o: Merchant, l: Stable, i: Museum, u: Dungeon, j: Arena };
 
   function receive(s) {
     const now = performance.now(), isStart = s.isFresh;
@@ -451,14 +453,9 @@ const Main = (() => {
 
   addEventListener("keydown", e => {
     if (!Realm.state || e.metaKey) return;
-    if (Hall.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "y") Hall.close(); return; }
-    if (Missions.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "m") Missions.close(); return; }
-    if (Council.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "n") Council.close(); return; }
-    if (Dungeon.isOpen) { Dungeon.key(e); return; }
-    if (Arena.isOpen) { Arena.key(e); return; }
-    if (Merchant.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "o") Merchant.close(); return; }
-    if (Stable.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "l") Stable.close(); return; }
-    if (Museum.isOpen) { if (e.key === "Escape" || e.key.toLowerCase() === "i") Museum.close(); return; }
+    const book = Books.all.find(b => b.isOpen), wish = LETTERS[e.key.toLowerCase()];
+    if (book?.key) { book.key(e); return; }
+    if (book) { if (e.key === "Escape" || book === wish) book.close(); return; }
     if (Panel.isMenuOpen) { if (e.key === "Escape") { if (Realm.state.away) order("welcome"); Panel.menu(false); } return; }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
     if (digit >= 1 && digit <= Realm.state.squads.length) { if (e.ctrlKey || e.altKey) { e.preventDefault(); form(digit); } else toSquad(digit); return; }
@@ -478,14 +475,7 @@ const Main = (() => {
     else if (e.repeat) return;
     else if (e.key.toLowerCase() === "p") order("speed", Realm.state.speed ? 0 : 1);
     else if (e.key.toLowerCase() === "k") Sound.toggle();
-    else if (e.key.toLowerCase() === "y") Hall.open();
-    else if (e.key.toLowerCase() === "m") Missions.open();
-    else if (e.key.toLowerCase() === "o") Merchant.open();
-    else if (e.key.toLowerCase() === "u") Dungeon.open();
-    else if (e.key.toLowerCase() === "l") Stable.open();
-    else if (e.key.toLowerCase() === "i") Museum.open();
-    else if (e.key.toLowerCase() === "j") { if (Realm.state.towns.length) Arena.open(); }
-    else if (e.key.toLowerCase() === "n") { if (Realm.state.towns.length) Council.open(); }
+    else if (wish) { if (Realm.state.towns.length || wish !== Arena && wish !== Council) wish.open(); }
     else if (e.key.toLowerCase() === "h") { const site = home(); if (site) choose([site.id]); }
     else Panel.key(e.key.toUpperCase(), e.shiftKey);
   });

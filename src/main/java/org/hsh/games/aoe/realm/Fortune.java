@@ -47,6 +47,17 @@ final class Fortune {
         card(lord, champion, false, -1, -1);
     }
 
+    /** A new hero, or a star for one that the town has. For a hero with all stars there is a royal chest. */
+    void star(Lord lord, Champion champion) {
+        Hero hero = lord.hero(champion);
+        if (hero != null && hero.cardsNeeded() == 0) {
+            open(lord, true, -1, -1);
+            return;
+        }
+        if (hero != null) hero.cards = hero.cardsNeeded() - 1;
+        card(lord, champion);
+    }
+
     private void card(Lord lord, Champion champion, boolean isChest, double x, double y) {
         Hero hero = lord.hero(champion);
         boolean isNew = hero == null;

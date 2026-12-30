@@ -56,7 +56,11 @@ final class Stable {
         List<Beast> all = Beast.of(egg.rarity());
         List<Beast> free = all.stream().filter(b -> lord.pet(b) == null).toList();
         List<Beast> choice = free.isEmpty() ? all : free;
-        Beast beast = choice.get(lord.luck(realm.ticks()).nextInt(choice.size()));
+        join(lord, choice.get(lord.luck(realm.ticks()).nextInt(choice.size())));
+    }
+
+    /** A new animal. If the town has it already, the animal learns. */
+    void join(Lord lord, Beast beast) {
         Pet pet = lord.pet(beast);
         boolean isNew = pet == null;
         if (isNew) {

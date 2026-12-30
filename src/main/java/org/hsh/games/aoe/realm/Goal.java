@@ -89,6 +89,17 @@ public enum Goal {
         };
     }
 
+    /** One time each second: the player reaches one goal after the other. */
+    static void check(Realm realm, Lord lord) {
+        Goal[] goals = values();
+        if (lord.goal >= goals.length || goals[lord.goal].done(realm, lord) < goals[lord.goal].amount(realm)) return;
+        lord.goal++;
+        lord.gems += GEMS;
+        // Without rivals there is nothing after the monument.
+        if (lord.goal < goals.length && goals[lord.goal].amount(realm) == 0) lord.goal++;
+        if (lord.goal == goals.length) lord.tell(Notice.Tone.GOOD, "The valley is yours.", -1, -1);
+    }
+
     /** Soldiers on a mission still belong to the army. */
     private static int away(Lord lord) {
         return lord.squads.stream().filter(s -> s.journey != null).mapToInt(s -> s.journey.people().size()).sum();

@@ -4,6 +4,10 @@ import java.util.List;
 
 /** All that a player can do. {@code units} are the numbers of the units that get the order. */
 public sealed interface Order {
+    /** Takes a prize that waits for the player. */
+    sealed interface Reward extends Order {
+    }
+
     record Move(List<Integer> units, double x, double y) implements Order {
     }
 
@@ -39,7 +43,7 @@ public sealed interface Order {
     }
 
     /** Takes the gems for the next level of a medal. */
-    record TakeMedal(Medal medal) implements Order {
+    record TakeMedal(Medal medal) implements Reward {
     }
 
     /** Raises the ring of light around the town, or gives it more time. */
@@ -158,11 +162,15 @@ public sealed interface Order {
     record Renew() implements Order {
     }
 
-    record TakeGift() implements Order {
+    record TakeGift() implements Reward {
     }
 
     /** Takes the gems for a task of the day that is complete. The first one is 0. */
-    record Claim(int errand) implements Order {
+    record Claim(int errand) implements Reward {
+    }
+
+    /** Takes the prize of a step of the saga. The first one is 1, and the one after the last is the next chest behind the end of the road. */
+    record TakeStep(int step) implements Reward {
     }
 
     /** Soldiers on foot go up on a tower and guard it. */

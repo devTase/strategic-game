@@ -5,7 +5,7 @@ import java.util.Set;
 
 /** All buildings. {@code size} is the length of one side in tiles, and {@code work} the ticks that one builder needs. */
 public enum Structure {
-    TOWN_CENTER("Town Center", Age.FEUDAL, 4, 1200, 1500, new Price(0, 275, 0, 100), 5, 11, "Trains villagers, takes all resources"),
+    TOWN_CENTER("Town Center", Age.FEUDAL, 4, 4000, 1500, new Price(0, 275, 0, 100), 5, 11, "Trains villagers, takes all resources"),
     HOUSE("House", Age.DARK, 2, 300, 200, new Price(0, 25, 0, 0), 5, 4, "Room for 5 people"),
     MILL("Mill", Age.DARK, 2, 400, 300, new Price(0, 100, 0, 0), 0, 5, "Takes food"),
     LUMBER_CAMP("Lumber Camp", Age.DARK, 2, 400, 300, new Price(0, 100, 0, 0), 0, 5, "Takes wood"),

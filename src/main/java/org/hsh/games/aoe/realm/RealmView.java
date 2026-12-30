@@ -92,7 +92,7 @@ public final class RealmView {
         rules.put("goods", goods);
         rules.put("renew", Merchant.RENEW);
         rules.put("present", Envoys.GIFT);
-        rules.put("errand", Duty.GEMS);
+        rules.putAll(RewardView.rules());
         Map<String, Object> bosses = new LinkedHashMap<>();
         for (Boss b : Boss.values()) bosses.put(b.kind.name(), Map.of("army", b.army, "loot", price(b.loot), "gems", b.gems, "chest", b.isRoyal ? "royal" : "chest", "isTitan", b.isTitan()));
         rules.put("bosses", bosses);
@@ -121,8 +121,6 @@ public final class RealmView {
         rules.put("eggs", Arrays.stream(Egg.TICKS).boxed().toList());
         rules.put("troves", Arrays.stream(Trove.values()).map(t -> Map.of("id", t, "label", t.label, "effect", t.effect, "finds", t.finds())).toList());
         rules.put("finds", Arrays.stream(Find.values()).collect(Collectors.toMap(Find::name, f -> f.label)));
-        rules.put("medals", Arrays.stream(Medal.values()).map(m -> Map.of("id", m, "label", m.label, "text", m.text, "amounts", Arrays.stream(m.amounts).boxed().toList())).toList());
-        rules.put("medalGems", Arrays.stream(Medal.GEMS).boxed().toList());
         rules.put("pieces", Treasure.PIECES);
         rules.put("siegeWarning", Siege.WARNING);
         rules.put("ward", Wards.TICKS);
@@ -138,7 +136,7 @@ public final class RealmView {
         return land.toString();
     }
 
-    private static List<Integer> price(Price price) {
+    static List<Integer> price(Price price) {
         return List.of(price.food(), price.wood(), price.gold(), price.stone());
     }
 
@@ -170,7 +168,7 @@ public final class RealmView {
         view.put("delve", lord.delve == null ? null : delve(realm, lord.delve));
         view.put("powers", powers(realm, player));
         view.put("merchant", merchant(realm, lord));
-        view.put("daily", daily(lord));
+        view.putAll(RewardView.state(lord));
         view.put("isSmall", realm.isSmall());
         // Everybody hears where a boss lives. How it is now needs somebody who sees it.
         view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> boss(realm, u)).toList());
@@ -182,7 +180,6 @@ public final class RealmView {
         view.put("hunt", lord.hunt == null ? null : hunt(lord.hunt));
         view.put("finds", lord.finds);
         view.put("hasMuseum", lord.hasMuseum);
-        view.put("medals", Arrays.stream(Medal.values()).map(m -> List.of(lord.medals[m.ordinal()], m.done(lord))).toList());
         view.put("siege", siege(realm, lord));
         view.put("ward", ward(realm));
         view.put("tale", realm.tale == null ? null : tale(realm, lord, realm.tale));
@@ -517,17 +514,6 @@ public final class RealmView {
         one.put("full", w.fullGold() + w.fullGems());
         one.put("isSold", w.isSold());
         return one;
-    }
-
-    /** The gifts of these seven days and the tasks of today. */
-    private static Map<String, Object> daily(Lord lord) {
-        int all = Gift.values().length;
-        int taken = !lord.isGiftReady && lord.gifts > 0 && lord.gifts % all == 0 ? all : lord.gifts % all;
-        List<Object> gifts = new ArrayList<>();
-        for (Gift g : Gift.values()) gifts.add(Map.of("loot", price(Merchant.scaled(lord, g.loot)), "gems", g.gems, "chest", g.chest == null ? "" : g.chest.name().toLowerCase()));
-        List<Object> errands = new ArrayList<>();
-        for (Errand e : lord.errands) errands.add(Map.of("label", e.duty().label, "done", Daily.done(lord, e), "amount", e.amount(), "isPaid", e.isPaid()));
-        return Map.of("gifts", gifts, "taken", taken, "isGiftReady", lord.isGiftReady, "errands", errands);
     }
 
     static Map<String, Object> gear(Gear g) {

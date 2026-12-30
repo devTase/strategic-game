@@ -309,10 +309,12 @@ public final class Realm implements Serializable {
         return new Absence(this).pass(seconds);
     }
 
-    /** A new real day brings a gift and three tasks. The engine has no clock, so the caller counts the days. */
+    /** A new real day brings a gift and three tasks, and sometimes a new saga. The engine has no clock, so the caller counts the days. */
     public void dawn(long day) {
         Lord lord = lords.getFirst();
-        if (!lord.isFallen) daily.dawn(lord, day);
+        if (lord.isFallen) return;
+        daily.dawn(lord, day);
+        Sagas.dawn(this, lord, day);
     }
 
     public int ticks() {
@@ -360,13 +362,17 @@ public final class Realm implements Serializable {
             quests.check(lord);
             merchant.check(lord);
         }
-        if (!lords.getFirst().isFallen) {
-            stable.check(lords.getFirst());
-            treasure.check(lords.getFirst());
-            Museum.check(this, lords.getFirst());
-        }
-        checkGoal(lords.getFirst());
+        if (!lords.getFirst().isFallen) checkPlayer(lords.getFirst());
+        Goal.check(this, lords.getFirst());
         Horizon.check(this);
+    }
+
+    /** What only the player has. */
+    private void checkPlayer(Lord lord) {
+        stable.check(lord);
+        treasure.check(lord);
+        Museum.check(this, lord);
+        Sagas.check(lord);
     }
 
     /** Makes room for more land. All that is on the map moves by (dx, dy), and the new tiles are empty. */
@@ -1189,15 +1195,5 @@ public final class Realm implements Serializable {
             for (int x = site.x; x < site.x + site.structure.size; x++) if (tiles[y * size + x]) return true;
         }
         return false;
-    }
-
-    private void checkGoal(Lord lord) {
-        Goal[] goals = Goal.values();
-        if (lord.goal >= goals.length || goals[lord.goal].done(this, lord) < goals[lord.goal].amount(this)) return;
-        lord.goal++;
-        lord.gems += Goal.GEMS;
-        // Without rivals there is nothing after the monument.
-        if (lord.goal < goals.length && goals[lord.goal].amount(this) == 0) lord.goal++;
-        if (lord.goal == goals.length) lord.tell(Notice.Tone.GOOD, "The valley is yours.", -1, -1);
     }
 }

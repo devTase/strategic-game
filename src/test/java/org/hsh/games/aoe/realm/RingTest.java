@@ -90,7 +90,7 @@ class RingTest {
         realm.remove(gone);
         hurt.hp = hurt.most / 3.0;
         // Only the builders count here, not the next war.
-        realm.units.values().removeIf(u -> u.owner == Realm.WILD);
+        realm.units.values().removeIf(u -> u.owner != id);
         run(realm, 2400);
         assertNotNull(realm.siteAt(gone.x, gone.y));
         assertTrue(hurt.hp > hurt.most * .9 || !realm.sites.containsKey(hurt.id));

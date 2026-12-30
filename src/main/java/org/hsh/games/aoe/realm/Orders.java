@@ -55,8 +55,7 @@ final class Orders {
             case Order.Recall o -> recall(o);
             case Order.Buy o -> buy(o);
             case Order.Renew o -> renew();
-            case Order.TakeGift o -> takeGift();
-            case Order.Claim o -> claim(o);
+            case Order.Reward o -> new Rewards(realm, lord).take(o);
             case Order.Route o -> route(o);
             case Order.Escort o -> escort(o);
             case Order.Propose o -> realm.envoys.propose(lord, o.lord(), o.wish(), o.price());
@@ -75,7 +74,6 @@ final class Orders {
             case Order.Hatch o -> hatch(o);
             case Order.Follow o -> follow(o);
             case Order.ReadMap o -> readMap();
-            case Order.TakeMedal o -> takeMedal(o);
             case Order.RaiseWard o -> realm.wards.raise(lord);
             case Order.UsePower o -> realm.powers.use(lord, o.hero());
             case Order.Decide o -> realm.tales.decide(lord, o.choice(), o.hero());
@@ -609,21 +607,6 @@ final class Orders {
         return Reply.OK;
     }
 
-    private Reply takeGift() {
-        if (!lord.isGiftReady) return Reply.no("The next gift comes tomorrow.");
-        realm.daily.give(lord);
-        return Reply.OK;
-    }
-
-    private Reply claim(Order.Claim o) {
-        if (o.errand() < 0 || o.errand() >= lord.errands.size()) return Reply.no("There is no such task.");
-        Errand errand = lord.errands.get(o.errand());
-        if (errand.isPaid()) return Reply.no("You have these gems already.");
-        if (!Daily.isDone(lord, errand)) return Reply.no("This task is not complete.");
-        realm.daily.pay(lord, o.errand());
-        return Reply.OK;
-    }
-
     /** An egg that is not ready costs gems. */
     private Reply hatch(Order.Hatch o) {
         Egg egg = lord.eggs.stream().filter(e -> e.id() == o.egg()).findFirst().orElse(null);
@@ -655,13 +638,6 @@ final class Orders {
         if (obstacle != null) return Reply.no(obstacle);
         if (!realm.treasure.start(lord)) return Reply.no("Nobody can read this map now.");
         lord.tell(Notice.Tone.GOOD, "The map shows a first place.", lord.hunt.circleX, lord.hunt.circleY);
-        return Reply.OK;
-    }
-
-    private Reply takeMedal(Order.TakeMedal o) {
-        int index = o.medal().ordinal();
-        if (lord.medals[index] >= o.medal().level(lord)) return Reply.no("You do not have this medal yet.");
-        lord.gems += Medal.GEMS[lord.medals[index]++];
         return Reply.OK;
     }
 

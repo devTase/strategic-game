@@ -131,6 +131,9 @@ final class Lord implements Serializable {
     /** Festivals that the town celebrated. */
     int feasts;
 
+    /** The saga of the town, or null before the first real day. */
+    Chronicle chronicle;
+
     /** What the villagers brought home in this second, and in a normal second of the last minutes. */
     double[] brought = new double[Stuff.values().length];
     double[] income = new double[Stuff.values().length];
@@ -167,6 +170,7 @@ final class Lord implements Serializable {
             feastFrom = deeds[Season.SPRING.duty.ordinal()];
         }
         medals = Arrays.copyOf(medals, Medal.values().length);
+        if (chronicle != null) chronicle.update(deeds.length);
     }
 
     private void addSquads() {

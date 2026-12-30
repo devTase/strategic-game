@@ -84,7 +84,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "scenes.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "stable.js", "museum.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "scenes.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -277,11 +277,18 @@ final class RealmGame implements Page {
             case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
             case "climb" -> new Order.ClimbOut();
             case "renew" -> new Order.Renew();
-            case "gift" -> new Order.TakeGift();
-            case "claim" -> new Order.Claim(number(parts, 1));
+            case "gift", "claim", "step" -> reward(parts);
             case "recall" -> new Order.Recall(number(parts, 1));
             case "send" -> new Order.Send(number(parts, 1), number(parts, 2));
             default -> throw new IllegalArgumentException("Unknown order: " + parts.getFirst());
+        };
+    }
+
+    private static Order reward(List<String> parts) {
+        return switch (parts.getFirst()) {
+            case "gift" -> new Order.TakeGift();
+            case "claim" -> new Order.Claim(number(parts, 1));
+            default -> new Order.TakeStep(number(parts, 1));
         };
     }
 

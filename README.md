@@ -58,7 +58,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 
 - 0 to 3 rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
 - Rivals build a wall with gates around their town, close its holes and repair it. Bring rams, catapults or cannons: arrows do almost nothing to a wall
-- A town without a town center falls. You win when all rivals have fallen
+- A town without a town center falls. The town center is the strongest building of a young town, so you have some minutes to defend or repair it. You win when all rivals have fallen
 - Truces, alliances, gifts and tributes. You can buy peace or sell it. Each town remembers what you do: gifts and trade bring trust, and a broken word loses it in all towns
 - An ally opens its gates, shows you what it sees, and does not attack you. You win together with your ally
 - Trade carts and merchant ships that bring gold from the towns of your friends. A longer way brings more. Bandits, pirates and enemies rob them, and you can do the same to others
@@ -94,6 +94,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - 4 squads. A hero makes the soldiers of its squad stronger, they walk together, and one click trains the soldiers that are missing
 - 9 missions for squads with a hero. They take 3 minutes, 12 minutes or 3 hours, and bring resources, gems, experience and chests
 - A merchant with six wares that change after 12 minutes: resources, things and cards for heroes, chests, a feast for the villagers and drums for the soldiers. Two of the wares are always on sale
+- Sagas: a road with 30 prizes, for 28 days. What you do brings fame, and fame opens the next prize. A hero or an animal waits in the middle, and a legendary one at the end: a dragon, Sir Cedric or Queen Maerwyn. You get all prizes that you reached, also if you forget to take them, and then the next saga begins. Everything is free
 - A gift for each day that you play. After seven days the gifts start again, and a missed day loses nothing
 - Three tasks each day for gems, and a chest for all three
 - 22 buildings, from the house to the castle and the monument

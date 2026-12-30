@@ -53,6 +53,7 @@ final class Daily {
         Errand errand = lord.errands.get(index);
         lord.errands.set(index, new Errand(errand.duty(), errand.from(), errand.amount(), true));
         lord.gems += Duty.GEMS;
+        Sagas.earn(lord, Sagas.ERRAND);
         if (lord.errands.stream().allMatch(Errand::isPaid)) realm.fortune.open(lord, false, -1, -1);
     }
 
@@ -64,6 +65,7 @@ final class Daily {
         Gift gift = next(lord);
         lord.isGiftReady = false;
         lord.gifts++;
+        Sagas.earn(lord, Sagas.GIFT);
         if (gift.chest != null) {
             realm.fortune.open(lord, gift.chest == Goods.ROYAL, -1, -1);
             return;
