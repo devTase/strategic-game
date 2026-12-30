@@ -85,7 +85,7 @@ final class Arena {
         Hero hero = champion(lord);
         if (hero == null) return null;
         List<Unit> people = alone(lord, hero, first);
-        List<Unit> soldiers = realm.units.values().stream().filter(u -> u.owner == lord.id && u.hero == null).toList();
+        List<Unit> soldiers = realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && u.hero == null).toList();
         for (Unit unit : realm.depths.choose(soldiers)) if (people.size() < count) people.add(copy(lord, unit.kind, null, first + people.size()));
         return people;
     }

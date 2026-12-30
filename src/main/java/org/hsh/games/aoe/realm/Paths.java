@@ -1,10 +1,10 @@
 package org.hsh.games.aoe.realm;
 
 import java.util.Arrays;
-import java.util.PriorityQueue;
 
 /** Finds a way over the open tiles (A*), and makes it straight where nothing is in between. */
 final class Paths {
+    private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     private static final double SQRT2 = Math.sqrt(2);
     /** A place where somebody stands is this many tiles worse than a free one. */
     private static final double CROWD = 2.5;
@@ -12,6 +12,9 @@ final class Paths {
     private static final double BREACH = 22;
     /** A search looks at so many tiles, or at a quarter of a very large map. */
     private static final int LIMIT = 110_000;
+    /** After so many tiles a search asks one time if the goal is in a closed place with fewer tiles than {@link #CLOSED}. */
+    private static final int DOUBT = 1200;
+    private static final int CLOSED = 1500;
     /** Walks through the walls of everybody. */
     static final int NOBODY = -2;
 
@@ -33,15 +36,17 @@ final class Paths {
         }
     }
 
-    private record Step(int tile, double cost, boolean isEnd) {
-    }
-
     private final Realm realm;
     private final int size;
     private final double[] cost;
     private final int[] from;
     /** The search that wrote the cost of each tile. Older ones do not count, so nothing must be cleared. */
     private final int[] stamp;
+    private final Queue open = new Queue();
+    /** The tiles around a goal, for the question if it is closed. */
+    private final int[] around = new int[CLOSED];
+    private final int[] flood;
+    private int floods;
     private int search;
     private boolean isShip;
     /** The wall that closes the way of the last search, or 0. */
@@ -53,6 +58,7 @@ final class Paths {
         cost = new double[size * size];
         from = new int[size * size];
         stamp = new int[size * size];
+        flood = new int[size * size];
     }
 
     /**
@@ -71,24 +77,26 @@ final class Paths {
     int[] find(double startX, double startY, Goal goal, int[] crowd, boolean nearest, int owner, boolean breaks, boolean isShip) {
         this.isShip = isShip;
         wall = 0;
-        int left = Math.max(LIMIT, size * size / 4);
+        int left = realm.isWorld() ? LIMIT : Math.max(LIMIT, size * size / 4);
         int start = (int) startY * size + (int) startX;
         search++;
-        PriorityQueue<Step> open = new PriorityQueue<>((a, b) -> a.cost != b.cost ? Double.compare(a.cost, b.cost) : Integer.compare(a.tile, b.tile));
+        open.clear();
         stamp[start] = search;
         cost[start] = 0;
         from[start] = -1;
-        open.add(new Step(start, 0, false));
+        open.add(start, 0);
         int best = start;
         int bestGap = Integer.MAX_VALUE;
+        int doubt = nearest || breaks ? -1 : left - DOUBT;
         while (!open.isEmpty() && left-- > 0) {
-            Step step = open.poll();
-            int tile = step.tile;
-            if (step.isEnd) return way(tile, startX, startY, owner);
+            if (left == doubt && isClosed(goal, owner)) return null;
+            int tile = open.poll();
+            // The end of a way comes a second time, with a number below zero.
+            if (tile < 0) return way(~tile, startX, startY, owner);
             int x = tile % size;
             int y = tile / size;
             // A builder can be on the ground of the new building. It must leave that ground first.
-            if (goal.isReached(x, y) && (isShip ? realm.isWater(x, y) : realm.isOpen(x, y))) open.add(new Step(tile, cost[tile] + (crowd == null ? 0 : CROWD * crowd[tile]), true));
+            if (goal.isReached(x, y) && (isShip ? realm.isWater(x, y) : realm.isOpen(x, y))) open.add(~tile, cost[tile] + (crowd == null ? 0 : CROWD * crowd[tile]));
             int gap = goal.gap(x, y);
             if (gap < bestGap) {
                 bestGap = gap;
@@ -109,11 +117,42 @@ final class Paths {
                     stamp[next] = search;
                     cost[next] = sum;
                     from[next] = tile;
-                    open.add(new Step(next, sum + goal.distance(nx, ny), false));
+                    open.add(next, sum + goal.distance(nx, ny));
                 }
             }
         }
         return nearest ? way(best, startX, startY, owner) : null;
+    }
+
+    /** True if no way goes from the goal to a tile that the search knows. A long search for such a goal finds nothing. */
+    private boolean isClosed(Goal goal, int owner) {
+        floods++;
+        int count = 0;
+        for (int y = goal.y0 - goal.reach; y <= goal.y1 + goal.reach; y++) {
+            for (int x = goal.x0 - goal.reach; x <= goal.x1 + goal.reach; x++) {
+                if (isOpen(x, y, owner)) count = visit(y * size + x, count);
+                if (count < 0) return false;
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            // A step through a corner needs both tiles beside it, so these four are enough.
+            for (int[] side : SIDES) {
+                int x = around[i] % size + side[0];
+                int y = around[i] / size + side[1];
+                if (isOpen(x, y, owner)) count = visit(y * size + x, count);
+                if (count < 0) return false;
+            }
+        }
+        return true;
+    }
+
+    /** The new number of tiles around the goal, or -1 if the place is not closed. */
+    private int visit(int tile, int count) {
+        if (flood[tile] == floods) return count;
+        if (stamp[tile] == search || count == CLOSED) return -1;
+        flood[tile] = floods;
+        around[count] = tile;
+        return count + 1;
     }
 
     private boolean isOpen(int x, int y, int owner) {

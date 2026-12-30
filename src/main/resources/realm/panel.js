@@ -167,7 +167,7 @@ const Panel = (() => {
   const TRAVEL = { CART: "Goes to a market or a town center at peace with you, and brings gold. A longer way brings more", MERCHANT_SHIP: "Goes to a dock at peace with you, and brings gold. A longer way brings more", FISHING_BOAT: "Catches fish and brings them to the dock" };
   const picture = (name, props) => h("canvas", { picture: name, "aria-hidden": "true", ...props });
   let shown = [], tip = null, page = 0;
-  const wish = { rivals: 3, level: "NORMAL", size: 240, folk: null };
+  const wish = { rivals: 3, level: "NORMAL", size: 1200, folk: null }, WORLD = 1200;
   let hasChosen = false;
   /** The people of the player. */
   const ownFolk = () => Realm.rules.folks[Realm.rules.folk[0]];
@@ -209,17 +209,6 @@ const Panel = (() => {
       picture(`hero:${x.id}`), h("b", {}, x.level), x.unit ? h("i", { fill: `${unit ? unit.hp / unit.maxHp * 100 : 0}%` }) : h("small", {}, clock(x.rest))), Powers.button(x)); }),
       hasHall && ready.length > 0 && places > 0 && h("li", { key: "call" }, h("button", { class: "call", onclick: () => Hall.open(ready[0].id) }, "Call a hero")),
       canGo && h("li", { key: "board" }, h("button", { class: "call", onclick: () => Missions.open() }, "Missions")));
-  }
-
-  /** A friend of the player has a sign. */
-  function signOf(id) { const pact = Council.townOf(id)?.pact; return pact && pact !== "WAR" && h("em", { title: pact === "ALLIANCE" ? "Your ally" : "Truce" }, picture(pact === "ALLIANCE" ? "sign:ally" : "sign:truce")); }
-
-  /** Who is in this game, and how strong each town is. */
-  function lords() {
-    const s = Realm.state, box = $("lords"); box.hidden = s.lords.length < 2;
-    if (box.hidden) return;
-    patch(box, s.lords.map(([, score, isFallen], id) => ({ id, score, isFallen })).sort((a, b) => a.isFallen - b.isFallen || b.score - a.score || a.id - b.id).map(l =>
-      h("li", { key: l.id, class: l.isFallen ? "gone" : null }, h("button", { disabled: Boolean(l.isFallen), title: l.isFallen ? "This town has fallen" : "Show this town", onclick: () => Main.toTown(l.id) }, h("i", { ink: colourOf(l.id) }), h("span", {}, Realm.rules.names[l.id]), !l.isFallen && h("small", { title: "Level of the town" }, s.lords[l.id][3]), signOf(l.id), h("b", {}, l.isFallen ? "–" : l.score)))));
   }
 
   /** The orders for the selection, each with its place in the grid. */
@@ -416,14 +405,16 @@ const Panel = (() => {
       h("div", { class: "volumes" }, [["effects", "Sounds"], ["music", "Music"]].map(([name, label]) => h("label", {}, label, h("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round(Sound.volume[name] * 100), oninput: e => { Sound.set(name, e.target.value / 100); $("menu").querySelector(".mute").textContent = "Sound on"; }, onchange: () => name === "effects" && Sound.play("coin") }))),
         h("div", { class: "speeds", role: "group", "aria-label": "Style of the music" }, [["LOFI", "Lofi"], ["FOLK", "Medieval"]].map(([style, label]) => h("button", { "aria-pressed": String(Music.style === style), onclick: () => { Music.style = style; menu(true); } }, label)))),
       h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { class: "mute", onclick: () => { Sound.toggle(); menu(true); } }, Sound.isOn ? "Sound on" : "Sound off"),
-        Realm.state.isSmall && h("button", { onclick: offer }, "Larger map"), h("button", { onclick: ask }, "New game"))));
+        Realm.state.canMove && h("button", { onclick: offer }, "Move to the world"), h("button", { onclick: ask }, "New game"))));
     box.querySelector(".main").focus();
   }
   /** A town from the first version can go to the large map with everything that it has. */
+  /** The town can go to the world, and the player did not say no before. */
+  const isAsked = () => Realm.state.canMove && !localStorage.getItem("stays");
   function offer() {
     $("menu").hidden = false;
-    patch($("menu"), h("div", {}, h("h1", {}, "A larger land"), h("p", {}, "Your town is still in the first small valley. The large land has six times more ground, three rival towns and treasure chests."), h("p", {}, "Your people, buildings and resources come with you."),
-      h("div", { class: "row" }, h("button", { class: "main", onclick: async e => { e.currentTarget.disabled = true; await Main.order("widen"); menu(false); } }, "Move my town"), h("button", { onclick: () => menu(false) }, "Stay here"))));
+    patch($("menu"), h("div", {}, h("h1", {}, "The world"), h("p", {}, "One land with 100 towns. All of them build, trade and fight, also far from you."), h("p", {}, "Your people, heroes, buildings and resources come with you. The rivals of this land stay here."),
+      h("div", { class: "row" }, h("button", { class: "main", onclick: async e => { e.currentTarget.disabled = true; await Main.order("widen"); menu(false); } }, "Move my town"), h("button", { onclick: () => { localStorage.setItem("stays", "yes"); menu(false); } }, "Stay here"))));
     $("menu").querySelector(".main").focus();
   }
 
@@ -433,7 +424,7 @@ const Panel = (() => {
     $("menu").hidden = false;
     patch($("menu"), h("div", { class: "end" }, picture("site:TOWN_CENTER:" + Realm.state.age), h("h1", {}, "Welcome back"), h("p", {}, `You were away for ${span(away.seconds * Realm.rules.ticksPerSecond)}. ${gains.some(Boolean) ? "Your villagers brought this home:" : "Your town was quiet."}`),
       gains.some(Boolean) && h("ul", { class: "gains" }, gains),
-      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); Main.order("welcome"); if (Realm.state.isSmall) offer(); else if (Realm.state.daily.isGiftReady) Merchant.open(); } }, "Continue"))));
+      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); Main.order("welcome"); if (isAsked()) offer(); else if (Realm.state.daily.isGiftReady) Merchant.open(); } }, "Continue"))));
     $("menu").querySelector(".main").focus();
   }
 
@@ -447,15 +438,15 @@ const Panel = (() => {
     wish.folk ??= Realm.rules.folk[0];
     const choice = (name, list) => h("div", { class: "speeds", role: "group", "aria-label": name }, list.map(([value, label]) => h("button", { "aria-pressed": String(wish[name] === value), onclick: () => { wish[name] = value; ask(); } }, label)));
     const isOver = Realm.state.isWon || Realm.state.lords[0][2] || Realm.state.tick < 600;
-    patch($("menu"), h("div", { class: "broad" }, h("h1", {}, "New game"), folks(), h("dl", { class: "choices" }, h("dt", {}, "Rivals"), h("dd", {}, choice("rivals", [[0, "None"], [1, "1"], [2, "2"], [3, "3"]])),
-      h("dt", {}, "Map"), h("dd", {}, choice("size", [[240, "Large"], [320, "Huge"]])),
-      wish.rivals > 0 && [h("dt", {}, "Level"), h("dd", {}, choice("level", [["EASY", "Easy"], ["NORMAL", "Normal"], ["HARD", "Hard"]]))]),
+    patch($("menu"), h("div", { class: "broad" }, h("h1", {}, "New game"), folks(), h("dl", { class: "choices" }, h("dt", {}, "Map"), h("dd", {}, choice("size", [[WORLD, "World, 100 towns"], [240, "Large"], [320, "Huge"]])),
+      wish.size !== WORLD && [h("dt", {}, "Rivals"), h("dd", {}, choice("rivals", [[0, "None"], [1, "1"], [2, "2"], [3, "3"]]))],
+      (wish.rivals > 0 || wish.size === WORLD) && [h("dt", {}, "Level"), h("dd", {}, choice("level", [["EASY", "Easy"], ["NORMAL", "Normal"], ["HARD", "Hard"]]))]),
       !isOver && h("p", { class: "warn" }, "The town that you have now is lost."),
-      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); hasChosen = true; Main.order("new", wish.rivals, wish.level, wish.size, wish.folk); } }, "Start"), h("button", { onclick: () => menu(true) }, "Back"))));
+      h("div", { class: "row" }, h("button", { class: "main", onclick: () => { menu(false); hasChosen = true; Main.order("new", wish.size === WORLD ? 99 : wish.rivals, wish.level, wish.size, wish.folk); } }, "Start"), h("button", { onclick: () => menu(true) }, "Back"))));
   }
 
-  /** The first game begins with the choice of a people. */
-  function first() { if (hasChosen || Realm.state.tick > 100) return; $("menu").hidden = false; ask(); $("menu").querySelector(".main").focus(); }
+  /** The first game begins with the choice of a people. A town that has just come to the world is not a new game. */
+  function first() { if (hasChosen || Realm.state.tick > 100 || Realm.state.sites.filter(s => s.owner === 0).length > 1) return; $("menu").hidden = false; ask(); $("menu").querySelector(".main").focus(); }
 
   /** The end of the war. The player can stay and look at the valley. */
   function end(how) {
@@ -467,7 +458,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); lords(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Saga.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Saga.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

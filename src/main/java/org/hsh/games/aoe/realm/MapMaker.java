@@ -24,8 +24,8 @@ final class MapMaker {
     private final Noise noise;
     private final Growth[] plan;
     /** The first one is the home of the person. */
-    private final List<double[]> homes = new ArrayList<>();
-    private final List<double[]> camps = new ArrayList<>();
+    private final Places homes = new Places();
+    private final Places camps = new Places();
     private final List<double[]> fords = new ArrayList<>();
     /** The area of this map, compared with the small one. */
     private final double area;
@@ -37,6 +37,10 @@ final class MapMaker {
         this.noise = new Noise(random.nextLong());
         this.plan = new Growth[size * size];
         this.area = (double) size * size / (Realm.SMALL * Realm.SMALL);
+        if (size == Realm.WORLD) {
+            World.homes(random).subList(0, realm.lords.size()).forEach(homes::add);
+            return;
+        }
         int corner = random.nextInt(4);
         int[] turns = {0, 2, 1, 3};
         for (int i = 0; i < realm.lords.size(); i++) homes.add(spot(corner + turns[i], .29 * size));
@@ -53,20 +57,23 @@ final class MapMaker {
     }
 
     void make() {
-        water();
-        forests();
+        if (size == Realm.WORLD) country();
+        else {
+            water();
+            forests();
+        }
         double angle = random.nextDouble() * Math.PI * 2;
-        for (double[] home : homes) start(home, angle);
+        for (double[] home : homes.all) start(home, angle);
         far(Growth.GOLD, 6, 6);
         far(Growth.STONE, 4, 5);
         far(Growth.BERRIES, 6, 5);
         if (size > Realm.SMALL) for (int i = 0; i < area; i++) camp();
         for (double[] ford : fords) {
-            for (double[] home : homes) clear(home[0], home[1], ford[0], ford[1]);
-            double[] camp = nearest(camps, ford[0], ford[1]);
+            for (double[] home : homes.all) clear(home[0], home[1], ford[0], ford[1]);
+            double[] camp = camps.nearest(ford[0], ford[1]);
             clear(ford[0], ford[1], camp[0], camp[1]);
         }
-        for (double[] home : homes) {
+        for (double[] home : homes.all) {
             open(home[0], home[1], 6);
             // Some single trees near the town center, for the first minutes.
             for (int i = 0; i < 7; i++) {
@@ -76,7 +83,7 @@ final class MapMaker {
                 if (plan[y * size + x] == null) plan[y * size + x] = Growth.TREE;
             }
         }
-        for (double[] camp : camps) open(camp[0], camp[1], 6);
+        for (double[] camp : camps.all) open(camp[0], camp[1], 6);
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 if (plan[y * size + x] != null && realm.terrain(x, y).canBuild) realm.grow(plan[y * size + x], x, y);
@@ -98,21 +105,20 @@ final class MapMaker {
         for (int attempt = 0; attempt < 80; attempt++) {
             double x = 14 + random.nextInt(size - 28);
             double y = 14 + random.nextInt(size - 28);
-            if (gap(homes, x, y) < 36 || gap(camps, x, y) < 34 || !isDry(x, y, 6)) continue;
+            if (homes.gap(x, y) < 36 || camps.gap(x, y) < 34 || !isDry(x, y, 6)) continue;
             camps.add(new double[]{x, y});
-            clear(nearest(homes, x, y)[0], nearest(homes, x, y)[1], x, y);
+            clear(homes.nearest(x, y)[0], homes.nearest(x, y)[1], x, y);
             return;
         }
     }
 
-    private static double[] nearest(List<double[]> places, double x, double y) {
-        double[] best = places.getFirst();
-        for (double[] place : places) if (Math.hypot(place[0] - x, place[1] - y) < Math.hypot(best[0] - x, best[1] - y)) best = place;
-        return best;
-    }
-
-    private static double gap(List<double[]> places, double x, double y) {
-        return places.stream().mapToDouble(p -> Math.hypot(p[0] - x, p[1] - y)).min().orElse(1e9);
+    /** The wild land between the towns of a world. */
+    private void country() {
+        Country country = new Country(noise);
+        World.ground(realm, country, homes);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) if (homes.gap(x, y) > 10 && country.isForest(x, y, random)) plan[y * size + x] = Growth.TREE;
+        }
     }
 
     /** One river through the middle, and lakes on a large map. */
@@ -123,8 +129,8 @@ final class MapMaker {
         double midY = middle;
         boolean isSmall = size == Realm.SMALL;
         if (isSmall) {
-            double[] home = homes.getFirst();
-            double[] camp = camps.getFirst();
+            double[] home = homes.all.getFirst();
+            double[] camp = camps.all.getFirst();
             midX = (home[0] + camp[0]) / 2;
             midY = (home[1] + camp[1]) / 2;
             turn = Math.atan2(camp[1] - home[1], camp[0] - home[0]);
@@ -160,7 +166,7 @@ final class MapMaker {
                 }
                 Terrain ground = d < wide ? ford >= 0 ? Terrain.FORD : Terrain.WATER : d < bank ? Terrain.SAND
                         : noise.at(x / 11.0 + 200, y / 11.0) > .66 ? Terrain.DRY : Terrain.GRASS;
-                if (!isSmall && d > bank + 5 && gap(homes, x, y) > 25) {
+                if (!isSmall && d > bank + 5 && homes.gap(x, y) > 25) {
                     double lake = noise.at(x / 15.0 + 300, y / 15.0);
                     if (lake > .83) ground = Terrain.WATER;
                     else if (lake > .785) ground = Terrain.SAND;
@@ -189,7 +195,7 @@ final class MapMaker {
             for (int x = 0; x < size; x++) {
                 double thick = .72 * noise.at(x / 9.0, y / 9.0) + .28 * noise.at(x / 3.5 + 40, y / 3.5);
                 boolean isEdge = x < 2 || y < 2 || x >= size - 2 || y >= size - 2;
-                boolean isFree = gap(homes, x, y) > 10 && gap(camps, x, y) > 7;
+                boolean isFree = homes.gap(x, y) > 10 && camps.gap(x, y) > 7;
                 // On a large map some areas are open, and others are deep forest.
                 double least = size == Realm.SMALL ? .585 : .7 - .2 * noise.at(x / 31.0 + 500, y / 31.0);
                 if (isFree && (thick > least || isEdge && random.nextInt(3) > 0 || random.nextInt(90) == 0)) plan[y * size + x] = Growth.TREE;
@@ -201,8 +207,8 @@ final class MapMaker {
     private void grove(double[] home, double angle, double distance) {
         double cx = home[0] + Math.cos(angle) * distance;
         double cy = home[1] + Math.sin(angle) * distance;
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
+        for (int y = Math.max(0, (int) cy - 6); y < Math.min(size, cy + 6); y++) {
+            for (int x = Math.max(0, (int) cx - 6); x < Math.min(size, cx + 6); x++) {
                 if (Math.hypot(x + .5 - cx, y + .5 - cy) < 2.6 + 2.2 * noise.at(x / 2.5 + 9, y / 2.5)) plan[y * size + x] = Growth.TREE;
             }
         }
@@ -218,7 +224,7 @@ final class MapMaker {
             for (int attempt = 0; attempt < 40; attempt++) {
                 double x = 7 + random.nextInt(size - 14);
                 double y = 7 + random.nextInt(size - 14);
-                if (gap(homes, x, y) < 19 || gap(camps, x, y) < 9) continue;
+                if (homes.gap(x, y) < 19 || camps.gap(x, y) < 9) continue;
                 if (!isDry(x, y, 3)) continue;
                 place(growth, count, x, y);
                 break;
@@ -253,7 +259,7 @@ final class MapMaker {
                 y = Math.clamp(ny, (int) cy - 1, (int) cy + 1);
             }
         }
-        double[] home = nearest(homes, cx, cy);
+        double[] home = homes.nearest(cx, cy);
         clear(home[0], home[1], cx, cy);
     }
 
@@ -281,8 +287,8 @@ final class MapMaker {
     }
 
     private void people(double angle) {
-        for (int owner = 0; owner < homes.size(); owner++) {
-            double[] home = homes.get(owner);
+        for (int owner = 0; owner < homes.all.size(); owner++) {
+            double[] home = homes.all.get(owner);
             Site centre = realm.raise(owner, Structure.TOWN_CENTER, (int) home[0] - 2, (int) home[1] - 2);
             for (int i = 0; i < 4; i++) realm.add(owner, Kind.VILLAGER, centre.x + .5 + i, centre.y + 5.5);
             realm.add(owner, Kind.SCOUT, centre.x + 5.5, centre.y + 1.5);
@@ -292,7 +298,7 @@ final class MapMaker {
         double more = 1 + .5 * (area - 1);
         for (int i = 0; i < 6 * more; i++) wild(Kind.DEER, 4, 16);
         for (int i = 0; i < 5 * more; i++) wild(Kind.WOLF, 2, 24);
-        for (double[] camp : camps) {
+        for (double[] camp : camps.all) {
             int cx = (int) camp[0];
             int cy = (int) camp[1];
             realm.raise(Realm.WILD, Structure.TENT, cx - 4, cy - 3);
@@ -308,7 +314,7 @@ final class MapMaker {
         for (int attempt = 0; attempt < 60; attempt++) {
             double x = 5 + random.nextInt(size - 10);
             double y = 5 + random.nextInt(size - 10);
-            if (gap(homes, x, y) < distance || gap(camps, x, y) < 10 || !realm.isOpen((int) x, (int) y)) continue;
+            if (homes.gap(x, y) < distance || camps.gap(x, y) < 10 || !realm.isOpen((int) x, (int) y)) continue;
             herd(x, y, kind, count);
             return;
         }

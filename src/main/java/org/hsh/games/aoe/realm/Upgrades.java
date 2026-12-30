@@ -55,7 +55,7 @@ final class Upgrades {
 
     /** The best bonus of this kind of building in the town. */
     double best(int owner, Structure structure) {
-        return realm.sites.values().stream().filter(s -> s.owner == owner && s.isReady && s.structure == structure).mapToDouble(Upgrades::bonus).max().orElse(0);
+        return realm.census.sites(owner).stream().filter(s -> s.owner == owner && s.isReady && s.structure == structure).mapToDouble(Upgrades::bonus).max().orElse(0);
     }
 
     static int room(Site site) {
@@ -64,7 +64,7 @@ final class Upgrades {
 
     /** The level of a town. A town that builds a new center keeps what its age gives. */
     int town(Lord lord) {
-        return Math.max(first(lord.age), realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).mapToInt(s -> s.level).max().orElse(0));
+        return Math.max(first(lord.age), realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).mapToInt(s -> s.level).max().orElse(0));
     }
 
     /** The best level that a building of this town can have now. */

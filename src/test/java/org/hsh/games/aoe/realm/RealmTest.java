@@ -84,7 +84,7 @@ class RealmTest {
             Realm map = new Realm(seed);
             Steward player = new Steward(map);
             for (Growth growth : new Growth[]{Growth.TREE, Growth.BERRIES}) assertNotNull(player.nearest(growth), growth + " at the start of map " + seed);
-            java.util.Arrays.fill(map.lords.getFirst().explored, true);
+            map.lords.getFirst().known.fill();
             for (Growth growth : new Growth[]{Growth.TREE, Growth.BERRIES, Growth.GOLD, Growth.STONE}) {
                 Node node = player.nearest(growth);
                 Site home = player.site(Structure.TOWN_CENTER);
@@ -253,7 +253,7 @@ class RealmTest {
         Unit bandit = realm.add(Realm.WILD, Kind.BANDIT, centre.x + 16.5, centre.y + 7.5);
         bandit.hp = 5000;
         bandit.wait = 5000;
-        lord.explored[bandit.tileY() * realm.size + bandit.tileX()] = true;
+        lord.known.add(bandit.tileX(), bandit.tileY());
         archers.forEach(id -> {
             realm.units.get(id).task = Task.FIGHT;
             realm.units.get(id).target = bandit.id;

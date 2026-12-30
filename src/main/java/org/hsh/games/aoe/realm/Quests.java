@@ -40,7 +40,7 @@ final class Quests {
 
     /** Null if the town has none. */
     Site hall(Lord lord) {
-        return realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.HERO_HALL).findFirst().orElse(null);
+        return realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.HERO_HALL).findFirst().orElse(null);
     }
 
     private Offer offer(Lord lord, Mission.Length length, Mission last) {
@@ -59,7 +59,7 @@ final class Quests {
 
     /** The units of a squad that are on the map. */
     List<Unit> units(Lord lord, int number) {
-        return realm.units.values().stream().filter(u -> u.owner == lord.id && u.squad == number).toList();
+        return realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && u.squad == number).toList();
     }
 
     /** The strongest hero leads. Null if there is none. */
@@ -85,7 +85,7 @@ final class Quests {
     }
 
     boolean isHome(Lord lord, List<Unit> units) {
-        List<Site> homes = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && (s.structure == Structure.HERO_HALL || s.structure == Structure.TOWN_CENTER)).toList();
+        List<Site> homes = realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && (s.structure == Structure.HERO_HALL || s.structure == Structure.TOWN_CENTER)).toList();
         return units.stream().allMatch(u -> homes.stream().anyMatch(s -> Math.hypot(s.centreX() - u.x, s.centreY() - u.y) <= HOME));
     }
 
@@ -117,7 +117,7 @@ final class Quests {
         int before = people.size();
         if (isLost) people.removeIf(u -> u.hero == null && lord.luck(realm.ticks()).nextInt(LOSS) == 0);
         Site home = hall(lord);
-        if (home == null) home = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.structure == Structure.TOWN_CENTER).findFirst().orElseThrow();
+        if (home == null) home = realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.structure == Structure.TOWN_CENTER).findFirst().orElseThrow();
         realm.welcome(home, people);
         if (isRecalled) {
             lord.tell(Notice.Tone.NEWS, "Squad " + squad.number + " is home again.", home.centreX(), home.centreY());

@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
 
@@ -38,7 +37,7 @@ class ArenaTest {
 
     private void hall() {
         Site home = centre(P);
-        Arrays.fill(lord.explored, true);
+        lord.known.fill();
         for (int gap = 5; gap < 40; gap++) {
             if (realm.obstacle(lord, Structure.HERO_HALL, home.x + gap, home.y) != null) continue;
             realm.place(P, Structure.HERO_HALL, home.x + gap, home.y).finish();

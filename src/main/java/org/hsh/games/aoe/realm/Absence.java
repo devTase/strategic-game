@@ -43,13 +43,13 @@ final class Absence {
             hero.readyAt -= passed;
             hero.powerAt -= passed;
         }
-        for (Site site : realm.sites.values()) if (site.owner == lord.id && site.levelAt > 0) site.levelAt = Math.max(realm.ticks() + 1, site.levelAt - passed);
+        for (Site site : realm.census.sites(lord.id)) if (site.owner == lord.id && site.levelAt > 0) site.levelAt = Math.max(realm.ticks() + 1, site.levelAt - passed);
         for (Squad squad : lord.squads) squad.endsAt -= passed;
         lord.eggs.replaceAll(e -> e.sooner(passed));
         for (Pet pet : lord.pets) pet.readyAt -= passed;
         lord.boardUntil -= passed;
         lord.waresUntil -= passed;
-        for (Unit unit : realm.units.values()) if (unit.owner == lord.id) unit.hp = unit.maxHp();
+        for (Unit unit : realm.census.units(lord.id)) if (unit.owner == lord.id) unit.hp = unit.maxHp();
         realm.quests.check(lord);
         realm.merchant.check(lord);
     }

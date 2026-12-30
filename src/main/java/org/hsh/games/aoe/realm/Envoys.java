@@ -132,6 +132,7 @@ final class Envoys {
             Lord first = lord == two ? two : one;
             Lord second = first == two ? one : two;
             boolean isPart = lord == one || lord == two;
+            if (!World.hears(realm, lord.id, one.id) && !World.hears(realm, lord.id, two.id)) continue;
             String names = isPart ? "You and " + second.name() : first.name() + " and " + second.name();
             lord.tell(isPart ? Notice.Tone.GOOD : Notice.Tone.NEWS, names + what, -1, -1);
         }
@@ -150,9 +151,9 @@ final class Envoys {
         bond.isEnding = true;
         bond.proposal = null;
         bond.trust(other, -BROKEN);
-        for (Lord third : realm.lords) if (third != lord && third != victim) realm.bond(third.id, lord.id).trust(third.id, -GOSSIP);
+        for (Lord third : realm.lords) if (third != lord && third != victim && World.hears(realm, third.id, lord.id)) realm.bond(third.id, lord.id).trust(third.id, -GOSSIP);
         victim.tell(Notice.Tone.ALARM, lord.name() + " breaks its word. War begins in one minute.", -1, -1);
-        for (Lord third : realm.lords) if (third != lord && third != victim) third.tell(Notice.Tone.NEWS, lord.name() + " breaks its word to " + victim.name() + ".", -1, -1);
+        for (Lord third : realm.lords) if (third != lord && third != victim && World.hears(realm, third.id, lord.id)) third.tell(Notice.Tone.NEWS, lord.name() + " breaks its word to " + victim.name() + ".", -1, -1);
         return Reply.OK;
     }
 

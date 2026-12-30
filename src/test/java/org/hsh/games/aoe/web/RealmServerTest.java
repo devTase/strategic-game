@@ -109,7 +109,7 @@ class RealmServerTest {
         assertTrue(send("POST", "/api/answer/3/yes").body().contains("\"ok\":false"), "nobody asked");
         assertTrue(send("POST", "/api/endpeace/1").body().contains("\"ok\":false"), "there is no peace");
         assertTrue(send("POST", "/api/propose/0/TRUCE").body().contains("\"ok\":false"));
-        assertTrue(send("POST", "/api/give/9/FOOD").body().contains("\"ok\":false"));
+        assertTrue(send("POST", "/api/give/100/FOOD").body().contains("\"ok\":false"));
     }
 
     @Test
@@ -160,17 +160,18 @@ class RealmServerTest {
     }
 
     @Test
-    void aTownOfTheFirstVersionMovesToTheLargeLandWithAllThatItHas() throws Exception {
+    void aTownOfTheFirstVersionMovesToTheWorldWithAllThatItHas() throws Exception {
         server.close();
         try (InputStream save = getClass().getResourceAsStream("/saves/realm-v1.sav")) {
             Files.copy(save, folder.resolve("realm.sav"), StandardCopyOption.REPLACE_EXISTING);
         }
         start();
         String small = state("");
-        assertTrue(small.contains("\"isSmall\":true") && small.contains("\"size\":96"));
+        assertTrue(small.contains("\"canMove\":true") && small.contains("\"size\":96"));
         assertTrue(send("POST", "/api/widen").body().contains("\"ok\":true"));
+        assertTrue(Files.isRegularFile(folder.resolve("realm-before-world.sav")), "the old land stays on the disk");
         String large = state("");
-        assertTrue(large.contains("\"isSmall\":false") && large.contains("\"size\":240"));
+        assertTrue(large.contains("\"canMove\":false") && large.contains("\"size\":1200"));
         assertEquals(find(small, "\"people\":(\\d+)"), find(large, "\"people\":(\\d+)"));
         assertTrue(send("POST", "/api/widen").body().contains("\"ok\":false"));
         assertTrue(send("POST", "/api/new/2/EASY/320").body().contains("\"ok\":true"));

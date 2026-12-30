@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.Stream;
 
 /** The entrances of the dungeons, and what happens to a group inside. */
 final class Depths {
@@ -61,43 +62,51 @@ final class Depths {
 
     /** All entrances of a new map. */
     void open() {
-        Site home = realm.sites.values().stream().filter(s -> s.owner == Realm.PLAYER && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
+        Site home = realm.census.sites(Realm.PLAYER).stream().filter(s -> s.owner == Realm.PLAYER && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
         if (home != null) open(Den.OLD_MINE, home);
-        while (count() < realm.size / TILES && open(next(), null)) ;
+        while (count() < (realm.isWorld() ? 2 * World.AROUND : realm.size) / TILES && open(next(), null)) ;
     }
 
     private long count() {
-        return realm.nodes.values().stream().filter(n -> Den.of(n.growth) != null).count();
+        return entrances().count();
+    }
+
+    private Stream<Node> entrances() {
+        return Arrays.stream(Den.values()).flatMap(d -> realm.census.nodes(d.entrance).stream());
     }
 
     /** A type that is not on the map yet, if there is one for the age of the player. */
     private Den next() {
         int age = realm.lords.getFirst().age.ordinal();
         List<Den> all = Arrays.stream(Den.values()).filter(d -> d.age.ordinal() <= age + 3).toList();
-        List<Den> free = all.stream().filter(d -> realm.nodes.values().stream().noneMatch(n -> n.growth == d.entrance)).toList();
+        List<Den> free = all.stream().filter(d -> realm.census.nodes(d.entrance).isEmpty()).toList();
         List<Den> choice = free.isEmpty() ? all : free;
         return choice.get(realm.deepLuck.nextInt(choice.size()));
     }
 
     /** False if there is no place for it. */
     private boolean open(Den den, Site near) {
-        Site home = realm.sites.values().stream().filter(s -> s.owner >= 0 && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
+        Site home = realm.centre(Realm.PLAYER);
+        if (home == null) home = realm.sites.values().stream().filter(s -> s.owner >= 0 && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
         if (home == null) return false;
-        Random luck = realm.deepLuck;
         for (int i = 0; i < TRIES; i++) {
-            int x = 4 + luck.nextInt(realm.size - 8);
-            int y = 4 + luck.nextInt(realm.size - 8);
-            if (near != null) {
-                double turn = luck.nextDouble() * 2 * Math.PI;
-                double far = TOWN + 3 + luck.nextDouble() * (NEAR - TOWN - 3);
-                x = (int) (near.centreX() + Math.cos(turn) * far);
-                y = (int) (near.centreY() + Math.sin(turn) * far);
-            }
+            int[] spot = spot(near);
+            int x = spot[0];
+            int y = spot[1];
             if (!isFree(x, y) || !realm.hasWay(home, (y + 1) * realm.size + x)) continue;
             realm.grow(den.entrance, x, y);
             return true;
         }
         return false;
+    }
+
+    private int[] spot(Site near) {
+        Random luck = realm.deepLuck;
+        int[] spot = World.spot(realm, luck);
+        if (near == null) return spot;
+        double turn = luck.nextDouble() * 2 * Math.PI;
+        double far = TOWN + 3 + luck.nextDouble() * (NEAR - TOWN - 3);
+        return new int[]{(int) (near.centreX() + Math.cos(turn) * far), (int) (near.centreY() + Math.sin(turn) * far)};
     }
 
     private boolean isFree(int x, int y) {
@@ -108,7 +117,7 @@ final class Depths {
         }
         if (realm.isVisible(Realm.PLAYER, x, y)) return false;
         if (realm.units.values().stream().anyMatch(u -> u.owner >= 0 && Math.hypot(u.x - x, u.y - y) < 4)) return false;
-        if (realm.nodes.values().stream().anyMatch(n -> Den.of(n.growth) != null && Math.hypot(n.x - x, n.y - y) < GAP)) return false;
+        if (entrances().anyMatch(n -> Math.hypot((double) n.x - x, (double) n.y - y) < GAP)) return false;
         return realm.sites.values().stream().noneMatch(s -> Math.hypot(s.centreX() - x, s.centreY() - y) < TOWN);
     }
 
@@ -143,7 +152,7 @@ final class Depths {
             return;
         }
         unit.stand();
-        List<Unit> group = realm.units.values().stream().filter(u -> u.owner == unit.owner && u.task == Task.ENTER && u.target == node.id).toList();
+        List<Unit> group = realm.census.units(unit.owner).stream().filter(u -> u.owner == unit.owner && u.task == Task.ENTER && u.target == node.id).toList();
         if (group.stream().anyMatch(u -> Realm.gap(u, node.x, node.y, 1) > DOOR)) return;
         if (group.stream().allMatch(u -> u.hero == null)) {
             group.forEach(Unit::rest);

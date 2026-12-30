@@ -347,6 +347,8 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .towns .tribute button, .towns .presents button { padding: 4px; gap: 3px; }
 .presents { margin-top: auto; } .presents div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 5px; }
 .towns section button.quiet { min-height: 28px; border: 0; background: none; color: var(--soft); text-decoration: underline; }
+#lords u { min-width: 22px; color: var(--soft); font-size: 13.5px; text-decoration: none; text-align: right; font-variant-numeric: tabular-nums; }
+#lords .me { color: var(--gold); } #lords .far { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 #lords em { display: flex; margin-left: 2px; } #lords em canvas { width: 18px; height: 18px; }
 
 #dungeon { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(8 5 2 / .66); z-index: 3; }
@@ -540,18 +542,20 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 #chosen .level em { font-style: normal; color: var(--text); font-variant-numeric: tabular-nums; }
 #ward.on .words { min-width: 0; font-size: 15px; }
 #lords small { margin-left: -2px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; color: var(--gold); font-size: 12.5px; line-height: 1.3; }
+/* A low screen has no room below the buttons at the right side. */
+@media (max-height: 800px) { #lords { right: 84px; } }
 @media (max-width: 1150px) { #top .level span { display: none; } #top .level { padding: 0 3px; } }
 
-.power { position: relative; flex: none; width: 44px; height: 44px; border: 2px solid var(--gold); border-radius: 50%; background: radial-gradient(#6b4a22, #24170d); overflow: hidden; box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
-.power canvas { position: absolute; inset: 5px; width: 30px; height: 30px; }
-.power::after { content: ""; position: absolute; inset: 0; background: conic-gradient(rgb(12 7 3 / .72) var(--fill), transparent 0); pointer-events: none; }
-.power small { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font: 700 16px/1 system-ui, sans-serif; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-.power.resting { border-color: var(--line); }
-.power.worth { animation: worth 1.1s ease-in-out infinite alternate; }
-.power:hover:not(.resting) { filter: brightness(1.2); }
-.power:active { transform: translateY(1px); }
+button.power { position: relative; flex: none; width: 44px; height: 44px; border: 2px solid var(--gold); border-radius: 50%; background: radial-gradient(#6b4a22, #24170d); overflow: hidden; box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+button.power canvas { position: absolute; inset: 5px; width: 30px; height: 30px; }
+button.power::after { content: ""; position: absolute; inset: 0; background: conic-gradient(rgb(12 7 3 / .72) var(--fill), transparent 0); pointer-events: none; }
+button.power small { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font: 700 16px/1 system-ui, sans-serif; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+button.power.resting { border-color: var(--line); }
+button.power.worth { animation: worth 1.1s ease-in-out infinite alternate; }
+button.power:hover:not(.resting) { filter: brightness(1.2); }
+button.power:active { transform: translateY(1px); }
 @keyframes worth { from { box-shadow: 0 0 0 0 rgb(255 206 84 / .9); } to { box-shadow: 0 0 14px 5px rgb(255 206 84 / .8); } }
-@media (prefers-reduced-motion: reduce) { .power.worth { animation: none; box-shadow: 0 0 10px 3px rgb(255 206 84 / .8); } }
+@media (prefers-reduced-motion: reduce) { button.power.worth { animation: none; box-shadow: 0 0 10px 3px rgb(255 206 84 / .8); } }
 .gift { display: flex; align-items: center; gap: 9px; }
 .gift canvas { flex: none; width: 38px; height: 38px; padding: 4px; border: 1px solid var(--gold); border-radius: 50%; background: radial-gradient(#6b4a22, #24170d); }
 .gift b { display: block; color: var(--text); }

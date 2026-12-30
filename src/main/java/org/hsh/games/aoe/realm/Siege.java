@@ -134,7 +134,7 @@ final class Siege {
 
     /** Open land outside the town with a way to it, as near as possible to this side. */
     private int place(Lord lord, double side, Random luck) {
-        Site home = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
+        Site home = realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
         if (home == null) return -1;
         for (int i = 0; i < 80; i++) {
             double turn = side + (luck.nextDouble() - .5) * i * .08;
@@ -150,13 +150,13 @@ final class Siege {
 
     /** Sends one of the horde to the nearest building. The town center is safe, so one bad night never ends the game. */
     private void drive(Lord lord, Unit unit) {
-        Site site = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.structure != Structure.TOWN_CENTER && s.structure != Structure.SPIKES && s.structure != Structure.DOCK && !s.structure.isBarrier())
+        Site site = realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.structure != Structure.TOWN_CENTER && s.structure != Structure.SPIKES && s.structure != Structure.DOCK && !s.structure.isBarrier())
                 .min(Comparator.comparingDouble(s -> Realm.gap(unit, s.x, s.y, s.structure.size))).orElse(null);
         if (site != null) {
             realm.assault(unit, site.id);
             return;
         }
-        realm.units.values().stream().filter(u -> u.owner == lord.id && !u.kind.isShip()).min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).ifPresent(u -> realm.assault(unit, u.id));
+        realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && !u.kind.isShip()).min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).ifPresent(u -> realm.assault(unit, u.id));
     }
 
     /** The light ends the night at once. The town gets the prize for the waves that it held before. */

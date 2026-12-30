@@ -30,7 +30,7 @@ final class Caravans {
 
     /** The own place that is nearest to a point, or null. A cart starts at a market and not at a town center. */
     Site home(int owner, Kind trader, double x, double y) {
-        return realm.sites.values().stream().filter(s -> s.owner == owner && s.isReady && s.structure == trader.home)
+        return realm.census.sites(owner).stream().filter(s -> s.owner == owner && s.isReady && s.structure == trader.home)
                 .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - x, s.centreY() - y))).orElse(null);
     }
 

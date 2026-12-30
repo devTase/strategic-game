@@ -45,6 +45,8 @@ public enum Goal {
     RIVALS("Destroy the town centers of your rivals", 0);
 
     static final int GEMS = 2;
+    /** A world has many more towns than this. */
+    private static final int MOST_RIVALS = 5;
 
     public final String label;
     private final int amount;
@@ -56,7 +58,7 @@ public enum Goal {
 
     /** 0 if this game does not have this goal. */
     int amount(Realm realm) {
-        return this == RIVALS ? realm.lords.size() - 1 : amount;
+        return this == RIVALS ? Math.min(realm.lords.size() - 1, MOST_RIVALS) : amount;
     }
 
     int done(Realm realm, Lord lord) {
@@ -110,10 +112,10 @@ public enum Goal {
     }
 
     private static int units(Realm realm, Lord lord, Predicate<Unit> isWanted) {
-        return (int) realm.units.values().stream().filter(u -> u.owner == lord.id).filter(isWanted).count();
+        return (int) realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id).filter(isWanted).count();
     }
 
     private static int ready(Realm realm, Lord lord, Structure structure) {
-        return (int) realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == structure).count();
+        return (int) realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == structure).count();
     }
 }

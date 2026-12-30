@@ -89,7 +89,7 @@ const Main = (() => {
     } else if (s.land) stretch(s);
     const oldAge = Realm.state?.age, oldSites = [...Realm.sites.values()], oldBosses = new Set(Realm.state?.bosses.map(b => b[0]));
     Realm.state = s; game = s.game; revision = s.revision;
-    if (s.explored) for (let i = 0; i < s.explored.length; i++) { const four = parseInt(s.explored[i], 16); for (let k = 0; k < 4; k++) Realm.explored[i * 4 + k] = four >> k & 1; }
+    if (s.explored) for (const [number, tiles] of s.explored) SmallMap.learn(number, tiles);
     for (const [id, growth, x, y, amount] of s.nodes) { Realm.nodes.set(id, { id, growth, x, y, amount }); Realm.tiles[y * Realm.rules.size + x] = id; }
     for (const id of s.gone) { const node = Realm.nodes.get(id); if (node) { Realm.tiles[node.y * Realm.rules.size + node.x] = 0; Realm.nodes.delete(id); } }
     for (const [tick, id, kind, owner, x, y, gold] of s.fallen) if (!Realm.fallen.has(id) && s.tick - tick < 8 && kind !== "DEER") {
@@ -129,7 +129,7 @@ const Main = (() => {
     if (isStart) home();
     showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
-    else if (isStart && s.isSmall) Panel.offer();
+    else if (isStart && Panel.isAsked()) Panel.offer();
     else if (isStart) Panel.first();
     const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
     // A victory from before does not come again each time that the page opens.
@@ -438,16 +438,7 @@ const Main = (() => {
     else MapView.pan(e.deltaX, e.deltaY);
   }, { passive: false });
 
-  let isOnSmall = false;
-  const smallPoint = e => { const r = MapView.small.getBoundingClientRect(); return MapView.smallToMap(e.clientX - r.left, e.clientY - r.top); };
-  MapView.small.addEventListener("pointerdown", e => {
-    if (!Realm.state) return;
-    const [x, y] = smallPoint(e);
-    if (e.button === 2 || e.ctrlKey) { if (command("move", x.toFixed(2), y.toFixed(2))) MapView.mark(x, y, "move"); return; }
-    isOnSmall = true; MapView.small.setPointerCapture(e.pointerId); MapView.look(x, y);
-  });
-  MapView.small.addEventListener("pointermove", e => { if (isOnSmall) MapView.look(...smallPoint(e)); });
-  for (const name of ["pointerup", "pointercancel"]) MapView.small.addEventListener(name, () => { isOnSmall = false; });
+  SmallMap.listen((x, y) => command("move", x.toFixed(2), y.toFixed(2)));
 
   // --- Keys
 

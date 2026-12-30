@@ -30,8 +30,8 @@ class PowerTest {
         realm.rivals.clear();
         realm.units.clear();
         home = realm.sites.values().stream().filter(s -> s.owner == P && s.structure == Structure.TOWN_CENTER).findFirst().orElseThrow();
-        Arrays.fill(lord.explored, true);
-        Arrays.fill(lord.visible, true);
+        lord.known.fill();
+        lord.view.fill();
         realm.taleAt = Integer.MAX_VALUE;
         realm.night.nextAt = Integer.MAX_VALUE;
     }
@@ -236,7 +236,7 @@ class PowerTest {
         enemy.hero = new Hero(Champion.CEDRIC);
         enemy.hero.unit = enemy.id;
         realm.lords.get(1).heroes.add(enemy.hero);
-        Arrays.fill(realm.lords.get(1).visible, true);
+        realm.lords.get(1).view.fill();
         Unit villager = add(P, Kind.VILLAGER, 11, 12);
         lord.gems = 100;
         assertTrue(realm.execute(P, new Order.RaiseWard()).ok());

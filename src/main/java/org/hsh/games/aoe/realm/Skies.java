@@ -66,6 +66,7 @@ final class Skies {
 
     private void move(Unit unit) {
         int tile = realm.freeTile(unit.tileX(), unit.tileY(), unit.kind.isShip());
+        realm.census.jump();
         unit.x = tile % realm.size + .5;
         unit.y = tile / realm.size + .5;
         unit.stand();

@@ -26,17 +26,9 @@ final class Horizon {
     private static final int WOLVES = 2;
     private static final double TOWN_GAP = 40;
     private static final double CAMP_GAP = 34;
-    /** Snow and dry plains start this far behind the first map. */
-    private static final double CLIMATE = 8;
-    private static final double SNOW = .64;
-    private static final double DRY = .34;
-    /** Seas start this far behind the first map, where the hills of the noise are higher than this. */
-    private static final double COAST = 14;
-    private static final double SEA = .64;
-    private static final double BEACH = .02;
 
     private final Realm realm;
-    private final Noise noise;
+    private final Country country;
     private final Random random;
     /** The old land on the new map: its first tile, and its size. */
     private int left;
@@ -45,13 +37,13 @@ final class Horizon {
 
     Horizon(Realm realm) {
         this.realm = realm;
-        noise = new Noise(realm.landSeed);
+        country = new Country(new Noise(realm.landSeed));
         random = new Random(realm.landSeed + realm.size);
     }
 
     /** One time each second. */
     static void check(Realm realm) {
-        if (realm.size < Realm.SIZE || realm.size + STEP > LIMIT) return;
+        if (realm.size < Realm.SIZE || realm.isWorld() || realm.size + STEP > LIMIT) return;
         for (Unit unit : realm.units.values()) {
             if (unit.owner != Realm.PLAYER) continue;
             boolean isWest = unit.x < NEAR;
@@ -120,36 +112,14 @@ final class Horizon {
         double wx = x - realm.shiftX;
         double wy = y - realm.shiftY;
         double out = Math.hypot(Math.max(0, Math.max(-wx, wx - first + 1)), Math.max(0, Math.max(-wy, wy - first + 1)));
-        double ragged = 3 * noise.at(wx / 3 + 20, wy / 3);
+        double ragged = country.ragged(wx, wy);
         if (out < 8) {
             // A river of the first map ends in a small lake.
             double shore = toWater(x, y, first);
             if (shore < 4 + ragged) return Terrain.WATER;
             if (shore < 5.5 + ragged) return Terrain.SAND;
         }
-        double bentX = wx + 34 * (noise.at(wx / 37 + 110, wy / 37) - .5);
-        double bentY = wy + 34 * (noise.at(wx / 37 + 170, wy / 37) - .5);
-        double river = Math.abs(noise.at(bentX / 64, bentY / 64) - .5 + .02 * (noise.at(wx / 7 + 60, wy / 7) - .5));
-        boolean isFar = out > 7 + ragged;
-        double sea = out < COAST + ragged ? 0 : noise.at(bentX / 58 + 1300, bentY / 58) + .05 * (noise.at(wx / 9 + 820, wy / 9) - .5);
-        if (sea > SEA) return Terrain.SEA;
-        if (sea > SEA - BEACH) return Terrain.SAND;
-        if (isFar && river < .021) return noise.at(wx / 8 + 700, wy / 8) > .62 ? Terrain.FORD : Terrain.WATER;
-        if (isFar && river < .034) return Terrain.SAND;
-        double lake = noise.at(wx / 15 + 300, wy / 15);
-        if (isFar && lake > .84) return Terrain.WATER;
-        if (isFar && lake > .8) return Terrain.SAND;
-        double climate = out > CLIMATE + 45 * noise.at(wx / 24 + 410, wy / 24) ? climate(wx, wy) : .5;
-        if (climate > SNOW) return Terrain.SNOW;
-        double dust = noise.at(wx / 11 + 200, wy / 11);
-        if (climate < DRY) return dust > .7 ? Terrain.SAND : Terrain.DRY;
-        return dust > .66 ? Terrain.DRY : Terrain.GRASS;
-    }
-
-    private double climate(double wx, double wy) {
-        double x = wx + 60 * (noise.at(wx / 45 + 230, wy / 45) - .5);
-        double y = wy + 60 * (noise.at(wx / 45 + 290, wy / 45) - .5);
-        return noise.at(x / 95 + 900, y / 95) + .06 * (noise.at(wx / 9 + 33, wy / 9) - .5);
+        return country.ground(wx, wy, out);
     }
 
     /** Distance to the nearest water of the first map. */
@@ -165,21 +135,17 @@ final class Horizon {
     }
 
     private boolean isForest(int x, int y) {
-        double wx = x - realm.shiftX;
-        double wy = y - realm.shiftY;
-        double thick = .72 * noise.at(wx / 9, wy / 9) + .28 * noise.at(wx / 3.5 + 40, wy / 3.5);
-        double least = .7 - .2 * noise.at(wx / 31 + 500, wy / 31) + (climate(wx, wy) < DRY ? .13 : 0);
-        return thick > least || random.nextInt(90) == 0;
+        return country.isForest((double) x - realm.shiftX, (double) y - realm.shiftY, random);
     }
 
     /** The first map has a line of trees at its edge. It goes away where nobody saw it. */
     private void openEdge() {
-        boolean[] explored = realm.lords.getFirst().explored;
+        Sight known = realm.lords.getFirst().known;
         for (Node node : List.copyOf(realm.nodes.values())) {
             int x = node.x - left;
             int y = node.y - top;
             boolean isEdge = left > 0 && x < 2 || left == 0 && x >= before - 2 || top > 0 && y < 2 || top == 0 && y >= before - 2;
-            if (!isEdge || isNew(node.x, node.y) || node.growth != Growth.TREE || explored[node.y * realm.size + node.x]) continue;
+            if (!isEdge || isNew(node.x, node.y) || node.growth != Growth.TREE || known.has(node.x, node.y)) continue;
             if (!isForest(node.x, node.y)) realm.remove(node);
         }
     }

@@ -42,7 +42,7 @@ final class Wilds {
     /** One time each second. */
     void advance() {
         int tick = realm.ticks();
-        if (tick >= FIRST_PACK && tick % PACK_TICKS == 0 && count() < area() / TILES) appear();
+        if (tick >= FIRST_PACK && tick % PACK_TICKS == 0) for (int i = 0; i < packs() && count() < area() / TILES; i++) appear();
         if (tick % BOSS_TICKS == 0) wake();
         if (tick % TITAN_TICKS == 0) rise();
         for (Unit boss : bosses()) {
@@ -80,13 +80,18 @@ final class Wilds {
     }
 
     List<Unit> bosses() {
-        return realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).toList();
+        return realm.census.units(Realm.WILD).stream().filter(u -> Boss.of(u.kind) != null).toList();
     }
 
     /** On a very large map the enemies stay near the towns, so there are not more of them. */
     private int area() {
-        int side = Math.min(realm.size, Realm.HUGE);
+        int side = realm.isWorld() ? realm.size : Math.min(realm.size, Realm.HUGE);
         return side * side;
+    }
+
+    /** The towns of a world have as many enemies as the ones of a normal map. */
+    private int packs() {
+        return Math.max(1, realm.lords.size() / (Realm.MAX_RIVALS + 1));
     }
 
     private long count() {
@@ -130,7 +135,7 @@ final class Wilds {
     /** If the map has all its bosses, a weak one that nobody sees goes away for a stronger one. */
     private boolean hasPlace(Boss boss) {
         List<Unit> all = bosses().stream().filter(b -> !Boss.of(b.kind).isTitan()).toList();
-        if (all.size() < Math.max(1, realm.size / BOSS_TILES)) return true;
+        if (all.size() < Math.max(1, (realm.isWorld() ? 2 * World.AROUND : realm.size) / BOSS_TILES)) return true;
         Unit weakest = all.stream().min(Comparator.comparing(u -> Boss.of(u.kind))).orElseThrow();
         boolean isSeen = realm.lords.stream().anyMatch(l -> !l.isFallen && realm.isVisible(l.id, weakest.x, weakest.y));
         if (isSeen || weakest.task == Task.FIGHT || Boss.of(weakest.kind).compareTo(boss) >= 0) return false;
@@ -152,8 +157,9 @@ final class Wilds {
     private int place(List<Site> centres, Site near, double heart) {
         Random random = realm.wildLuck;
         for (int i = 0; i < TRIES; i++) {
-            int x = 4 + random.nextInt(realm.size - 8);
-            int y = 4 + random.nextInt(realm.size - 8);
+            int[] spot = World.spot(realm, random);
+            int x = spot[0];
+            int y = spot[1];
             if (near == null && realm.size > Realm.HUGE && heart == HEART) {
                 Site town = centres.get(random.nextInt(centres.size()));
                 x = Math.clamp(town.x + random.nextInt(Realm.HUGE) - Realm.HUGE / 2, 4, realm.size - 5);
@@ -173,7 +179,7 @@ final class Wilds {
 
     private boolean isFree(int x, int y) {
         for (int ty = y - 1; ty <= y + 1; ty++) for (int tx = x - 1; tx <= x + 1; tx++) if (!realm.isOpen(tx, ty, Realm.WILD) || realm.siteAt(tx, ty) != null) return false;
-        return realm.units.values().stream().noneMatch(u -> u.owner >= 0 && Math.hypot(u.x - x, u.y - y) < GAP);
+        return realm.census.near(x, y, GAP).stream().noneMatch(u -> u.owner >= 0);
     }
 
     private double gap(List<Site> centres, int tile) {

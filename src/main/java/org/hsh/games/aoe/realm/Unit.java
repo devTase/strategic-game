@@ -70,6 +70,8 @@ public final class Unit implements Serializable {
     int frozenUntil;
     /** The health of a titan or of the horde, which grows with the age of the town that it visits. 0 for all others. */
     int most;
+    /** Its place in the order of all people, for {@link Census}. */
+    transient long turn;
 
     Unit(int id, int owner, Kind kind, double x, double y) {
         this.id = id;
@@ -123,7 +125,7 @@ public final class Unit implements Serializable {
     }
 
     void harm(int lord, int damage) {
-        if (harm == null) harm = new int[Realm.MAX_RIVALS + 1];
+        if (harm == null) harm = new int[Realm.WORLD_RIVALS + 1];
         harm[lord] += damage;
     }
 

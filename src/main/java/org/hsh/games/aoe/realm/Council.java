@@ -120,6 +120,6 @@ final class Council {
 
     /** It saw a building of this town, or the town spoke to it first. */
     private boolean hasMet(Lord other) {
-        return realm.bond(lord.id, other.id).trust(lord.id) != 0 || realm.sites.values().stream().anyMatch(s -> s.owner == other.id && realm.knows(lord, s));
+        return realm.bond(lord.id, other.id).trust(lord.id) != 0 || realm.census.sites(other.id).stream().anyMatch(s -> realm.knows(lord, s));
     }
 }

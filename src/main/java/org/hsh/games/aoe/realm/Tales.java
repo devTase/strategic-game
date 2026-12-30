@@ -159,7 +159,7 @@ final class Tales {
     }
 
     private Site home(Lord lord) {
-        return realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
+        return realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
     }
 
     // --- The answer
@@ -179,7 +179,7 @@ final class Tales {
     }
 
     private boolean hasChurch(Lord lord) {
-        return realm.sites.values().stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.CHURCH);
+        return realm.census.sites(lord.id).stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.CHURCH);
     }
 
     Reply decide(Lord lord, Choice choice, Champion champion) {
@@ -215,7 +215,7 @@ final class Tales {
     // --- The dragon
 
     private List<Site> fields(Lord lord) {
-        return realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.FARM).toList();
+        return realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.FARM).toList();
     }
 
     private void arrive(Lord lord, Tale tale) {
@@ -236,7 +236,7 @@ final class Tales {
         }
         List<Site> all = new ArrayList<>(fields(lord));
         int count = Math.clamp((int) Math.round(all.size() * (tale.choice == Choice.DEFEND ? BURN_ANGRY : BURN)), LEAST_BURN, MOST_BURN);
-        if (tale.choice == Choice.DEFEND) all.addAll(realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.HOUSE).toList());
+        if (tale.choice == Choice.DEFEND) all.addAll(realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.HOUSE).toList());
         // From field to field, always the nearest one, so it does not fly from side to side.
         double x = tale.dragon.x;
         double y = tale.dragon.y;
@@ -313,7 +313,7 @@ final class Tales {
     private void call(Lord lord, Tale tale) {
         Site site = tale.prey.isEmpty() ? null : realm.sites.get(tale.prey.getFirst());
         if (site == null) return;
-        List<Integer> archers = realm.units.values().stream().filter(u -> u.owner == lord.id && u.reach() >= 3 && u.kind.isFoot() && u.task == Task.IDLE)
+        List<Integer> archers = realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && u.reach() >= 3 && u.kind.isFoot() && u.task == Task.IDLE)
                 .filter(u -> Math.hypot(u.x - site.centreX(), u.y - site.centreY()) <= CALL && Math.hypot(u.x - site.centreX(), u.y - site.centreY()) > u.reach()).map(u -> u.id).toList();
         if (!archers.isEmpty()) realm.execute(lord.id, new Order.Move(archers, site.centreX(), site.centreY()));
     }
@@ -388,7 +388,7 @@ final class Tales {
     private boolean isFree(Lord lord, int x, int y) {
         for (int ty = y - LISTS_WIDE; ty <= y + LISTS_WIDE; ty++) {
             for (int tx = x - LISTS_LONG; tx <= x + LISTS_LONG; tx++) {
-                if (!realm.isInside(tx, ty) || !realm.isOpen(tx, ty) || realm.siteAt(tx, ty) != null || realm.nodeAt(tx, ty) != null || !realm.terrain(tx, ty).canBuild || !lord.explored[ty * realm.size + tx]) return false;
+                if (!realm.isInside(tx, ty) || !realm.isOpen(tx, ty) || realm.siteAt(tx, ty) != null || realm.nodeAt(tx, ty) != null || !realm.terrain(tx, ty).canBuild || !lord.known.has(tx, ty)) return false;
             }
         }
         return true;
@@ -440,7 +440,7 @@ final class Tales {
             int row = tile / realm.size;
             tale.rider.y = row + .5;
             tale.rider.hp = tale.rider.maxHp();
-            realm.units.put(tale.rider.id, tale.rider);
+            realm.enlist(tale.rider);
             hero.unit = tale.rider.id;
         }
         Price loot = purse(lord, tale.wins);
@@ -454,7 +454,7 @@ final class Tales {
     // --- The plague
 
     private List<Unit> villagers(Lord lord) {
-        return realm.units.values().stream().filter(u -> u.owner == lord.id && u.kind == Kind.VILLAGER).toList();
+        return realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && u.kind == Kind.VILLAGER).toList();
     }
 
     boolean isSick(Unit unit) {

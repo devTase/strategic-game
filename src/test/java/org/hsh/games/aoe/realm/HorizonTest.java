@@ -43,7 +43,8 @@ class HorizonTest {
 
     private static int explored(Realm realm, int owner) {
         int count = 0;
-        for (boolean one : realm.lords.get(owner).explored) if (one) count++;
+        Sight known = realm.lords.get(owner).known;
+        for (int tile = 0; tile < realm.size * realm.size; tile++) if (known.has(tile)) count++;
         return count;
     }
 
@@ -80,7 +81,7 @@ class HorizonTest {
     void peopleGoOnWithTheirWorkAndTheirWay() {
         Unit villager = realm.units.values().stream().filter(u -> u.owner == P && u.kind == Kind.VILLAGER).findFirst().orElseThrow();
         Site home = centre(realm, P);
-        Node tree = realm.nodes.values().stream().filter(n -> n.growth == Growth.TREE && realm.lords.getFirst().explored[n.y * realm.size + n.x])
+        Node tree = realm.nodes.values().stream().filter(n -> n.growth == Growth.TREE && realm.lords.getFirst().known.has(n.x, n.y))
                 .min(java.util.Comparator.comparingDouble(n -> Math.hypot(n.x - home.x, n.y - home.y))).orElseThrow();
         assertTrue(realm.execute(P, new Order.Gather(List.of(villager.id), tree.id)).ok());
         Unit scout = scout(realm);

@@ -72,6 +72,11 @@ public final class Storage {
         return read(realm(), Realm.class);
     }
 
+    /** A copy of the land that a town leaves, so its player can go back. */
+    public void keepOldLand() throws IOException {
+        if (Files.isRegularFile(realm())) Files.copy(realm(), folder.resolve("realm-before-world.sav"), StandardCopyOption.REPLACE_EXISTING);
+    }
+
     /** As for the city: nobody deletes a save that does not open. */
     public void keepBrokenRealm() throws IOException {
         if (Files.isRegularFile(realm())) Files.move(realm(), folder.resolve("realm-" + System.currentTimeMillis() + ".broken"));

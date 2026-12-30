@@ -169,10 +169,12 @@ public final class RealmView {
         view.put("powers", powers(realm, player));
         view.put("merchant", merchant(realm, lord));
         view.putAll(RewardView.state(lord));
-        view.put("isSmall", realm.isSmall());
+        view.put("canMove", realm.canMove());
         // Everybody hears where a boss lives. How it is now needs somebody who sees it.
         view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> boss(realm, u)).toList());
-        view.put("arena", arena(realm, lord));
+        List<Lord> known = realm.lords.stream().filter(l -> World.knows(realm, lord, l)).toList();
+        view.put("arena", arena(realm, lord, known));
+        view.put("isWorld", realm.isWorld());
         view.put("season", season(realm, lord));
         view.put("eggs", lord.eggs.stream().map(e -> List.of(e.id(), e.rarity(), Math.max(0, e.readyAt() - realm.ticks()), e.gems(realm.ticks()))).toList());
         view.put("pets", lord.pets.stream().map(p -> pet(realm, p)).toList());
@@ -186,23 +188,23 @@ public final class RealmView {
         view.put("duel", lord.duel == null ? null : duel(realm, lord.duel));
         view.put("goal", goal(realm, lord));
         view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0, realm.upgrades.town(l))).toList());
-        view.put("towns", realm.lords.stream().filter(l -> l != lord).map(l -> town(realm, lord, l)).toList());
-        view.put("pacts", realm.envoys.bonds().stream().filter(b -> b.pact != Pact.WAR).map(b -> List.of(b.one, b.two, b.pact)).toList());
+        view.put("towns", known.stream().filter(l -> l != lord).map(l -> town(realm, lord, l)).toList());
+        view.put("pacts", realm.envoys.bonds().stream().filter(b -> b.pact != Pact.WAR && known.contains(realm.lords.get(b.one)) && known.contains(realm.lords.get(b.two))).map(b -> List.of(b.one, b.two, b.pact)).toList());
         view.put("traded", (int) lord.traded);
         view.put("isWon", realm.lords.size() > 1 && !lord.isFallen && realm.rivalsLeft(lord) == 0);
         view.put("notices", lord.notices.stream().map(n -> List.of(n.number(), n.tone(), n.text(), n.x(), n.y())).toList());
         view.put("units", realm.units.values().stream().filter(u -> u.owner == player || realm.isVisible(player, u.x, u.y)).map(RealmView::unit).toList());
         view.put("sites", realm.sites.values().stream().filter(s -> s.owner == player || realm.knows(lord, s)).map(s -> site(realm, s, s.owner == player, s.owner == player || realm.isVisible(player, s.centreX(), s.centreY()))).toList());
-        view.put("nodes", realm.nodes.values().stream().filter(n -> n.revision > since && lord.explored[n.y * realm.size + n.x])
+        view.put("nodes", realm.census.nodesSince(since).filter(n -> lord.known.has(n.x, n.y))
                 .map(n -> List.of(n.id, n.growth, n.x, n.y, n.amount)).toList());
-        view.put("gone", realm.gone.entrySet().stream().filter(e -> e.getValue() > since).map(Map.Entry::getKey).toList());
+        view.put("gone", realm.gone.sequencedEntrySet().reversed().stream().takeWhile(e -> e.getValue() > since).map(Map.Entry::getKey).toList());
         view.put("shots", realm.shots.stream().filter(s -> realm.isVisible(player, s.toX(), s.toY()) || realm.isVisible(player, s.fromX(), s.fromY()))
                 .map(s -> List.of(s.tick(), round(s.fromX()), round(s.fromY()), round(s.toX()), round(s.toY()), s.by() != null ? s.by().name() : s.from() == null ? "" : s.from().name())).toList());
         view.put("spells", realm.spells.stream().filter(s -> s.owner == player || realm.isVisible(player, s.x, s.y)).map(s -> HeroView.spell(realm, s)).toList());
         view.put("fallen", realm.fallen.stream().filter(f -> realm.isVisible(player, f.x(), f.y()))
                 .map(f -> List.of(f.tick(), f.id(), f.kind(), f.owner(), round(f.x()), round(f.y()), f.by() == player ? f.gold() : 0)).toList());
         if (lord.exploredRevision > since) {
-            view.put("explored", bits(lord.explored));
+            view.put("explored", lord.known.since(realm.stretched > since ? 0 : since));
         }
         return view;
     }
@@ -241,11 +243,11 @@ public final class RealmView {
     }
 
     /** The ranking, and for each town who fights for it. */
-    private static Map<String, Object> arena(Realm realm, Lord lord) {
+    private static Map<String, Object> arena(Realm realm, Lord lord, List<Lord> known) {
         List<Object> towns = new ArrayList<>();
         // The fighters of each squad. The other town comes with the same number.
         List<List<Unit>> squads = lord.squads.stream().map(s -> s.journey != null ? List.<Unit>of() : realm.arena.team(lord, realm.quests.units(lord, s.number), 1)).toList();
-        for (Lord l : realm.lords) {
+        for (Lord l : known) {
             Map<String, Object> one = new LinkedHashMap<>();
             one.put("id", l.id);
             one.put("points", l.points);
@@ -294,17 +296,6 @@ public final class RealmView {
         int tick = realm.ticks();
         return Map.of("lord", s.lord, "health", round((double) s.health() / s.most), "fury", (int) s.fury, "lift", s.blowAt == 0 ? 0 : Math.max(1, s.blowAt - tick), "guard", Math.max(0, s.guardUntil - tick), "tired", Math.max(0, s.guardReadyAt - tick),
                 "people", s.people.stream().map(u -> List.of(u.id, u.kind, u.hp, u.maxHp(), u.hero == null ? "" : u.hero.champion.name(), u.reach())).toList());
-    }
-
-    /** Four tiles in each character. */
-    private static String bits(boolean[] tiles) {
-        StringBuilder text = new StringBuilder(tiles.length / 4);
-        for (int i = 0; i < tiles.length; i += 4) {
-            int four = 0;
-            for (int k = 0; k < 4; k++) if (tiles[i + k]) four |= 1 << k;
-            text.append(Character.forDigit(four, 16));
-        }
-        return text.toString();
     }
 
     private static Map<String, Object> season(Realm realm, Lord lord) {

@@ -48,7 +48,7 @@ class CouncilTest {
             for (int[] side : new int[][]{{gap, 0}, {-gap, 0}, {0, gap}, {0, -gap}, {gap, gap}, {-gap, -gap}}) {
                 int x = home.x + side[0];
                 int y = home.y + side[1];
-                Arrays.fill(realm.lords.get(owner).explored, true);
+                realm.lords.get(owner).known.fill();
                 if (realm.obstacle(realm.lords.get(owner), structure, x, y) != null || !realm.hasWay(home, realm.freeTile(x, y + structure.size))) continue;
                 Site site = realm.place(owner, structure, x, y);
                 site.finish();

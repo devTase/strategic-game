@@ -124,6 +124,7 @@ final class Stable {
 
     private void stand(Unit unit, Unit master) {
         int tile = realm.freeTile(master.tileX(), Math.min(realm.size - 1, master.tileY() + 1));
+        realm.census.jump();
         unit.x = tile % realm.size + .5;
         unit.y = tile / realm.size + .5;
         unit.stand();

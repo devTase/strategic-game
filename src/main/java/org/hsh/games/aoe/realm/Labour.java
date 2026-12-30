@@ -50,23 +50,23 @@ final class Labour {
             start(unit, node);
             return;
         }
-        Site farm = realm.sites.values().stream().filter(s -> s.covers((int) x, (int) y) && s.structure == Structure.FARM && s.isReady).findFirst().orElse(null);
-        if (farm != null && farmer(farm, unit) == null) startFarm(unit, farm);
+        Site farm = realm.siteAt((int) x, (int) y);
+        if (farm != null && farm.structure == Structure.FARM && farm.isReady && farmer(farm, unit) == null) startFarm(unit, farm);
         else realm.send(List.of(unit), x, y);
     }
 
     /** The villager that has this farm. */
     Unit farmer(Site farm, Unit except) {
-        return realm.units.values().stream().filter(u -> u != except && u.job == farm.id).findFirst().orElse(null);
+        return realm.census.units(farm.owner).stream().filter(u -> u != except && u.job == farm.id).findFirst().orElse(null);
     }
 
     /** Finds the best node of the same type near the last one. */
     private boolean next(Unit unit, double distance) {
-        boolean[] explored = realm.lords.get(unit.owner).explored;
+        Sight known = realm.lords.get(unit.owner).known;
         record Choice(Node node, double score) {
         }
         List<Choice> choices = near(unit.jobX, unit.jobY, distance).stream()
-                .filter(n -> n.growth == unit.jobGrowth && explored[n.y * realm.size + n.x])
+                .filter(n -> n.growth == unit.jobGrowth && known.has(n.x, n.y))
                 .filter(n -> canWork(unit, n) && (unit.kind.isShip() || hasOpenSide(n)))
                 .map(n -> new Choice(n, Math.hypot(n.x - unit.jobX, n.y - unit.jobY) + SHARE * workers(n, unit)
                         + .15 * Math.hypot(n.x + .5 - unit.x, n.y + .5 - unit.y)))
@@ -100,7 +100,7 @@ final class Labour {
     }
 
     private long workers(Node node, Unit except) {
-        return realm.units.values().stream().filter(u -> u != except && u.job == node.id).count();
+        return realm.census.units(except.owner).stream().filter(u -> u != except && u.job == node.id).count();
     }
 
     boolean hasOpenSide(Node node) {
@@ -150,7 +150,7 @@ final class Labour {
 
     private void farm(Unit unit, Site farm) {
         if (farm.structure != Structure.FARM || !farm.isReady || farmer(farm, unit) != null) {
-            Site other = realm.sites.values().stream()
+            Site other = realm.census.sites(unit.owner).stream()
                     .filter(s -> s.owner == unit.owner && s.structure == Structure.FARM && s.isReady && farmer(s, unit) == null)
                     .filter(s -> Math.hypot(s.x - farm.x, s.y - farm.y) < SEARCH_SITE)
                     .min(Comparator.comparingDouble(s -> Math.hypot(s.x - farm.x, s.y - farm.y))).orElse(null);
@@ -191,7 +191,7 @@ final class Labour {
 
     /** Starts the way to the nearest building that takes the load. */
     private boolean carryHome(Unit unit) {
-        List<Site> places = realm.sites.values().stream()
+        List<Site> places = realm.census.sites(unit.owner).stream()
                 .filter(s -> s.owner == unit.owner && s.isReady && s.structure.takes().contains(unit.load) && (s.structure == Structure.DOCK) == unit.kind.isShip())
                 .sorted(Comparator.comparingDouble(s -> Realm.gap(unit, s.x, s.y, s.structure.size))).limit(3).toList();
         for (Site place : places) if (deliver(unit, place)) return true;
@@ -265,7 +265,7 @@ final class Labour {
             site.hp = Math.min(site.most, site.hp + REPAIR * site.most / site.structure.work);
             return;
         }
-        long builders = realm.units.values().stream().filter(u -> u.task == Task.BUILD && u.target == site.id && u.way == null).count();
+        long builders = realm.census.units(site.owner).stream().filter(u -> u.task == Task.BUILD && u.target == site.id && u.way == null).count();
         // Two builders are faster than one, but not two times as fast.
         double part = 3.0 / (builders + 2);
         site.work += part;
@@ -287,7 +287,7 @@ final class Labour {
     private void finishWall(Unit unit, Site piece) {
         after(unit, piece);
         if (piece.structure.isBarrier()) realm.clear(piece);
-        if (realm.sites.values().stream().anyMatch(s -> s.owner == piece.owner && !s.isReady && s.structure.isPiece())) return;
+        if (realm.census.sites(piece.owner).stream().anyMatch(s -> s.owner == piece.owner && !s.isReady && s.structure.isPiece())) return;
         Lord lord = realm.lords.get(piece.owner);
         lord.did(Duty.BUILD, 1);
         lord.tell(Notice.Tone.NEWS, piece.structure.label(lord.age) + " complete.", piece.centreX(), piece.centreY());
@@ -295,7 +295,7 @@ final class Labour {
 
     /** Builders share a wall: each one takes a piece that nobody builds. */
     private double share(Site site, Unit unit) {
-        return site.structure.isPiece() && realm.units.values().stream().anyMatch(u -> u != unit && u.task == Task.BUILD && u.target == site.id) ? SHARED_PIECE : 0;
+        return site.structure.isPiece() && realm.census.units(site.owner).stream().anyMatch(u -> u != unit && u.task == Task.BUILD && u.target == site.id) ? SHARED_PIECE : 0;
     }
 
     /** A builder looks for the work that fits to the new building. */
@@ -303,7 +303,7 @@ final class Labour {
         end(unit);
         double x = done != null ? done.centreX() : unit.x;
         double y = done != null ? done.centreY() : unit.y;
-        Site open = realm.sites.values().stream().filter(s -> s.owner == unit.owner && !s.isReady)
+        Site open = realm.census.sites(unit.owner).stream().filter(s -> s.owner == unit.owner && !s.isReady)
                 .filter(s -> Math.hypot(s.centreX() - x, s.centreY() - y) < SEARCH_SITE)
                 .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - x, s.centreY() - y) + share(s, unit))).orElse(null);
         if (open != null) {
@@ -321,8 +321,8 @@ final class Labour {
             return;
         }
         if (done.structure == Structure.TOWN_CENTER || done.structure == Structure.DOCK) return;
-        boolean[] explored = realm.lords.get(unit.owner).explored;
-        near(x - .5, y - .5, 8).stream().filter(n -> done.structure.takes().contains(n.growth.stuff) && explored[n.y * realm.size + n.x])
+        Sight known = realm.lords.get(unit.owner).known;
+        near(x - .5, y - .5, 8).stream().filter(n -> done.structure.takes().contains(n.growth.stuff) && known.has(n.x, n.y))
                 .min(Comparator.comparingDouble(n -> Math.hypot(n.x + .5 - x, n.y + .5 - y)))
                 .ifPresent(n -> {
                     if (!start(unit, n)) end(unit);

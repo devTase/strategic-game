@@ -205,7 +205,7 @@ final class Powers {
     }
 
     private Stream<Unit> own(Unit hero) {
-        return realm.units.values().stream().filter(u -> u.owner == hero.owner && Math.hypot(u.x - hero.x, u.y - hero.y) <= hero.hero.champion.power.range);
+        return realm.census.units(hero.owner).stream().filter(u -> u.owner == hero.owner && Math.hypot(u.x - hero.x, u.y - hero.y) <= hero.hero.champion.power.range);
     }
 
     private List<Unit> hurt(Unit hero, double part) {
@@ -213,7 +213,7 @@ final class Powers {
     }
 
     private List<Site> damaged(Unit hero, double part) {
-        return realm.sites.values().stream().filter(s -> s.owner == hero.owner && s.isReady && s.hp < s.most * part && Realm.gap(hero, s.x, s.y, s.structure.size) <= Power.MEND.range).toList();
+        return realm.census.sites(hero.owner).stream().filter(s -> s.owner == hero.owner && s.isReady && s.hp < s.most * part && Realm.gap(hero, s.x, s.y, s.structure.size) <= Power.MEND.range).toList();
     }
 
     private static int weight(Unit unit) {

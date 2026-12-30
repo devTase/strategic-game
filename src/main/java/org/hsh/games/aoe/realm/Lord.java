@@ -17,12 +17,19 @@ final class Lord implements Serializable {
     private static final int MAX_NOTICES = 12;
     private static final int INCOME_SECONDS = 180;
     private static final String[] NAMES = {"You", "Ashford", "Goldfen", "Thornwick"};
+    /** The names of the other towns of a world have two parts. */
+    private static final String[] FIRST = {"Oak", "Raven", "Stone", "Wolf", "Silver", "Black", "White", "Iron", "Elm", "Fox", "Winter", "Hazel"};
+    private static final String[] SECOND = {"ford", "holm", "wick", "stead", "mere", "burn", "gate", "hurst"};
 
     final int id;
     final double[] stock = {200, 200, 100, 200};
     Age age = Age.DARK;
-    boolean[] explored;
-    boolean[] visible;
+    /** Only in saves of older versions: one value for each tile. */
+    private boolean[] explored;
+    private boolean[] visible;
+    /** The tiles that the town knows, and the ones that it sees now. */
+    Sight known;
+    Sight view;
     long exploredRevision = 1;
     /** Each goal that the player reached stays reached, also if the building falls later. */
     int goal;
@@ -104,7 +111,7 @@ final class Lord implements Serializable {
     /** Wins in a row. */
     int streak;
     /** The tick from which on a duel with each other town is possible. */
-    int[] ringAt = new int[Realm.MAX_RIVALS + 1];
+    int[] ringAt = new int[Realm.WORLD_RIVALS + 1];
 
     /** The level of each {@link Relic}. */
     int[] relics = new int[Relic.values().length];
@@ -138,10 +145,10 @@ final class Lord implements Serializable {
     double[] brought = new double[Stuff.values().length];
     double[] income = new double[Stuff.values().length];
 
-    Lord(int id, int tiles) {
+    Lord(int id, int size) {
         this.id = id;
-        explored = new boolean[tiles];
-        visible = new boolean[tiles];
+        known = new Sight(size);
+        view = new Sight(size);
     }
 
     private static List<Squad> squads() {
@@ -150,6 +157,7 @@ final class Lord implements Serializable {
 
     /** An old save does not have the fields that came later. */
     void update() {
+        addSight();
         addHeroes();
         addSquads();
         if (heard == null) heard = new LinkedHashSet<>();
@@ -160,17 +168,28 @@ final class Lord implements Serializable {
         }
         if (folk == null) folk = Folk.HEARTH;
         if (relics == null) relics = new int[Relic.values().length];
-        if (ringAt == null) ringAt = new int[Realm.MAX_RIVALS + 1];
+        if (ringAt == null) ringAt = new int[Realm.WORLD_RIVALS + 1];
         deeds = Arrays.copyOf(deeds, Duty.values().length);
-        if (eggs == null) {
-            eggs = new ArrayList<>();
-            pets = new ArrayList<>();
-            finds = new ArrayList<>();
-            medals = new int[0];
-            feastFrom = deeds[Season.SPRING.duty.ordinal()];
-        }
+        addPets();
         medals = Arrays.copyOf(medals, Medal.values().length);
         if (chronicle != null) chronicle.update(deeds.length);
+    }
+
+    private void addSight() {
+        if (explored == null) return;
+        known = Sight.of(explored);
+        view = Sight.of(visible);
+        explored = null;
+        visible = null;
+    }
+
+    private void addPets() {
+        if (eggs != null) return;
+        eggs = new ArrayList<>();
+        pets = new ArrayList<>();
+        finds = new ArrayList<>();
+        medals = new int[0];
+        feastFrom = deeds[Season.SPRING.duty.ordinal()];
     }
 
     private void addSquads() {
@@ -242,7 +261,9 @@ final class Lord implements Serializable {
     }
 
     String name() {
-        return NAMES[id];
+        if (id < NAMES.length) return NAMES[id];
+        int number = id - NAMES.length;
+        return FIRST[number % FIRST.length] + SECOND[(number / FIRST.length + number) % SECOND.length];
     }
 
     boolean canPay(Price price) {

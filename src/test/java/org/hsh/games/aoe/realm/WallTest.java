@@ -32,7 +32,7 @@ class WallTest {
             for (int x = 0; x < realm.size; x++) {
                 if (Math.hypot(x - centre.x, y - centre.y) >= 26) continue;
                 realm.land[y * realm.size + x] = Terrain.GRASS;
-                lord.explored[y * realm.size + x] = true;
+                lord.known.add(x, y);
             }
         }
         for (Stuff stuff : Stuff.values()) lord.stock[stuff.ordinal()] = 5000;
@@ -268,7 +268,7 @@ class WallTest {
         for (int i = 0; i < 4000; i++) land.advance();
         for (Site site : land.sites.values()) if (site.owner > 0) assertTrue(land.knows(player, site), site.structure + " of " + site.owner);
         Site town = land.sites.values().stream().filter(s -> s.owner == 2 && s.structure == Structure.TOWN_CENTER).findFirst().orElseThrow();
-        assertTrue(player.explored[town.y * land.size + town.x + 8]);
+        assertTrue(player.known.has(town.x + 8, town.y));
         assertFalse(land.isVisible(P, town.x, town.y));
         List<?> units = (List<?>) RealmView.state(land, P, 0).get("units");
         for (Object unit : units) assertNotEquals(2, ((List<?>) unit).get(1));

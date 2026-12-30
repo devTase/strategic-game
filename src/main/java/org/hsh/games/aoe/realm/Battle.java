@@ -1,6 +1,5 @@
 package org.hsh.games.aoe.realm;
 
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
@@ -42,8 +41,6 @@ final class Battle {
     private static final int SPIKES_WEAR = 3;
 
     private final Realm realm;
-    private List<Unit> people = List.of();
-    private int peopleAt = -1;
 
     Battle(Realm realm) {
         this.realm = realm;
@@ -81,19 +78,10 @@ final class Battle {
 
     /** Nobody attacks a deer without an order. */
     private Unit nearestEnemy(int owner, double x, double y, double range, Predicate<Unit> canHit) {
-        return (owner == Realm.WILD ? people() : realm.units.values()).stream()
-                .filter(u -> u.kind != Kind.DEER && realm.isEnemy(owner, u.owner) && Math.hypot(u.x - x, u.y - y) <= range && canHit.test(u))
+        return realm.census.near(x, y, range).stream()
+                .filter(u -> u.kind != Kind.DEER && realm.isEnemy(owner, u.owner) && canHit.test(u))
                 .filter(u -> !realm.isWarded(owner, u.x, u.y) && (owner == Realm.WILD || realm.isVisible(owner, u.x, u.y)))
                 .min(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y))).orElse(null);
-    }
-
-    /** The people of all towns. A large map has many more animals and bandits, and these never fight each other. */
-    private Collection<Unit> people() {
-        if (peopleAt != realm.ticks()) {
-            people = realm.units.values().stream().filter(u -> u.owner != Realm.WILD).toList();
-            peopleAt = realm.ticks();
-        }
-        return people.stream().filter(u -> realm.units.containsKey(u.id)).toList();
     }
 
     /** A unit on the march looks for enemies. True if it found one. */
@@ -160,8 +148,7 @@ final class Battle {
             hit(site, unit);
             return;
         }
-        List<Unit> others = blast == 0 ? List.of() : realm.units.values().stream()
-                .filter(u -> u != enemy && realm.isEnemy(unit.owner, u.owner) && Math.hypot(u.x - enemy.x, u.y - enemy.y) <= blast).toList();
+        List<Unit> others = blast == 0 ? List.of() : realm.census.near(enemy.x, enemy.y, blast).stream().filter(u -> u != enemy && realm.isEnemy(unit.owner, u.owner)).toList();
         hit(enemy, realm.might.damage(unit, enemy), unit);
         for (Unit other : others) hit(other, realm.might.damage(unit, other), unit);
     }
@@ -171,7 +158,7 @@ final class Battle {
     }
 
     private boolean isOnFriend(Unit unit) {
-        return realm.units.values().stream().anyMatch(u -> u != unit && u.owner == unit.owner && u.way == null && u.tileX() == unit.tileX() && u.tileY() == unit.tileY());
+        return realm.census.units(unit.owner).stream().anyMatch(u -> u != unit && u.owner == unit.owner && u.way == null && u.tileX() == unit.tileX() && u.tileY() == unit.tileY());
     }
 
     private boolean isTooFar(Unit unit) {
@@ -406,7 +393,7 @@ final class Battle {
     /** The soldiers at a building that fell attack the next one of the same owner. */
     private void nextSite(Site fallen) {
         if (fallen.structure.isBarrier() || fallen.structure == Structure.SPIKES) return;
-        Site next = realm.sites.values().stream().filter(s -> s.owner == fallen.owner && !s.structure.isBarrier() && s.structure != Structure.SPIKES)
+        Site next = realm.census.sites(fallen.owner).stream().filter(s -> s.owner == fallen.owner && !s.structure.isBarrier() && s.structure != Structure.SPIKES)
                 .filter(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()) < NEXT_SITE)
                 .min(Comparator.comparingDouble(s -> Math.hypot(s.centreX() - fallen.centreX(), s.centreY() - fallen.centreY()))).orElse(null);
         if (next == null) return;
@@ -434,8 +421,8 @@ final class Battle {
         site.wait = site.structure.pause() / Math.max(1, site.guards.size());
         realm.shots.add(new Realm.Shot(realm.ticks(), site.centreX(), site.centreY(), enemy.x, enemy.y, null, site.structure));
         double blast = site.structure.blast();
-        List<Unit> others = blast == 0 ? List.of() : realm.units.values().stream()
-                .filter(u -> u != enemy && u.kind != Kind.DEER && realm.isEnemy(site.owner, u.owner) && Math.hypot(u.x - enemy.x, u.y - enemy.y) <= blast).toList();
+        List<Unit> others = blast == 0 ? List.of() : realm.census.near(enemy.x, enemy.y, blast).stream()
+                .filter(u -> u != enemy && u.kind != Kind.DEER && realm.isEnemy(site.owner, u.owner)).toList();
         hit(enemy, realm.might.damage(site, enemy), null, site.owner, site.id);
         for (Unit other : others) hit(other, realm.might.damage(site, other), null, site.owner, site.id);
     }

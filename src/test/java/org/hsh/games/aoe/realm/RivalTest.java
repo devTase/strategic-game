@@ -127,7 +127,7 @@ class RivalTest {
         Realm realm = large(4, Level.NORMAL);
         Lord lord = realm.lords.getFirst();
         Site home = realm.sites.values().stream().filter(s -> s.owner == Realm.WILD && !lord.seen.contains(s.id)).findFirst().orElseThrow();
-        java.util.Arrays.fill(lord.explored, true);
+        lord.known.fill();
         assertFalse(realm.knows(lord, home), "known ground is not a known building");
         assertFalse(realm.knows(realm.lords.get(1), centre(realm, 2)));
         assertFalse(realm.execute(P, new Order.Attack(List.of(scout(realm).id), home.id)).ok());
@@ -204,7 +204,6 @@ class RivalTest {
             assertNotNull(lord.heroes);
         }
         assertFalse(picture(realm).isEmpty());
-        assertFalse(realm.isSmall());
     }
 
     @Test

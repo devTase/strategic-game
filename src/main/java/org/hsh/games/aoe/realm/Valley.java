@@ -3,15 +3,25 @@ package org.hsh.games.aoe.realm;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Random;
 import java.util.Set;
 
-/** Puts a town from a small map on a new large map, with all that it has and knows. The old land comes with it. */
+/**
+ * Puts a town from one map on a new one, with all that it has and knows. From a small map all the land comes with it. From
+ * a large one to a world comes the land around the town, and the towns there are as old as the one that arrives.
+ */
 final class Valley {
     /** The rivals play alone for this time before the town arrives. */
     private static final int HEAD_START = 9000;
     /** The rivals wait this long with their first attack. */
     private static final int PEACE = 6000;
     private static final int CARVED = 1;
+    /** So much land around the town goes to a world. The next town is not much farther away. */
+    private static final int AROUND = 50;
+    /** The towns of a world are up to so many ages younger, and have this much to build with. */
+    private static final int YOUNGER = 2;
+    private static final int START_STOCK = 1200;
 
     private final Realm old;
     private final Realm realm;
@@ -20,46 +30,72 @@ final class Valley {
     private final int top;
     /** All numbers of the old map become larger by this. */
     private final int shift;
+    private final Site from;
 
     private Valley(Realm old, Realm realm) {
         this.old = old;
         this.realm = realm;
-        Site from = centre(old);
+        from = centre(old);
         Site to = centre(realm);
-        left = Math.clamp(to.x - from.x, 0, realm.size - old.size);
-        top = Math.clamp(to.y - from.y, 0, realm.size - old.size);
+        left = realm.isWorld() ? to.x - from.x : Math.clamp((long) to.x - from.x, 0, realm.size - old.size);
+        top = realm.isWorld() ? to.y - from.y : Math.clamp((long) to.y - from.y, 0, realm.size - old.size);
         shift = realm.nextId;
         realm.nextId += old.nextId;
     }
 
     static Realm widen(Realm old, long seed, int size, int rivals, Level level) {
         Realm realm = new Realm(seed, size, rivals, level, old.lords.getFirst().folk);
-        for (int i = 0; i < HEAD_START; i++) realm.advance();
+        if (realm.isWorld()) raise(realm, old.lords.getFirst().age, new Random(seed));
+        else for (int i = 0; i < HEAD_START; i++) realm.advance();
         for (Rival rival : realm.rivals) rival.rest(PEACE);
         new Valley(old, realm).move();
         return realm;
     }
 
+    /** A strong town must not come among 99 villages of the first age. */
+    private static void raise(Realm realm, Age age, Random random) {
+        for (Lord lord : realm.lords.subList(1, realm.lords.size())) {
+            lord.age = Age.values()[Math.max(0, age.ordinal() - random.nextInt(YOUNGER + 1))];
+            for (int i = 0; i < lord.stock.length; i++) lord.stock[i] += START_STOCK * lord.age.ordinal();
+            for (Site site : realm.census.sites(lord.id)) {
+                if (site.structure == Structure.TOWN_CENTER) site.level = Upgrades.first(lord.age);
+                site.improve(lord.age);
+            }
+        }
+    }
+
     private static Site centre(Realm realm) {
-        return realm.sites.values().stream().filter(s -> s.owner == Realm.PLAYER && s.structure == Structure.TOWN_CENTER).findFirst().orElseThrow();
+        return Objects.requireNonNull(realm.centre(Realm.PLAYER));
     }
 
     private void move() {
         clear();
         land();
         for (Node node : old.nodes.values()) if (isInside(node.x, node.y)) move(node);
-        for (Site site : old.sites.values()) move(site);
-        for (Unit unit : old.units.values()) move(unit);
+        for (Site site : old.sites.values()) if (isComing(site)) move(site);
+        for (Unit unit : old.units.values()) if (unit.owner <= Realm.PLAYER) move(unit);
         realm.sea = new Sea(realm);
         realm.meetAgain(Realm.PLAYER);
         lord();
         for (Unit unit : List.copyOf(realm.units.values())) free(unit);
-        for (Site site : List.copyOf(realm.sites.values())) if (site.owner > 0 && site.structure == Structure.TOWN_CENTER) connect(site);
+        if (realm.isWorld()) World.join(realm);
+        else for (Site site : List.copyOf(realm.sites.values())) if (site.owner > 0 && site.structure == Structure.TOWN_CENTER) connect(site);
+    }
+
+    /** False for the other towns of the old map, and for a building that is too far from the town. The player gets its price back. */
+    private boolean isComing(Site site) {
+        if (site.owner > Realm.PLAYER) return false;
+        int last = site.structure.size - 1;
+        if (!realm.isWorld() || isInside(site.x, site.y) && isInside(site.x + last, site.y + last)) return true;
+        Lord lord = old.lords.getFirst();
+        if (site.owner == Realm.PLAYER) lord.refund(site.paid());
+        return false;
     }
 
     /** True for a tile of the old map that comes to the new one. The edge is not straight, so nobody sees a square. */
     private boolean isInside(int x, int y) {
         double edge = 3 + 1.6 * Math.sin(x * .31) + 1.2 * Math.sin(y * .37 + 1);
+        if (realm.isWorld() && Math.hypot(x - from.centreX(), y - from.centreY()) > AROUND - edge) return false;
         return x > edge && y > edge && x < old.size - 1 - edge && y < old.size - 1 - edge;
     }
 
@@ -167,15 +203,15 @@ final class Valley {
         copy.isRoaming = unit.isRoaming;
         copy.hero = unit.hero;
         if (unit.hero != null) unit.hero.unit = copy.id;
-        realm.units.put(copy.id, copy);
+        realm.enlist(copy);
     }
 
     private void lord() {
         Lord lord = old.lords.getFirst();
-        boolean[] explored = new boolean[realm.size * realm.size];
-        for (int y = 0; y < old.size; y++) for (int x = 0; x < old.size; x++) explored[(y + top) * realm.size + x + left] = lord.explored[y * old.size + x];
-        lord.explored = explored;
-        lord.visible = new boolean[explored.length];
+        Sight known = new Sight(realm.size);
+        for (int y = 0; y < old.size; y++) for (int x = 0; x < old.size; x++) if (lord.known.has(x, y) && (!realm.isWorld() || isInside(x, y))) known.add(x + left, y + top);
+        lord.known = known;
+        lord.view = new Sight(realm.size);
         lord.exploredRevision = ++realm.revision;
         lord.lastAlarm = realm.ticks();
         lord.ageAt = realm.ticks();
@@ -200,6 +236,7 @@ final class Valley {
             lord.delve.cryUntil = 0;
             lord.delve.hits.clear();
         }
+        lord.ringAt = new int[Realm.WORLD_RIVALS + 1];
         lord.waresUntil += realm.ticks() - old.ticks();
         lord.feastUntil += realm.ticks() - old.ticks();
         lord.drumsUntil += realm.ticks() - old.ticks();
@@ -210,12 +247,17 @@ final class Valley {
         for (int i = 0; i < lord.heroes.size(); i++) if (lord.heroes.get(i).unit > 0 && realm.units.get(lord.heroes.get(i).unit) == null) lord.heroes.get(i).unit = 0;
         realm.lords.set(Realm.PLAYER, lord);
         for (Lord other : realm.lords.subList(1, realm.lords.size())) other.seen.removeIf(id -> !realm.sites.containsKey(id));
-        lord.tell(Notice.Tone.GOOD, "Your valley is part of a larger land now. Other towns live here too.", -1, -1);
+        lord.tell(Notice.Tone.GOOD, realm.isWorld() ? "Your town is in the world now. 99 other towns live here." : "Your valley is part of a larger land now. Other towns live here too.", -1, -1);
     }
 
     /** Nobody can stand in the water or in a tree of the other map. */
     private void free(Unit unit) {
         boolean isShip = unit.kind.isShip();
+        if (realm.isWorld() && unit.owner == Realm.PLAYER && !isInside(unit.tileX() - left, unit.tileY() - top)) {
+            Site home = centre(realm);
+            unit.x = home.centreX();
+            unit.y = home.y + home.structure.size + 1.0;
+        }
         if (isShip ? realm.isWater(unit.tileX(), unit.tileY()) : realm.isOpen(unit.tileX(), unit.tileY())) return;
         int tile = realm.freeTile(Math.clamp(unit.tileX(), 0, realm.size - 1), Math.clamp(unit.tileY(), 0, realm.size - 1), isShip);
         unit.x = tile % realm.size + .5;

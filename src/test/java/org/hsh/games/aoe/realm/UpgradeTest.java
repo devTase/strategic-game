@@ -29,7 +29,7 @@ class UpgradeTest {
     void rich() {
         realm.rivals.clear();
         Arrays.fill(lord.stock, 100_000);
-        Arrays.fill(lord.explored, true);
+        lord.known.fill();
         realm.taleAt = Integer.MAX_VALUE;
     }
 

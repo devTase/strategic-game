@@ -1,6 +1,6 @@
 # Hearth and Crown
 
-A medieval strategy game for the browser, in the style of the classic games of this type. You start with a town center, four villagers and a scout. Gather food, wood, gold and stone, build a town, train an army, lead heroes and go through ten ages. Up to three rival towns do the same. The last town wins.
+A medieval strategy game for the browser, in the style of the classic games of this type. You start with a town center, four villagers and a scout. Gather food, wood, gold and stone, build a town, train an army, lead heroes and go through ten ages. 99 other towns in the same world do the same.
 
 The name is not final.
 
@@ -52,11 +52,12 @@ The game opens in your browser and works only on your computer. The card at the 
 | `.` | Next villager without work |
 | `P` | Pause |
 
-The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close the page, the town continues slowly: your villagers bring some resources for a maximum of 8 hours, squads continue their missions, and nobody attacks you. A town from the first version opens again in its small valley. The game then offers to move it to the large land. Your people, buildings and resources come with you, and three rivals start there. You can also do this later with Menu, Larger map. A town from before the sea opens too, but only new land can bring a sea there.
+The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close the page, the town continues slowly: your villagers bring some resources for a maximum of 8 hours, squads continue their missions, and nobody attacks you. A town from the first version opens again in its small valley. For each town on a smaller map, the game offers to move it to the world with 100 towns. Your people, heroes, buildings and resources come with you, and the rivals of the old map stay there. You can also do this later with Menu, Move to the world. The old game stays in `realm-before-world.sav`. A town from before the sea opens too, but only new land can bring a sea there.
 
 ## Features
 
-- 0 to 3 rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
+- A world with 99 other towns, as on a server. You meet your neighbours first, and all towns build and fight, also far from you. You can also choose a smaller map with 0 to 3 rivals
+- Rival towns on three levels. They gather, build, explore, attack and defend with the same prices and rules as you, and they also fight each other
 - Rivals build a wall with gates around their town, close its holes and repair it. Bring rams, catapults or cannons: arrows do almost nothing to a wall
 - A town without a town center falls. The town center is the strongest building of a young town, so you have some minutes to defend or repair it. You win when all rivals have fallen
 - Truces, alliances, gifts and tributes. You can buy peace or sell it. Each town remembers what you do: gifts and trade bring trust, and a broken word loses it in all towns
@@ -66,8 +67,10 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Two sizes of land, large and huge, with forests, lakes, a river with fords, deer, bandit camps and treasure chests. Each new game makes a different one
 - Dungeons on the map: an old mine, a crypt, a nest of spiders, a sunken temple and the vault of a dragon. A hero and up to 11 others go from room to room. You choose the doors: monsters, treasure, traps, healing water or something unknown. At the end is a boss with a relic, and a relic makes your town better for the whole game
 - Six peoples: Hearthlanders, Northmen, Lion Knights, Forest Folk, Mountain Folk and Sand Riders. Each one has a bonus, a building and a soldier that no other people has. The rivals have different peoples
-- The land grows when your people come near its edge, up to 25 times the area of the large map. The new land has snow, dry plains, rivers, camps and chests
-- Land that you do not know is dark, and you see units only near your own. The other towns are on your map from the start, but not their armies
+- A smaller map grows when your people come near its edge, up to 25 times its area. The new land has snow, dry plains, rivers, camps and chests
+- Land that you do not know is dark, and you see units only near your own. The nearest towns are on your map from the start, but not their armies
+- A small map of the land around the place that you look at. Drag on it to travel. Your town and the bosses stay at its edge
+- A list of the towns with their place, points and level: the best three, and the ones around you
 - 9 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders and trolls. They become stronger with the ages, bring gold, and never appear in the heart of a town
 - Four seasons in a year of 18 minutes. The land, the trees and the roofs change, and there is rain, snow and storms. Farms bring more in the autumn and nothing in the winter, so fill your stores. In the winter the rivers freeze, and everybody can walk over the ice
 - A festival in each season, with a task for the town and a prize

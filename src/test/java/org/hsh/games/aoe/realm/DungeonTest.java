@@ -24,7 +24,7 @@ class DungeonTest {
         realm = new Realm(5, Realm.SIZE, 3, Level.NORMAL);
         lord = realm.lords.getFirst();
         mine = realm.nodes.values().stream().filter(n -> n.growth == Growth.OLD_MINE).findFirst().orElseThrow();
-        lord.explored[mine.y * realm.size + mine.x] = true;
+        lord.known.add(mine.x, mine.y);
     }
 
     private Reply order(Order order) {
@@ -85,7 +85,7 @@ class DungeonTest {
         Unit soldier = near(Kind.SPEARMAN);
         assertFalse(order(new Order.Explore(List.of(soldier.id), mine.id)).ok());
         Unit hero = hero(Champion.values()[0], 1);
-        lord.explored[mine.y * realm.size + mine.x] = false;
+        lord.known.remove(mine.x, mine.y);
         assertFalse(order(new Order.Explore(List.of(hero.id, soldier.id), mine.id)).ok(), "nobody knows this place");
         Node tree = realm.nodes.values().stream().filter(n -> n.growth == Growth.TREE).findFirst().orElseThrow();
         assertFalse(order(new Order.Explore(List.of(hero.id), tree.id)).ok());

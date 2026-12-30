@@ -32,10 +32,12 @@ import java.util.function.LongSupplier;
 /** The medieval game behind the page: its clock, its save and the orders of the player. */
 final class RealmGame implements Page {
     static final List<Integer> SPEEDS = List.of(0, 1, 2, 4);
-    private static final List<Integer> SIZES = List.of(Realm.SIZE, Realm.HUGE);
+    private static final List<Integer> SIZES = List.of(Realm.WORLD, Realm.SIZE, Realm.HUGE);
     /** Without a page that asks for the state, nobody plays. The clock then stops, so a closed window loses nothing. */
     private static final double SECONDS_ALONE = 2;
     private static final double SECONDS_BETWEEN_SAVES = 30;
+    /** A world is large, and the game stands still for a moment while it is saved. */
+    private static final double SECONDS_FOR_WORLD = 120;
     /** After a shorter time without the page the town did not rest. */
     private static final long MIN_REST = 10;
     /** The page tells about a longer time than this. */
@@ -72,7 +74,7 @@ final class RealmGame implements Page {
             } catch (IOException e) {
                 isSaveBroken = true;
             }
-            realm = new Realm(seeds.getAsLong(), Realm.SIZE, Realm.MAX_RIVALS, Level.NORMAL);
+            realm = new Realm(seeds.getAsLong(), Realm.WORLD, Realm.WORLD_RIVALS, Level.NORMAL);
         }
         realm.shelter();
     }
@@ -84,7 +86,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "scenes.js", "panel.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "ranking.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -102,7 +104,7 @@ final class RealmGame implements Page {
         pending += seconds * speed * Realm.TICKS_PER_SECOND;
         for (; pending >= 1; pending--) realm.advance();
         unsaved += seconds;
-        if (unsaved > SECONDS_BETWEEN_SAVES) save();
+        if (unsaved > (realm.isWorld() ? SECONDS_FOR_WORLD : SECONDS_BETWEEN_SAVES)) save();
     }
 
     /** A closed page or a closed game: the town goes on without its player. */
@@ -124,6 +126,15 @@ final class RealmGame implements Page {
         try {
             storage.saveRealm(realm);
             isSaveBroken = false;
+        } catch (IOException e) {
+            isSaveBroken = true;
+        }
+    }
+
+    private void keepOldLand() {
+        save();
+        try {
+            storage.keepOldLand();
         } catch (IOException e) {
             isSaveBroken = true;
         }
@@ -165,9 +176,9 @@ final class RealmGame implements Page {
                 yield new Reply(true, "");
             }
             case "new" -> {
-                int rivals = parts.size() > 1 ? number(parts, 1) : Realm.MAX_RIVALS;
+                int rivals = parts.size() > 1 ? number(parts, 1) : Realm.WORLD_RIVALS;
                 Level level = parts.size() > 2 ? Level.valueOf(parts.get(2)) : Level.NORMAL;
-                int size = parts.size() > 3 ? number(parts, 3) : Realm.SIZE;
+                int size = parts.size() > 3 ? number(parts, 3) : Realm.WORLD;
                 if (!SIZES.contains(size)) throw new IllegalArgumentException("Size " + size);
                 Folk folk = parts.size() > 4 ? Folk.valueOf(parts.get(4)) : Folk.HEARTH;
                 realm = new Realm(seeds.getAsLong(), size, rivals, level, folk);
@@ -182,10 +193,11 @@ final class RealmGame implements Page {
                 away = null;
                 yield new Reply(true, "");
             }
-            // The town of a small map goes to a large one and keeps all that it has.
+            // The town goes to the world and keeps all that it has.
             case "widen" -> {
-                if (!realm.isSmall()) yield new Reply(false, "This land is large already.");
-                realm = realm.widen(seeds.getAsLong(), Realm.SIZE, Realm.MAX_RIVALS, Level.NORMAL);
+                if (!realm.canMove()) yield new Reply(false, "Your town cannot move to the world.");
+                keepOldLand();
+                realm = realm.widen(seeds.getAsLong(), Realm.WORLD, Realm.WORLD_RIVALS, Level.NORMAL);
                 realm.shelter();
                 game++;
                 save();

@@ -96,7 +96,7 @@ final class Wards {
     }
 
     private Site home() {
-        return realm.sites.values().stream().filter(s -> s.owner == Realm.PLAYER && s.isReady && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
+        return realm.census.sites(Realm.PLAYER).stream().filter(s -> s.owner == Realm.PLAYER && s.isReady && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
     }
 
     /** The ring goes around all buildings near the town center, but never into another town. */
@@ -131,6 +131,7 @@ final class Wards {
                 int x = (int) (ward.x + Math.cos(turn) * (ward.radius + far));
                 int y = (int) (ward.y + Math.sin(turn) * (ward.radius + far));
                 if (!realm.isOpen(x, y, unit.owner)) continue;
+                realm.census.jump();
                 unit.x = x + .5;
                 unit.y = y + .5;
                 unit.rest();

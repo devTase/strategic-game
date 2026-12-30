@@ -174,20 +174,21 @@ final class Rival implements Serializable {
         dangers = new ArrayList<>();
         nearest = new EnumMap<>(Growth.class);
         centre = null;
-        for (Site site : realm.sites.values()) {
-            if (site.owner != id) continue;
+        double wide = 0;
+        for (Site site : realm.census.sites(id)) {
             sites.add(site);
             if (centre == null && site.structure == Structure.TOWN_CENTER && site.isReady) centre = site;
         }
-        List<Unit> bosses = new ArrayList<>();
-        for (Unit unit : realm.units.values()) {
-            if (Boss.of(unit.kind) != null && realm.isVisible(id, unit.x, unit.y)) bosses.add(unit);
-            if (unit.owner == id) list(unit.kind).add(unit);
-            else if (unit.kind.isSoldier() && !unit.kind.isShip() && realm.isEnemy(id, unit.owner) && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < (s.structure.isBarrier() ? DANGER_AT_WALL : DANGER))) dangers.add(unit);
+        if (centre == null) return false;
+        for (Site site : sites) wide = Math.max(wide, gap(site, centre.centreX(), centre.centreY()) + site.structure.size);
+        for (Unit unit : realm.census.units(id)) list(unit.kind).add(unit);
+        List<Unit> bosses = realm.wilds.bosses().stream().filter(b -> realm.isVisible(id, b.x, b.y)).toList();
+        for (Unit unit : realm.census.near(centre.centreX(), centre.centreY(), wide + DANGER_AT_WALL + DANGER)) {
+            if (unit.owner != id && unit.kind.isSoldier() && !unit.kind.isShip() && realm.isEnemy(id, unit.owner) && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < (s.structure.isBarrier() ? DANGER_AT_WALL : DANGER))) dangers.add(unit);
         }
         for (Unit boss : bosses) if (canBeat(boss) && !dangers.contains(boss) && villagers.stream().anyMatch(v -> Math.hypot(v.x - boss.x, v.y - boss.y) < DANGER_AT_WORK)) dangers.add(boss);
-        ring = centre == null || radius == 0 ? null : new Ring(realm, centre, radius);
-        return centre != null;
+        ring = radius == 0 ? null : new Ring(realm, centre, radius);
+        return true;
     }
 
     private List<Unit> list(Kind kind) {
@@ -199,7 +200,7 @@ final class Rival implements Serializable {
     /** A town does not send some soldiers against a boss. */
     private boolean canBeat(Unit unit) {
         Boss boss = Boss.of(unit.kind);
-        return boss == null || realm.units.values().stream().filter(u -> u.owner == id && u.kind.isSoldier()).count() >= boss.army;
+        return boss == null || realm.census.units(id).stream().filter(u -> u.owner == id && u.kind.isSoldier()).count() >= boss.army;
     }
 
     private Reply give(Order order) {
@@ -447,12 +448,12 @@ final class Rival implements Serializable {
         for (int y = centre.y - WORK_RADIUS; y <= centre.y + WORK_RADIUS; y++) {
             for (int x = centre.x - WORK_RADIUS; x <= centre.x + WORK_RADIUS; x++) {
                 Node node = realm.nodeAt(x, y);
-                if (node == null || node.growth != growth || !lord.explored[y * realm.size + x] || closed.contains(node.id)) continue;
-                double gap = carry(node, places) + .15 * Math.hypot(x - centre.x, y - centre.y);
-                if (gap < bestGap) {
-                    bestGap = gap;
-                    best = node;
-                }
+                if (node == null || node.growth != growth || !lord.known.has(x, y) || closed.contains(node.id)) continue;
+                double way = .15 * Math.hypot((double) x - centre.x, (double) y - centre.y);
+                double gap = way >= bestGap ? way : carry(node, places) + way;
+                if (gap >= bestGap) continue;
+                bestGap = gap;
+                best = node;
             }
         }
         nearest.put(growth, best);
@@ -595,7 +596,7 @@ final class Rival implements Serializable {
 
     /** The known market or dock of a town at peace that is nearest, or null. */
     private Site partner(Kind trader) {
-        return realm.sites.values().stream().filter(s -> s.owner >= 0 && s.owner != id && s.isReady && !realm.isEnemy(id, s.owner) && realm.knows(lord, s) && Caravans.isPlace(trader, s.structure))
+        return realm.lords.stream().filter(l -> l != lord && !realm.isEnemy(id, l.id)).flatMap(l -> realm.census.sites(l.id).stream()).filter(s -> s.isReady && realm.knows(lord, s) && Caravans.isPlace(trader, s.structure))
                 .min(Comparator.comparingDouble(s -> gap(s, centre.centreX(), centre.centreY()))).orElse(null);
     }
 
@@ -619,7 +620,7 @@ final class Rival implements Serializable {
         if (dock == null || warships.isEmpty()) return;
         List<Unit> free = warships.stream().filter(u -> u.task == Task.IDLE).toList();
         if (free.isEmpty()) return;
-        Unit danger = realm.units.values().stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isShip() && realm.isVisible(id, u.x, u.y) && gap(u, dock) < SEA_GUARD)
+        Unit danger = realm.census.near(dock.centreX(), dock.centreY(), SEA_GUARD + 4).stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isShip() && realm.isVisible(id, u.x, u.y) && gap(u, dock) < SEA_GUARD)
                 .min(Comparator.comparingDouble(u -> gap(u, dock))).orElse(null);
         if (danger != null) {
             give(new Order.Attack(ids(free), danger.id));
@@ -689,7 +690,7 @@ final class Rival implements Serializable {
     private void duel() {
         Hero hero = Arena.champion(lord);
         if (lord.duel != null || hero == null || hero.unit == Hero.AWAY) return;
-        realm.lords.stream().filter(l -> l != lord && l.id != Realm.PLAYER && !l.isFallen && lord.ringAt[l.id] <= realm.ticks() && Arena.champion(l) != null).findFirst()
+        realm.lords.stream().filter(l -> l != lord && l.id != Realm.PLAYER && !l.isFallen && lord.ringAt[l.id] <= realm.ticks() && World.hears(realm, id, l.id) && Arena.champion(l) != null).findFirst()
                 .ifPresent(l -> give(new Order.Challenge(l.id, 0, hero.champion)));
     }
 
@@ -699,7 +700,7 @@ final class Rival implements Serializable {
 
     /** Sends a hero to the nearest chest that the town knows. */
     private void fetch(Unit unit) {
-        realm.nodes.values().stream().filter(n -> n.growth == Growth.CHEST && lord.explored[n.y * realm.size + n.x] && !closed.contains(n.id))
+        realm.census.nodes(Growth.CHEST).stream().filter(n -> lord.known.has(n.x, n.y) && !closed.contains(n.id))
                 .filter(n -> Math.hypot(n.x - centre.x, n.y - centre.y) < CHEST_RANGE)
                 .min(Comparator.comparingDouble(n -> Math.hypot(n.x - unit.x, n.y - unit.y)))
                 .ifPresent(n -> {
@@ -763,7 +764,7 @@ final class Rival implements Serializable {
             for (int x = CELL / 2; x < realm.size; x += CELL) {
                 int tile = y * realm.size + x;
                 double gap = Math.hypot(x - scout.x, y - scout.y) + .3 * Math.hypot(x - centre.x, y - centre.y);
-                if (lord.explored[tile] || gap >= bestGap || closed.contains(-tile)) continue;
+                if (gap >= bestGap || lord.known.has(x, y) || realm.isWorld() && Math.hypot((double) x - centre.x, (double) y - centre.y) > World.AROUND || closed.contains(-tile)) continue;
                 bestGap = gap;
                 best = tile;
             }
@@ -808,7 +809,7 @@ final class Rival implements Serializable {
     }
 
     private List<Site> enemySites() {
-        return realm.sites.values().stream().filter(s -> s.owner >= 0 && realm.isEnemy(id, s.owner) && !isWarded(s.owner) && !realm.lords.get(s.owner).isFallen && s.structure != Structure.SPIKES && realm.knows(lord, s)).toList();
+        return realm.lords.stream().filter(l -> realm.isEnemy(id, l.id) && !isWarded(l.id) && !l.isFallen && World.hears(realm, id, l.id)).flatMap(l -> realm.census.sites(l.id).stream()).filter(s -> s.structure != Structure.SPIKES && realm.knows(lord, s)).toList();
     }
 
     // --- Help for a friend
@@ -908,7 +909,7 @@ final class Rival implements Serializable {
         for (Unit unit : army) {
             if (unit.task == Task.FIGHT && realm.units.containsKey(unit.target)) continue;
             // Who has soldiers beside him does not hit a wall.
-            Unit enemy = realm.units.values().stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isSoldier() && !u.kind.isShip() && Math.hypot(u.x - unit.x, u.y - unit.y) < 5 && !realm.isWarded(id, u.x, u.y) && realm.isVisible(id, u.x, u.y))
+            Unit enemy = realm.census.near(unit.x, unit.y, 5).stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isSoldier() && !u.kind.isShip() && !realm.isWarded(id, u.x, u.y) && realm.isVisible(id, u.x, u.y))
                     .min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).orElse(null);
             if (enemy != null) give(new Order.Attack(List.of(unit.id), enemy.id));
             else if (unit.task != Task.IDLE) continue;
@@ -933,7 +934,7 @@ final class Rival implements Serializable {
     }
 
     private Stream<Site> tents() {
-        return realm.sites.values().stream().filter(s -> s.structure == Structure.TENT && realm.knows(lord, s));
+        return realm.census.sites(Realm.WILD).stream().filter(s -> s.structure == Structure.TENT && realm.knows(lord, s));
     }
 
     private static double gap(Site site, double x, double y) {

@@ -121,11 +121,10 @@ class AgeTest {
             int people = small.people(P);
             long buildings = small.sites.values().stream().filter(s -> s.owner == P).count();
             double[] stock = before.stock.clone();
-            assertTrue(small.isSmall());
+            assertTrue(small.canMove());
             Realm large = small.widen(seed, Realm.SIZE, Realm.MAX_RIVALS, Level.NORMAL);
             Lord after = large.lords.getFirst();
             assertEquals(Realm.SIZE, large.size);
-            assertFalse(large.isSmall());
             assertEquals(people, large.people(P));
             assertEquals(buildings, large.sites.values().stream().filter(s -> s.owner == P).count());
             assertArrayEquals(stock, after.stock);

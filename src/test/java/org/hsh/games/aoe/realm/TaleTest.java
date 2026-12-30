@@ -28,7 +28,7 @@ class TaleTest {
         Site home = home();
         lord.age = Age.GUILDS;
         for (int i = 0; lord.stock.length > i; i++) lord.stock[i] = 5000;
-        java.util.Arrays.fill(lord.explored, true);
+        lord.known.fill();
         for (int r = 6; r < 26 && farms.size() < 8; r += 4) {
             for (int[] d : new int[][]{{r, 0}, {-r, 0}, {0, r}, {0, -r}, {r, r}, {-r, -r}, {r, -r}, {-r, r}}) {
                 if (farms.size() == 8 || realm.obstacle(lord, Structure.FARM, home.x + d[0], home.y + d[1]) != null) continue;

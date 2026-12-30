@@ -18,7 +18,7 @@ class SeaTest {
     SeaTest() {
         realm.rivals.clear();
         Arrays.fill(lord.stock, 5000);
-        Arrays.fill(lord.explored, true);
+        lord.known.fill();
     }
 
     private void run(int ticks) {

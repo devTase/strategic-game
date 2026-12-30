@@ -59,7 +59,7 @@ final class Treasure {
 
     /** Hides the next place of the way. */
     private boolean next(Lord lord, Hunt hunt) {
-        Site home = realm.sites.values().stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
+        Site home = realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).findFirst().orElse(null);
         if (home == null) return false;
         Random luck = lord.luck(realm.ticks());
         for (int i = 0; i < TRIES; i++) {

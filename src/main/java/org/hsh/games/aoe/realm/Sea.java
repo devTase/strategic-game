@@ -43,7 +43,7 @@ final class Sea {
 
     /** New shoals, until the sea has enough of them. */
     void stock(int count) {
-        long left = tiles.length / TILES - realm.nodes.values().stream().filter(n -> n.growth == Growth.FISH).count();
+        long left = (long) tiles.length / TILES - realm.census.nodes(Growth.FISH).size();
         for (int i = 0; i < Math.min(left, count); i++) {
             int tile = place();
             if (tile >= 0) realm.grow(Growth.FISH, tile % realm.size, tile / realm.size);
@@ -112,7 +112,7 @@ final class Sea {
             for (int tx = (int) x - range; tx <= x + range; tx++) {
                 Node node = realm.nodeAt(tx, ty);
                 double gap = Math.hypot(tx + .5 - x, ty + .5 - y);
-                if (node == null || node.growth != Growth.FISH || gap >= least || !lord.explored[ty * realm.size + tx]) continue;
+                if (node == null || node.growth != Growth.FISH || gap >= least || !lord.known.has(tx, ty)) continue;
                 least = gap;
                 best = node;
             }
