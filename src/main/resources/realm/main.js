@@ -74,7 +74,7 @@ const Main = (() => {
     setTimeout(poll, isLost ? 1000 : POLL);
   }
 
-  Books.all.push(Hall, Missions, Merchant, Council, Dungeon, Arena, Stable, Museum, Saga);
+  Books.all.push(Hall, Missions, Merchant, Council, Dungeon, Arena, Stable, Museum, Saga, Persona);
   /** The letter that opens and closes a window. */
   const LETTERS = { y: Hall, m: Missions, n: Council, o: Merchant, l: Stable, i: Museum, u: Dungeon, j: Arena };
 
@@ -88,7 +88,7 @@ const Main = (() => {
       MapView.start();
     } else if (s.land) stretch(s);
     const oldAge = Realm.state?.age, oldSites = [...Realm.sites.values()], oldBosses = new Set(Realm.state?.bosses.map(b => b[0]));
-    Realm.state = s; game = s.game; revision = s.revision;
+    Realm.state = s; Realm.rules.names[0] = s.me.name || "You"; game = s.game; revision = s.revision;
     if (s.explored) for (const [number, tiles] of s.explored) SmallMap.learn(number, tiles);
     for (const [id, growth, x, y, amount] of s.nodes) { Realm.nodes.set(id, { id, growth, x, y, amount }); Realm.tiles[y * Realm.rules.size + x] = id; }
     for (const id of s.gone) { const node = Realm.nodes.get(id); if (node) { Realm.tiles[node.y * Realm.rules.size + node.x] = 0; Realm.nodes.delete(id); } }
@@ -506,5 +506,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
+  return { /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
 })();

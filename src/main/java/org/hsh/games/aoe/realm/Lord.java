@@ -22,6 +22,9 @@ final class Lord implements Serializable {
     private static final String[] SECOND = {"ford", "holm", "wick", "stead", "mere", "burn", "gate", "hurst"};
 
     final int id;
+    /** The name and the picture that the player chose: see {@link Persona}. Null before that. */
+    String title;
+    String face;
     final double[] stock = {200, 200, 100, 200};
     Age age = Age.DARK;
     /** Only in saves of older versions: one value for each tile. */
@@ -261,6 +264,7 @@ final class Lord implements Serializable {
     }
 
     String name() {
+        if (title != null) return title;
         if (id < NAMES.length) return NAMES[id];
         int number = id - NAMES.length;
         return FIRST[number % FIRST.length] + SECOND[(number / FIRST.length + number) % SECOND.length];

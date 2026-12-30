@@ -380,7 +380,7 @@ class RealmTest {
                 case 20 -> new Order.Send(random.nextInt(6), rich.lastOffer - random.nextInt(4));
                 case 22 -> new Order.Buy(rich.lastWare - random.nextInt(6));
                 case 23 -> random.nextBoolean() ? new Order.Claim(random.nextInt(5) - 1) : random.nextBoolean() ? new Order.Renew() : new Order.TakeGift();
-                case 24 -> new Order.Enter(all, places.get(random.nextInt(places.size())));
+                case 24 -> random.nextInt(4) == 0 ? new Order.Introduce("Name " + random.nextInt(9), Persona.FACES.get(random.nextInt(Persona.FACES.size()))) : new Order.Enter(all, places.get(random.nextInt(places.size())));
                 case 26 -> new Order.Wall(group, home + random.nextInt(24) - 12, homeY + random.nextInt(24) - 12, home + random.nextInt(24) - 12, homeY + random.nextInt(24) - 12);
                 case 25 -> new Order.Leave(site, random.nextInt(3) == 0 ? group.getFirst() : 0);
                 case 10 -> new Order.Rally(site, x, y, nodes.get(random.nextInt(nodes.size())));

@@ -12,6 +12,7 @@ import org.hsh.games.aoe.realm.Folk;
 import org.hsh.games.aoe.realm.Level;
 import org.hsh.games.aoe.realm.Medal;
 import org.hsh.games.aoe.realm.Order;
+import org.hsh.games.aoe.realm.Persona;
 import org.hsh.games.aoe.realm.Price;
 import org.hsh.games.aoe.realm.Realm;
 import org.hsh.games.aoe.realm.RealmView;
@@ -91,7 +92,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "ranking.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "hall.js", "missions.js", "merchant.js", "council.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
     }
 
     @Override
@@ -189,7 +190,7 @@ final class RealmGame implements Page {
                 int size = parts.size() > 3 ? number(parts, 3) : Realm.WORLD;
                 if (!SIZES.contains(size)) throw new IllegalArgumentException("Size " + size);
                 Folk folk = parts.size() > 4 ? Folk.valueOf(parts.get(4)) : Folk.HEARTH;
-                realm = new Realm(seeds.getAsLong(), size, rivals, level, folk);
+                realm = Persona.keep(realm, new Realm(seeds.getAsLong(), size, rivals, level, folk));
                 realm.shelter();
                 game++;
                 speed = 1;
@@ -269,6 +270,7 @@ final class RealmGame implements Page {
             case "sell" -> new Order.Trade(Stuff.valueOf(part(parts, 1)), true);
             case "chest" -> new Order.OpenChest(part(parts, 1).equals("royal"));
             case "summon" -> new Order.Summon(Champion.valueOf(part(parts, 1)));
+            case "introduce" -> new Order.Introduce(part(parts, 1), part(parts, 2));
             case "takeoff" -> new Order.TakeOff(Champion.valueOf(part(parts, 1)), Slot.valueOf(part(parts, 2)));
             case "equip" -> new Order.Equip(Champion.valueOf(part(parts, 1)), number(parts, 2));
             case "sellgear" -> new Order.SellGear(number(parts, 1));

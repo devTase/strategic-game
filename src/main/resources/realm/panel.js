@@ -176,7 +176,7 @@ const Panel = (() => {
 
   function top() {
     const s = Realm.state, idle = s.workers[4];
-    patch($("top"),
+    patch($("top"), Persona.button(),
       s.stock.map((amount, i) => h("div", { class: "stuff", title: `${STUFF[i][0].toUpperCase()}${STUFF[i].slice(1)}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, picture(`stuff:${i}`), h("b", {}, amount), h("small", {}, s.workers[i] || ""))),
       h("div", { class: `stuff ${s.people >= s.room ? "short" : ""}`, title: "People and room for people" }, picture("sign:people"), h("b", {}, `${s.people}/${s.room}`)),
       h("button", { class: "stuff", key: "gems", title: "Gems. Open your heroes (Y)", onclick: () => Hall.open() }, picture("sign:gem"), h("b", {}, s.isAdmin ? "∞" : s.gems)),
@@ -458,7 +458,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Saga.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Saga.draw(); Persona.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

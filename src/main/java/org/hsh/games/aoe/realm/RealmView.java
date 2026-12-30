@@ -83,6 +83,7 @@ public final class RealmView {
         rules.put("crafts", crafts);
         rules.put("levels", Map.of("most", Upgrades.MOST, "safe", Upgrades.SAFE, "last", Arrays.stream(Age.values()).map(Upgrades::last).toList()));
         rules.put("heroes", HeroView.rules());
+        rules.put("persona", Persona.rules());
         rules.put("rarities", Arrays.stream(Rarity.values()).map(r -> r.label).toList());
         rules.put("slots", Arrays.stream(Slot.values()).map(s -> Map.of("id", s, "label", s.label)).toList());
         rules.put("chest", Map.of("gold", Fortune.CHEST.gold(), "gems", Fortune.ROYAL_CHEST));
@@ -155,6 +156,7 @@ public final class RealmView {
         view.put("room", realm.room(player));
         view.put("age", lord.age.ordinal());
         view.put("level", realm.upgrades.town(lord));
+        view.put("me", Persona.view(lord));
         view.put("gems", lord.gems);
         view.put("crafts", Arrays.stream(lord.crafts).boxed().toList());
         view.put("rates", Arrays.stream(Stuff.values()).map(s -> s == Stuff.GOLD ? List.of(0, 0) : List.of(Rates.purchase(lord.rates, s), Rates.sale(lord.rates, s))).toList());

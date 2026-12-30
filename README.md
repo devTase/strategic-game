@@ -37,6 +37,7 @@ The game opens in your browser and works only on your computer. The card at the 
 | Spikes, then drag | Put a line of spikes in the way of your enemies |
 | Click on a town in the list at the bottom right | Show this town |
 | `Q` to `B` | The orders at the bottom left |
+| Click on your picture at the top left | Change your name and your picture |
 | `H` | Town center |
 | `Y` | Heroes, their things and the chests |
 | `Control` + `1` to `4` | The selected soldiers and heroes are now this squad |
@@ -70,6 +71,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - A smaller map grows when your people come near its edge, up to 25 times its area. The new land has snow, dry plains, rivers, camps and chests
 - Land that you do not know is dark, and you see units only near your own. The nearest towns are on your map from the start, but not their armies
 - A small map of the land around the place that you look at. Drag on it to travel. Your town and the bosses stay at its edge
+- Your own name and picture, in the lists and above your town. Each hero and each animal that you find gives you one more picture
 - A list of the towns with their place, points and level: the best three, and the ones around you
 - 9 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders and trolls. They become stronger with the ages, bring gold, and never appear in the heart of a town
 - Four seasons in a year of 18 minutes. The land, the trees and the roofs change, and there is rain, snow and storms. Farms bring more in the autumn and nothing in the winter, so fill your stores. In the winter the rivers freeze, and everybody can walk over the ice

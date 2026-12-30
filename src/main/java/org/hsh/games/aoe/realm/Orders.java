@@ -50,6 +50,7 @@ final class Orders {
             case Order.Equip o -> new Wardrobe(realm, lord).equip(o);
             case Order.TakeOff o -> new Wardrobe(realm, lord).takeOff(o);
             case Order.SellGear o -> new Wardrobe(realm, lord).sell(o);
+            case Order.Introduce o -> Persona.introduce(realm, lord, o);
             case Order.Form o -> form(o);
             case Order.Refill o -> refill(o);
             case Order.Send o -> send(o);

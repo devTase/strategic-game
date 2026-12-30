@@ -20,6 +20,16 @@ class RealmGameTest {
     }
 
     @Test
+    void theNameStaysInANewGameAndInTheSave() {
+        RealmGame game = start();
+        assertTrue(game.act(List.of("introduce", "Rose \u00c9", "unit:MONK")).contains("true"));
+        game.act(List.of("new", "0", "EASY", "240"));
+        assertTrue(game.state("").contains("\"name\":\"Rose \u00c9\""));
+        game.close();
+        assertTrue(start().state("").contains("\"face\":\"unit:MONK\""));
+    }
+
+    @Test
     void theGemsOfAnAdminNeverEnd() {
         assertTrue(start().state("").contains("\"gems\":0,"));
         RealmGame game = new RealmGame(new Storage(folder), () -> 7, () -> now, true);

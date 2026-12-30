@@ -74,7 +74,7 @@ const Arena = (() => {
 
   function row(t, mine) {
     const power = mine?.squad != null ? t.teams?.[mine.squad] : t.power;
-    return h("li", { key: t.id, class: t.id === 0 ? "me" : t.isFallen ? "gone" : null }, pic(`sign:rank${t.rank}`, { title: Realm.rules.ranks[t.rank].label }), h("i", { ink: colourOf(t.id) }), h("b", {}, nameOf(t.id)), h("span", { class: "points" }, t.points),
+    return h("li", { key: t.id, class: t.id === 0 ? "me" : t.isFallen ? "gone" : null }, pic(`sign:rank${t.rank}`, { title: Realm.rules.ranks[t.rank].label }), Persona.badge(t.id), h("b", {}, nameOf(t.id)), h("span", { class: "points" }, t.points),
       t.hero ? h("span", { class: "champion" }, pic(`hero:${t.hero}:${t.id}`), h("span", {}, Realm.rules.heroes[t.hero].label, h("small", {}, `Level ${t.level}`))) : h("span", { class: "champion soft" }, t.id === 0 ? null : t.isFallen ? "Fallen" : "No hero yet"),
       t.hero ? h("span", { class: "power" }, pic("sign:attack"), h("b", { class: !mine ? null : power > mine.power * 1.25 ? "bad" : power < mine.power * .8 ? "good" : null }, power)) : h("span"),
       t.hero ? h("button", { class: "main", disabled: !mine || t.wait > 0, onclick: () => act("duel", t.id, ...mine.parts) }, t.wait > 0 ? clock(t.wait) : "Duel") : h("span"));
@@ -86,7 +86,7 @@ const Arena = (() => {
     const [one, two] = d.sides, isWon = d.winner === one.lord, isReady = one.fury >= Realm.rules.ring.full && !one.lift && !isOver(d) && d.start === 0, canGuard = one.tired === 0 && !isOver(d) && d.start === 0;
     return h("div", { key: "duel", class: "book delve ring" },
       h("header", {}, h("h1", {}, "Arena"), h("span", { class: "time" }, isOver(d) ? null : clock(d.left)), h("button", { class: "plain close", onclick: close }, "Close")),
-      h("div", { class: "sides" }, [one, two].map((side, i) => h("div", { key: i, class: i ? "right" : null }, h("h2", {}, h("i", { ink: colourOf(side.lord) }), nameOf(side.lord)),
+      h("div", { class: "sides" }, [one, two].map((side, i) => h("div", { key: i, class: i ? "right" : null }, h("h2", {}, Persona.badge(side.lord), nameOf(side.lord)),
         h("div", { class: "track health", "aria-label": "Health" }, h("i", { fill: `${side.health * 100}%` })), h("div", { class: `track fury ${side.fury >= Realm.rules.ring.full ? "full" : ""}`, "aria-label": "Fury" }, h("i", { fill: `${side.fury / Realm.rules.ring.full * 100}%` }))))),
       h("div", { class: "stage" }, h("canvas", { id: "sand", "aria-label": "The duel" }), isOver(d) && result(d, isWon)),
       h("div", { class: "line", key: "line" }, !isOver(d) && [

@@ -312,11 +312,11 @@ const MapView = (() => {
     for (const [id, , x, y] of Realm.state.bosses) if (!Realm.units.has(id)) { const [px, py] = toPlane(x, y), k = 1 / camera.zoom; badge("sign:skull", px, py - 14 * k + Math.sin(now / 600 + id) * 2, 17 * k); }
   }
 
-  /** The name of each other town above its center, also from far away. */
+  /** The name of each town above its center, also from far away. The own town has one when the player chose it. */
   function drawTowns(isNear) {
     const k = 1 / camera.zoom;
     for (const site of Realm.towns) {
-      if (!site.owner || !isNear(...toPlane(site.x + 2, site.y + 2), 260)) continue;
+      if (!site.owner && !Realm.state.me.name || !isNear(...toPlane(site.x + 2, site.y + 2), 260)) continue;
       const size = Realm.rules.structures.TOWN_CENTER.size, [x, py] = toPlane(site.x + size / 2, site.y + size / 2), y = py - 128 - 16 * k, name = `${Realm.rules.names[site.owner]}  ${Realm.state.lords[site.owner][3]}`, pact = Council.townOf(site.owner)?.pact, hasSign = pact && pact !== "WAR";
       g.font = `600 ${15 * k}px Georgia, serif`; g.textAlign = "left"; g.textBaseline = "middle";
       const wide = g.measureText(name).width + (hasSign ? 60 : 34) * k;

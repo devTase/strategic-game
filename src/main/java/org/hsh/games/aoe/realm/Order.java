@@ -115,6 +115,10 @@ public sealed interface Order {
     record Equip(Champion hero, int gear) implements Order {
     }
 
+    /** The name and the picture of the player. */
+    record Introduce(String name, String face) implements Order {
+    }
+
     /** Puts a thing of a hero in the bag. */
     record TakeOff(Champion hero, Slot slot) implements Order {
     }

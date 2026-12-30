@@ -425,7 +425,7 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .own button:hover { border-color: var(--gold); } .own button[aria-pressed=true] { border-color: var(--gold); background: #5a4122; box-shadow: 0 0 0 1px var(--gold); }
 .own button > canvas { width: 46px; height: 46px; } .own b, .own small { display: block; font-weight: 600; line-height: 1.2; } .own small { color: var(--soft); font-weight: 400; } .own .power { margin-left: 6px; font-size: 16px; } .own .power canvas { width: 20px; height: 20px; }
 .table { list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.table li { display: grid; grid-template-columns: 44px 12px minmax(0, 1fr) 60px minmax(0, 1.5fr) 80px 92px; align-items: center; gap: 12px; min-height: 58px; padding: 4px 12px 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: #1d130b; }
+.table li { display: grid; grid-template-columns: 44px 36px minmax(0, 1fr) 60px minmax(0, 1.5fr) 80px 92px; align-items: center; gap: 12px; min-height: 58px; padding: 4px 12px 4px 8px; border: 1px solid var(--line); border-radius: 5px; background: #1d130b; }
 .table li.me { background: #3b2a18; border-color: #a5824a; } .table li.gone { opacity: .5; }
 .table li > canvas { width: 44px; height: 44px; } .table > li > b { font-size: 18px; font-weight: 600; } .table .points { font-size: 19px; text-align: right; }
 .table li > i, .sides h2 i { width: 12px; height: 12px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
@@ -592,3 +592,23 @@ button.power:active { transform: translateY(1px); }
 #visit .road .meter { position: absolute; left: 3px; right: 3px; bottom: 3px; width: auto; height: 6px; }
 @media (max-height: 800px) { .book.road { gap: 6px; padding: 10px 18px 12px; } .ways li, .ways button { min-height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .land .ready { animation: none; } }
+
+/* The name and the picture of the player */
+.badge { flex: none; display: block; width: 24px; height: 24px; border: 2px solid var(--ink); border-radius: 5px; background: radial-gradient(circle at 50% 30%, #6d5636, #2a1c11); overflow: hidden; }
+.badge canvas { display: block; width: 100%; height: 100%; } .badge.near canvas { transform: scale(1.9); transform-origin: 48% 18%; }
+.table .badge, .sides .badge, .towns .badge { width: 34px; height: 34px; }
+#top .self { display: flex; align-items: center; gap: 8px; height: 38px; margin-right: 6px; padding: 0 8px 0 2px; border-radius: 4px; } #top .self:hover { background: var(--wood-light); }
+#top .self .badge { width: 34px; height: 34px; } #top .self b { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
+#persona { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(8 5 2 / .6); z-index: 2; }
+.book.persona { display: flex; flex-direction: column; gap: 12px; width: min(760px, 96vw); }
+.persona .self { display: flex; align-items: flex-end; gap: 16px; } .persona .self .badge { width: 96px; height: 96px; border-width: 3px; border-radius: 8px; }
+.persona label { flex: 1; display: flex; flex-direction: column; gap: 4px; color: var(--soft); }
+.persona label strong { font-weight: 400; color: var(--alarm); }
+.persona input { width: 100%; padding: 8px 12px; font: inherit; font-size: 20px; color: var(--text); background: #1d130b; border: 1px solid var(--line); border-radius: 4px; user-select: text; -webkit-user-select: text; }
+.persona input:focus { outline: 0; border-color: var(--gold); } .persona .self .main { padding: 10px 24px; font-size: 17px; }
+.persona h2 { margin-bottom: 6px; font-size: 16px; color: var(--soft); }
+.faces { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.faces button { aspect-ratio: 1; padding: 3px; border: 1px solid var(--line); border-radius: 5px; background: radial-gradient(circle at 50% 30%, #6d5636, #2a1c11); overflow: hidden; }
+.faces button:hover:enabled { border-color: var(--gold); } .faces button[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.faces canvas { display: block; width: 100%; height: 100%; } .faces .unknown { cursor: default; } .faces .unknown canvas { filter: brightness(0) opacity(.55); }
+@media (max-width: 1280px) { #top .self b { display: none; } #top .self { margin-right: 0; padding: 0 2px; } }
