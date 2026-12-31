@@ -15,6 +15,8 @@ final class Paths {
     /** After so many tiles a search asks one time if the goal is in a closed place with fewer tiles than {@link #CLOSED}. */
     private static final int DOUBT = 1200;
     private static final int CLOSED = 1500;
+    /** If the goal is closed, a search for the nearest place ends after so many tiles that are not nearer. */
+    private static final int PATIENCE = 4000;
     /** Walks through the walls of everybody. */
     static final int NOBODY = -2;
 
@@ -87,9 +89,14 @@ final class Paths {
         open.add(start, 0);
         int best = start;
         int bestGap = Integer.MAX_VALUE;
-        int doubt = nearest || breaks ? -1 : left - DOUBT;
+        int doubt = left - DOUBT;
+        boolean isHopeless = false;
         while (!open.isEmpty() && left-- > 0) {
-            if (left == doubt && isClosed(goal, owner)) return null;
+            if (left == doubt && isClosed(goal, owner, breaks)) {
+                if (!nearest) return null;
+                isHopeless = true;
+                left = PATIENCE;
+            }
             int tile = open.poll();
             // The end of a way comes a second time, with a number below zero.
             if (tile < 0) return way(~tile, startX, startY, owner);
@@ -101,36 +108,46 @@ final class Paths {
             if (gap < bestGap) {
                 bestGap = gap;
                 best = tile;
+                if (isHopeless) left = PATIENCE;
             }
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dx = -1; dx <= 1; dx++) {
-                    int nx = x + dx;
-                    int ny = y + dy;
-                    if (dx == 0 && dy == 0) continue;
-                    boolean isWall = !isOpen(nx, ny, owner);
-                    if (isWall && !(breaks && isEnemyWall(nx, ny, owner))) continue;
-                    // No way through the gap between two corners.
-                    if (dx != 0 && dy != 0 && (!isOpen(nx, y, owner) || !isOpen(x, ny, owner))) continue;
-                    int next = ny * size + nx;
-                    double sum = cost[tile] + (dx != 0 && dy != 0 ? SQRT2 : 1) + (isWall ? BREACH : 0);
-                    if (stamp[next] == search && sum >= cost[next] - 1e-9) continue;
-                    stamp[next] = search;
-                    cost[next] = sum;
-                    from[next] = tile;
-                    open.add(next, sum + goal.distance(nx, ny));
-                }
-            }
+            spread(tile, goal, owner, breaks);
         }
         return nearest ? way(best, startX, startY, owner) : null;
     }
 
+    /** Adds the tiles beside this one to the search. */
+    private void spread(int tile, Goal goal, int owner, boolean breaks) {
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                if (dx != 0 || dy != 0) step(tile, dx, dy, goal, owner, breaks);
+            }
+        }
+    }
+
+    private void step(int tile, int dx, int dy, Goal goal, int owner, boolean breaks) {
+        int x = tile % size + dx;
+        int y = tile / size + dy;
+        boolean isWall = !isOpen(x, y, owner);
+        if (isWall && !(breaks && isEnemyWall(x, y, owner))) return;
+        boolean isCorner = dx != 0 && dy != 0;
+        // No way through the gap between two corners.
+        if (isCorner && (!isOpen(x, y - dy, owner) || !isOpen(x - dx, y, owner))) return;
+        int next = y * size + x;
+        double sum = cost[tile] + (isCorner ? SQRT2 : 1) + (isWall ? BREACH : 0);
+        if (stamp[next] == search && sum >= cost[next] - 1e-9) return;
+        stamp[next] = search;
+        cost[next] = sum;
+        from[next] = tile;
+        open.add(next, sum + goal.distance(x, y));
+    }
+
     /** True if no way goes from the goal to a tile that the search knows. A long search for such a goal finds nothing. */
-    private boolean isClosed(Goal goal, int owner) {
+    private boolean isClosed(Goal goal, int owner, boolean breaks) {
         floods++;
         int count = 0;
         for (int y = goal.y0 - goal.reach; y <= goal.y1 + goal.reach; y++) {
             for (int x = goal.x0 - goal.reach; x <= goal.x1 + goal.reach; x++) {
-                if (isOpen(x, y, owner)) count = visit(y * size + x, count);
+                if (canPass(x, y, owner, breaks)) count = visit(y * size + x, count);
                 if (count < 0) return false;
             }
         }
@@ -139,11 +156,15 @@ final class Paths {
             for (int[] side : SIDES) {
                 int x = around[i] % size + side[0];
                 int y = around[i] / size + side[1];
-                if (isOpen(x, y, owner)) count = visit(y * size + x, count);
+                if (canPass(x, y, owner, breaks)) count = visit(y * size + x, count);
                 if (count < 0) return false;
             }
         }
         return true;
+    }
+
+    private boolean canPass(int x, int y, int owner, boolean breaks) {
+        return isOpen(x, y, owner) || breaks && isEnemyWall(x, y, owner);
     }
 
     /** The new number of tiles around the goal, or -1 if the place is not closed. */
