@@ -123,7 +123,7 @@ final class Tales {
     private void check(Lord lord) {
         int tick = realm.ticks();
         if (realm.taleAt == 0) realm.taleAt = Math.max(FIRST, tick + PAUSE);
-        if (tick < realm.taleAt || realm.siege.isNight() || realm.night.nextAt > 0 && realm.night.nextAt - tick < BEFORE_NIGHT || lord.delve != null || lord.duel != null) return;
+        if (tick < realm.taleAt || realm.siege.isNight() || realm.night.nextAt > 0 && realm.night.nextAt - tick < BEFORE_NIGHT || lord.delve != null || lord.duel != null || lord.host.war != null) return;
         List<Omen> omens = new ArrayList<>(Arrays.stream(Omen.values()).filter(o -> canCome(lord, o)).toList());
         if (omens.size() > 1) omens.remove(realm.lastOmen);
         if (omens.isEmpty()) return;

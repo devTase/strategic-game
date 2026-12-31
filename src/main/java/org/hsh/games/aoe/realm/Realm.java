@@ -364,6 +364,7 @@ public final class Realm implements Serializable {
         for (Lord lord : lords) {
             if (lord.delve != null) depths.advance(lord);
             if (lord.duel != null) arena.advance(lord);
+            if (lord.host.war != null) new Campaigns(this, lord).advance();
         }
         for (Site site : new ArrayList<>(sites.values())) {
             if (!site.isReady || site.hp <= 0) continue;
@@ -407,6 +408,7 @@ public final class Realm implements Serializable {
         Works.check(this, lord);
         Sagas.check(lord);
         new Academy(this, lord).check();
+        new Campaigns(this, lord).check();
     }
 
     /** Makes room for more land. All that is on the map moves by (dx, dy), and the new tiles are empty. */
@@ -1172,6 +1174,7 @@ public final class Realm implements Serializable {
         for (Squad squad : lord.squads) squad.journey = null;
         lord.delve = null;
         lord.duel = null;
+        lord.host = new Host();
         for (Lord other : lords) {
             if (World.hears(this, other.id, lord.id)) other.tell(other == lord ? Notice.Tone.ALARM : Notice.Tone.GOOD, other == lord ? "Your town has fallen." : lord.name() + " has fallen.", -1, -1);
         }

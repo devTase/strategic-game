@@ -44,6 +44,7 @@ final class Absence {
             hero.powerAt -= passed;
         }
         for (Site site : realm.census.sites(lord.id)) if (site.owner == lord.id && site.levelAt > 0) site.levelAt = Math.max(realm.ticks() + 1, site.levelAt - passed);
+        new Recruits(realm, lord).pass(passed);
         for (Squad squad : lord.squads) squad.endsAt -= passed;
         lord.eggs.replaceAll(e -> e.sooner(passed));
         for (Pet pet : lord.pets) pet.readyAt -= passed;

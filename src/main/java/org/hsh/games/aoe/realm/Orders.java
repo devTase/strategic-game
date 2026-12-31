@@ -74,6 +74,7 @@ final class Orders {
             case Order.AnswerCall o -> realm.envoys.answerCall(lord, o.lord(), o.isYes(), o.reason());
             case Order.Descent o -> new Descents(realm, lord).execute(o);
             case Order.Service o -> new Services(realm, lord).execute(o);
+            case Order.Campaign o -> new WarOrders(realm, lord).execute(o);
             case Order.Hatch o -> hatch(o);
             case Order.Follow o -> follow(o);
             case Order.ReadMap o -> readMap();

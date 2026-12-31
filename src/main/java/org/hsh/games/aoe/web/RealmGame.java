@@ -96,7 +96,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "townlist.js", "townlist.css", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war.css", "townlist.js", "townlist.css", "main.js", "icon.svg");
     }
 
     @Override
@@ -327,7 +327,7 @@ final class RealmGame implements Page {
             case "enlist" -> new Order.Enlist(number(parts, 1), Kind.valueOf(part(parts, 2)), number(parts, 3));
             case "appoint" -> new Order.Appoint(number(parts, 1), Champion.valueOf(part(parts, 2)), part(parts, 3).equals("yes"));
             case "pick" -> new Order.PickBest(number(parts, 1), number(parts, 2));
-            default -> throw new IllegalArgumentException("Unknown order: " + parts.getFirst());
+            default -> Campaign.order(parts);
         };
     }
 
@@ -379,22 +379,22 @@ final class RealmGame implements Page {
         };
     }
 
-    private static String part(List<String> parts, int index) {
+    static String part(List<String> parts, int index) {
         if (index >= parts.size()) throw new IllegalArgumentException("The order is too short.");
         return parts.get(index);
     }
 
-    private static int number(List<String> parts, int index) {
+    static int number(List<String> parts, int index) {
         return Integer.parseInt(part(parts, index));
     }
 
-    private static double decimal(List<String> parts, int index) {
+    static double decimal(List<String> parts, int index) {
         double value = Double.parseDouble(part(parts, index));
         if (!Double.isFinite(value)) throw new IllegalArgumentException("Not a place.");
         return value;
     }
 
-    private static List<Integer> units(List<String> parts, int index) {
+    static List<Integer> units(List<String> parts, int index) {
         return Arrays.stream(part(parts, index).split(",")).map(Integer::valueOf).toList();
     }
 }

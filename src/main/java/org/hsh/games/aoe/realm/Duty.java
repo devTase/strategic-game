@@ -13,7 +13,8 @@ public enum Duty {
     MISSION("Succeed in missions", 2, false, 1, 3),
     BUY("Buy from the merchant", 1, false, 1, 2),
     DUNGEON("Open doors in dungeons", 3, false, 1, 2),
-    DUEL("Win duels in the arena", 2, false, 1, 3);
+    DUEL("Win duels in the arena", 2, false, 1, 3),
+    WAR("Win great battles", 1, false, 1, 8);
 
     static final int GEMS = 4;
 

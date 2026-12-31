@@ -74,7 +74,7 @@ const Main = (() => {
     setTimeout(poll, isLost ? 1000 : POLL);
   }
 
-  Books.all.push(Hall, Inventory, Missions, Squads, Admin, Merchant, Council, Dungeon, Arena, Stable, Museum, Research, Saga, Persona);
+  Books.all.push(Hall, Inventory, Missions, Squads, Admin, Merchant, Council, Dungeon, Arena, Stable, Museum, Research, Saga, Persona, Army, Warfield);
   /** The letter that opens and closes a window. */
   const LETTERS = { y: Hall, m: Missions, n: Council, o: Merchant, l: Stable, i: Museum, u: Dungeon, j: Arena };
 
@@ -127,7 +127,7 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
-    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Deals.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Deals.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Warfield.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && Panel.isAsked()) Panel.offer();
     else if (isStart) Panel.first();
@@ -484,7 +484,7 @@ const Main = (() => {
       for (const unit of Realm.units.values()) turn(unit, now, seconds);
       Realm.pings = Realm.pings.filter(p => now - p.at < 2500);
       canvas.classList.toggle("placing", Boolean(Realm.ghost) || Realm.isAiming);
-      MapView.draw(now, seconds);
+      if (!Warfield.isOpen) MapView.draw(now, seconds);
     }
   }
 

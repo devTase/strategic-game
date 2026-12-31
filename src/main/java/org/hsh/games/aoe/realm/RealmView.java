@@ -97,6 +97,7 @@ public final class RealmView {
         rules.putAll(RewardView.rules());
         rules.putAll(DealView.rules());
         rules.put("study", StudyView.rules());
+        rules.put("war", WarView.rules());
         Map<String, Object> bosses = new LinkedHashMap<>();
         for (Boss b : Boss.values()) bosses.put(b.kind.name(), Map.of("army", b.army, "loot", price(b.loot), "gems", b.gems, "chest", b.isRoyal ? "royal" : "chest", "isTitan", b.isTitan()));
         rules.put("bosses", bosses);
@@ -178,6 +179,7 @@ public final class RealmView {
         view.putAll(RewardView.state(lord));
         view.putAll(DealView.state(realm, lord));
         view.put("study", StudyView.state(realm, lord));
+        view.put("host", WarView.of(realm, lord));
         view.put("canMove", realm.canMove());
         // Everybody hears where a boss lives. How it is now needs somebody who sees it.
         view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> boss(realm, u)).toList());

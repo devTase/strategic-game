@@ -32,6 +32,7 @@ final class Daily {
         add(lord, war);
         List<Duty> brave = new ArrayList<>(hasHall ? List.of(Duty.CHEST, Duty.MISSION, Duty.BUY, Duty.DUNGEON) : List.of(Duty.BUY));
         if (hasHall && realm.lords.stream().anyMatch(l -> l != lord && !l.isFallen && Arena.champion(l) != null)) brave.add(Duty.DUEL);
+        if (lord.host.ready() > 0) brave.add(Duty.WAR);
         add(lord, brave);
     }
 

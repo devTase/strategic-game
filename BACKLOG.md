@@ -68,14 +68,14 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] The player sees where it goes, what it carries and what each trip gave.
 - [x] Decided: the present trade between two towns with a pact stays as it is, and rivals do not change.
 
-## 8. Great battles — in work
+## 8. Great battles — done
 
 > em altos niveis quero ver guerras mesmo com tipo 20000 soldiers num batalhao. Cenas assim, um granda campo de batalha.
 
-- [ ] At high levels a town has battalions with up to 20,000 soldiers.
-- [ ] A large battlefield where the player sees the two armies fight, and leads his battalions.
-- [ ] A war has a reason and a prize, and a defeat hurts but does not end the game.
-- [ ] Decided: the battlefield is a place of its own, as the arena and the dungeons are. The soldiers of a battalion are not units of the map, so the map stays fast.
+- [x] At high levels a town has battalions with up to 20,000 soldiers.
+- [x] A large battlefield where the player sees the two armies fight, and leads his battalions.
+- [x] A war has a reason and a prize, and a defeat hurts but does not end the game.
+- [x] Decided: the battlefield is a place of its own, as the arena and the dungeons are. The soldiers of a battalion are not units of the map, so the map stays fast.
 
 ## 9. More companions — done
 

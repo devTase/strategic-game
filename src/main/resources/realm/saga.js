@@ -4,7 +4,7 @@ const Saga = { isOpen: false };
 {
   const box = document.getElementById("saga"), pic = (name, props) => Panel.picture(name, props);
   /** The pictures of what gives fame, in the order of the page. */
-  const WAYS = { MISSION: "sign:squad", DUEL: "sign:arena", CHEST: "sign:chest", DUNGEON: "sign:den", BUY: "sign:merchant", FIGHT: "sign:attack", SOLDIERS: "unit:SWORDSMAN:0", BUILD: "sign:tools", FOOD: "stuff:0", WOOD: "stuff:1", GOLD: "stuff:2", STONE: "stuff:3" };
+  const WAYS = { MISSION: "sign:squad", DUEL: "sign:arena", CHEST: "sign:chest", DUNGEON: "sign:den", BUY: "sign:merchant", FIGHT: "sign:attack", SOLDIERS: "unit:SWORDSMAN:0", BUILD: "sign:tools", FOOD: "stuff:0", WOOD: "stuff:1", GOLD: "stuff:2", STONE: "stuff:3", WAR: "sign:army" };
   const SIGNS = { GEMS: "sign:gem", CHEST: "sign:chest", ROYAL: "sign:royal", EGG: "sign:egg0", ROYAL_EGG: "sign:egg2", PIECE: "sign:piece" };
   const steps = () => Realm.rules.steps, now = () => Realm.state.saga, last = () => steps().length;
 

@@ -22,8 +22,13 @@ final class Fortune {
     private final Random random;
 
     Fortune(Realm realm) {
+        this(realm, realm.random);
+    }
+
+    /** Chests with a different chance do not change the game of the others. */
+    Fortune(Realm realm, Random random) {
         this.realm = realm;
-        this.random = realm.random;
+        this.random = random;
     }
 
     void open(Lord lord, boolean isRoyal, double x, double y) {

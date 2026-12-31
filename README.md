@@ -51,6 +51,7 @@ The game opens in your browser and works only on your computer. The card at the 
 | `L` | The companions: eggs and animals |
 | `I` | The museum: the treasure map, the collections and the medals |
 | `J` | The arena. In a duel, `1` is the great blow and `2` is the shield |
+| In a great battle | `1` to `5` choose a battalion, `A` all, right click go or attack, `Q` `W` `E` line, wedge and shield wall, `H` hold, `F` let them decide, `R` powers of the heroes, `P` pause, mouse wheel zoom |
 | `K` | Sound and music off or on. The menu has a volume for each |
 | `O` | The merchant, the gift and the tasks of the day |
 | `.` | Next villager without work |
@@ -66,6 +67,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - A town without a town center falls. The town center is the strongest building of a young town, so you have some minutes to defend or repair it. You win when all rivals have fallen
 - Truces, alliances, gifts and tributes. You can buy peace or sell it. Each town remembers what you do: gifts and trade bring trust, and a broken word loses it in all towns
 - Trade carts that go over the map by themselves, look for deals and bring food, wood, stone and gold home. Camps with goods come and go. A longer way brings more, and so does a camp near enemies
+- Great battles from town level 19: raise battalions of foot, spears, archers, riders and machines, up to 20,000 soldiers in each one. Choose a hero to lead them, march against a rival or a great enemy from the wild, and command them on a battlefield with hills, woods and rivers. A win brings loot, gems, chests and a rank from Captain to Legend. A defeat costs only soldiers
 - An ally opens its gates, shows you what it sees, and does not attack you. You win together with your ally
 - Trade carts and merchant ships that bring gold from the towns of your friends. A longer way brings more. Bandits, pirates and enemies rob them, and you can do the same to others
 - A sea in the middle of the land, with fish, docks, fishing boats, merchant ships, war galleys, galleons and pirates. The rival towns use it too

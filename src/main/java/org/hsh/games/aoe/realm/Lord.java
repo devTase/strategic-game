@@ -154,6 +154,9 @@ final class Lord implements Serializable {
     /** What the buildings of {@link Works} remember. */
     Estate estate = new Estate();
 
+    /** The battalions and the wars. Only the player has some. */
+    Host host = new Host();
+
     /** The saga of the town, or null before the first real day. */
     Chronicle chronicle;
 
@@ -186,7 +189,7 @@ final class Lord implements Serializable {
             deeds = new int[Duty.values().length];
         }
         if (folk == null) folk = Folk.HEARTH;
-        if (estate == null) estate = new Estate();
+        addPlaces();
         if (relics == null) relics = new int[Relic.values().length];
         if (ringAt == null) ringAt = new int[Realm.WORLD_RIVALS + 1];
         deeds = Arrays.copyOf(deeds, Duty.values().length);
@@ -202,6 +205,11 @@ final class Lord implements Serializable {
         view = Sight.of(visible);
         explored = null;
         visible = null;
+    }
+
+    private void addPlaces() {
+        if (estate == null) estate = new Estate();
+        if (host == null) host = new Host();
     }
 
     /** New medals and researches begin at zero. */

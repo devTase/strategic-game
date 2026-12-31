@@ -49,6 +49,14 @@ public sealed interface Order {
     sealed interface Study extends Order {
     }
 
+    /** What the player does with his battalions for the great battles. */
+    sealed interface Campaign extends Order {
+    }
+
+    /** An order on the field of a great battle. {@code corps} are the numbers of the battalions there. */
+    sealed interface Command extends Campaign {
+    }
+
     record Move(List<Integer> units, double x, double y) implements Order {
     }
 
@@ -335,5 +343,57 @@ public sealed interface Order {
 
     /** Ends the mission of a squad without a prize. */
     record Recall(int squad) implements Order {
+    }
+
+    /** A new battalion of this kind. */
+    record Raise(Arm arm) implements Campaign {
+    }
+
+    /** Pays for the soldiers that are missing in a battalion, or with 0 in all of them. */
+    record Fill(int battalion) implements Campaign {
+    }
+
+    /** Sends the soldiers of a battalion home, so there is room for a new one. */
+    record Disband(int battalion) implements Campaign {
+    }
+
+    /** {@code hero} is null for no leader. */
+    record Lead(int battalion, Champion hero) implements Campaign {
+    }
+
+    /** A war against a town, or with -1 against the great enemy from the wild. */
+    record Declare(int foe, Odds odds) implements Campaign {
+    }
+
+    /** Leaves the field. During a fight it is a retreat. */
+    record Withdraw() implements Campaign {
+    }
+
+    /** Puts a battalion at a place of the field before the battle begins. */
+    record Deploy(int corps, double x, double y) implements Command {
+    }
+
+    record Begin() implements Command {
+    }
+
+    /** Time in the battle stands still, or goes 1, 2 or 4 times as fast as on the map. */
+    record Tempo(int pace) implements Command {
+    }
+
+    record Drive(List<Integer> corps, double x, double y) implements Command {
+    }
+
+    record Storm(List<Integer> corps, int target) implements Command {
+    }
+
+    /** The battalions hold this place, or decide themselves again. */
+    record Stance(List<Integer> corps, Will will) implements Command {
+    }
+
+    record Array(List<Integer> corps, Formation formation) implements Command {
+    }
+
+    /** The hero of a battalion uses his {@link Feat}. */
+    record Inspire(int corps) implements Command {
     }
 }

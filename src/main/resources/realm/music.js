@@ -142,6 +142,7 @@ const Music = (() => {
     if (count > 2 || isBoss) { isBossFight = isBoss || isBossFight && now - foughtAt < CALM; foughtAt = now; }
   }
   function mood(now) {
+    if (Warfield.isOpen) return "BATTLE";
     if (Arena.isOpen && Realm.state.duel && Realm.state.duel.winner < 0) return "ARENA";
     if (Dungeon.isOpen && Realm.state.delve) return "DUNGEON";
     if (Realm.state.siege.isNight) return "NIGHT";
@@ -200,7 +201,7 @@ const Music = (() => {
   /** The rain stays until the weather changes. Nobody hears it below the ground. */
   function pour() {
     const { speed, season: { weather } } = Realm.state, isWet = weather === "RAIN" || weather === "STORM";
-    Sound.rain(!isWet || !speed || Dungeon.isOpen && Realm.state.delve ? 0 : weather === "STORM" ? 1 : .7);
+    Sound.rain(!isWet || !speed || Warfield.isOpen || Dungeon.isOpen && Realm.state.delve ? 0 : weather === "STORM" ? 1 : .7);
   }
 
   /** Birds in the trees, waves at the coast and drops of water below the ground. */
@@ -208,7 +209,7 @@ const Music = (() => {
     if (now < nature) return;
     nature = now + 1400 + Math.random() * 3600;
     if (Dungeon.isOpen && Realm.state.delve) { Sound.hit("drip", .4 + Math.random() * .6, Math.random() * 2 - 1); return; }
-    if (now - foughtAt < CALM || !Realm.state.speed || Arena.isOpen) return;
+    if (now - foughtAt < CALM || !Realm.state.speed || Arena.isOpen || Warfield.isOpen) return;
     const { weather, id } = Realm.state.season;
     if (weather === "RAIN" || weather === "STORM") return;
     if (weather === "SNOW" || id === "WINTER" && Math.random() < .3) { Sound.hit("gust", .5 + Math.random() * .5, Math.random() * 2 - 1); return; }
