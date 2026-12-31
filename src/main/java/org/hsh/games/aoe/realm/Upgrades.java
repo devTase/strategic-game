@@ -87,6 +87,11 @@ final class Upgrades {
         return TICKS + MORE_TICKS * site.level;
     }
 
+    /** The same with what the town learned. */
+    static int ticks(Site site, Lord lord) {
+        return (int) Math.round(ticks(site) / (1 + lord.gain(Research.MASTER_MASONS)));
+    }
+
     /** Null if the next level can start. The price is not a part of this. */
     String obstacle(Lord lord, Site site) {
         if (site == null || !site.isReady || site.structure.perk() == null) return "This has no levels.";
@@ -97,7 +102,7 @@ final class Upgrades {
     }
 
     void start(Site site) {
-        site.levelAt = realm.ticks() + ticks(site);
+        site.levelAt = realm.ticks() + ticks(site, realm.lords.get(site.owner));
     }
 
     /** The work on the next level is complete. */

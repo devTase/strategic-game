@@ -8,6 +8,7 @@ public final class Admin {
     /** More than the price of each thing in the game. */
     static final int GEMS = 9_999;
     static final int STOCK = 99_999;
+    static final int PLACES = 99_999;
     /** Soldiers who come at once. */
     static final int LEVY = 100;
     /** The soldiers look for a place in this distance from the town center. */
@@ -16,10 +17,11 @@ public final class Admin {
     private Admin() {
     }
 
-    /** Fills the gems and the stock of the player again. */
+    /** Fills the gems and the stock of the player again. The town has room for everybody. */
     public static void refill(Realm realm) {
         Lord lord = realm.lords.get(Realm.PLAYER);
         lord.gems = Math.max(lord.gems, GEMS);
+        lord.places = PLACES;
         for (int i = 0; i < lord.stock.length; i++) lord.stock[i] = Math.max(lord.stock[i], STOCK);
     }
 

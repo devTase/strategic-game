@@ -35,7 +35,7 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] A list at the right side of the screen with each building and its level.
 - [x] One click raises the building. The price, the time and the reason for a refusal are there.
 
-## 4. Research centre — ready
+## 4. Research centre — done
 
 > Quero tbm ter um centro de investigacao, que tenho de cumprir toda uma tree de investigacao. A investigacao vai em 3 sentidos, guerra, famring, economy, e se pensares noutra que faz sentido tbm pode ser. a lista e longa, e no fim cada uma da um percentual de vantagem em alguma coisa.
 
@@ -59,7 +59,7 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] They go on land again at a coast.
 - [x] What occurs to them when the galleon sinks is clear to the player.
 
-## 7. Trade carts that look for deals — ready
+## 7. Trade carts that look for deals — done
 
 > as carrocas do comercio, quero que elas vao pelo mapa a procura de deals e voltem com recursos.
 
@@ -77,7 +77,7 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [ ] A war has a reason and a prize, and a defeat hurts but does not end the game.
 - [ ] Decided: the battlefield is a place of its own, as the arena and the dungeons are. The soldiers of a battalion are not units of the map, so the map stays fast.
 
-## 9. More companions — ready
+## 9. More companions — done
 
 > Quero mais companions tbm
 
@@ -108,7 +108,7 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 > "E opcao de meter a village tudo no maximo"
 > "tipo constroi logo tudo, muros torres, todos os edificios"
 
-- [x] Food, wood, gold and stone never end, as the gems.
+- [x] Food, wood, gold and stone never end, as the gems, and there is room for everybody.
 - [x] A window "Admin" brings 100 soldiers of one kind with each click.
 - [x] One button builds the complete town: all buildings, walls, gates and towers with the best level.
 

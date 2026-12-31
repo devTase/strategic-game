@@ -48,7 +48,7 @@ final class Quests {
         List<Mission> all = Arrays.stream(Mission.values()).filter(m -> m.length == length && m != last).toList();
         Mission mission = all.get(luck.nextInt(all.size()));
         double factor = 1 + AGE * lord.age.ordinal();
-        double pay = factor * (.85 + .3 * luck.nextDouble());
+        double pay = factor * (.85 + .3 * luck.nextDouble()) * (1 + lord.gain(Research.PACK_MULES));
         Price loot = new Price(tens(mission.loot.food() * pay), tens(mission.loot.wood() * pay), tens(mission.loot.gold() * pay), tens(mission.loot.stone() * pay));
         return new Offer(++lord.lastOffer, mission, (int) Math.round(length.need * factor), loot, mission.gems + lord.age.ordinal(), (int) Math.round(mission.lesson * factor));
     }
@@ -76,7 +76,7 @@ final class Quests {
                     : unit.kind.price.sum() / 10.0 * (1 + lord.age.bonus / 100.0 + .03 * lord.craftLevels());
             sum += base * unit.hp / unit.maxHp();
         }
-        return (int) Math.round(sum);
+        return (int) Math.round(sum * (1 + lord.gain(Research.SQUAD_TACTICS)));
     }
 
     /** Success in percent. */
@@ -93,7 +93,7 @@ final class Quests {
     void send(Lord lord, Squad squad, Offer offer) {
         List<Unit> people = units(lord, squad.number);
         squad.journey = new Squad.Journey(offer, new ArrayList<>(people), chance(strength(lord, people), offer));
-        squad.endsAt = realm.ticks() + offer.mission().length.ticks;
+        squad.endsAt = realm.ticks() + (int) Math.round(offer.mission().length.ticks / (1 + lord.gain(Research.ROAD_MAPS)));
         for (Unit unit : people) {
             unit.rest();
             realm.units.remove(unit.id);
@@ -128,7 +128,7 @@ final class Quests {
             if (isLost) unit.hp = Math.max(1, unit.hp / 2);
             if (unit.hero == null) continue;
             int hp = unit.hero.hp();
-            if (unit.hero.learn(isLost ? offer.lesson() / 3 : offer.lesson())) unit.hp += unit.hero.hp() - hp;
+            if (unit.hero.learn(lord, isLost ? offer.lesson() / 3 : offer.lesson())) unit.hp += unit.hero.hp() - hp;
         }
         if (!isLost) {
             lord.did(Duty.MISSION, 1);

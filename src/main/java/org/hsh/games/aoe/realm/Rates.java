@@ -19,12 +19,12 @@ final class Rates {
         return START.clone();
     }
 
-    static int sale(double[] rates, Stuff stuff) {
-        return (int) Math.round(rates[stuff.ordinal()] * SALE);
+    static int sale(Lord lord, Stuff stuff) {
+        return (int) Math.round(lord.rates[stuff.ordinal()] * SALE * (1 + lord.gain(Research.LEDGERS)));
     }
 
-    static int purchase(double[] rates, Stuff stuff) {
-        return (int) Math.round(rates[stuff.ordinal()] * PURCHASE);
+    static int purchase(Lord lord, Stuff stuff) {
+        return (int) Math.round(lord.rates[stuff.ordinal()] * PURCHASE * (1 - lord.gain(Research.LEDGERS)));
     }
 
     static void move(double[] rates, Stuff stuff, boolean isSale) {

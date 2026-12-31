@@ -114,6 +114,7 @@ public final class Realm implements Serializable {
     transient Wilds wilds;
     transient Envoys envoys;
     transient Caravans caravans;
+    transient Peddlers peddlers;
     transient Sea sea;
     transient Voyages voyages;
     transient Depths depths;
@@ -159,6 +160,8 @@ public final class Realm implements Serializable {
     int taleAt;
     int lastTale;
     Omen lastOmen;
+    /** The deals for the trade carts of the player. */
+    Bargains bargains;
     /** The powers of heroes that go on now, or that the page still shows. */
     List<Spell> spells = new ArrayList<>();
     /** When the player looked at the town for the last time, in the milliseconds of the caller, or 0. */
@@ -254,6 +257,7 @@ public final class Realm implements Serializable {
         envoys = new Envoys(this);
         caravans = new Caravans(this);
         voyages = new Voyages(this);
+        peddlers = new Peddlers(this);
         depths = new Depths(this);
         arena = new Arena(this);
         skies = new Skies(this);
@@ -285,7 +289,7 @@ public final class Realm implements Serializable {
             lord.update();
             if (lord.seen != null) continue;
             lord.seen = new LinkedHashSet<>();
-            for (Site site : sites.values()) if (touches(lord.known, site)) lord.seen.add(site.id);
+            for (Site site : sites.values()) if (lord.known.touches(site)) lord.seen.add(site.id);
         }
         if (spells == null) spells = new ArrayList<>();
         if (wildLuck == null) wildLuck = new Random(31L * tick + 7);
@@ -379,6 +383,7 @@ public final class Realm implements Serializable {
         envoys.advance();
         wilds.advance();
         caravans.ambush();
+        peddlers.advance();
         sea.advance();
         depths.check();
         heal();
@@ -401,6 +406,7 @@ public final class Realm implements Serializable {
         Museum.check(this, lord);
         Works.check(this, lord);
         Sagas.check(lord);
+        new Academy(this, lord).check();
     }
 
     /** Makes room for more land. All that is on the map moves by (dx, dy), and the new tiles are empty. */
@@ -437,6 +443,7 @@ public final class Realm implements Serializable {
         fallen.replaceAll(f -> new Fallen(f.tick, f.id, f.kind, f.owner, f.x + dx, f.y + dy, f.by, f.gold));
         for (Rival rival : rivals) rival.shift(dx, dy, old, now);
         if (ward != null) ward.shift(dx, dy);
+        bargains.shift(dx, dy);
         for (Spell spell : spells) spell.shift(dx, dy);
         if (tale != null) tale.shift(dx, dy, old, now);
         size = now;
@@ -484,6 +491,7 @@ public final class Realm implements Serializable {
             case FIGHT -> battle.fight(unit);
             case ENTER -> enter(unit);
             case TRADE -> caravans.advance(unit);
+            case ROVE -> peddlers.advance(unit);
             case ESCORT -> battle.escort(unit);
         }
     }
@@ -569,7 +577,7 @@ public final class Realm implements Serializable {
 
     private void heal(int owner, double x, double y, double range) {
         for (Unit unit : census.near(x, y, range)) {
-            if (unit.owner == owner && unit.kind.isAlive() && unit.hp < unit.maxHp()) unit.hp = Math.min(unit.maxHp(), unit.hp + HEAL);
+            if (unit.owner == owner && unit.kind.isAlive() && unit.hp < unit.maxHp()) unit.hp = Math.min(unit.maxHp(), unit.hp + HEAL + (owner == WILD ? 0 : lords.get(owner).learned(Research.MEDICINE)));
         }
     }
 
@@ -814,7 +822,7 @@ public final class Realm implements Serializable {
     void tire(Unit unit) {
         unit.hero.unit = 0;
         unit.hero.squad = unit.squad;
-        unit.hero.readyAt = tick + (int) (REST_TICKS / (1 + upgrades.best(unit.owner, Structure.HERO_HALL)));
+        unit.hero.readyAt = tick + (int) (REST_TICKS / (1 + upgrades.best(unit.owner, Structure.HERO_HALL) + lords.get(unit.owner).gain(Research.HOT_BATHS)));
     }
 
     /** Puts a hero of the hall on the map. */
@@ -869,7 +877,7 @@ public final class Realm implements Serializable {
 
     int room(int owner) {
         Lord lord = lords.get(owner);
-        return Math.min(lord.age.people + upgrades.town(lord) / Upgrades.LEVELS_FOR_PERSON, census.sites(owner).stream().filter(s -> s.owner == owner && s.isReady).mapToInt(Upgrades::room).sum());
+        return Math.max(lord.places, Math.min(lord.age.people + upgrades.town(lord) / Upgrades.LEVELS_FOR_PERSON, census.sites(owner).stream().filter(s -> s.owner == owner && s.isReady).mapToInt(Upgrades::room).sum()) + lord.learned(Research.VILLAGE_PLANS));
     }
 
     private void train(Site site) {
@@ -892,7 +900,7 @@ public final class Realm implements Serializable {
             }
         }
         boolean isQuick = lord.folk == Folk.NORTH && lord.hasSeat && item.kind() != null && item.kind().isSoldier() && tick % Folk.MEAD == 0;
-        site.progress += (isQuick ? 2 : 1) + (site.structure.perk() == Perk.TOWN || site.structure.perk() == Perk.DRILL ? Upgrades.extra(tick, Upgrades.bonus(site)) : 0);
+        site.progress += (isQuick ? 2 : 1) + Upgrades.extra(tick, Academy.haste(lord, site, item));
         if (site.progress < item.ticks()) return;
         site.queue.removeFirst();
         site.progress = 0;
@@ -921,6 +929,7 @@ public final class Realm implements Serializable {
             send(List.of(unit), friend.x, friend.y);
             return;
         }
+        if (!hasRally && peddlers.hire(unit)) return;
         Node node = nodes.get(site.rallyNode);
         if (hasRally && unit.kind.isWorker() && site.rallyNode != 0) labour.sendTo(unit, node, site.rallyX, site.rallyY);
         else if (hasRally) send(List.of(unit), aimX, aimY);
@@ -1188,12 +1197,5 @@ public final class Realm implements Serializable {
     /** True if the player saw this building one time. It stays on the map, as a memory. */
     boolean knows(Lord lord, Site site) {
         return lord.seen.contains(site.id);
-    }
-
-    private static boolean touches(Sight tiles, Site site) {
-        for (int y = site.y; y < site.y + site.structure.size; y++) {
-            for (int x = site.x; x < site.x + site.structure.size; x++) if (tiles.has(x, y)) return true;
-        }
-        return false;
     }
 }

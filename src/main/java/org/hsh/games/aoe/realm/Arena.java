@@ -253,7 +253,7 @@ final class Arena {
     private void learn(Lord lord, Duel duel, int lesson) {
         for (Hero hero : duel.heroes) {
             int before = hero.hp();
-            if (!hero.learn(lesson)) continue;
+            if (!hero.learn(lord, lesson)) continue;
             Unit unit = realm.units.get(hero.unit);
             if (unit != null) unit.hp += hero.hp() - before;
             lord.tell(Notice.Tone.GOOD, hero.champion.label + " is now level " + hero.level + ".", -1, -1);

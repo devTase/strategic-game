@@ -75,7 +75,22 @@ public enum Kind {
     GULPMAW("Gulpmaw, the Swamp Toad", null, null, Price.FREE, 0, 520, 15, 1, 0, 24, .085, 7),
     OGRE_KING("Grubgut, the Ogre King", null, null, Price.FREE, 0, 2000, 22, 3, 0, 32, .075, 8),
     GAZER("Blinkrot, the Hundred-Eyed", null, null, Price.FREE, 0, 4800, 24, 3, 4, 26, .08, 9),
-    SLUDGE("Slopgob, the Mud Titan", null, null, Price.FREE, 0, 16_800, 30, 3, 0, 34, .06, 9);
+    SLUDGE("Slopgob, the Mud Titan", null, null, Price.FREE, 0, 16_800, 30, 3, 0, 34, .06, 9),
+    /** More animals from eggs. {@link Knacks} has what only each of them can do. */
+    TAME_RAVEN("Raven", null, null, Price.FREE, 0, 45, 5, 0, 0, 12, .22, 10),
+    TAME_BADGER("Badger", null, null, Price.FREE, 0, 80, 6, 1, 0, 18, .14, 6),
+    TAME_OWL("Owl", null, null, Price.FREE, 0, 50, 6, 0, 0, 14, .2, 10),
+    TAME_BOAR("Boar", null, null, Price.FREE, 0, 95, 8, 0, 0, 20, .15, 6),
+    TAME_LYNX("Lynx", null, null, Price.FREE, 0, 90, 10, 0, 0, 15, .18, 11),
+    TORTOISE("Tortoise", null, null, Price.FREE, 0, 220, 5, 3, 0, 30, .12, 5),
+    WART_TOAD("Warty Toad", null, null, Price.FREE, 0, 110, 7, 0, 0, 22, .13, 6),
+    TAME_RAM("Ram", null, null, Price.FREE, 0, 120, 9, 1, 0, 22, .16, 7),
+    MOSS_GOLEM("Moss Golem", null, null, Price.FREE, 0, 170, 10, 2, 0, 28, .12, 6),
+    THREE_TAILS("Three-Tailed Fox", null, null, Price.FREE, 0, 100, 11, 0, 0, 15, .19, 9),
+    LAND_SERPENT("Sea Serpent", null, null, Price.FREE, 0, 150, 12, 1, 0, 20, .14, 7),
+    TAME_UNICORN("Unicorn", null, null, Price.FREE, 0, 130, 10, 1, 0, 18, .19, 9),
+    PHOENIX("Phoenix", null, null, Price.FREE, 0, 100, 12, 0, 0, 20, .2, 11),
+    GRUMBLER("Grumbler", null, null, Price.FREE, 0, 200, 11, 1, 0, 30, .13, 6);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -129,7 +144,7 @@ public enum Kind {
 
     /** An animal from an egg. It follows a hero and takes no orders. */
     public boolean isTame() {
-        return compareTo(TAME_WOLF) >= 0 && compareTo(DRAKE) <= 0;
+        return compareTo(TAME_WOLF) >= 0 && compareTo(DRAKE) <= 0 || compareTo(TAME_RAVEN) >= 0 && compareTo(GRUMBLER) <= 0;
     }
 
     /** A church cannot heal wood. */
@@ -204,6 +219,7 @@ public enum Kind {
             case TROLL, OGRE -> 45;
             case REAVER, CYCLOPS -> 90;
             case TAME_WOLF, TAME_BEAR, FALCON, WHITE_STAG, GRIFFIN, DRAKE -> 30;
+            case TAME_RAVEN, TAME_BADGER, TAME_OWL, TAME_BOAR, TAME_LYNX, TORTOISE, WART_TOAD, TAME_RAM, MOSS_GOLEM, THREE_TAILS, LAND_SERPENT, TAME_UNICORN, PHOENIX, GRUMBLER -> 30;
             case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON, GULPMAW, OGRE_KING, GAZER -> 150;
             case TREANT, HYDRA, COLOSSUS, SLUDGE -> 500;
             case HERO -> 80;

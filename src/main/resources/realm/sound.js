@@ -48,6 +48,7 @@ const Sound = (() => {
     splash: (c, o, t) => { V.hiss(c, o, t, { f: 1800, to: 300, q: .5, len: 1.4, level: .3, rise: .08 }); V.tone(c, o, t, { f: 80, to: 34, len: .9, level: .26 }); },
     collapse: (c, o, t) => { V.tone(c, o, t, { f: 80, to: 28, len: 1.2, level: .42 }); for (let i = 0; i < 9; i++) V.hiss(c, o, t + i * either(.06, .12), { f: either(240, 1300), q: 1.2, len: either(.12, .4), level: .26 }); },
     // Bosses
+    burp: (c, o, t) => { V.growl(c, o, t, { f: 62, len: .55, level: .2 }); V.tone(c, o, t + .05, { f: 120, to: 62, type: "triangle", len: .5, level: .14 }); V.tone(c, o, t + .5, { f: 210, to: 330, len: .09, level: .1 }); },
     roar: (c, o, t) => { V.growl(c, o, t, { f: 88, len: 1.5, level: .3 }); V.drum(c, o, t, .4, 46); V.drum(c, o, t + .6, .32, 46); },
     wake: (c, o, t) => { [0, .7, 1.4].forEach((x, i) => SOUNDS.stomp(c, o, t + x + i * .02)); V.growl(c, o, t + 1.6, { f: 54, len: 2.8, level: .4 }); V.horn(c, o, t + 1.6, 38, .1, 2.4); V.horn(c, o, t + 1.6, 44, .07, 2.4); V.bell(c, o, t + 1.6, { f: 110, len: 4, level: .16 }); },
     // Seasons, eggs, treasures and the red moon
@@ -88,7 +89,7 @@ const Sound = (() => {
   function crowd(c, o, t, len, level) { for (const [f, q] of [[520, 2], [980, 2.4], [1700, 3]]) V.hiss(c, o, t, { f, to: f * 1.15, q, len, level: level * either(.8, 1.1), rise: len * .22 }); }
 
   /** Sounds of one name do not come nearer together than this, in milliseconds. */
-  const GAPS = { lightning: 700, tremor: 700, rally: 1200, volley: 900, harvest: 1200, prayer: 900, wings: 400, oil: 500, dig: 700, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800 };
+  const GAPS = { lightning: 700, tremor: 700, rally: 1200, volley: 900, harvest: 1200, prayer: 900, wings: 400, oil: 500, dig: 700, gust: 2800, thunder: 3000, howl: 4000, chop: 300, pick: 360, hammer: 240, alarm: 5000, warn: 2500, ready: 350, trained: 1200, built: 700, collapse: 500, coin: 200, roar: 3000, cheer: 1500, fall: 160, wave: 2800, burp: 900 };
   const NEW_GAP = 110;
   /** So many sounds from the map can play in one moment. A large battle must stay clear. */
   const MOST = 14;

@@ -34,6 +34,21 @@ class AdminTest {
         for (int i = 0; i < 50; i++) realm.advance();
     }
 
+    @Test
+    void theTownOfAnAdminHasRoomForEverybody() {
+        Realm realm = new Realm(7);
+        Admin.levy(realm, Kind.MILITIA);
+        Admin.refill(realm);
+        long before = villagers(realm);
+        assertTrue(realm.execute(P, new Order.Train(realm.centre(P).id, Kind.VILLAGER)).ok());
+        for (int i = 0; i < 600; i++) realm.advance();
+        assertEquals(before + 1, villagers(realm));
+    }
+
+    private static long villagers(Realm realm) {
+        return realm.units.values().stream().filter(u -> u.owner == P && u.kind == Kind.VILLAGER).count();
+    }
+
     @ParameterizedTest
     @ValueSource(longs = {1, 2, 3, 5, 7, 11})
     void theTownGetsEverything(long seed) {

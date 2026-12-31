@@ -72,6 +72,8 @@ public final class Unit implements Serializable {
     int most;
     /** Who is inside this ship. Null if nobody ever was. */
     Crew crew;
+    /** What this trader does and brought. Null for all others, and for a trader before its first trip. */
+    Venture venture;
     /** Its place in the order of all people, for {@link Census}. */
     transient long turn;
 

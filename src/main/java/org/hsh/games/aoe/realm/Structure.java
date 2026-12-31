@@ -48,7 +48,8 @@ public enum Structure {
     TRAINING_YARD("Training Yard", Age.KNIGHTS, 3, 800, 500, new Price(0, 300, 150, 0), 0, 6, "Heroes who stand up to 6 tiles away learn, until they have the level of your town"),
     BEACON("Beacon", Age.CROWN, 2, 1000, 600, new Price(0, 200, 0, 250), 0, 10, "Shows every enemy up to 40 tiles away, warns you of an attack, and calls your soldiers"),
     MENAGERIE("Animal Garden", Age.STEEL, 3, 800, 600, new Price(200, 400, 250, 0), 0, 6, "Eggs hatch 50% sooner, and animals learn while their heroes are away"),
-    TREASURY("Treasury", Age.POWDER, 3, 1800, 1000, new Price(0, 0, 500, 500), 0, 6, "Your gold grows by 2% each minute. It counts up to 6000 gold");
+    TREASURY("Treasury", Age.POWDER, 3, 1800, 1000, new Price(0, 0, 500, 500), 0, 6, "Your gold grows by 2% each minute. It counts up to 6000 gold"),
+    UNIVERSITY("University", Age.FEUDAL, 3, 1000, 600, new Price(0, 250, 150, 0), 0, 6, "Finds new knowledge that helps your town for ever");
 
     public final String label;
     /** Null if a player cannot build it. */
@@ -159,13 +160,14 @@ public enum Structure {
             case TRAINING_YARD -> Perk.LESSONS;
             case BEACON -> Perk.LOOKOUT;
             case MENAGERIE -> Perk.CARE;
+            case UNIVERSITY -> Perk.DRILL;
             default -> Perk.INTEREST;
         };
     }
 
     /** Only the player can build it. */
     boolean isForPlayer() {
-        return compareTo(WELL) >= 0 && compareTo(TREASURY) <= 0;
+        return compareTo(WELL) >= 0 && compareTo(UNIVERSITY) <= 0;
     }
 
     /** A town can have so many of them, or 0 if there is no limit. */

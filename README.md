@@ -30,6 +30,7 @@ The game opens in your browser and works only on your computer. The card at the 
 | `X`, then click | March: the soldiers fight every enemy on the way |
 | Right click on a watch tower | The selected soldiers on foot guard it |
 | Right click on the market, the town center or the dock of a friend | The selected carts or merchant ships trade there, again and again |
+| Right click on a camp with goods | The nearest of the selected carts goes there first, and all of them look for deals |
 | Right click on your own cart or merchant ship | The selected soldiers or warships go with it and protect it |
 | Right click on the entrance of a dungeon | The selected heroes and soldiers go in |
 | Right click on fish | The selected fishing boats bring it to the dock |
@@ -64,6 +65,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Rivals build a wall with gates around their town, close its holes and repair it. Bring rams, catapults or cannons: arrows do almost nothing to a wall
 - A town without a town center falls. The town center is the strongest building of a young town, so you have some minutes to defend or repair it. You win when all rivals have fallen
 - Truces, alliances, gifts and tributes. You can buy peace or sell it. Each town remembers what you do: gifts and trade bring trust, and a broken word loses it in all towns
+- Trade carts that go over the map by themselves, look for deals and bring food, wood, stone and gold home. Camps with goods come and go. A longer way brings more, and so does a camp near enemies
 - An ally opens its gates, shows you what it sees, and does not attack you. You win together with your ally
 - Trade carts and merchant ships that bring gold from the towns of your friends. A longer way brings more. Bandits, pirates and enemies rob them, and you can do the same to others
 - A sea in the middle of the land, with fish, docks, fishing boats, merchant ships, war galleys, galleons and pirates. The rival towns use it too
@@ -79,12 +81,13 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - 12 types of enemies that appear on the whole map during the game: wolves, boars, bears, bandits, skeletons, giant spiders, trolls, giant toads, ogres and the cyclops. They become stronger with the ages, bring gold, and never appear in the heart of a town
 - Four seasons in a year of 18 minutes. The land, the trees and the roofs change, and there is rain, snow and storms. Farms bring more in the autumn and nothing in the winter, so fill your stores. In the winter the rivers freeze, and everybody can walk over the ice
 - A festival in each season, with a task for the town and a prize
-- Eggs from bosses, dungeons and chests. They hatch in your stable: a wolf, a falcon, a bear, a white stag, a griffin or a dragon. Each one follows a hero, fights, gets levels and grows up two times. A hurt animal rests and comes back
+- Eggs from bosses, dungeons and chests. They hatch in your stable into one of 20 companions, in four categories: from a wolf, a raven or a badger to a unicorn, a phoenix, a dragon and the Grumbler with its great burp. Each one helps in its own way, follows a hero, fights, gets levels and grows up two times. A hurt animal rests and comes back
 - Treasure maps in three pieces. A hero follows three clues and digs at the X, but somebody guards the treasure
 - A museum for 12 old things in four collections. A complete collection makes your town better for the whole game. 12 medals in bronze, silver and gold bring gems
+- A university with 57 researches in four branches: war, farming, economy and discovery. Each step makes one thing better for the whole game, and the last research of each branch is the largest. The research goes on while you are away
 - Nights of the red moon. Hordes attack in waves, more each time, and the Red Reaver leads the last one. The prize grows with the waves that you hold. Spikes, cauldrons with hot oil and ballista towers help you
 - A ring of light around your town (button at the top, or the key `0`). For 10 minutes no enemy can come in or hurt somebody there. It is free again 10 minutes after its end, or costs gems before that. It breaks if you attack a town.
-- Levels for each building, up to 32. Each level makes the building stronger and gives more: faster work, faster training, more people in a house, better arrows or more gold from trade. The level of your town center is the level of your town, and each age opens new levels
+- Levels for each building, up to 32. Each level makes the building stronger and gives more: faster work, faster training, more people in a house, better arrows or more from trade. The level of your town center is the level of your town, and each age opens new levels
 - A list at the right side shows all your buildings and their levels. One click raises a building, one button raises all that you can pay, and you can fold the list away
 - A small town is safe: until level 10 no enemy can attack it. If you attack a town, you lose this protection for 10 minutes
 - Three events with a decision for you. A dragon wants to burn your fields: pay, hide or shoot it down. The king invites a hero to a tournament with three knights, and you choose after each one if you ride again. A plague comes to the town: buy medicine, send the sick to bed or work on
@@ -110,7 +113,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Sagas: a road with 30 prizes, for 28 days. What you do brings fame, and fame opens the next prize. A hero or an animal waits in the middle, and a legendary one at the end: a dragon, Sir Cedric or Queen Maerwyn. You get all prizes that you reached, also if you forget to take them, and then the next saga begins. Everything is free
 - A gift for each day that you play. After seven days the gifts start again, and a missed day loses nothing
 - Three tasks each day for gems, and a chest for all three
-- 39 buildings, from the house to the castle and the monument. Six of them belong to one people each
+- 40 buildings, from the house to the castle and the monument. Six of them belong to one people each
 - Nine buildings with one special task each: a well that mends houses, a granary for the winter, a tavern with soldiers for gold, a lighthouse, an infirmary, a training yard for heroes, a beacon that warns you and calls your soldiers, a garden for animals and a treasury that makes gold
 - 21 types of people, machines and ships, from the villager to the royal knight and the galleon, and one more for each people
 - A blacksmith with 6 crafts, and a market where prices move

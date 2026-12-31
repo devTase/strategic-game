@@ -246,18 +246,19 @@ final class Battle {
     }
 
     private void hit(Unit enemy, int damage, Unit by) {
+        realm.stable.knacks.bite(by, enemy);
         hit(enemy, damage, by, by.owner, by.id);
     }
 
     /** @param by null for the arrow of a building. {@code from} is the number of the unit or the building */
     void hit(Unit enemy, int force, Unit by, int owner, int from) {
         if (realm.isWarded(owner, enemy.x, enemy.y)) return;
-        int damage = enemy.kind.isSoldier() && realm.powers.has(Power.WALL, enemy) ? Math.max(1, (int) (force * Powers.WALL_PART)) : force;
+        int damage = realm.stable.knacks.guard(enemy, enemy.kind.isSoldier() && realm.powers.has(Power.WALL, enemy) ? Math.max(1, (int) (force * Powers.WALL_PART)) : force);
         if (owner >= 0 && Boss.of(enemy.kind) != null) enemy.harm(owner, Math.min(damage, enemy.hp));
         enemy.hp -= damage;
         if (enemy.owner >= 0) alarm(enemy.owner, words(enemy.kind), enemy.x, enemy.y);
-        if (enemy.hp <= 0) {
-            int gold = owner >= 0 ? enemy.kind.bounty() + (enemy.kind.isTrader() ? enemy.amount : 0) : 0;
+        if (enemy.hp <= 0 && !realm.stable.knacks.rises(enemy)) {
+            int gold = owner >= 0 ? (int) Math.round(enemy.kind.bounty() * (1 + realm.lords.get(owner).gain(Research.WAR_CHEST))) + (enemy.kind.isTrader() && enemy.load == Stuff.GOLD ? enemy.amount : 0) : 0;
             if (enemy.kind.isTrader()) realm.caravans.lose(enemy, owner);
             realm.envoys.hurt(enemy.owner, owner, UNIT_ANGER);
             realm.remove(enemy, owner, gold);
@@ -373,13 +374,13 @@ final class Battle {
             Unit unit = realm.units.get(hero.unit);
             if (unit == null || Math.hypot(unit.x - x, unit.y - y) > LESSON_RANGE) continue;
             int before = hero.hp();
-            if (!hero.learn(lesson)) continue;
+            if (!hero.learn(lord, realm.stable.knacks.lesson(lord, hero, lesson))) continue;
             unit.hp += hero.hp() - before;
             lord.tell(Notice.Tone.GOOD, hero.champion.label + " is now level " + hero.level + ".", unit.x, unit.y);
         }
         for (Pet pet : lord.pets) {
             Unit unit = realm.units.get(pet.unit);
-            if (unit != null && Math.hypot(unit.x - x, unit.y - y) <= LESSON_RANGE) realm.stable.teach(lord, pet, lesson);
+            if (unit != null && Math.hypot(unit.x - x, unit.y - y) <= LESSON_RANGE) realm.stable.knacks.won(lord, pet, lesson);
         }
     }
 

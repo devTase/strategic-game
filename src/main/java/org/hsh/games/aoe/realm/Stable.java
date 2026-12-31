@@ -20,9 +20,11 @@ final class Stable {
     static final double FIRE = 1.1;
 
     private final Realm realm;
+    final Knacks knacks;
 
     Stable(Realm realm) {
         this.realm = realm;
+        this.knacks = new Knacks(realm);
     }
 
     /** Perhaps an egg. {@code percent} is the chance. Only the player finds eggs. */
@@ -45,7 +47,7 @@ final class Stable {
             lord.tell(Notice.Tone.NEWS, "You find an egg, but all your nests are full. You sell it for " + GEMS + " gems.", x, y);
             return;
         }
-        lord.eggs.add(new Egg(++lord.lastEgg, rarity, realm.ticks() + Egg.TICKS[rarity.ordinal()]));
+        lord.eggs.add(new Egg(++lord.lastEgg, rarity, realm.ticks() + (int) Math.round(Egg.TICKS[rarity.ordinal()] / (1 + lord.gain(Research.WARM_NESTS)))));
         realm.fortune.show(lord, Prize.egg(++lord.prize, rarity));
         lord.tell(Notice.Tone.GOOD, "You find an egg. It hatches in your stable.", x, y);
     }
@@ -55,8 +57,14 @@ final class Stable {
         lord.eggs.remove(egg);
         List<Beast> all = Beast.of(egg.rarity());
         List<Beast> free = all.stream().filter(b -> lord.pet(b) == null).toList();
-        List<Beast> choice = free.isEmpty() ? all : free;
+        List<Beast> choice = free.isEmpty() ? youngest(lord, all) : free;
         join(lord, choice.get(lord.luck(realm.ticks()).nextInt(choice.size())));
+    }
+
+    /** With all of a category, a new egg teaches one that has the lowest level. */
+    private static List<Beast> youngest(Lord lord, List<Beast> all) {
+        int least = all.stream().mapToInt(b -> lord.pet(b).level).min().orElseThrow();
+        return all.stream().filter(b -> lord.pet(b).level == least).toList();
     }
 
     /** A new animal. If the town has it already, the animal learns. */
@@ -88,23 +96,26 @@ final class Stable {
     /** One time each second. */
     void check(Lord lord) {
         if (realm.season == Season.SPRING) lord.eggs.replaceAll(e -> e.readyAt() > realm.ticks() ? e.sooner(Realm.TICKS_PER_SECOND) : e);
-        for (Pet pet : lord.pets) {
-            Unit unit = realm.units.get(pet.unit);
-            if (unit == null) pet.unit = 0;
-            Hero hero = pet.master == null ? null : lord.hero(pet.master);
-            Unit master = hero == null || hero.unit <= 0 ? null : realm.units.get(hero.unit);
-            if (master == null) {
-                leave(pet);
-                continue;
-            }
-            if (unit == null) {
-                if (realm.ticks() >= pet.readyAt) come(lord, pet, master);
-                continue;
-            }
-            if (unit.task == Task.FIGHT) continue;
-            if (Math.hypot(unit.x - master.x, unit.y - master.y) > FAR) stand(unit, master);
-            if (unit.task != Task.ESCORT || unit.charge != master.id) follow(unit, master);
+        for (Pet pet : lord.pets) tend(lord, pet);
+        knacks.check(lord);
+    }
+
+    private void tend(Lord lord, Pet pet) {
+        Unit unit = realm.units.get(pet.unit);
+        if (unit == null) pet.unit = 0;
+        Hero hero = pet.master == null ? null : lord.hero(pet.master);
+        Unit master = hero == null || hero.unit <= 0 ? null : realm.units.get(hero.unit);
+        if (master == null) {
+            leave(pet);
+            return;
         }
+        if (unit == null) {
+            if (realm.ticks() >= pet.readyAt) come(lord, pet, master);
+            return;
+        }
+        if (unit.task == Task.FIGHT) return;
+        if (Math.hypot(unit.x - master.x, unit.y - master.y) > FAR) stand(unit, master);
+        if (unit.task != Task.ESCORT || unit.charge != master.id) follow(unit, master);
     }
 
     /** The animal goes home with its hero, or because it has a different one now. */

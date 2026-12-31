@@ -104,6 +104,7 @@ const SmallMap = {};
   function drawSigns() {
     for (const site of Realm.towns) if (!site.owner || isOn(site)) { const [x, y, isHere] = pin(site.x + 2, site.y + 2); house(x, y, (isHere ? 5 : 6) * ratio, lightOf(site.owner)); }
     for (const d of dens) if (isOn(d)) den(...spot(d.x + .5, d.y + .5), 4.4 * ratio);
+    for (const d of Deals.all()) if (isOn(d)) bale(...spot(d.x + .5, d.y + .5), 4 * ratio, Deals.inkOf(d));
     const hunt = Realm.state.hunt, tale = Tale.spot();
     if (hunt) { const [x, y, isHere] = pin(...hunt.spot ?? hunt.circle); if (hunt.spot || !isHere) cross(x, y, 4 * ratio); }
     if (tale) event(...pin(tale[1], tale[2]).slice(0, 2), 9 * ratio, tale[0]);
@@ -134,6 +135,10 @@ const SmallMap = {};
   function den(x, y, r) {
     g.beginPath(); g.moveTo(x - r, y + r * .7); g.lineTo(x - r, y - r * .2); g.quadraticCurveTo(x, y - r * 1.8, x + r, y - r * .2); g.lineTo(x + r, y + r * .7); g.closePath();
     g.fillStyle = "#140c07"; g.strokeStyle = "#ffb04a"; g.lineWidth = 1.4 * ratio; g.fill(); g.stroke();
+  }
+  function bale(x, y, r, colour) {
+    shape([[x, y - r], [x + r, y], [x, y + r], [x - r, y]]);
+    g.fillStyle = colour; g.strokeStyle = "#1d1008"; g.lineWidth = 1.4 * ratio; g.stroke(); g.fill();
   }
   function cross(x, y, r) {
     g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r);

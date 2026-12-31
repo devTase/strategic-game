@@ -88,10 +88,11 @@ final class Caravans {
         }
         Site partner = realm.sites.get(unit.partner);
         if (partner != null && !realm.isEnemy(unit.owner, partner.owner)) go(unit, partner, partner.id);
+        else if (unit.partner == 0) unit.rest();
         else stop(unit, "A trade route is closed.");
     }
 
-    private void stop(Unit unit, String text) {
+    void stop(Unit unit, String text) {
         unit.rest();
         realm.lords.get(unit.owner).tell(Notice.Tone.NEWS, text, unit.x, unit.y);
     }
@@ -103,17 +104,22 @@ final class Caravans {
             return;
         }
         unit.load = Stuff.GOLD;
-        double more = 1 + realm.upgrades.best(unit.owner, Structure.MARKET);
+        double more = 1 + realm.upgrades.best(unit.owner, Structure.MARKET) + realm.lords.get(unit.owner).gain(Research.TRADE_ROUTES);
         unit.amount = Math.max(1, (int) Math.round(more * gold(Math.hypot(home.centreX() - market.centreX(), home.centreY() - market.centreY()))));
         realm.lords.get(market.owner).stock[Stuff.GOLD.ordinal()] += unit.amount * SHARE;
         realm.bond(unit.owner, market.owner).trust(market.owner, VISIT_TRUST);
     }
 
-    private void unload(Unit unit) {
+    /** Also for what a cart brings from a deal. */
+    void unload(Unit unit) {
         Lord lord = realm.lords.get(unit.owner);
-        lord.stock[Stuff.GOLD.ordinal()] += unit.amount;
-        lord.brought[Stuff.GOLD.ordinal()] += unit.amount;
-        lord.traded += unit.amount;
+        lord.stock[unit.load.ordinal()] += unit.amount;
+        lord.brought[unit.load.ordinal()] += unit.amount;
+        if (unit.load == Stuff.GOLD) lord.traded += unit.amount;
+        if (unit.owner == Realm.PLAYER) {
+            lord.gems += Venture.of(unit).gems;
+            unit.venture.count(unit.load, unit.amount);
+        }
         unit.amount = 0;
         unit.load = null;
     }
@@ -137,11 +143,15 @@ final class Caravans {
         return realm.sites.values().stream().anyMatch(s -> s.owner >= 0 && s.structure == Structure.TOWN_CENTER && Math.hypot(s.centreX() - unit.x, s.centreY() - unit.y) < 2 * Wilds.HEART);
     }
 
-    /** A trader fell. Its gold goes to the town that defeated it, and bandits keep it for themselves. */
+    /** A trader fell. Its load goes to the town that defeated it, and bandits keep it for themselves. {@link Battle} gives the gold. */
     void lose(Unit unit, int by) {
         Lord lord = realm.lords.get(unit.owner);
-        String gold = unit.amount > 0 ? " with " + unit.amount + " gold" : "";
-        lord.tell(Notice.Tone.ALARM, (by >= 0 ? realm.lords.get(by).name() + " robs" : "You lose") + (unit.kind == Kind.CART ? (by >= 0 ? " your cart" : " a cart") : (by >= 0 ? " your ship" : " a merchant ship")) + gold + ".", unit.x, unit.y);
-        if (by >= 0 && unit.amount > 0) realm.lords.get(by).tell(Notice.Tone.GOOD, "You rob a trader of " + lord.name() + ": " + unit.amount + " gold.", unit.x, unit.y);
+        boolean isLoaded = unit.amount > 0;
+        String load = isLoaded ? unit.amount + " " + unit.load.label.toLowerCase() : "";
+        String gems = isLoaded && unit.venture != null && unit.venture.gems > 0 ? " and " + unit.venture.gems + " gems" : "";
+        lord.tell(Notice.Tone.ALARM, (by >= 0 ? realm.lords.get(by).name() + " robs" : "You lose") + (unit.kind == Kind.CART ? (by >= 0 ? " your cart" : " a cart") : (by >= 0 ? " your ship" : " a merchant ship")) + (isLoaded ? " with " + load + gems : "") + ".", unit.x, unit.y);
+        if (by < 0 || !isLoaded) return;
+        if (unit.load != Stuff.GOLD) realm.lords.get(by).stock[unit.load.ordinal()] += unit.amount;
+        realm.lords.get(by).tell(Notice.Tone.GOOD, "You rob a trader of " + lord.name() + ": " + load + ".", unit.x, unit.y);
     }
 }

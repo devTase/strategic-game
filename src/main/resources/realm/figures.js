@@ -352,7 +352,7 @@ const Figures = (() => {
     wing(-1, -27, 1, isOwn ? "#d8a240" : "#a2472a", isOwn ? "#356a48" : "#3a3640");
   }
 
-  /** A horse in front of a cart. A cart on its way home has gold in it. */
+  /** A horse in front of a cart. A cart on its way home has its load in it. */
   function cart(o) {
     facing(o);
     const phase = o.step == null ? .4 : o.step * 6.283, colour = o.colour, isFull = o.load != null, ahead = { ...o, heading: 0 };
@@ -363,9 +363,8 @@ const Figures = (() => {
     g.restore();
     wheel(-9, -5.6, 5.4); limb([[-2, -9], [21, -11.4]], "#5e4228", 1.8);
     area([[-23, -17], [1, -17], [-1, -8], [-21, -8]], "#8a6238"); area([[-23, -17], [1, -17], [.8, -14.8], [-22.6, -14.8]], "#b98048"); for (const x of [-17, -11, -5]) limb([[x, -16], [x + .4, -8.6]], "rgb(50 32 16 / .45)", .8);
-    if (isFull) {
-      area([[-20, -17], [-19, -24], [-8, -24], [-7, -17]], "#6d4522"); area([[-20, -17], [-19, -24], [-17.6, -24], [-18, -17]], "#e0b24a"); area([[-9.6, -17], [-9.8, -24], [-8, -24], [-7, -17]], "#e0b24a"); for (let i = 0; i < 6; i++) oval(-17.4 + i * 1.8, -24.6 - i % 2, 1.5, 1.2, "#ffe08a"); oval(-3.6, -19, 3.4, 3.2, "#c9b58a");
-    } else { area([[-22, -17], [-19, -26], [-6, -27.6], [0, -17]], "#e6d9b8"); area([[-10, -27.2], [-6, -27.6], [0, -17], [-6, -17]], "#c2b28c"); }
+    if (isFull) Deals.load(g, o.load);
+    else { area([[-22, -17], [-19, -26], [-6, -27.6], [0, -17]], "#e6d9b8"); area([[-10, -27.2], [-6, -27.6], [0, -17], [-6, -17]], "#c2b28c"); }
     area([[-23, -17], [-15.6, -17], [-16, -11.6], [-19.4, -9.6], [-22.4, -11.6]], colour);
     wheel(-13, -3.6, 5.8);
   }
@@ -470,5 +469,5 @@ const Figures = (() => {
     g.restore();
   }
 
-  return { draw, RIDERS, MACHINES, SHIPS, HEROES, HATS, TOOLS, BACKS, BODIES, MONSTERS };
+  return { draw, RIDERS, MACHINES, SHIPS, HEROES, HATS, TOOLS, BACKS, BODIES, MONSTERS, TAME, beast, pride, pen };
 })();

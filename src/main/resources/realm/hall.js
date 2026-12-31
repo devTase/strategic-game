@@ -39,7 +39,7 @@ const Hall = (() => {
         h("p", {}, x.cardsNeeded ? `Cards for the next star: ${x.cards}/${x.cardsNeeded}` : "All stars"),
         h("ul", { class: "stats" }, h("li", { title: "Health" }, pic("sign:heart"), x.hp), h("li", { title: "Attack" }, pic("sign:attack"), x.attack), h("li", { title: "Armour" }, pic("sign:armour"), x.armour), rule.reach > 0 && h("li", { title: "Range" }, pic("sign:reach"), rule.reach)),
         h("p", { class: "talent" }, rule.talent),
-        h("div", { class: "gift", title: `Again after ${rule.power.rest / 10} seconds` }, pic(`sign:p${rule.power.id}`), h("p", {}, h("b", {}, rule.power.label), rule.power.effect))),
+        h("div", { class: "gift", title: `Again after ${Math.round(Research.sooner("FOCUS", rule.power.rest) / 10)} seconds` }, pic(`sign:p${rule.power.id}`), h("p", {}, h("b", {}, rule.power.label), rule.power.effect))),
       Things.slots(x),
       h("div", { class: "do" }, Voyage.shipOf(x.id) ? h("button", { class: "main", onclick: () => { close(); Main.toHero(Voyage.shipOf(x.id)); } }, "On a galleon") : x.unit < 0 ? h("button", { class: "main", onclick: () => { close(); Missions.open(); } }, "On a mission") : x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
         : x.rest > 0 ? h("p", {}, `Rests for ${clock(x.rest)}`)
@@ -68,6 +68,7 @@ const Hall = (() => {
     if (p.offer) { showMission(p); return; }
     if (p.relic) { showRelic(p); return; }
     if (p.egg || p.beast || p.find) { showNews(p); return; }
+    if (Research.show(p, $("prize"), () => { shown = null; })) return;
     if (p.title) { showGift(p); return; }
     const rule = p.hero && Realm.rules.heroes[p.hero], level = rule ? rule.rarity : p.gear.rarity, own = p.hero && Realm.state.heroes.find(x => x.id === p.hero);
     $("prize").hidden = false;
@@ -99,7 +100,7 @@ const Hall = (() => {
   /** An egg, an animal, or a thing for the museum. */
   function showNews(p) {
     const beast = p.beast && Realm.rules.beasts[p.beast], level = p.egg ?? beast?.rarity ?? "LEGENDARY", number = Roster.LEVELS.indexOf(level), trove = p.find && Realm.rules.troves.find(t => t.finds.includes(p.find));
-    const [picture, small, big, text] = p.egg ? [`sign:egg${number}`, rarity(level), "An egg", "It hatches in your stable"] : beast ? [`pet:${beast.kind}:${p.stage}`, rarity(level), beast.names[p.stage], p.isNew ? beast.effect : p.isStar ? "Grows up and is much stronger" : "Learns from its little brother"]
+    const [picture, small, big, text] = p.egg ? [`sign:egg${number}`, rarity(level), "An egg", "It hatches in your stable"] : beast ? [`pet:${beast.kind}:${p.stage}`, rarity(level), beast.names[p.stage], p.isNew ? beast.effect[p.stage] : p.isStar ? "Grows up and is much stronger" : "Learns from its little brother"]
       : [`sign:${p.find}`, trove.label, Realm.rules.finds[p.find], `${trove.finds.filter(f => Realm.state.finds.includes(f)).length} of ${trove.finds.length}`];
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: `find ${level}`, onclick: () => { shown = null; $("prize").hidden = true; p.find ? Museum.open() : Stable.open(); } }, h("span", { class: "rays" }), pic(picture),

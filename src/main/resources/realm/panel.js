@@ -131,6 +131,7 @@ const Pictures = (() => {
       if (name === "HOARD") { g.translate(17, 0); g.scale(.62, .62); SIGNS.attack(); }
       return;
     }
+    if (type === "deal") { Deals.paint(g, name, size); return; }
     if (type === "mission") { canvas.width = 288; g.scale(1.5, 1.5); Scenes.paint(g, name); return; }
     if (type === "hero") {
       const isTall = Realm.rules.heroes[name]?.rarity === "MYTHIC", k = isTall ? 2.75 : 3.35; g.translate(size * (isTall ? .47 : .44), size * .95); g.scale(k, k);
@@ -138,7 +139,7 @@ const Pictures = (() => {
       return;
     }
     if (type === "pet") {
-      const { tall, wide } = Figures.BODIES[name], isFlying = name === "FALCON", k = Math.min(size * .8 / tall, size * .42 / wide) * (isFlying ? 2.1 : name === "DRAKE" ? 1.45 : 1.1); g.translate(size / 2, isFlying ? size * .52 + 26 * k : size * .5 + tall * k * .4); g.scale(k, k);
+      const { tall, wide } = Figures.BODIES[name], isFlying = name === "FALCON", k = Math.min(size * .8 / tall, size * .42 / wide) * (isFlying ? 2.1 : name === "DRAKE" ? 1.45 : .98); g.translate(size * .46, isFlying ? size * .52 + 26 * k : size * .5 + tall * k * .4); g.scale(k, k);
       Figures.draw(g, { kind: name, stage: Number(more ?? 1), colour: colourOf(0), heading: .6, step: null, act: null, load: null }); return;
     }
     if (type === "unit") {
@@ -159,12 +160,12 @@ const Panel = (() => {
   const $ = id => document.getElementById(id);
   const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"];
   /** The buildings have four pages. */
-  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"], ["WELL", "SPIKES", "OIL_CAULDRON", "BALLISTA", "LIGHTHOUSE", "INFIRMARY", "BEACON"], ["GRANARY", "MUSEUM", "TAVERN", "TRAINING_YARD", "MENAGERIE", "TREASURY"]];
+  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"], ["WELL", "SPIKES", "OIL_CAULDRON", "BALLISTA", "LIGHTHOUSE", "INFIRMARY", "BEACON"], ["GRANARY", "MUSEUM", "UNIVERSITY", "TAVERN", "TRAINING_YARD", "MENAGERIE", "TREASURY"]];
   const PAGES = [["site:HOUSE", "Buildings for the town"], ["site:BARRACKS", "Buildings for war and sea"], ["site:WELL", "Buildings to protect the town"], ["site:GRANARY", "Buildings for stores, heroes and animals"]];
   const CRAFTS = { BLADES: "attack", POINTS: "reach", MAIL: "armour", TOOLS: "tools", CARTS: "cart", WALLS: "walls" };
   const STUFF = ["food", "wood", "gold", "stone"];
   /** What the new kinds are for. */
-  const TRAVEL = { CART: "Goes to a market or a town center at peace with you, and brings gold. A longer way brings more", MERCHANT_SHIP: "Goes to a dock at peace with you, and brings gold. A longer way brings more", FISHING_BOAT: "Catches fish and brings them to the dock" };
+  const TRAVEL = { CART: "Goes over the map, looks for deals and brings their goods home. With an order it trades with a town at peace with you", MERCHANT_SHIP: "Goes to a dock at peace with you, and brings gold. A longer way brings more", FISHING_BOAT: "Catches fish and brings them to the dock" };
   const picture = (name, props) => h("canvas", { picture: name, "aria-hidden": "true", ...props });
   let shown = [], tip = null, page = 0;
   const wish = { rivals: 3, level: "NORMAL", size: 1200, folk: null }, WORLD = 1200;
@@ -178,7 +179,7 @@ const Panel = (() => {
     const s = Realm.state, idle = s.workers[4];
     patch($("top"), Persona.button(),
       s.stock.map((amount, i) => h("div", { class: "stuff", title: `${STUFF[i][0].toUpperCase()}${STUFF[i].slice(1)}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, picture(`stuff:${i}`), h("b", {}, s.isAdmin ? "∞" : amount), h("small", {}, s.workers[i] || ""))),
-      h("div", { class: `stuff ${s.people >= s.room ? "short" : ""}`, title: "People and room for people" }, picture("sign:people"), h("b", {}, `${s.people}/${s.room}`)),
+      h("div", { class: `stuff ${s.people >= s.room ? "short" : ""}`, title: "People and room for people" }, picture("sign:people"), h("b", {}, s.isAdmin ? s.people : `${s.people}/${s.room}`)),
       h("button", { class: "stuff", key: "gems", title: "Gems. Open your heroes (Y)", onclick: () => Hall.open() }, picture("sign:gem"), h("b", {}, s.isAdmin ? "∞" : s.gems)),
       Levels.town(),
       h("span", { class: "age", title: `Age ${s.age + 1} of ${Realm.rules.ages.length}` }, Realm.rules.ages[s.age].label),
@@ -227,6 +228,7 @@ const Panel = (() => {
     }
     if (!units.some(u => u.kind === "VILLAGER")) Powers.orders(units, put);
     Voyage.orders(units, put);
+    Deals.orders(units, put);
     if (pet?.owner === 0) put(0, { picture: "sign:egg1", label: "Companions", act: () => Stable.open() });
     if (units.length) put(10, { picture: "sign:stop", label: "Stop", act: () => Main.command("stop") });
     if (units.some(Main.isSoldier)) put(11, { picture: "sign:march", label: "March", text: "Walk to a place and fight every enemy on the way", isOn: Realm.isAiming, act: () => Main.aim() });
@@ -264,6 +266,7 @@ const Panel = (() => {
       put(3, { picture: "sign:board", label: "Missions", text: "Work for a squad with a hero", act: () => Missions.open() });
     }
     if (site?.built === 1 && site.structure === "MUSEUM") put(0, { picture: "sign:museum", label: "Museum", text: "Maps, collections and medals", act: () => Museum.open() });
+    if (site?.built === 1 && site.structure === "UNIVERSITY") put(0, Research.order());
     if (site && !units.length) { Works.orders(site, put); Levels.orders(site, put); }
     if (units.length || site) put(14, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
     return list;
@@ -328,12 +331,13 @@ const Panel = (() => {
       if (Realm.rules.bosses[units[0].kind]) { patch(box, boss(units[0].id, units[0].kind, units[0])); return; }
       const [u] = units, mine = u.owner === 0 && Realm.state.heroes.find(x => x.unit === u.id), kind = mine ? { ...mine, reach: Realm.rules.heroes[u.hero].reach } : Realm.rules.kinds[u.kind];
       patch(box, picture(faceOf(u, u.owner), { class: "face" }), h("div", { class: "facts" }, h("h2", {}, nameOf(u)), owner(u), (u.hero || Realm.isTame(u)) && h("p", {}, `Level ${u.level}`), meter(u.hp / u.maxHp), h("p", {}, `${u.hp}/${u.maxHp}`), kind.attack > 0 && (!u.hero || mine) && facts(kind),
-        u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))), Voyage.facts(u),
+        u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))), Voyage.facts(u), Deals.facts(u),
         u.hero && h("div", { class: "facts wide" }, h("p", {}, Realm.rules.heroes[u.hero].talent), mine && h("ul", { class: "worn" }, mine.gear.map(x => h("li", { class: x.rarity, title: `${x.name}: ${Things.text(x)}` }, picture(Things.signOf(x.slot))))), mine && h("button", { class: "plain", onclick: () => Hall.open(u.hero) }, "Equipment")));
       return;
     }
-    const site = Realm.sites.get(ids[0]), node = Realm.nodes.get(ids[0]);
-    if (site) {
+    const site = Realm.sites.get(ids[0]), node = Realm.nodes.get(ids[0]), deal = Deals.chosen();
+    if (deal) patch(box, Deals.panel(deal));
+    else if (site) {
       const rule = Realm.rules.structures[site.structure], made = Realm.madeOf(site.structure, MapView.ageOf(site.owner));
       patch(box, picture(`site:${site.structure}:${MapView.ageOf(site.owner)}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, made.label), owner(site), meter(site.hp / Realm.hpOf(site)), h("p", {}, `${site.hp}/${Realm.hpOf(site)}`),
         site.built < 1 && [h("p", {}, "Under construction"), meter(site.built, true)]), Levels.facts(site), site.built === 1 && rule.guards > 0 && site.guards && guards(site, rule), site.queue && queue(site));
@@ -462,7 +466,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Saga.draw(); Persona.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Research.draw(); Saga.draw(); Persona.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

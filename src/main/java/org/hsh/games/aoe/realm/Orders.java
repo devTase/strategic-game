@@ -58,7 +58,9 @@ final class Orders {
             case Order.Buy o -> buy(o);
             case Order.Renew o -> renew();
             case Order.Reward o -> new Rewards(realm, lord).take(o);
+            case Order.Study o -> new Academy(realm, lord).execute(o);
             case Order.Route o -> route(o);
+            case Order.Peddle o -> realm.peddlers.execute(lord, o);
             case Order.Escort o -> escort(o);
             case Order.Propose o -> realm.envoys.propose(lord, o.lord(), o.wish(), o.price());
             case Order.Answer o -> realm.envoys.answer(lord, o.lord(), o.isYes());
@@ -373,9 +375,9 @@ final class Orders {
         if (o.isSale()) {
             if (lord.stock[index] < Rates.AMOUNT) return Reply.no("You need " + Rates.AMOUNT + " " + o.stuff().label.toLowerCase() + ".");
             lord.stock[index] -= Rates.AMOUNT;
-            lord.stock[gold] += Rates.sale(lord.rates, o.stuff());
+            lord.stock[gold] += Rates.sale(lord, o.stuff());
         } else {
-            Price price = new Price(0, 0, Rates.purchase(lord.rates, o.stuff()), 0);
+            Price price = new Price(0, 0, Rates.purchase(lord, o.stuff()), 0);
             if (!lord.canPay(price)) return Reply.no(lord.missing(price));
             lord.pay(price);
             lord.stock[index] += Rates.AMOUNT;

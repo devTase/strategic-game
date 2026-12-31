@@ -425,7 +425,7 @@ final class Tales {
             end();
             return;
         }
-        if (hero.learn(LESSONS[tale.wins])) lord.tell(Notice.Tone.GOOD, hero.champion.label + " is now level " + hero.level + ".", tale.listsX, tale.listsY);
+        if (hero.learn(lord, LESSONS[tale.wins])) lord.tell(Notice.Tone.GOOD, hero.champion.label + " is now level " + hero.level + ".", tale.listsX, tale.listsY);
         tale.wins++;
         if (tale.wins == ROUNDS) goHome(lord, tale);
         else tale.askedUntil = realm.ticks() + ANSWER_TICKS;

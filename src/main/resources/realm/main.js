@@ -74,7 +74,7 @@ const Main = (() => {
     setTimeout(poll, isLost ? 1000 : POLL);
   }
 
-  Books.all.push(Hall, Inventory, Missions, Squads, Admin, Merchant, Council, Dungeon, Arena, Stable, Museum, Saga, Persona);
+  Books.all.push(Hall, Inventory, Missions, Squads, Admin, Merchant, Council, Dungeon, Arena, Stable, Museum, Research, Saga, Persona);
   /** The letter that opens and closes a window. */
   const LETTERS = { y: Hall, m: Missions, n: Council, o: Merchant, l: Stable, i: Museum, u: Dungeon, j: Arena };
 
@@ -114,7 +114,7 @@ const Main = (() => {
     if (!isStart) { hearSites(oldSites); Levels.receive(oldSites); }
     Realm.towns = s.sites.filter(x => x.structure === "TOWN_CENTER");
     for (const [tick, fromX, fromY, toX, toY, by] of s.shots) { const key = `${tick} ${fromX} ${fromY}`; if (!Realm.shots.has(key) && s.tick - tick < 6) Realm.shots.set(key, { key, fromX, fromY, toX, toY, by, at: now }); }
-    for (const id of Realm.selection) if (!Realm.units.has(id) && !Realm.sites.has(id) && !Realm.nodes.has(id)) Realm.selection.delete(id);
+    for (const id of Realm.selection) if (!Realm.units.has(id) && !Realm.sites.has(id) && !Realm.nodes.has(id) && !Deals.has(id)) Realm.selection.delete(id);
     look();
     for (const [number, tone, text, x, y] of s.notices) {
       if (number <= lastNotice) continue;
@@ -127,7 +127,7 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
-    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Deals.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && Panel.isAsked()) Panel.offer();
     else if (isStart) Panel.first();
@@ -172,7 +172,7 @@ const Main = (() => {
     const see = (x, y, r) => { for (let ty = Math.max(0, (y | 0) - r); ty <= Math.min(n - 1, y + r); ty++) for (let tx = Math.max(0, (x | 0) - r); tx <= Math.min(n - 1, x + r); tx++) if (Math.hypot(tx + .5 - x, ty + .5 - y) <= r + .3) visible[ty * n + tx] = 1; };
     // An ally shows what it sees.
     const ally = Realm.state.towns.find(t => t.pact === "ALLIANCE")?.id ?? 0, isOurs = thing => thing.owner === 0 || thing.owner === ally;
-    for (const u of Realm.units.values()) if (isOurs(u)) see(u.toX, u.toY, Realm.rules.kinds[u.kind].sight);
+    for (const u of Realm.units.values()) if (isOurs(u)) see(u.toX, u.toY, Realm.rules.kinds[u.kind].sight + (u.owner === 0 ? Research.gain("SPYGLASS") : 0));
     for (const s of Realm.sites.values()) if (isOurs(s)) { const rule = Realm.rules.structures[s.structure]; see(s.x + rule.size / 2, s.y + rule.size / 2, s.built === 1 ? rule.sight : 2); }
   }
 
@@ -336,6 +336,7 @@ const Main = (() => {
       order("move", thing.x + .5, thing.y + .5, list(heroes.slice(0, 1))); MapView.mark(thing.x + .5, thing.y + .5, "move"); Sound.play("order");
       return;
     }
+    if (thing?.stall && units.some(u => u.kind === "CART")) { Deals.send(thing.number, list(units)); MapView.mark(thing.x + .5, thing.y + .5, "move"); return; }
     const workers = units.filter(u => ruleOf(u).isWorker), others = units.filter(u => !ruleOf(u).isWorker), traders = units.filter(u => ruleOf(u).isTrader);
     const isEnemy = thing && thing.owner !== undefined && Realm.isEnemy(0, thing.owner);
     const middle = thing?.structure ? Realm.rules.structures[thing.structure].size / 2 : 0;

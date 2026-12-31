@@ -95,6 +95,8 @@ public final class RealmView {
         rules.put("renew", Merchant.RENEW);
         rules.put("present", Envoys.GIFT);
         rules.putAll(RewardView.rules());
+        rules.putAll(DealView.rules());
+        rules.put("study", StudyView.rules());
         Map<String, Object> bosses = new LinkedHashMap<>();
         for (Boss b : Boss.values()) bosses.put(b.kind.name(), Map.of("army", b.army, "loot", price(b.loot), "gems", b.gems, "chest", b.isRoyal ? "royal" : "chest", "isTitan", b.isTitan()));
         rules.put("bosses", bosses);
@@ -117,7 +119,7 @@ public final class RealmView {
         rules.put("seasons", Arrays.stream(Season.values()).map(s -> Map.of("id", s, "label", s.label, "effect", s.effect, "feast", s.feast, "task", s.duty.label, "ticks", s.ticks)).toList());
         rules.put("weathers", Arrays.stream(Weather.values()).collect(Collectors.toMap(Weather::name, w -> Map.of("label", w.label, "effect", w.effect))));
         Map<String, Object> beasts = new LinkedHashMap<>();
-        for (Beast b : Beast.values()) beasts.put(b.name(), Map.of("kind", b.kind, "rarity", b.rarity, "effect", b.effect, "names", b.names));
+        for (Beast b : Beast.values()) beasts.put(b.name(), Map.of("kind", b.kind, "rarity", b.rarity, "effect", b.effects(), "names", b.names));
         rules.put("beasts", beasts);
         rules.put("nests", Stable.NESTS);
         rules.put("eggs", Arrays.stream(Egg.TICKS).boxed().toList());
@@ -160,7 +162,7 @@ public final class RealmView {
         view.put("me", Persona.view(lord));
         view.putAll(Map.of("gems", lord.gems, "dens", lord.dens));
         view.put("crafts", Arrays.stream(lord.crafts).boxed().toList());
-        view.put("rates", Arrays.stream(Stuff.values()).map(s -> s == Stuff.GOLD ? List.of(0, 0) : List.of(Rates.purchase(lord.rates, s), Rates.sale(lord.rates, s))).toList());
+        view.put("rates", Arrays.stream(Stuff.values()).map(s -> s == Stuff.GOLD ? List.of(0, 0) : List.of(Rates.purchase(lord, s), Rates.sale(lord, s))).toList());
         HeroView.put(view, realm, lord);
         BagView.put(view, lord);
         view.put("prizes", lord.prizes.stream().map(RealmView::prize).toList());
@@ -174,6 +176,8 @@ public final class RealmView {
         view.put("powers", powers(realm, player));
         view.put("merchant", merchant(realm, lord));
         view.putAll(RewardView.state(lord));
+        view.putAll(DealView.state(realm, lord));
+        view.put("study", StudyView.state(realm, lord));
         view.put("canMove", realm.canMove());
         // Everybody hears where a boss lives. How it is now needs somebody who sees it.
         view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> boss(realm, u)).toList());
@@ -519,7 +523,7 @@ public final class RealmView {
         if (isVisible && s.structure.guards() > 0) one.put("guards", s.guards.stream().map(u -> List.of(u.id, u.kind, u.hp)).toList());
         if (!isOwn) return one;
         if (s.level > 0 && s.isReady && s.level < Upgrades.MOST) one.put("next", price(Upgrades.price(s, realm.lords.get(s.owner).age)));
-        if (s.levelAt > 0) one.put("rise", List.of(Math.max(0, s.levelAt - realm.ticks()), Upgrades.ticks(s)));
+        if (s.levelAt > 0) one.put("rise", List.of(Math.max(0, s.levelAt - realm.ticks()), Upgrades.ticks(s, realm.lords.get(s.owner))));
         if (!s.queue.isEmpty()) {
             one.put("queue", s.queue.stream().map(Site.Item::name).toList());
             one.put("progress", round((double) s.progress / s.queue.getFirst().ticks()));

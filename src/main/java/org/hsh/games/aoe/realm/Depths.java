@@ -224,7 +224,7 @@ final class Depths {
             heal(delve, SPRING);
             delve.cries = Math.min(MOST_CRIES, delve.cries + 1);
         }
-        pay(delve);
+        pay(lord, delve);
         doors(delve);
     }
 
@@ -273,7 +273,7 @@ final class Depths {
         strike(lord, delve, tick < delve.cryUntil ? 2 : 1);
         strikeBack(delve);
         if (delve.people.isEmpty()) finish(lord, true);
-        else if (!delve.isFight()) win(delve);
+        else if (!delve.isFight()) win(lord, delve);
     }
 
     private void strike(Lord lord, Delve delve, int speed) {
@@ -294,17 +294,17 @@ final class Depths {
         }
     }
 
-    private void win(Delve delve) {
+    private void win(Lord lord, Delve delve) {
         heal(delve, delve.has(Talent.HEALER) ? REST + HEALER : REST);
         delve.isWon = delve.chamber == Chamber.BOSS;
-        pay(delve);
+        pay(lord, delve);
         doors(delve);
     }
 
     /** An archer looks for the weakest monster, all others take the one in front of them. */
     private void hit(Lord lord, Delve delve, Unit unit) {
         Foe foe = unit.reach() > 0 ? delve.foes.stream().min(Comparator.comparingInt(f -> f.hp)).orElseThrow() : delve.foes.get(delve.people.indexOf(unit) % delve.foes.size());
-        int damage = Math.max(1, (int) Math.round(realm.might.blow(unit, foe.kind)));
+        int damage = Math.max(1, (int) Math.round(realm.might.blow(lord, unit, foe.kind)));
         foe.hp -= damage;
         delve.hits.add(new Delve.Hit(delve.time(realm), unit.id, foe.id, damage));
         if (foe.hp > 0) return;
@@ -313,7 +313,7 @@ final class Depths {
         for (Unit hero : delve.people) {
             if (hero.hero == null) continue;
             int hp = hero.hero.hp();
-            if (hero.hero.learn(foe.kind.lesson())) hero.hp += hero.hero.hp() - hp;
+            if (hero.hero.learn(lord, foe.kind.lesson())) hero.hp += hero.hero.hp() - hp;
         }
     }
 
@@ -371,8 +371,8 @@ final class Depths {
     }
 
     /** The treasure of the room goes to the bags of the group. */
-    private void pay(Delve delve) {
-        double factor = delve.chamber.loot * (1 + AGE * delve.level) * (1 + ROOM * (delve.room - 1)) * (delve.has(Talent.GOLDHAND) ? 1.5 : 1);
+    private void pay(Lord lord, Delve delve) {
+        double factor = delve.chamber.loot * (1 + AGE * delve.level) * (1 + ROOM * (delve.room - 1)) * (delve.has(Talent.GOLDHAND) ? 1.5 : 1) * (1 + lord.gain(Research.LOCKPICKS));
         delve.gold += GOLD * factor;
         delve.stuff += STUFF * factor;
         if (delve.chamber == Chamber.HOARD || delve.chamber == Chamber.TREASURE) {

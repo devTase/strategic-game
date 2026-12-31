@@ -63,8 +63,8 @@ class WorksTest {
 
     @Test
     void eachAgeBeforeTheLastOneBringsOne() {
-        assertEquals(List.of(Age.values()).subList(0, 9), works().stream().map(s -> s.age).toList());
-        assertTrue(works().stream().allMatch(s -> s.landmark() == null && s.perk() != Perk.DRILL && !s.effect.isEmpty() && s.most() > 0));
+        assertEquals(List.of(Age.values()).subList(0, 9), works().stream().filter(s -> s != Structure.UNIVERSITY).map(s -> s.age).toList());
+        assertTrue(works().stream().allMatch(s -> s.landmark() == null && (s.perk() == Perk.DRILL) == (s == Structure.UNIVERSITY) && !s.effect.isEmpty() && s.most() > 0));
         assertEquals(works().size(), works().stream().map(Structure::perk).distinct().count());
     }
 

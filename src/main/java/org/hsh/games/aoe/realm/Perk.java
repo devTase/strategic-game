@@ -9,7 +9,7 @@ public enum Perk {
     STORE("More from each load that comes here", 2),
     DRILL("Everything here is ready sooner", 3),
     ARROWS("Its shots hit harder", 3),
-    TRADE("Your traders bring more gold", 2),
+    TRADE("Your traders bring more", 2),
     REST("Your heroes rest less", 3),
     VISITORS("Visitors pay more gold", 5),
     GLORY("Your people work and fight better", .5),

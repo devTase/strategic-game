@@ -49,6 +49,7 @@ final class WorksView {
             case TRAINING_YARD -> count(Works.pupils(realm, lord, site).size(), "hero", "heroes") + " learn, " + Math.round(Works.LESSON * factor) * 6 + " points each minute";
             case BEACON -> "Sees enemies up to " + Math.round(Beacon.range(site)) + " tiles away";
             case MENAGERIE -> "Eggs hatch " + Math.round(Works.WARMTH * factor) * 10 + "% sooner. Animals at home: " + lord.pets.stream().filter(p -> p.unit == 0).count();
+            case UNIVERSITY -> "Research goes " + Math.round(100 * (factor - 1 + lord.gain(Research.LIBRARIES))) + "% faster";
             default -> Math.round(Works.interest(lord, factor)) + " gold each minute";
         };
     }

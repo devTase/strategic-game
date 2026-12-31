@@ -913,5 +913,5 @@ const Art = (() => {
     if (!back) { draw([p(-10, 0), p(20, 0)], "#d8c9a0", 1.8); draw([p(17, -2.4), p(22, 0), p(17, 2.4)], "#c6cacf", 2); }
   }
 
-  return { building, barrier, growth, bow, at, styleOf, SIDES, PLANS, pen: { shape, line, inside, wallLeft, wallRight, box, roofArea, gable, pyramid, knob, turret, door, windowAt, yard, shadow, barrel, crate, sack, logs, fence, post, chimney, top, battlements, css, dark, roofOf, bodyOf, baseOf, random: () => random(), get g() { return g; }, get isWhite() { return isWhite; } } };
+  return { building, barrier, growth, bow, at, styleOf, SIDES, PLANS, kit: { yard, shadow, box, top, gable, turret, glass, door, windowAt, shape, line, css, dark, roofOf, bodyOf, baseOf, tones: { THATCH, TILES, COPPER, GILT }, get g() { return g; }, get isWhite() { return isWhite; } }, pen: { shape, line, inside, wallLeft, wallRight, box, roofArea, gable, pyramid, knob, turret, door, windowAt, yard, shadow, barrel, crate, sack, logs, fence, post, chimney, top, battlements, css, dark, roofOf, bodyOf, baseOf, random: () => random(), get g() { return g; }, get isWhite() { return isWhite; } } };
 })();

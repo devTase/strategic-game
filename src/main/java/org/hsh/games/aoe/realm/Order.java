@@ -41,6 +41,14 @@ public sealed interface Order {
     sealed interface Voyage extends Order {
     }
 
+    /** Something that trade carts do without more orders. */
+    sealed interface Peddle extends Order {
+    }
+
+    /** Something for the university. */
+    sealed interface Study extends Order {
+    }
+
     record Move(List<Integer> units, double x, double y) implements Order {
     }
 
@@ -265,6 +273,10 @@ public sealed interface Order {
     record Route(List<Integer> units, int site) implements Order {
     }
 
+    /** Carts look for deals on the map, again and again. {@code deal} is the one that the nearest cart takes first, or 0. */
+    record Seek(List<Integer> units, int deal) implements Peddle {
+    }
+
     /** Soldiers follow an own unit and fight everybody who comes near. */
     record Escort(List<Integer> units, int unit) implements Order {
     }
@@ -311,6 +323,14 @@ public sealed interface Order {
 
     /** The beacon calls all soldiers without work. */
     record CallGuards(int site) implements Service {
+    }
+
+    /** Starts the next step of a research. */
+    record StartStudy(org.hsh.games.aoe.realm.Research research) implements Study {
+    }
+
+    /** Stops the research that goes on. The town gets the price back. */
+    record StopStudy() implements Study {
     }
 
     /** Ends the mission of a squad without a prize. */

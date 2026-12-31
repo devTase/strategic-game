@@ -20,6 +20,11 @@ final class Pet implements Serializable {
     int unit;
     /** It can come to the map again from this tick on. */
     int readyAt;
+    /** The unit that it poisoned, and until when. */
+    int victim;
+    int victimUntil;
+    /** The Grumbler can burp again from this tick on. */
+    int burpAt;
 
     Pet(Beast beast) {
         this.beast = beast;

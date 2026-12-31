@@ -47,7 +47,7 @@ final class Merchant {
             lord.wares.add(luck.nextBoolean() ? load(lord, loads.get(1), luck) : purse(lord));
             lord.wares.add(thing(lord, luck));
             lord.wares.add(card(lord, luck));
-            lord.wares.add(luck.nextInt(3) == 0 ? ware(lord, Goods.ROYAL, 0, Fortune.ROYAL_CHEST) : ware(lord, Goods.CHEST, Fortune.CHEST.gold(), 0));
+            lord.wares.add(luck.nextInt(3) == 0 ? ware(lord, Goods.ROYAL, 0, Fortune.ROYAL_CHEST) : ware(lord, Goods.CHEST, asked(lord, Fortune.CHEST.gold()), 0));
             lord.wares.add(ware(lord, luck.nextBoolean() ? Goods.FEAST : Goods.DRUMS, 0, Goods.GEMS));
         } else {
             lord.wares.add(load(lord, loads.get(1), luck));
@@ -67,9 +67,14 @@ final class Merchant {
         return new Ware(++lord.lastWare, goods, null, null, null, 0, gold, gems, false);
     }
 
+    /** The price in gold for a town that can haggle. */
+    private static int asked(Lord lord, double gold) {
+        return (int) Math.round(gold * (1 - lord.gain(Research.HAGGLING)));
+    }
+
     private static Ware load(Lord lord, Stuff stuff, Random luck) {
         int amount = scaled(lord, (int) (LOAD * (.8 + .6 * luck.nextDouble())));
-        int gold = (int) Math.round(amount / 100.0 * Rates.start()[stuff.ordinal()] * LOAD_PRICE);
+        int gold = asked(lord, amount / 100.0 * Rates.start()[stuff.ordinal()] * LOAD_PRICE);
         return new Ware(++lord.lastWare, Goods.LOAD, Price.only(stuff, amount), null, null, 0, gold, 0, false);
     }
 
@@ -81,7 +86,7 @@ final class Merchant {
         Rarity rarity = roll(THINGS, luck);
         Slot slot = Slot.values()[luck.nextInt(Slot.values().length)];
         Gear gear = new Gear(++lord.lastGear, slot, rarity, rarity.power + luck.nextInt(3), Trait.roll(rarity, luck));
-        return new Ware(++lord.lastWare, Goods.THING, null, gear, null, 0, rarity.gold * THING_PRICE, 0, false);
+        return new Ware(++lord.lastWare, Goods.THING, null, gear, null, 0, asked(lord, (double) rarity.gold * THING_PRICE), 0, false);
     }
 
     private static Ware card(Lord lord, Random luck) {

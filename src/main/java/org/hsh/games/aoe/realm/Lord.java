@@ -125,6 +125,10 @@ final class Lord implements Serializable {
     /** The level of each {@link Relic}. */
     int[] relics = new int[Relic.values().length];
 
+    /** The steps of each {@link Research} that are complete, and the one that goes on now, or null. */
+    int[] studies = new int[Research.values().length];
+    Study study;
+
     /** The eggs and the animals from them. */
     List<Egg> eggs = new ArrayList<>();
     int lastEgg;
@@ -157,6 +161,9 @@ final class Lord implements Serializable {
     double[] brought = new double[Stuff.values().length];
     double[] income = new double[Stuff.values().length];
 
+    /** Room that an admin gives. Nobody saves it. */
+    transient int places;
+
     Lord(int id, int size) {
         this.id = id;
         known = new Sight(size);
@@ -185,7 +192,7 @@ final class Lord implements Serializable {
         deeds = Arrays.copyOf(deeds, Duty.values().length);
         addPets();
         addParts();
-        medals = Arrays.copyOf(medals, Medal.values().length);
+        addProgress();
         if (chronicle != null) chronicle.update(deeds.length);
     }
 
@@ -195,6 +202,12 @@ final class Lord implements Serializable {
         view = Sight.of(visible);
         explored = null;
         visible = null;
+    }
+
+    /** New medals and researches begin at zero. */
+    private void addProgress() {
+        medals = Arrays.copyOf(medals, Medal.values().length);
+        studies = studies == null ? new int[Research.values().length] : Arrays.copyOf(studies, Research.values().length);
     }
 
     private void addPets() {
@@ -250,6 +263,16 @@ final class Lord implements Serializable {
 
     int relic(Relic relic) {
         return relics[relic.ordinal()];
+    }
+
+    /** The number that a research gives now. */
+    int learned(Research research) {
+        return studies[research.ordinal()] * research.part;
+    }
+
+    /** The same as a part of one, for a research in percent. */
+    double gain(Research research) {
+        return learned(research) / 100.0;
     }
 
     int craftLevels() {

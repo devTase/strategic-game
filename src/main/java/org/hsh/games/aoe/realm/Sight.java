@@ -42,6 +42,14 @@ final class Sight implements Serializable {
         return has(tile % size, tile / size);
     }
 
+    /** True if one tile of this building is here. */
+    boolean touches(Site site) {
+        for (int y = site.y; y < site.y + site.structure.size; y++) {
+            for (int x = site.x; x < site.x + site.structure.size; x++) if (has(x, y)) return true;
+        }
+        return false;
+    }
+
     /** False if the tile was there before. */
     boolean add(int x, int y) {
         int number = y / BLOCK * side + x / BLOCK;

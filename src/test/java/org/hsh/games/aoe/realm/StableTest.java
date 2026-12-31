@@ -58,17 +58,17 @@ class StableTest {
         lord.eggs.add(new Egg(1, Rarity.EPIC, realm.ticks() + Egg.TICKS[2]));
         realm.rest(3600);
         assertTrue(realm.execute(P, new Order.Hatch(1)).ok());
-        assertEquals(Beast.GRIFFIN, lord.pets.getFirst().beast);
+        assertEquals(Rarity.EPIC, lord.pets.getFirst().beast.rarity);
     }
 
     @Test
     void aSecondAnimalOfTheSameTypeTeachesTheFirst() {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 2 * Beast.of(Rarity.LEGENDARY).size(); i++) {
             lord.eggs.add(new Egg(i, Rarity.LEGENDARY, 0));
             assertTrue(realm.execute(P, new Order.Hatch(i)).ok());
         }
-        assertEquals(1, lord.pets.size());
-        assertTrue(lord.pets.getFirst().level > 1);
+        assertEquals(Beast.of(Rarity.LEGENDARY).size(), lord.pets.size());
+        assertTrue(lord.pets.stream().allMatch(p -> p.level > 1));
     }
 
     @Test

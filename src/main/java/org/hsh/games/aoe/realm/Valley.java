@@ -199,6 +199,7 @@ final class Valley {
                 copy.target = copy.job;
             }
         }
+        Venture.move(unit, copy);
         copy.squad = unit.squad;
         copy.isRoaming = unit.isRoaming;
         copy.hero = unit.hero;

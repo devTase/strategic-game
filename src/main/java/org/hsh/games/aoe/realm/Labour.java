@@ -165,7 +165,7 @@ final class Labour {
         }
         if (unit.way != null && !realm.walk(unit) || !isInside) return;
         // In the winter the farmer waits for the spring.
-        int work = Math.max(realm.skies.farm(), realm.lords.get(farm.owner).estate.harvest);
+        int work = realm.might.farm(realm.lords.get(unit.owner));
         if (work > 0 && piece(unit, Stuff.FOOD, (int) Math.round(Growth.FARM_PACE * 100.0 / work / (1 + Upgrades.bonus(farm)))) && unit.amount % 4 == 0 && unit.task == Task.GATHER) {
             realm.routeNear(unit, farm.x + realm.random.nextInt(farm.structure.size), farm.y + realm.random.nextInt(farm.structure.size));
         }
@@ -262,12 +262,12 @@ final class Labour {
         }
         if (unit.way != null && !realm.walk(unit)) return;
         if (site.isReady) {
-            site.hp = Math.min(site.most, site.hp + REPAIR * site.most / site.structure.work);
+            site.hp = Math.min(site.most, site.hp + REPAIR * (1 + realm.lords.get(site.owner).gain(Research.REPAIR_CREWS)) * site.most / site.structure.work);
             return;
         }
         long builders = realm.census.units(site.owner).stream().filter(u -> u.task == Task.BUILD && u.target == site.id && u.way == null).count();
         // Two builders are faster than one, but not two times as fast.
-        double part = 3.0 / (builders + 2);
+        double part = 3.0 / (builders + 2) * (1 + realm.lords.get(site.owner).gain(Research.CRANES));
         site.work += part;
         site.hp = Math.min(site.most, site.hp + part * site.most * .9 / site.structure.work);
         if (site.work < site.structure.work) return;

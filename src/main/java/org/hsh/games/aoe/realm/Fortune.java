@@ -108,7 +108,7 @@ final class Fortune {
             return;
         }
         int more = lord.heroes.stream().anyMatch(h -> h.unit > 0 && h.champion.talent == Talent.GOLDHAND) ? 2 : 1;
-        int gold = (20 + 5 * random.nextInt(9)) * more;
+        int gold = (int) Math.round((20 + 5 * random.nextInt(9)) * more * (1 + lord.gain(Research.TREASURE_LORE)));
         int gems = (1 + random.nextInt(4)) * more;
         lord.stock[Stuff.GOLD.ordinal()] += gold;
         lord.gems += gems;

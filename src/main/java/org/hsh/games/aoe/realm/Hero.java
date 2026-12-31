@@ -99,6 +99,11 @@ final class Hero implements Serializable {
         return level > before;
     }
 
+    /** The same with what the town of the hero learned. */
+    boolean learn(Lord lord, int lesson) {
+        return learn((int) Math.round(lesson * (1 + lord.gain(Research.HERO_TALES))));
+    }
+
     /** Cards for the next star, or 0 if there is none. */
     int cardsNeeded() {
         return stars < CARDS.length ? CARDS[stars] : 0;

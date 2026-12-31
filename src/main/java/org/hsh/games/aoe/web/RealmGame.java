@@ -20,6 +20,7 @@ import org.hsh.games.aoe.realm.Rarity;
 import org.hsh.games.aoe.realm.Realm;
 import org.hsh.games.aoe.realm.RealmView;
 import org.hsh.games.aoe.realm.Reply;
+import org.hsh.games.aoe.realm.Research;
 import org.hsh.games.aoe.realm.Slot;
 import org.hsh.games.aoe.realm.Structure;
 import org.hsh.games.aoe.realm.Stuff;
@@ -95,7 +96,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "townlist.js", "townlist.css", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "townlist.js", "townlist.css", "main.js", "icon.svg");
     }
 
     @Override
@@ -290,6 +291,7 @@ final class RealmGame implements Page {
             case "refill" -> new Order.Refill(number(parts, 1));
             case "purchase" -> new Order.Buy(number(parts, 1));
             case "route" -> new Order.Route(units(parts, 2), number(parts, 1));
+            case "seek" -> new Order.Seek(units(parts, 2), number(parts, 1));
             case "escort" -> new Order.Escort(units(parts, 2), number(parts, 1));
             case "propose" -> new Order.Propose(number(parts, 1), Wish.valueOf(part(parts, 2)), parts.size() > 3 ? Price.only(Stuff.valueOf(part(parts, 3)), number(parts, 4)) : Price.FREE);
             case "answer" -> new Order.Answer(number(parts, 1), part(parts, 2).equals("yes"));
@@ -313,6 +315,7 @@ final class RealmGame implements Page {
             case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
             case "renew" -> new Order.Renew();
             case "gift", "claim", "step" -> reward(parts);
+            case "study", "unstudy" -> study(parts);
             case "recall" -> new Order.Recall(number(parts, 1));
             case "send" -> new Order.Send(number(parts, 1), number(parts, 2));
             default -> muster(parts);
@@ -361,6 +364,10 @@ final class RealmGame implements Page {
             case "land" -> new Order.Land(units(parts, 3), decimal(parts, 1), decimal(parts, 2));
             default -> new Order.Unload(number(parts, 1), parts.size() > 2 ? units(parts, 2) : List.of());
         };
+    }
+
+    private static Order study(List<String> parts) {
+        return parts.getFirst().equals("study") ? new Order.StartStudy(Research.valueOf(part(parts, 1))) : new Order.StopStudy();
     }
 
     private static Order descent(List<String> parts) {

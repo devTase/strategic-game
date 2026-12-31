@@ -20,7 +20,7 @@ const Missions = (() => {
       h("header", {}, h("h1", {}, "Missions"), h("button", { class: "plain", onclick: () => Squads.open(squad) }, "Squads"), h("button", { class: "plain close", onclick: close }, "Close")),
       all.length ? h("ul", { class: "squads" }, all.map(x => h("li", { key: x.number }, h("button", { class: x.mission ? "away" : null, "aria-pressed": String(x.number === squad), onclick: () => { squad = x.number; draw(); } },
           pic(Panel.squadFace(x)), h("span", {}, h("b", {}, `Squad ${x.number}`), x.mission ? h("small", {}, x.isRecalled ? "On its way home" : Realm.rules.missions[x.mission].label) : h("small", { title: "Strength" }, pic("sign:attack"), x.strength)),
-          x.mission && h("em", {}, clock(x.left)), x.mission && !x.isRecalled && Panel.meter(1 - x.left / Realm.rules.missions[x.mission].ticks, true)))))
+          x.mission && h("em", {}, clock(x.left)), x.mission && !x.isRecalled && Panel.meter(1 - x.left / Research.sooner("ROAD_MAPS", Realm.rules.missions[x.mission].ticks), true)))))
         : h("p", {}, "Select a hero and some soldiers, and press Control + 1. Then they are squad 1."),
       own?.mission && !own.isRecalled && h("div", { class: "back" }, h("span", {}, `${own.chance}% success`), h("button", { class: "plain", title: "The squad comes home without a prize", onclick: () => Main.order("recall", own.number) }, "Call back")),
       h("ul", { class: "offers" }, s.offers.map(o => offer(o, own)))));
@@ -29,7 +29,7 @@ const Missions = (() => {
   function offer(o, own) {
     const rule = Realm.rules.missions[o.mission], chance = own && !own.mission ? o.chances[own.number - 1] : null;
     return h("li", { key: o.id }, pic(`mission:${o.mission}`), h("div", {}, h("h2", {}, rule.label), h("p", {}, rule.text), loot(o)),
-      h("div", { class: "go" }, h("span", { title: "Time" }, span(rule.ticks)), h("span", { title: "Strength that the mission needs" }, pic("sign:attack"), o.need),
+      h("div", { class: "go" }, h("span", { title: "Time" }, span(Research.sooner("ROAD_MAPS", rule.ticks))), h("span", { title: "Strength that the mission needs" }, pic("sign:attack"), o.need),
         chance != null && own.leader && h("b", { class: chance >= 80 ? "good" : chance < 50 ? "bad" : null }, `${chance}% success`),
         own && !own.mission && (own.leader ? own.isHome ? h("button", { class: "main", disabled: chance < 20, onclick: async () => { if (await Main.order("send", own.number, o.id)) Sound.play("order"); } }, "Send") : h("button", { onclick: () => Main.callHome(own) }, "Call home")
           : h("small", {}, "Needs a hero"))));

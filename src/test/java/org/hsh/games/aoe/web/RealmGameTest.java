@@ -1,6 +1,8 @@
 package org.hsh.games.aoe.web;
 
 import org.hsh.games.aoe.Storage;
+import org.hsh.games.aoe.realm.Beast;
+import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.Structure;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -65,7 +67,7 @@ class RealmGameTest {
 
     @Test
     void thePageHasAPictureAndAPlaceForEachBuilding() throws IOException {
-        String pictures = page("buildings.js") + page("plans.js");
+        String pictures = page("buildings.js") + page("plans.js") + page("university.js").replace("  Art.PLANS.UNIVERSITY = age", "    UNIVERSITY(age)");
         String panel = page("panel.js");
         String pages = panel.substring(panel.indexOf("const HOMES"), panel.indexOf("const CRAFTS"));
         for (Object structure : names("Structure")) {
@@ -79,6 +81,15 @@ class RealmGameTest {
         RealmGame game = start();
         assertTrue(game.act(List.of("hire", "1", "MILITIA")).contains("You need a tavern."));
         assertTrue(game.act(List.of("callguards", "1")).contains("You need a beacon."));
+    }
+    @Test
+    void thePageHasADrawingAndASizeForEachBeast() throws IOException {
+        String figures = page("figures.js") + page("companions.js");
+        for (Object beast : names("Beast")) {
+            Kind kind = ((Beast) beast).kind;
+            assertTrue(figures.contains(kind + ": { tall"), "no size for " + beast);
+            assertTrue(figures.matches("(?s).*const TAME = \\{[^\n]*\\b" + kind + "\\b.*") || figures.matches("(?s).*assign\\(TAME, \\{[^\n]*\\b" + kind + ": .*"), "no drawing for " + beast);
+        }
     }
 
     private static String page(String file) throws IOException {
@@ -100,6 +111,27 @@ class RealmGameTest {
         RealmGame game = start();
         assertTrue(game.state("").contains("\"holds\":{"));
         assertTrue(game.files().containsAll(List.of("townlist.js", "townlist.css")));
+    }
+
+    @Test
+    void thePageHasAPlaceAndASignForEachResearch() throws IOException {
+        String tree = page("research.js");
+        String signs = page("panel.js") + page("university.js");
+        for (Object research : names("Research")) {
+            assertTrue(tree.contains(" " + research + ": ["), "no place for " + research);
+            String picture = tree.split(" " + research + ": \\[")[1].split("\"")[1];
+            if (picture.startsWith("sign:s") && picture.length() > 7 && Character.isUpperCase(picture.charAt(6))) assertTrue(signs.contains(" " + picture.substring(5) + "() {"), "no sign " + picture);
+        }
+        assertTrue(page("university.js").contains("Art.PLANS.UNIVERSITY"));
+    }
+
+    @Test
+    void thePageCanStartAndStopAResearch() {
+        RealmGame game = start();
+        assertTrue(game.act(List.of("study", "DRILL_BOOKS")).contains("You need a university."));
+        assertTrue(game.act(List.of("unstudy")).contains("There is no research to stop."));
+        assertThrows(IllegalArgumentException.class, () -> game.act(List.of("study", "NOTHING")));
+        game.close();
     }
 
     @Test

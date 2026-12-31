@@ -246,11 +246,13 @@ const MapView = (() => {
     }
     nodesIn(view.left - 70, view.right + 70, view.top - 50, view.bottom + 110, node => things.push([node.x + node.y + 1, 1, node]));
     for (const unit of Realm.units.values()) if (isNear(...toPlane(unit.x, unit.y), 30)) things.push([unit.x + unit.y, 2, unit]);
+    things.push(...Deals.things(isNear));
     things.sort((a, b) => a[0] - b[0]);
     drawFallen(now);
     for (const [, type, thing] of things) {
       if (type === 0) drawSite(thing, now);
       else if (type === 1) { picture(nodeArt(thing), ...nodePlace(thing)); if (thing.growth === "FISH") leap(thing, now); }
+      else if (type === 3) Deals.stand(g, thing);
       else drawUnit(thing, now);
     }
     drawArrows(now); drawDust(now);
@@ -277,6 +279,7 @@ const MapView = (() => {
     }
     Levels.draw(g, toPlane, isNear, camera.zoom, now);
     Voyage.draw(g, toPlane, isNear, camera.zoom);
+    Deals.draw(g, isNear, camera.zoom, now);
     const hunt = Realm.state.hunt; if (hunt?.spot && hunt.dug > 0) { const [x, y] = toPlane(...hunt.spot); bar(x, y + 22, 46, hunt.dug); }
     drawMarks(now); drawGhost(); drawRally(now);
     SmallMap.draw(now);
@@ -350,7 +353,7 @@ const MapView = (() => {
     g.font = "700 14px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineWidth = 3; g.lineJoin = "round";
     for (const d of Realm.gains) {
       const t = (now - d.at) / 1500, [x, y] = toPlane(d.x, d.y); g.globalAlpha = Math.min(1, (1 - t) * 2);
-      g.strokeStyle = "rgb(16 10 6 / .85)"; g.fillStyle = "#ffd873"; g.strokeText(`+${d.gold}`, x, y - 30 - t * 26); g.fillText(`+${d.gold}`, x, y - 30 - t * 26);
+      g.strokeStyle = "rgb(16 10 6 / .85)"; g.fillStyle = d.ink ?? "#ffd873"; g.strokeText(`+${d.gold}`, x, y - 30 - t * 26); g.fillText(`+${d.gold}`, x, y - 30 - t * 26);
     }
     g.globalAlpha = 1;
   }
@@ -395,10 +398,10 @@ const MapView = (() => {
     for (let i = 0; i < 6; i++) { const q = (t * 3 + i / 6) % 1; g.strokeStyle = `rgb(236 246 246 / ${(1 - q) * (1 - t)})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x + Math.sin(i * 2.4) * wide * .6, y + Math.cos(i * 1.7) * 5, 3 + q * 9, 1.4 + q * 4, 0, 0, 7); g.stroke(); }
   }
 
-  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", OGRE_KING: "stomp", SLUDGE: "stomp", GAZER: "ray", DRAKE: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt" };
+  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", OGRE_KING: "stomp", SLUDGE: "stomp", GAZER: "ray", DRAKE: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt", GRUMBLER: "burp" };
   const shake = (ax, ay, bx, by, t) => quake(bx, by, t);
   /** Shots that are no arrows and no balls. */
-  const BLASTS = { DRAGON: (...way) => breathe(...way, false), HYDRA: (...way) => breathe(...way, true), GAZER: (...way) => Monsters.ray(g, ...way), OIL_CAULDRON: pour, STONE_GIANT: shake, TREANT: shake, COLOSSUS: shake, OGRE_KING: shake, SLUDGE: shake };
+  const BLASTS = { DRAGON: (...way) => breathe(...way, false), HYDRA: (...way) => breathe(...way, true), GAZER: (...way) => Monsters.ray(g, ...way), OIL_CAULDRON: pour, STONE_GIANT: shake, TREANT: shake, COLOSSUS: shake, OGRE_KING: shake, SLUDGE: shake, GRUMBLER: (...way) => Companions.burp(g, ...way) };
   function drawArrows(now) {
     for (const s of Realm.shots.values()) {
       const t = (now - s.at) / 380;
@@ -601,6 +604,7 @@ const MapView = (() => {
       const [x, y] = nodePlace(node);
       if (accepts(node) && Math.abs(px - x) < (Realm.denOf(node) ? 70 : 40) && Math.abs(py - y) < 90) things.push({ thing: node, depth: node.x + node.y + 1, x, y, art: nodeArt(node), isOn: Math.floor(tx) === node.x && Math.floor(ty) === node.y });
     });
+    things.push(...Deals.near(px, py, accepts));
     things.sort((a, b) => b.depth - a.depth);
     return (things.find(t => t.art && isPainted(t.art, px - t.x, py - t.y)) ?? things.find(t => t.isOn))?.thing ?? null;
   }
