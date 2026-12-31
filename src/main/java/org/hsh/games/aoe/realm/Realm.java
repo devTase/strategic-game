@@ -400,8 +400,8 @@ public final class Realm implements Serializable {
         Horizon.check(this);
     }
 
-    /** What only the player has. */
     private void checkPlayer(Lord lord) {
+        lord.lurker.advance(this, lord);
         stable.check(lord);
         treasure.check(lord);
         Museum.check(this, lord);
@@ -874,7 +874,7 @@ public final class Realm implements Serializable {
     /** A hero needs no room, but soldiers on a mission or on a ship keep theirs. */
     int people(int owner) {
         int away = (int) voyages.away(owner).stream().filter(u -> u.hero == null).count();
-        return away + guards(owner) + (int) census.units(owner).stream().filter(u -> u.owner == owner && u.hero == null && u.pet == null).count();
+        return away + guards(owner) + (int) census.units(owner).stream().filter(u -> u.owner == owner && u.hero == null && u.pet == null && u.kind != Kind.LURKER).count();
     }
 
     int room(int owner) {

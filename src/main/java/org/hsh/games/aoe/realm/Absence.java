@@ -52,6 +52,7 @@ final class Absence {
         lord.waresUntil -= passed;
         for (Unit unit : realm.census.units(lord.id)) if (unit.owner == lord.id) unit.hp = unit.maxHp();
         for (Unit unit : realm.voyages.aboard(lord.id)) unit.hp = unit.maxHp();
+        lord.lurker.rest(realm, lord, passed);
         realm.quests.check(lord);
         realm.merchant.check(lord);
         new Academy(realm, lord).work(passed);

@@ -156,7 +156,7 @@ final class Siege {
             realm.assault(unit, site.id);
             return;
         }
-        realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && !u.kind.isShip()).min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).ifPresent(u -> realm.assault(unit, u.id));
+        realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && !u.kind.isShip() && u.kind != Kind.LURKER).min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).ifPresent(u -> realm.assault(unit, u.id));
     }
 
     /** The light ends the night at once. The town gets the prize for the waves that it held before. */

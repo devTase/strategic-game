@@ -125,7 +125,7 @@ class GearTest {
     void eachBossAndEachEnemyHasABuffAndAMaterial() {
         for (Boss boss : Boss.values()) assertTrue(Buff.BOSSES.isAgainst(boss.kind));
         for (Kind kind : Kind.values()) {
-            if (kind.home != null || kind.isTame() || kind == Kind.HERO || kind == Kind.DEER) continue;
+            if (kind.home != null || kind.isTame() || kind == Kind.HERO || kind == Kind.DEER || kind == Kind.LURKER) continue;
             assertTrue(Arrays.stream(Buff.values()).anyMatch(b -> b.isAgainst(kind)), kind + " has no buff");
         }
         assertFalse(Buff.BEASTS.isAgainst(Kind.VILLAGER) || Buff.SOLDIERS.isAgainst(Kind.WOLF));

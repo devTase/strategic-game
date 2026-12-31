@@ -157,6 +157,9 @@ final class Lord implements Serializable {
     /** The battalions and the wars. Only the player has some. */
     Host host = new Host();
 
+    /** The man who explores the land. Only the player sends him out. */
+    Lurker lurker = new Lurker();
+
     /** The saga of the town, or null before the first real day. */
     Chronicle chronicle;
 
@@ -208,6 +211,7 @@ final class Lord implements Serializable {
     }
 
     private void addPlaces() {
+        if (lurker == null) lurker = new Lurker();
         if (estate == null) estate = new Estate();
         if (host == null) host = new Host();
     }

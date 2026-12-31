@@ -57,6 +57,18 @@ public sealed interface Order {
     sealed interface Command extends Campaign {
     }
 
+    /** Something that the player asks the {@link Lurker} to do. */
+    sealed interface Lurk extends Order {
+    }
+
+    /** Sends the lurker out to explore, or calls him home. */
+    record CallLurker(boolean isOut) implements Lurk {
+    }
+
+    /** The lurker goes to a place and explores from there. */
+    record SendLurker(double x, double y) implements Lurk {
+    }
+
     record Move(List<Integer> units, double x, double y) implements Order {
     }
 

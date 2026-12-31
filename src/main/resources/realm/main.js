@@ -50,7 +50,7 @@ const Realm = {
 const Main = (() => {
   const POLL = 100, NOTICE_TIME = 7000;
   /** Orders with a place on the map. */
-  const PLACED = new Set(["move", "march", "build", "wall", "rally", "land"]);
+  const PLACED = new Set(["move", "march", "build", "wall", "rally", "land", "lurkto"]);
   /** The end of a wall goes to a tower or a wall in this distance. */
   const GLUE = 1.7;
   /** A mouse that moves less than this many pixels made a click. */
@@ -204,10 +204,10 @@ const Main = (() => {
 
   // --- Selection and orders
 
-  const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0 && !Realm.isTame(u));
+  const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0 && !Realm.isTame(u) && u.kind !== "LURKER");
   const chosenSite = () => { const site = Realm.sites.get([...Realm.selection][0]); return site?.owner === 0 ? site : null; };
   function choose(ids) { Realm.selection = new Set(ids); Realm.lair = null; Realm.ghost = null; Realm.isAiming = false; Panel.draw(); }
-  const ruleOf = u => Realm.rules.kinds[u.kind], isSoldier = u => Boolean(u.hero) || ruleOf(u).isSoldier, canJoin = u => !ruleOf(u).isShip && !ruleOf(u).isTrader && !ruleOf(u).isWorker;
+  const ruleOf = u => Realm.rules.kinds[u.kind], isSoldier = u => Boolean(u.hero) || ruleOf(u).isSoldier, canJoin = u => !ruleOf(u).isShip && !ruleOf(u).isTrader && !ruleOf(u).isWorker && u.kind !== "LURKER";
   function aim() { Realm.isAiming = !Realm.isAiming; Realm.ghost = null; Panel.draw(); }
   function march(sx, sy, isMore) {
     const [x, y] = MapView.toMap(sx, sy);
@@ -322,7 +322,7 @@ const Main = (() => {
     const units = chosenUnits(), site = chosenSite(), [x, y] = MapView.toMap(sx, sy);
     const thing = MapView.pick(sx, sy, t => !Realm.selection.has(t.id));
     if (!units.length) {
-      if (!site || site.built < 1) return;
+      if (!site || site.built < 1) return Lurker.direct(x, y);
       const isWork = thing?.growth && Realm.rules.growths[thing.growth].stuff >= 0 || thing?.structure === "FARM" && thing.built === 1;
       const at = thing?.growth ? [thing.x + .5, thing.y + .5] : [x, y];
       order("rally", site.id, at[0].toFixed(2), at[1].toFixed(2), isWork ? thing.id : 0); MapView.mark(...at, "move"); Sound.play("order");
@@ -423,7 +423,7 @@ const Main = (() => {
     if (last?.type !== "box") return;
     if (box.hidden) { click(last.startX, last.startY, e.shiftKey); return; }
     box.hidden = true;
-    const units = MapView.inBox(Math.min(last.x, last.startX), Math.min(last.y, last.startY), Math.max(last.x, last.startX), Math.max(last.y, last.startY)).filter(u => !Realm.isTame(u)).map(u => u.id);
+    const units = MapView.inBox(Math.min(last.x, last.startX), Math.min(last.y, last.startY), Math.max(last.x, last.startX), Math.max(last.y, last.startY)).filter(u => !Realm.isTame(u) && u.kind !== "LURKER").map(u => u.id);
     if (units.length) { Sound.play("select"); choose(e.shiftKey ? [...chosenUnits().map(u => u.id), ...units] : units); } else if (!e.shiftKey) choose([]);
   });
   canvas.addEventListener("pointercancel", () => { drag = null; box.hidden = true; canvas.classList.remove("moving"); });
@@ -437,7 +437,7 @@ const Main = (() => {
     else MapView.pan(e.deltaX, e.deltaY);
   }, { passive: false });
 
-  SmallMap.listen((x, y) => command("move", x.toFixed(2), y.toFixed(2)));
+  SmallMap.listen((x, y) => command("move", x.toFixed(2), y.toFixed(2)) || Lurker.direct(x, y));
 
   // --- Keys
 

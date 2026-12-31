@@ -11,6 +11,7 @@ import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.Folk;
 import org.hsh.games.aoe.realm.Level;
 import org.hsh.games.aoe.realm.LevelView;
+import org.hsh.games.aoe.realm.LurkerView;
 import org.hsh.games.aoe.realm.Medal;
 import org.hsh.games.aoe.realm.Order;
 import org.hsh.games.aoe.realm.Part;
@@ -96,7 +97,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war.css", "townlist.js", "townlist.css", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war.css", "townlist.js", "townlist.css", "main.js", "icon.svg");
     }
 
     @Override
@@ -170,7 +171,7 @@ final class RealmGame implements Page {
         if (isAdmin) view.put("levy", Admin.kinds().stream().map(Kind::name).toList());
         view.put("isFresh", since == 0);
         if (since == 0) view.put("rules", RealmView.rules(realm));
-        view.putAll(LevelView.with(RealmView.state(realm, Realm.PLAYER, since), realm, Realm.PLAYER));
+        view.putAll(LurkerView.add(LevelView.with(RealmView.state(realm, Realm.PLAYER, since), realm, Realm.PLAYER), realm));
         if (away != null) view.put("away", Map.of("number", absences, "seconds", away.seconds(), "stock", away.stock(), "prize", away.prize()));
         return Json.write(view);
     }
@@ -247,7 +248,7 @@ final class RealmGame implements Page {
         int dy = realm.shiftY() - Integer.parseInt(shift[1]);
         if (dx == 0 && dy == 0) return order;
         int first = switch (name[0]) {
-            case "move", "march", "wall", "land" -> 1;
+            case "move", "march", "wall", "land", "lurkto" -> 1;
             case "build", "rally" -> 2;
             default -> order.size();
         };
@@ -316,6 +317,7 @@ final class RealmGame implements Page {
             case "renew" -> new Order.Renew();
             case "gift", "claim", "step" -> reward(parts);
             case "study", "unstudy" -> study(parts);
+            case "lurk", "lurkto" -> lurk(parts);
             case "recall" -> new Order.Recall(number(parts, 1));
             case "send" -> new Order.Send(number(parts, 1), number(parts, 2));
             default -> muster(parts);
@@ -329,6 +331,11 @@ final class RealmGame implements Page {
             case "pick" -> new Order.PickBest(number(parts, 1), number(parts, 2));
             default -> Campaign.order(parts);
         };
+    }
+
+    private static Order lurk(List<String> parts) {
+        if (parts.getFirst().equals("lurk")) return new Order.CallLurker(part(parts, 1).equals("out"));
+        return new Order.SendLurker(decimal(parts, 1), decimal(parts, 2));
     }
 
     private static Order reward(List<String> parts) {

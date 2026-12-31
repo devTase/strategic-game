@@ -172,7 +172,7 @@ final class Valley {
     }
 
     private void move(Unit unit) {
-        if (unit.horde > 0) return;
+        if (unit.horde > 0 || unit.kind == Kind.LURKER) return;
         if (unit.pet != null) {
             // It comes again beside its hero.
             unit.pet.unit = 0;

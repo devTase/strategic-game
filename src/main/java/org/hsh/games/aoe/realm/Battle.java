@@ -79,7 +79,7 @@ final class Battle {
     /** Nobody attacks a deer without an order. */
     private Unit nearestEnemy(int owner, double x, double y, double range, Predicate<Unit> canHit) {
         return realm.census.near(x, y, range).stream()
-                .filter(u -> u.kind != Kind.DEER && realm.isEnemy(owner, u.owner) && canHit.test(u))
+                .filter(u -> u.kind != Kind.DEER && u.kind != Kind.LURKER && realm.isEnemy(owner, u.owner) && canHit.test(u))
                 .filter(u -> !realm.isWarded(owner, u.x, u.y) && (owner == Realm.WILD || realm.isVisible(owner, u.x, u.y)))
                 .min(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y))).orElse(null);
     }
@@ -252,7 +252,7 @@ final class Battle {
 
     /** @param by null for the arrow of a building. {@code from} is the number of the unit or the building */
     void hit(Unit enemy, int force, Unit by, int owner, int from) {
-        if (realm.isWarded(owner, enemy.x, enemy.y)) return;
+        if (enemy.kind == Kind.LURKER || realm.isWarded(owner, enemy.x, enemy.y)) return;
         int damage = realm.stable.knacks.guard(enemy, enemy.kind.isSoldier() && realm.powers.has(Power.WALL, enemy) ? Math.max(1, (int) (force * Powers.WALL_PART)) : force);
         if (owner >= 0 && Boss.of(enemy.kind) != null) enemy.harm(owner, Math.min(damage, enemy.hp));
         enemy.hp -= damage;

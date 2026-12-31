@@ -45,7 +45,8 @@ final class Horizon {
     static void check(Realm realm) {
         if (realm.size < Realm.SIZE || realm.isWorld() || realm.size + STEP > LIMIT) return;
         for (Unit unit : realm.units.values()) {
-            if (unit.owner != Realm.PLAYER) continue;
+            // The lurker finds new land only where the player sends him.
+            if (unit.owner != Realm.PLAYER || unit.kind == Kind.LURKER && realm.lords.getFirst().lurker.mode != Lurker.Mode.SENT) continue;
             boolean isWest = unit.x < NEAR;
             boolean isNorth = unit.y < NEAR;
             boolean isEast = unit.x > realm.size - NEAR;

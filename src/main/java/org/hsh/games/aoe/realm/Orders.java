@@ -28,6 +28,7 @@ final class Orders {
         return switch (order) {
             case Order.Move o -> move(o, false);
             case Order.Voyage o -> realm.voyages.execute(lord, o);
+            case Order.Lurk o -> lord.lurker.order(realm, lord, o);
             case Order.March o -> march(o);
             case Order.Gather o -> gather(o);
             case Order.Build o -> build(o);
@@ -87,7 +88,7 @@ final class Orders {
 
     /** The own units of an order. Some can be dead since the player gave it. */
     private List<Unit> own(List<Integer> ids) {
-        return ids.stream().distinct().map(realm.units::get).filter(Objects::nonNull).filter(u -> u.owner == lord.id && u.pet == null).toList();
+        return ids.stream().distinct().map(realm.units::get).filter(Objects::nonNull).filter(u -> u.owner == lord.id && u.pet == null && u.kind != Kind.LURKER).toList();
     }
 
     private List<Unit> villagers(List<Integer> ids) {
@@ -631,7 +632,7 @@ final class Orders {
             return Reply.OK;
         }
         Unit unit = realm.units.get(o.id());
-        if (unit == null || unit.owner != lord.id) return Reply.no("This is not yours.");
+        if (unit == null || unit.owner != lord.id || unit.kind == Kind.LURKER) return Reply.no("This is not yours.");
         if (unit.pet != null) return Reply.no("Nobody sends this animal away.");
         if (unit.crew != null && !unit.crew.people.isEmpty()) return Reply.no("Let the people on this ship go on land first.");
         if (unit.kind == Kind.VILLAGER && realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && u.kind == Kind.VILLAGER).count() == 1) {

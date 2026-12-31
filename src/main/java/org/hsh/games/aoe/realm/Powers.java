@@ -249,7 +249,7 @@ final class Powers {
     private List<Unit> enemies(int owner, double x, double y, double range) {
         List<Unit> all = new ArrayList<>();
         for (Unit unit : realm.units.values()) {
-            if (Math.abs(unit.x - x) > range || Math.hypot(unit.x - x, unit.y - y) > range || unit.kind == Kind.DEER) continue;
+            if (Math.abs(unit.x - x) > range || Math.hypot(unit.x - x, unit.y - y) > range || unit.kind == Kind.DEER || unit.kind == Kind.LURKER) continue;
             if (realm.isEnemy(owner, unit.owner) && realm.isVisible(owner, unit.x, unit.y) && !realm.isWarded(owner, unit.x, unit.y)) all.add(unit);
         }
         return all;

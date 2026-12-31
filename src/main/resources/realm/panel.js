@@ -267,7 +267,7 @@ const Panel = (() => {
     }
     if (site?.built === 1 && site.structure === "MUSEUM") put(0, { picture: "sign:museum", label: "Museum", text: "Maps, collections and medals", act: () => Museum.open() });
     if (site?.built === 1 && site.structure === "UNIVERSITY") put(0, Research.order());
-    if (site && !units.length) { Works.orders(site, put); Levels.orders(site, put); }
+    if (!units.length) { if (site) { Works.orders(site, put); Levels.orders(site, put); } Lurker.orders(site, put); }
     if (units.length || site) put(14, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
     return list;
   }
@@ -328,7 +328,7 @@ const Panel = (() => {
       return;
     }
     if (units.length === 1) {
-      if (Realm.rules.bosses[units[0].kind]) { patch(box, boss(units[0].id, units[0].kind, units[0])); return; }
+      if (units[0].kind === "LURKER" || Realm.rules.bosses[units[0].kind]) { patch(box, units[0].kind === "LURKER" ? Lurker.card(units[0]) : boss(units[0].id, units[0].kind, units[0])); return; }
       const [u] = units, mine = u.owner === 0 && Realm.state.heroes.find(x => x.unit === u.id), kind = mine ? { ...mine, reach: Realm.rules.heroes[u.hero].reach } : Realm.rules.kinds[u.kind];
       patch(box, picture(faceOf(u, u.owner), { class: "face" }), h("div", { class: "facts" }, h("h2", {}, nameOf(u)), owner(u), (u.hero || Realm.isTame(u)) && h("p", {}, `Level ${u.level}`), meter(u.hp / u.maxHp), h("p", {}, `${u.hp}/${u.maxHp}`), kind.attack > 0 && (!u.hero || mine) && facts(kind),
         u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))), Voyage.facts(u), Deals.facts(u),
@@ -340,7 +340,7 @@ const Panel = (() => {
     else if (site) {
       const rule = Realm.rules.structures[site.structure], made = Realm.madeOf(site.structure, MapView.ageOf(site.owner));
       patch(box, picture(`site:${site.structure}:${MapView.ageOf(site.owner)}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, made.label), owner(site), meter(site.hp / Realm.hpOf(site)), h("p", {}, `${site.hp}/${Realm.hpOf(site)}`),
-        site.built < 1 && [h("p", {}, "Under construction"), meter(site.built, true)]), Levels.facts(site), site.built === 1 && rule.guards > 0 && site.guards && guards(site, rule), site.queue && queue(site));
+        site.built < 1 && [h("p", {}, "Under construction"), meter(site.built, true)], Lurker.facts(site)), Levels.facts(site), site.built === 1 && rule.guards > 0 && site.guards && guards(site, rule), site.queue && queue(site));
     } else if (node && Realm.denOf(node)) entrance(node);
     else if (node) {
       const rule = Realm.rules.growths[node.growth];

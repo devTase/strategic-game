@@ -718,3 +718,7 @@ button.power:active { transform: translateY(1px); }
 .academy .detail p { color: var(--text); } .academy .detail p.good { color: #a6dc7c; } .academy .detail p.warn { color: var(--alarm); } .academy .detail p b { color: var(--soft); font-weight: 400; }
 .academy .go { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; } .academy .go .price { width: 100%; justify-content: flex-end; }
 .academy .go button { padding: 7px 20px; border: 1px solid var(--line); border-radius: 4px; background: #38271a; } .academy .go button.main { background: var(--gold); color: #21160c; } .academy .go button:disabled { opacity: .45; cursor: default; }
+
+/* The lurker at the town center. */
+#chosen .lurker { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+#chosen .lurker canvas { display: block; width: 34px; height: 34px; }

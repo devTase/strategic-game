@@ -94,12 +94,12 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [ ] The other towns try to conquer it too, from the demons, from the player and from each other.
 - [ ] Decided: worlds from before get the tower too, on free land as near to the centre as possible.
 
-## 11. The lurker — in work
+## 11. The lurker — done
 
 > Mete tbm um lurker para explorar o mapa, o gajo vai andar as voltas no mapa para desbloquear. Nao e um soldier, e um gajo normal. Esse gajo n se fabrica, no edificio principal, eu peco ao lurker para sair e ir vasculhar o mapa.
 
-- [ ] A normal man, not a soldier, who walks around by himself and uncovers the map.
-- [ ] Nobody trains him: he lives in the town center, and there the player asks him to go out.
+- [x] A normal man, not a soldier, who walks around by himself and uncovers the map.
+- [x] Nobody trains him: he lives in the town center, and there the player asks him to go out.
 
 ## 12. Admin mode — done
 

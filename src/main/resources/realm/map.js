@@ -257,7 +257,7 @@ const MapView = (() => {
     }
     drawArrows(now); drawDust(now);
     drawFog(seconds);
-    wardDome(now); Spells.air(g, toPlane, now); Tale.air(g, toPlane, now);
+    wardDome(now); Spells.air(g, toPlane, now); Tale.air(g, toPlane, now); Lurker.air(g, toPlane);
     // In the night of the red moon, there is light at the houses.
     const lamps = Realm.state.siege.isNight ? things.filter(([, type, site]) => type === 0 && site.built === 1 && !["FARM", "SPIKES", "WALL"].includes(site.structure)).map(([, , site]) => { const s = Realm.rules.structures[site.structure].size, [x, y] = toScreen(site.x + s * .85, site.y + s * .85); return [x, y - 10 * z, (46 + s * 30) * z]; }) : [];
     Sky.draw(g, width, height, now, seconds, camera, ratio, lamps);

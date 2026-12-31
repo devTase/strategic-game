@@ -108,6 +108,7 @@ const SmallMap = {};
     const hunt = Realm.state.hunt, tale = Tale.spot();
     if (hunt) { const [x, y, isHere] = pin(...hunt.spot ?? hunt.circle); if (hunt.spot || !isHere) cross(x, y, 4 * ratio); }
     if (tale) event(...pin(tale[1], tale[2]).slice(0, 2), 9 * ratio, tale[0]);
+    Lurker.sign(g, pin, ratio);
     for (const [, , x, y] of Realm.state.bosses) skull(...pin(x, y).slice(0, 2), 5 * ratio);
   }
   function drawPings(now) {

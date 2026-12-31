@@ -90,7 +90,9 @@ public enum Kind {
     LAND_SERPENT("Sea Serpent", null, null, Price.FREE, 0, 150, 12, 1, 0, 20, .14, 7),
     TAME_UNICORN("Unicorn", null, null, Price.FREE, 0, 130, 10, 1, 0, 18, .19, 9),
     PHOENIX("Phoenix", null, null, Price.FREE, 0, 100, 12, 0, 0, 20, .2, 11),
-    GRUMBLER("Grumbler", null, null, Price.FREE, 0, 200, 11, 1, 0, 30, .13, 6);
+    GRUMBLER("Grumbler", null, null, Price.FREE, 0, 200, 11, 1, 0, 30, .13, 6),
+    /** The man who explores the land, see {@link Lurker}. He has no weapon. */
+    LURKER("Lurker", null, null, Price.FREE, 0, 30, 0, 0, 0, 20, .16, 14);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -139,7 +141,7 @@ public enum Kind {
 
     /** Can be in a squad: soldiers on land, heroes and monks. */
     boolean canJoin() {
-        return !isWorker() && !isTrader() && !isShip() && !isTame();
+        return !isWorker() && !isTrader() && !isShip() && !isTame() && this != LURKER;
     }
 
     /** An animal from an egg. It follows a hero and takes no orders. */
