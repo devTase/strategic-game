@@ -127,7 +127,7 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
-    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Deals.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Warfield.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Throne.receive(s, isStart); Deals.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Warfield.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && Panel.isAsked()) Panel.offer();
     else if (isStart) Panel.first();
@@ -338,7 +338,7 @@ const Main = (() => {
     }
     if (thing?.stall && units.some(u => u.kind === "CART")) { Deals.send(thing.number, list(units)); MapView.mark(thing.x + .5, thing.y + .5, "move"); return; }
     const workers = units.filter(u => ruleOf(u).isWorker), others = units.filter(u => !ruleOf(u).isWorker), traders = units.filter(u => ruleOf(u).isTrader);
-    const isEnemy = thing && thing.owner !== undefined && Realm.isEnemy(0, thing.owner);
+    const isEnemy = thing && thing.owner !== undefined && thing.structure !== "RUIN" && Realm.isEnemy(0, thing.owner);
     const middle = thing?.structure ? Realm.rules.structures[thing.structure].size / 2 : 0;
     // Traders go to the building of another town. At war the server tells why not.
     if (thing?.structure && traders.length && (thing.owner > 0 || traders.some(u => u.amount > 0))) {

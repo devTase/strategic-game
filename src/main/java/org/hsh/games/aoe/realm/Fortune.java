@@ -173,6 +173,6 @@ final class Fortune {
     }
 
     private boolean isFree(int x, int y) {
-        return realm.isOpen(x, y) && realm.terrain(x, y).canBuild && realm.nodeAt(x, y) == null && realm.siteAt(x, y) == null;
+        return realm.isOpen(x, y) && !realm.thrones.isTaken(x, y) && realm.terrain(x, y).canBuild && realm.nodeAt(x, y) == null && realm.siteAt(x, y) == null;
     }
 }

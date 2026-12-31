@@ -33,6 +33,7 @@ final class Wards {
         Site home = home();
         int gems = price();
         if (lord.id != Realm.PLAYER || home == null) return Reply.no("You need a town center.");
+        if (realm.thrones.isHolder(lord.id)) return Reply.no("Who sits on the black throne has no ring of light.");
         if (realm.ward != null && realm.ward.isShelter) return Reply.no("Your town is safe until level " + Upgrades.SAFE + ".");
         if (lord.gems < gems) return Reply.no("You need " + (gems - lord.gems) + " more gems.");
         lord.gems -= gems;
@@ -88,6 +89,18 @@ final class Wards {
         if (realm.ward == null || owner != Realm.PLAYER) return;
         end();
         realm.lords.getFirst().tell(Notice.Tone.ALARM, realm.hasShelter && isSmall(home()) ? "You attack a town, so your ring of light breaks. It comes back after 10 minutes." : "You attack a town, so your ring of light breaks.", -1, -1);
+    }
+
+    /** Who takes the throne of the black tower can be attacked. */
+    void giveUp() {
+        if (realm.ward == null) return;
+        end();
+        realm.lords.getFirst().tell(Notice.Tone.ALARM, "The black throne puts out your ring of light.", -1, -1);
+    }
+
+    /** Also the free ring does not come while the town is on the throne. */
+    void keepAway() {
+        realm.wardReadyAt = Math.max(realm.wardReadyAt, realm.ticks() + WARNING);
     }
 
     private void end() {

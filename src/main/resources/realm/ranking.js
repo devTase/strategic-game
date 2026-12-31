@@ -28,7 +28,7 @@ const Ranking = {};
     return h("li", { key: l.id, class: [l.isFallen && "gone", isMe && "me", l.isFar && "far"].filter(Boolean).join(" ") || null },
       h("button", { disabled: Boolean(l.isFallen) || !hasWay, title, onclick: () => Main.toTown(l.id) },
         isWorld && h("u", {}, l.place), Persona.badge(l.id), h("span", {}, Realm.rules.names[l.id]),
-        !l.isFallen && h("small", { title: "Level of the town" }, l.level), signOf(l.id), h("b", {}, l.isFallen ? "–" : l.score)));
+        !l.isFallen && h("small", { title: "Level of the town" }, l.level), Throne.crown(l.id), signOf(l.id), h("b", {}, l.isFallen ? "–" : l.score)));
   }
 
   function draw() {

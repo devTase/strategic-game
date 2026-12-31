@@ -149,5 +149,5 @@ const Monsters = {};
     TOAD: { tall: 29, wide: 20 }, OGRE: { tall: 72, wide: 21 }, CYCLOPS: { tall: 100, wide: 26, scale: 1.25 },
     GULPMAW: { tall: 64, wide: 42, scale: 2.1 }, OGRE_KING: { tall: 116, wide: 34, scale: 1.6 }, GAZER: { tall: 106, wide: 42, scale: 1.4 }, SLUDGE: { tall: 150, wide: 78, scale: 2.2 }
   });
-  Object.assign(Monsters, { ray });
+  Object.assign(Monsters, { ray, eye, maw, warts });
 }

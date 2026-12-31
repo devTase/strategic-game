@@ -34,7 +34,7 @@ const Council = (() => {
     const s = Realm.state, [age, score, isFallen] = s.lords[t.id], own = s.lords[0][1], friends = s.pacts.filter(([a, b]) => (a === t.id || b === t.id) && a && b).map(([a, b, pact]) => `${pact === "ALLIANCE" ? "Ally of" : "Truce with"} ${nameOf(a === t.id ? b : a)}`);
     if (isFallen) return h("section", { key: t.id, class: "gone" }, h("h2", {}, Persona.badge(t.id), nameOf(t.id)), h("p", {}, "This town has fallen"));
     const ratio = score / Math.max(1, own), strength = ratio > 1.5 ? "Much stronger than you" : ratio > 1.12 ? "Stronger than you" : ratio > .88 ? "As strong as you" : ratio > .66 ? "Weaker than you" : "Much weaker than you";
-    return h("section", { key: t.id, class: t.pact }, h("h2", {}, Persona.badge(t.id), nameOf(t.id)),
+    return h("section", { key: t.id, class: t.pact }, h("h2", {}, Persona.badge(t.id), nameOf(t.id), Throne.crown(t.id)),
       h("p", { class: "pact" }, pic(`sign:${t.pact === "ALLIANCE" ? "ally" : t.pact === "TRUCE" ? "truce" : "attack"}`), h("b", {}, t.pact === "ALLIANCE" ? "Your ally" : t.pact === "TRUCE" ? t.isEnding ? "The peace ends" : "Truce" : "War"), t.left > 0 && h("span", {}, clock(t.left))),
       h("ul", { class: "about" }, h("li", { title: Realm.rules.folks[Realm.rules.folk[t.id]].effect }, Realm.rules.folks[Realm.rules.folk[t.id]].label), h("li", {}, Realm.rules.ages[age].label), h("li", {}, strength), h("li", {}, MOODS.find(([trust]) => t.trust >= trust)[1], h("div", { class: `mood ${t.trust < 0 ? "bad" : ""}` }, h("i", { fill: `${Math.abs(t.trust) / 2}%` }))), friends.map(text => h("li", { class: "soft" }, text))),
       t.offer ? offer(t) : wishes(t),

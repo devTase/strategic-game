@@ -15,7 +15,7 @@ public enum Buff {
     HASTE("Wise", "faster power", 5, 2),
     LUCK("Lucky", "materials from enemies", 10, .5),
     BEASTS("Hunter's", "against animals", 8, 1),
-    UNDEAD("Holy", "against the dead", 8, 1),
+    UNDEAD("Holy", "against the dead and demons", 8, 1),
     GIANTS("Giant", "against trolls, ogres and giants", 8, 1),
     OUTLAWS("Sheriff's", "against bandits and pirates", 8, 1),
     BOSSES("Heroic", "against bosses and titans", 5, 1.5),
@@ -51,7 +51,7 @@ public enum Buff {
     boolean isAgainst(Kind enemy) {
         return switch (this) {
             case BEASTS -> enemy.isBeast();
-            case UNDEAD -> DEAD.contains(enemy);
+            case UNDEAD -> DEAD.contains(enemy) || enemy.isDemon();
             case GIANTS -> LARGE.contains(enemy);
             case OUTLAWS -> THIEVES.contains(enemy);
             case BOSSES -> Boss.of(enemy) != null;

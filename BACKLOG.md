@@ -85,14 +85,14 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] Each one helps in a way of its own, so there is a reason to have it.
 - [x] Decided: only the player has eggs, as now, so rivals do not change.
 
-## 10. The tower of demons and its throne — in work
+## 10. The tower of demons and its throne — done
 
 > Vamos fazer o mapa tipo no centro uma torre gigante, cheio de demonios a volta, tipo uma village abandonada, q tem poderes la dentro. quem conquistar essa torre fica o lider e ganha durante o tempo de trono bonus. Pessoal a volta vai tentar conquistar aquilo tambem.
 
-- [ ] A giant tower in the centre of the map, in an abandoned village full of demons, with powers inside.
-- [ ] Who conquers it is the leader, and has a bonus for as long as he holds the throne.
-- [ ] The other towns try to conquer it too, from the demons, from the player and from each other.
-- [ ] Decided: worlds from before get the tower too, on free land as near to the centre as possible.
+- [x] A giant tower in the centre of the map, in an abandoned village full of demons, with powers inside.
+- [x] Who conquers it is the leader, and has a bonus for as long as he holds the throne.
+- [x] The other towns try to conquer it too, from the demons, from the player and from each other.
+- [x] Decided: worlds from before get the tower too, on free land as near to the centre as possible.
 
 ## 11. The lurker — done
 

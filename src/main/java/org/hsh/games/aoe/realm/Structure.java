@@ -49,7 +49,10 @@ public enum Structure {
     BEACON("Beacon", Age.CROWN, 2, 1000, 600, new Price(0, 200, 0, 250), 0, 10, "Shows every enemy up to 40 tiles away, warns you of an attack, and calls your soldiers"),
     MENAGERIE("Animal Garden", Age.STEEL, 3, 800, 600, new Price(200, 400, 250, 0), 0, 6, "Eggs hatch 50% sooner, and animals learn while their heroes are away"),
     TREASURY("Treasury", Age.POWDER, 3, 1800, 1000, new Price(0, 0, 500, 500), 0, 6, "Your gold grows by 2% each minute. It counts up to 6000 gold"),
-    UNIVERSITY("University", Age.FEUDAL, 3, 1000, 600, new Price(0, 250, 150, 0), 0, 6, "Finds new knowledge that helps your town for ever");
+    UNIVERSITY("University", Age.FEUDAL, 3, 1000, 600, new Price(0, 250, 150, 0), 0, 6, "Finds new knowledge that helps your town for ever"),
+    /** The village of the demons. Nobody builds these, and nobody can break them. */
+    BLACK_TOWER("Black Tower", null, 6, 9999, 1, Price.FREE, 0, 0, ""),
+    RUIN("Ruin", null, 2, 999, 1, Price.FREE, 0, 0, "");
 
     public final String label;
     /** Null if a player cannot build it. */
@@ -87,6 +90,11 @@ public enum Structure {
     /** A piece of a wall. Without a gap between two pieces nobody walks through. */
     public boolean isBarrier() {
         return this == WALL || this == GATE;
+    }
+
+    /** No weapon can break it. */
+    boolean isEternal() {
+        return this == BLACK_TOWER || this == RUIN;
     }
 
     public String label(Age age) {
@@ -135,7 +143,7 @@ public enum Structure {
     /** What it does better with each level. Null for a building without levels, as a wall, which gets a new material with each age. */
     public Perk perk() {
         return switch (this) {
-            case TENT, WALL, GATE, SPIKES -> null;
+            case TENT, WALL, GATE, SPIKES, BLACK_TOWER, RUIN -> null;
             case TOWN_CENTER -> Perk.TOWN;
             case HOUSE -> Perk.HOME;
             case FARM -> Perk.FIELD;

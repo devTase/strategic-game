@@ -69,6 +69,7 @@ final class Valley {
     }
 
     private void move() {
+        Hollow.leave(realm);
         clear();
         land();
         for (Node node : old.nodes.values()) if (isInside(node.x, node.y)) move(node);
@@ -80,11 +81,12 @@ final class Valley {
         for (Unit unit : List.copyOf(realm.units.values())) free(unit);
         if (realm.isWorld()) World.join(realm);
         else for (Site site : List.copyOf(realm.sites.values())) if (site.owner > 0 && site.structure == Structure.TOWN_CENTER) connect(site);
+        Hollow.settle(realm, realm.nextId);
     }
 
     /** False for the other towns of the old map, and for a building that is too far from the town. The player gets its price back. */
     private boolean isComing(Site site) {
-        if (site.owner > Realm.PLAYER) return false;
+        if (site.owner > Realm.PLAYER || site.structure.isEternal()) return false;
         int last = site.structure.size - 1;
         if (!realm.isWorld() || isInside(site.x, site.y) && isInside(site.x + last, site.y + last)) return true;
         Lord lord = old.lords.getFirst();
@@ -172,7 +174,7 @@ final class Valley {
     }
 
     private void move(Unit unit) {
-        if (unit.horde > 0 || unit.kind == Kind.LURKER) return;
+        if (unit.horde > 0 || unit.kind == Kind.LURKER || unit.kind.isDemon()) return;
         if (unit.pet != null) {
             // It comes again beside its hero.
             unit.pet.unit = 0;

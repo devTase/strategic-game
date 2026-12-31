@@ -146,7 +146,7 @@ const Music = (() => {
     if (Arena.isOpen && Realm.state.duel && Realm.state.duel.winner < 0) return "ARENA";
     if (Dungeon.isOpen && Realm.state.delve) return "DUNGEON";
     if (Realm.state.siege.isNight) return "NIGHT";
-    return now - foughtAt < CALM ? isBossFight ? "BOSS" : "BATTLE" : "PEACE";
+    return now - foughtAt < CALM ? isBossFight ? "BOSS" : "BATTLE" : Throne.isNear() ? "DUNGEON" : "PEACE";
   }
 
   /** The tunes of a mood in a new order each time, so none comes two times before the others. */

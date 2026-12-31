@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -106,6 +105,7 @@ public final class Realm implements Serializable {
     private transient Labour labour;
     private transient Battle battle;
     transient Lookout lookout;
+    transient Thrones thrones;
     transient Might might;
     transient Fortune fortune;
     transient Quests quests;
@@ -162,6 +162,8 @@ public final class Realm implements Serializable {
     Omen lastOmen;
     /** The deals for the trade carts of the player. */
     Bargains bargains;
+    /** The black tower, or null on a map without room for it. */
+    Throne throne;
     /** The powers of heroes that go on now, or that the page still shows. */
     List<Spell> spells = new ArrayList<>();
     /** When the player looked at the town for the last time, in the milliseconds of the caller, or 0. */
@@ -190,23 +192,17 @@ public final class Realm implements Serializable {
         for (int id = PLAYER; id <= rivals; id++) lords.add(new Lord(id, size));
         Random mood = new Random(seed * 43 + 17);
         for (int id = 1; id <= rivals; id++) this.rivals.add(new Rival(id, World.level(id, level, mood)));
-        settle(folk);
+        Folk.settle(lords, folk, new Random(deepLuck.nextLong()));
         meet();
         prepare();
         new MapMaker(this).make();
         if (isWorld()) World.join(this);
+        Hollow.settle(this, seed);
         sea = new Sea(this);
         sea.stock(Integer.MAX_VALUE);
         fortune.hide(World.chests(this, CHEST_TILES));
         depths.open();
         lookout.look();
-    }
-
-    private void settle(Folk folk) {
-        List<Folk> others = new ArrayList<>(List.of(Folk.values()));
-        others.remove(folk);
-        Collections.shuffle(others, new Random(deepLuck.nextLong()));
-        for (Lord lord : lords) lord.folk = lord.id == PLAYER ? folk : others.get((lord.id - 1) % others.size());
     }
 
     /** All towns are at war at the start. */
@@ -268,6 +264,7 @@ public final class Realm implements Serializable {
         tales = new Tales(this);
         powers = new Powers(this);
         upgrades = new Upgrades(this);
+        thrones = new Thrones(this);
         if (land[0] != null) sea = new Sea(this);
     }
 
@@ -304,6 +301,7 @@ public final class Realm implements Serializable {
         if (bonds == null) meet();
         prepare();
         if (!hasHeroes) fortune.hide(size / CHEST_TILES);
+        if (throne == null && isWorld()) Hollow.settle(this, tick);
     }
 
     /** The same town on a large map with rivals. This game must not go on after that. */
@@ -379,6 +377,7 @@ public final class Realm implements Serializable {
         if (tick % TICKS_PER_SECOND != 0) return;
         lords.forEach(this::checkTown);
         skies.advance();
+        thrones.advance();
         wards.advance();
         siege.advance();
         envoys.advance();
@@ -446,6 +445,7 @@ public final class Realm implements Serializable {
         for (Rival rival : rivals) rival.shift(dx, dy, old, now);
         if (ward != null) ward.shift(dx, dy);
         bargains.shift(dx, dy);
+        if (throne != null) throne.shift(dx, dy);
         for (Spell spell : spells) spell.shift(dx, dy);
         if (tale != null) tale.shift(dx, dy, old, now);
         size = now;
@@ -671,7 +671,7 @@ public final class Realm implements Serializable {
                 if (!isDock && !land[tile].canBuild) return "The ground is too wet here.";
                 Site site = sites.get(siteAt[tile]);
                 boolean isOwnWall = site != null && site.structure == Structure.WALL && site.owner == lord.id && structure.fitsInWall();
-                if (nodeAt[tile] != 0 || site != null && !isOwnWall || tales.isTaken(tile % size, tile / size)) return "Something is in the way.";
+                if (nodeAt[tile] != 0 || site != null && !isOwnWall || tales.isTaken(tile % size, tile / size) || thrones.isTaken(tile % size, tile / size)) return "Something is in the way.";
             }
         }
         return isDock ? sea.noDock(x, y) : null;
@@ -874,7 +874,7 @@ public final class Realm implements Serializable {
     /** A hero needs no room, but soldiers on a mission or on a ship keep theirs. */
     int people(int owner) {
         int away = (int) voyages.away(owner).stream().filter(u -> u.hero == null).count();
-        return away + guards(owner) + (int) census.units(owner).stream().filter(u -> u.owner == owner && u.hero == null && u.pet == null && u.kind != Kind.LURKER).count();
+        return away + guards(owner) + (int) census.units(owner).stream().filter(u -> u.owner == owner && u.hero == null && u.pet == null && u.kind != Kind.LURKER && !u.kind.isDemon()).count();
     }
 
     int room(int owner) {

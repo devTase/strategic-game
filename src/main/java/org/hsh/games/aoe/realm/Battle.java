@@ -153,8 +153,9 @@ final class Battle {
         for (Unit other : others) hit(other, realm.might.damage(unit, other), unit);
     }
 
+    /** Nobody can hurt this target now. */
     private boolean isWarded(int owner, Unit enemy, Site site) {
-        return enemy != null ? realm.isWarded(owner, enemy.x, enemy.y) : realm.isWarded(owner, site.centreX(), site.centreY());
+        return enemy != null ? realm.isWarded(owner, enemy.x, enemy.y) : site.structure.isEternal() || realm.isWarded(owner, site.centreX(), site.centreY());
     }
 
     private boolean isOnFriend(Unit unit) {

@@ -20,7 +20,9 @@ public enum Boss {
     TREANT(Kind.TREANT, Age.FEUDAL, 50, 1.3, new Price(0, 900, 900, 0), 40, true, null, 0),
     HYDRA(Kind.HYDRA, Age.CASTLES, 75, 1.3, new Price(900, 0, 1800, 0), 60, true, null, 0),
     COLOSSUS(Kind.COLOSSUS, Age.CROWN, 80, 1.5, new Price(0, 0, 2800, 1400), 90, true, null, 0),
-    SLUDGE(Kind.SLUDGE, Age.POWDER, 75, 1.5, new Price(1500, 0, 3400, 800), 110, true, null, 0);
+    SLUDGE(Kind.SLUDGE, Age.POWDER, 75, 1.5, new Price(1500, 0, 3400, 800), 110, true, null, 0),
+    /** It never leaves the {@link Throne}. */
+    GNASH(Kind.GNASH, Age.KNIGHTS, 65, 1.5, new Price(600, 0, 1500, 400), 50, true, Kind.IMP, 3);
 
     /** More health for each age after the first one of a titan. */
     private static final double GROWTH = .3;
@@ -64,13 +66,14 @@ public enum Boss {
             case OGRE_KING -> OGRE_KING;
             case GAZER -> GAZER;
             case SLUDGE -> SLUDGE;
+            case GNASH -> GNASH;
             default -> null;
         };
     }
 
     /** The three strongest ones that a town of this age can expect. */
     static List<Boss> in(Age age) {
-        List<Boss> all = Arrays.stream(values()).filter(b -> !b.isTitan() && b.age.compareTo(age) <= 0).toList();
+        List<Boss> all = Arrays.stream(values()).filter(b -> b.isRoaming() && b.age.compareTo(age) <= 0).toList();
         return all.subList(Math.max(0, all.size() - 3), all.size());
     }
 
@@ -81,7 +84,12 @@ public enum Boss {
 
     /** So strong that two towns must fight it together. */
     public boolean isTitan() {
-        return compareTo(TREANT) >= 0;
+        return compareTo(TREANT) >= 0 && this != GNASH;
+    }
+
+    /** It appears somewhere on the map, and a stronger one can take its place. */
+    boolean isRoaming() {
+        return !isTitan() && this != GNASH;
     }
 
     /** The strongest titan for this age, or null. */

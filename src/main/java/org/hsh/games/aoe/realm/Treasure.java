@@ -85,7 +85,7 @@ final class Treasure {
 
     private boolean isFree(int x, int y) {
         for (int ty = y - 1; ty <= y + 1; ty++) for (int tx = x - 1; tx <= x + 1; tx++) if (!realm.isOpen(tx, ty) || realm.siteAt(tx, ty) != null) return false;
-        return realm.terrain(x, y).canBuild && realm.nodeAt(x, y) == null;
+        return realm.terrain(x, y).canBuild && realm.nodeAt(x, y) == null && !realm.thrones.isTaken(x, y);
     }
 
     /** Words for the way from the town, and for what is near the place. */

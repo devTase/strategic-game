@@ -506,7 +506,9 @@ footer { bottom: 0; height: 194px; display: grid; grid-template-columns: 306px 1
 .year { display: flex; align-items: center; gap: 7px; padding: 4px 11px 4px 7px; border-right: 1px solid var(--line); }
 .year canvas { width: 36px; height: 36px; } .year .weather { width: 28px; height: 28px; }
 .year b { font-size: 17px; font-weight: 600; min-width: 36px; }
-.feast { display: grid; grid-template-columns: auto auto; gap: 2px 12px; align-items: center; padding: 4px 11px; font-size: 14px; }
+/* The name goes above a part of the prize, so the goal beside this box has room for its words. */
+.feast > span:first-child { grid-column: 1 / 3; } .feast .pay { grid-column: 2 / 4; }
+.feast { display: grid; grid-template-columns: auto auto auto; gap: 2px 8px; align-items: center; padding: 4px 11px; font-size: 14px; }
 .feast em { justify-self: end; font-style: normal; color: var(--gold); }
 .feast .meter { width: 100%; min-width: 110px; }
 .feast .pay { display: flex; align-items: center; justify-content: flex-end; gap: 3px; color: var(--soft); }
@@ -722,3 +724,15 @@ button.power:active { transform: translateY(1px); }
 /* The lurker at the town center. */
 #chosen .lurker { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 #chosen .lurker canvas { display: block; width: 34px; height: 34px; }
+
+/* The throne of the black tower */
+#throne { flex: none; display: flex; min-height: 48px; background: rgb(30 20 12 / .9); border: 1px solid var(--gold); border-radius: 4px; font-variant-numeric: tabular-nums; }
+#throne[hidden] { display: none; } #status:has(#throne:not(.far, [hidden])) #ward { display: none; } #throne.far { border-color: var(--line); } #throne.far button { padding: 4px 7px; }
+#throne button { display: flex; align-items: center; gap: 7px; padding: 4px 11px 4px 7px; } #throne button + button { border-left: 1px solid var(--line); } #throne button:hover { background: rgb(255 255 255 / .07); }
+#throne canvas { width: 34px; height: 34px; } #throne b { font-weight: 600; font-size: 16px; } #throne .resting canvas { opacity: .45; } #throne.late { border-color: var(--alarm); } #throne.late b { color: var(--alarm); }
+#chosen .tower { gap: 6px; } #chosen .tower p { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; } #chosen .ruler span:last-child { font-variant-numeric: tabular-nums; } #chosen .tower .badge canvas { width: 24px; height: 24px; }
+#chosen .tower .gain { color: var(--gold); } #chosen .tower .meter { width: 100%; max-width: 330px; } .boons span { display: flex; align-items: center; gap: 5px; color: var(--text); } .boons canvas { width: 26px; height: 26px; }
+.boost, .reigns { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; font-variant-numeric: tabular-nums; } .boost li, .reigns li { display: flex; align-items: center; gap: 5px; } .boost canvas { width: 20px; height: 20px; }
+h2 .crown { display: inline-flex; margin-left: 8px; vertical-align: -4px; } h2 .crown canvas { width: 24px; height: 24px; }
+.boons em { font-style: normal; }
+@media (max-width: 1200px) { .boons em { display: none; } #chosen .tower { gap: 4px; } .boost { gap: 2px 12px; } }

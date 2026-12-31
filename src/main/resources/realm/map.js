@@ -192,7 +192,7 @@ const MapView = (() => {
   }
 
   /** Teeth and clubs sound different from a blade, and a blade on a wall different from one on a shield. */
-  const BEASTS = new Set(["WOLF", "BOAR", "BEAR", "SPIDER", "TROLL", "TOAD", "OGRE", "CYCLOPS", "GHOUL", "TAME_WOLF", "FALCON", "TAME_BEAR", "WHITE_STAG", "GRIFFIN"]);
+  const BEASTS = new Set(["IMP", "GOREHORN", "WOLF", "BOAR", "BEAR", "SPIDER", "TROLL", "TOAD", "OGRE", "CYCLOPS", "GHOUL", "TAME_WOLF", "FALCON", "TAME_BEAR", "WHITE_STAG", "GRIFFIN"]);
   const blowOf = unit => isBoss(unit) || unit.kind === "REAVER" ? "stomp" : BEASTS.has(unit.kind) ? "thump" : isMachine(unit) || Realm.sites.has(unit.target) ? "smash" : BEASTS.has(Realm.units.get(unit.target)?.kind) || Realm.units.get(unit.target)?.kind === "DEER" ? "thump" : "clash";
   const isRider = unit => Figures.RIDERS.has(unit.kind), isMachine = unit => Figures.MACHINES.has(unit.kind);
   const reachOf = unit => unit.hero ? Realm.rules.heroes[unit.hero].reach : Realm.rules.kinds[unit.kind].reach;
@@ -222,7 +222,7 @@ const MapView = (() => {
     g.setTransform(ratio * z, 0, 0, ratio * z, ratio * (width / 2 - camera.x * z), ratio * (height / 2 - camera.y * z));
     const view = { left: camera.x - width / 2 / z, right: camera.x + width / 2 / z, top: camera.y - height / 2 / z, bottom: camera.y + height / 2 / z };
     if (Ground.turn(Realm.state.season.id, Realm.state.season.isFrozen)) SmallMap.renew();
-    Ground.draw(g, view); Ground.glitter(g, view, now); drawHunt(now); wardGround(now, seconds); Tale.ground(g, toPlane, now); Spells.ground(g, toPlane, now);
+    Ground.draw(g, view); Ground.glitter(g, view, now); Gloom.ground(g, toPlane, view); drawHunt(now); wardGround(now, seconds); Tale.ground(g, toPlane, now); Spells.ground(g, toPlane, now);
     const isNear = (px, py, margin) => px > view.left - margin && px < view.right + margin && py > view.top - margin && py < view.bottom + margin + 60;
 
     // Rings are on the ground, below everything that stands.
@@ -242,7 +242,7 @@ const MapView = (() => {
     const things = [];
     for (const site of Realm.sites.values()) {
       const s = Realm.rules.structures[site.structure].size, [x, y] = toPlane(site.x + s / 2, site.y + s / 2);
-      if (isNear(x, y, s * 32 + 90)) things.push([site.structure === "FARM" ? -1e6 + site.x + site.y : site.x + site.y + s, 0, site]);
+      if (isNear(x, y, s > 5 ? 480 : s * 32 + 90)) things.push([site.structure === "FARM" ? -1e6 + site.x + site.y : site.x + site.y + s, 0, site]);
     }
     nodesIn(view.left - 70, view.right + 70, view.top - 50, view.bottom + 110, node => things.push([node.x + node.y + 1, 1, node]));
     for (const unit of Realm.units.values()) if (isNear(...toPlane(unit.x, unit.y), 30)) things.push([unit.x + unit.y, 2, unit]);
@@ -274,9 +274,10 @@ const MapView = (() => {
       const rule = Realm.rules.structures[site.structure], isWork = site.built < 1, [x, y] = toPlane(site.x + rule.size / 2, site.y + rule.size / 2);
       if (rule.guards && site.owner === 0 && !isWork && !site.guards.length && isNear(x, y, 130)) badge("sign:noguard", x, y - 122 + Math.sin(now / 400) * 2, 12);
       if (!isNear(x, y, 100) || !isWork && !Realm.selection.has(site.id) && site.hp >= Realm.hpOf(site)) continue;
-      if (rule.isBarrier && isWork && !site.built) continue;
+      if (Throne.isPlace(site) || rule.isBarrier && isWork && !site.built) continue;
       bar(x, y - Math.min(70, rule.size * 22) - 14, rule.size * 18, isWork ? site.built : site.hp / Realm.hpOf(site));
     }
+    Gloom.draw(g, toPlane, isNear, camera.zoom, now);
     Levels.draw(g, toPlane, isNear, camera.zoom, now);
     Voyage.draw(g, toPlane, isNear, camera.zoom);
     Deals.draw(g, isNear, camera.zoom, now);
@@ -313,7 +314,7 @@ const MapView = (() => {
   /** The place of each boss that nobody sees now. */
   function drawLairs(now) {
     for (const den of SmallMap.dens()) { const [px, py] = toPlane(den.x + .5, den.y + .5), k = 1 / camera.zoom; if (Realm.nodes.has(den.id)) badge("sign:den", px, py - 74 - 18 * k + Math.sin(now / 700 + den.id) * 2 * k, 15 * k); }
-    for (const [id, , x, y] of Realm.state.bosses) if (!Realm.units.has(id)) { const [px, py] = toPlane(x, y), k = 1 / camera.zoom; badge("sign:skull", px, py - 14 * k + Math.sin(now / 600 + id) * 2, 17 * k); }
+    for (const [id, kind, x, y] of Realm.state.bosses) if (!Realm.units.has(id) && kind !== "GNASH") { const [px, py] = toPlane(x, y), k = 1 / camera.zoom; badge("sign:skull", px, py - 14 * k + Math.sin(now / 600 + id) * 2, 17 * k); }
   }
 
   /** The name of each town above its center, also from far away. The own town has one when the player chose it. */
@@ -398,10 +399,10 @@ const MapView = (() => {
     for (let i = 0; i < 6; i++) { const q = (t * 3 + i / 6) % 1; g.strokeStyle = `rgb(236 246 246 / ${(1 - q) * (1 - t)})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x + Math.sin(i * 2.4) * wide * .6, y + Math.cos(i * 1.7) * 5, 3 + q * 9, 1.4 + q * 4, 0, 0, 7); g.stroke(); }
   }
 
-  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", OGRE_KING: "stomp", SLUDGE: "stomp", GAZER: "ray", DRAKE: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt", GRUMBLER: "burp" };
+  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", OGRE_KING: "stomp", SLUDGE: "stomp", GAZER: "ray", DRAKE: "fire", EMBERWING: "fire", ASH_PRIEST: "ray", GNASH: "stomp", BLACK_TOWER: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt", GRUMBLER: "burp" };
   const shake = (ax, ay, bx, by, t) => quake(bx, by, t);
   /** Shots that are no arrows and no balls. */
-  const BLASTS = { DRAGON: (...way) => breathe(...way, false), HYDRA: (...way) => breathe(...way, true), GAZER: (...way) => Monsters.ray(g, ...way), OIL_CAULDRON: pour, STONE_GIANT: shake, TREANT: shake, COLOSSUS: shake, OGRE_KING: shake, SLUDGE: shake, GRUMBLER: (...way) => Companions.burp(g, ...way) };
+  const BLASTS = { DRAGON: (...way) => breathe(...way, false), HYDRA: (...way) => breathe(...way, true), GAZER: (...way) => Monsters.ray(g, ...way), EMBERWING: (...way) => Monsters.fire(g, ...way), ASH_PRIEST: (...way) => Monsters.hex(g, ...way), BLACK_TOWER: (...way) => Gloom.rain(g, ...way), GNASH: (...way) => shake(...way), OIL_CAULDRON: pour, STONE_GIANT: shake, TREANT: shake, COLOSSUS: shake, OGRE_KING: shake, SLUDGE: shake, GRUMBLER: (...way) => Companions.burp(g, ...way) };
   function drawArrows(now) {
     for (const s of Realm.shots.values()) {
       const t = (now - s.at) / 380;

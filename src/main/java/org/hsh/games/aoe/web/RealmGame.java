@@ -4,6 +4,7 @@ import org.hsh.games.aoe.Storage;
 import org.hsh.games.aoe.realm.Admin;
 import org.hsh.games.aoe.realm.Away;
 import org.hsh.games.aoe.realm.Beast;
+import org.hsh.games.aoe.realm.Boon;
 import org.hsh.games.aoe.realm.Champion;
 import org.hsh.games.aoe.realm.Choice;
 import org.hsh.games.aoe.realm.Craft;
@@ -97,7 +98,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war.css", "townlist.js", "townlist.css", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "demons.js", "gloom.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "throne.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war.css", "townlist.js", "townlist.css", "main.js", "icon.svg");
     }
 
     @Override
@@ -315,7 +316,7 @@ final class RealmGame implements Page {
             case "decide" -> new Order.Decide(Choice.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
             case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
             case "renew" -> new Order.Renew();
-            case "gift", "claim", "step" -> reward(parts);
+            case "gift", "claim", "step", "boon", "unleash" -> reward(parts);
             case "study", "unstudy" -> study(parts);
             case "lurk", "lurkto" -> lurk(parts);
             case "recall" -> new Order.Recall(number(parts, 1));
@@ -342,6 +343,8 @@ final class RealmGame implements Page {
         return switch (parts.getFirst()) {
             case "gift" -> new Order.TakeGift();
             case "claim" -> new Order.Claim(number(parts, 1));
+            case "boon" -> new Order.ChooseBoon(Boon.valueOf(part(parts, 1)));
+            case "unleash" -> new Order.UseBoon();
             default -> new Order.TakeStep(number(parts, 1));
         };
     }

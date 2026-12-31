@@ -29,9 +29,9 @@ final class Beacon {
                 .filter(u -> u.kind.isSoldier() && realm.isEnemy(lord.id, u.owner)).toList();
     }
 
-    /** The soldiers of an attack: they march, or they came with the red moon. */
+    /** The soldiers of an attack: they march, or they came with the red moon. A raid on the throne of somebody else is none. */
     private static List<Unit> attack(Realm realm, Lord lord) {
-        return seen(realm, lord).stream().filter(u -> u.horde > 0 || u.owner >= 0 && u.isMarching).distinct().toList();
+        return seen(realm, lord).stream().filter(u -> u.horde > 0 || u.owner >= 0 && u.isMarching && (realm.thrones.isHolder(lord.id) || !realm.thrones.isAway(u))).distinct().toList();
     }
 
     /** One time each second. */

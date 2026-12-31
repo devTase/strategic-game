@@ -33,7 +33,7 @@ final class Might {
     }
 
     private double bonus(Lord lord) {
-        return (lord.age.bonus + (lord.hasMonument ? MONUMENT_BONUS : 0)) / 100.0 + lord.glory;
+        return (lord.age.bonus + (lord.hasMonument ? MONUMENT_BONUS : 0)) / 100.0 + lord.glory + realm.thrones.bonus(lord);
     }
 
     /** True if a hero with this talent is near the unit. A hero is near itself. */
@@ -79,7 +79,7 @@ final class Might {
     /** What the people of the town and its relics add to a hit. */
     private double skill(Lord lord, Unit unit) {
         double skill = Relic.HIT * lord.relic(Relic.CROWN) + Museum.bonus(lord, Trove.WARRIORS) + learned(lord, unit);
-        if (unit.hero != null) return skill + Relic.HERO * lord.relic(Relic.HEART);
+        if (unit.hero != null) return skill + Relic.HERO * lord.relic(Relic.HEART) + realm.thrones.boons.blessing(lord);
         if (unit.kind.isSpecial()) skill += Folk.GROWTH * (lord.age.ordinal() - 1);
         if (lord.folk == Folk.NORTH && unit.kind.isFoot()) skill += Folk.FOOT;
         if (lord.folk == Folk.LION && unit.kind.isRider()) skill += Folk.RIDER + (lord.hasSeat ? Folk.SCHOOL : 0);

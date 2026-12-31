@@ -270,7 +270,7 @@ final class Powers {
     }
 
     private List<Site> enemySites(int owner, double x, double y, double range) {
-        return realm.sites.values().stream().filter(s -> realm.isEnemy(owner, s.owner) && gap(x, y, s) <= range)
+        return realm.sites.values().stream().filter(s -> !s.structure.isEternal() && realm.isEnemy(owner, s.owner) && gap(x, y, s) <= range)
                 .filter(s -> realm.isVisible(owner, s.centreX(), s.centreY()) && !realm.isWarded(owner, s.centreX(), s.centreY())).toList();
     }
 

@@ -39,13 +39,16 @@ final class World {
     private static final int FRIENDS = 3;
     private static final double DETOUR = 1.7;
     private static final int FAR = 260;
+    /** Places that are looked at around a town, and their distance to its center. */
+    private static final int SIDES = 16;
+    private static final double OUTSIDE = 30;
 
     private World() {
     }
 
-    /** The first one is for the player, near the middle. The others come by their distance to it. */
+    /** The first one is for the player, beside the middle with its black tower. The others come by their distance to it. */
     static List<double[]> homes(Random random) {
-        int own = (3 + random.nextInt(4)) * ROWS + 3 + random.nextInt(4);
+        int own = (4 + random.nextInt(2)) * ROWS + 4 + random.nextInt(2);
         List<double[]> homes = new ArrayList<>();
         for (int i = 0; i < ROWS * ROWS; i++) {
             double x = (i % ROWS + .5) * PITCH + random.nextInt(2 * JITTER + 1) - JITTER;
@@ -66,7 +69,7 @@ final class World {
     static void ground(Realm realm, Country country, Places homes) {
         for (int y = 0; y < realm.size; y++) {
             for (int x = 0; x < realm.size; x++) {
-                boolean isHome = homes.gap(x + .5, y + .5) < DRY + country.ragged(x, y);
+                boolean isHome = homes.gap(x + .5, y + .5) < DRY + country.ragged(x, y) || Math.hypot(x - realm.size / 2.0, y - realm.size / 2.0) < Hollow.DRY + country.ragged(x, y);
                 realm.land[y * realm.size + x] = isHome ? country.meadow(x, y) : country.ground(x, y, realm.size);
             }
         }
@@ -85,6 +88,27 @@ final class World {
                     .filter(d -> steps[d] == 0 || steps[d] > DETOUR * gap(realm, door, d)).forEach(d -> carve(realm, door, d));
         }
         connect(realm, List.copyOf(doors.values()));
+    }
+
+    /** These towns get a way to a place. A town behind a closed wall is near enough if there is a way to the land around it. */
+    static void reach(Realm realm, int place, List<Site> homes) {
+        for (Site home : homes) {
+            int[] steps = steps(realm, place);
+            List<Integer> doors = realm.ticks() == 0 ? List.of(realm.freeTile(home.x - 1, home.y + home.structure.size + 1)) : around(realm, home);
+            if (doors.isEmpty() || doors.stream().anyMatch(d -> steps[d] != 0 && steps[d] <= DETOUR * gap(realm, place, d))) continue;
+            carve(realm, place, doors.stream().min(Comparator.comparingInt(d -> gap(realm, place, d))).orElseThrow());
+        }
+    }
+
+    /** Open land outside the wall of a town. */
+    private static List<Integer> around(Realm realm, Site home) {
+        List<Integer> tiles = new ArrayList<>();
+        for (int i = 0; i < SIDES; i++) {
+            int x = (int) (home.centreX() + Math.cos(2 * Math.PI * i / SIDES) * OUTSIDE);
+            int y = (int) (home.centreY() + Math.sin(2 * Math.PI * i / SIDES) * OUTSIDE);
+            if (realm.isOpen(x, y)) tiles.add(y * realm.size + x);
+        }
+        return tiles;
     }
 
     /** A group of towns can still be alone. Then its first one gets a track to the nearest town before it. */

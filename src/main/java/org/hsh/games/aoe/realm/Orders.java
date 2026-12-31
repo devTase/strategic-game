@@ -34,7 +34,7 @@ final class Orders {
             case Order.Build o -> build(o);
             case Order.Wall o -> wall(o);
             case Order.Help o -> help(o);
-            case Order.Attack o -> attack(o);
+            case Order.Attack o -> realm.thrones.isTower(o.target()) ? march(realm.thrones.march(o.units())) : attack(o);
             case Order.Deliver o -> deliver(o);
             case Order.Stop o -> stop(o);
             case Order.Enter o -> enter(o);

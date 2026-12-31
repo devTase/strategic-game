@@ -29,6 +29,10 @@ public sealed interface Order {
     sealed interface Outfit extends Order {
     }
 
+    /** What the town on the throne of the black tower takes from it. */
+    sealed interface Reign extends Reward {
+    }
+
     /** Something that the group in the dungeon does. */
     sealed interface Descent extends Order {
     }
@@ -351,6 +355,13 @@ public sealed interface Order {
 
     /** Stops the research that goes on. The town gets the price back. */
     record StopStudy() implements Study {
+    }
+
+    /** The holder of the throne takes one of the powers of the tower. */
+    record ChooseBoon(Boon boon) implements Reign {
+    }
+
+    record UseBoon() implements Reign {
     }
 
     /** Ends the mission of a squad without a prize. */

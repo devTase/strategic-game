@@ -227,6 +227,7 @@ const Panel = (() => {
       for (const [slot, by] of units.some(Main.isSoldier) ? [[12, 1]] : [[12, 1], [11, 3]]) { const next = (page + by) % HOMES.length; put(slot, { picture: PAGES[next][0], label: PAGES[next][1], mark: by > 1 ? "‹" : "›", act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } }); }
     }
     if (!units.some(u => u.kind === "VILLAGER")) Powers.orders(units, put);
+    Throne.orders(put);
     Voyage.orders(units, put);
     Deals.orders(units, put);
     if (pet?.owner === 0) put(0, { picture: "sign:egg1", label: "Companions", act: () => Stable.open() });
@@ -337,6 +338,7 @@ const Panel = (() => {
     }
     const site = Realm.sites.get(ids[0]), node = Realm.nodes.get(ids[0]), deal = Deals.chosen();
     if (deal) patch(box, Deals.panel(deal));
+    else if (Throne.isPlace(site)) Throne.panel(box, site);
     else if (site) {
       const rule = Realm.rules.structures[site.structure], made = Realm.madeOf(site.structure, MapView.ageOf(site.owner));
       patch(box, picture(`site:${site.structure}:${MapView.ageOf(site.owner)}`, { class: "face" }), h("div", { class: "facts" }, h("h2", {}, made.label), owner(site), meter(site.hp / Realm.hpOf(site)), h("p", {}, `${site.hp}/${Realm.hpOf(site)}`),
@@ -391,7 +393,7 @@ const Panel = (() => {
 
   /** The bosses that live in this land now. */
   function bosses() {
-    return [...Realm.state.bosses].sort((a, b) => (b[4] > 0) - (a[4] > 0)).map(b => h("button", { key: `boss${b[0]}`, class: `hero boss ${b[4] ? "titan" : ""}`, title: Realm.rules.kinds[b[1]].label + (b[4] ? `. It goes back to sleep in ${clock(b[4])}` : ""), onclick: () => Main.toBoss(b) }, picture(`unit:${b[1]}`), b[4] > 0 && h("small", {}, clock(b[4]))));
+    return Realm.state.bosses.filter(b => b[1] !== "GNASH").sort((a, b) => (b[4] > 0) - (a[4] > 0)).map(b => h("button", { key: `boss${b[0]}`, class: `hero boss ${b[4] ? "titan" : ""}`, title: Realm.rules.kinds[b[1]].label + (b[4] ? `. It goes back to sleep in ${clock(b[4])}` : ""), onclick: () => Main.toBoss(b) }, picture(`unit:${b[1]}`), b[4] > 0 && h("small", {}, clock(b[4]))));
   }
 
   function queue(site) {
@@ -466,7 +468,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Research.draw(); Saga.draw(); Persona.draw(); Army.draw(); Warfield.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Research.draw(); Saga.draw(); Persona.draw(); Army.draw(); Warfield.draw(); Sky.show(); Throne.button(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

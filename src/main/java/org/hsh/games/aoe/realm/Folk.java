@@ -1,5 +1,10 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+
 /** The peoples. Each one is better in one thing, and has a building and a soldier that no other people has. */
 public enum Folk {
     HEARTH("Hearthlanders", "Villagers get food 12% faster", Structure.VILLAGE_GREEN, Kind.YEOMAN),
@@ -50,5 +55,13 @@ public enum Folk {
     static Folk of(Kind kind) {
         for (Folk folk : values()) if (folk.soldier == kind) return folk;
         return null;
+    }
+
+    /** Each rival gets a people that the player does not have. */
+    static void settle(List<Lord> lords, Folk folk, Random random) {
+        List<Folk> others = new ArrayList<>(List.of(values()));
+        others.remove(folk);
+        Collections.shuffle(others, random);
+        for (Lord lord : lords) lord.folk = lord.id == Realm.PLAYER ? folk : others.get((lord.id - 1) % others.size());
     }
 }

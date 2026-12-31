@@ -92,7 +92,13 @@ public enum Kind {
     PHOENIX("Phoenix", null, null, Price.FREE, 0, 100, 12, 0, 0, 20, .2, 11),
     GRUMBLER("Grumbler", null, null, Price.FREE, 0, 200, 11, 1, 0, 30, .13, 6),
     /** The man who explores the land, see {@link Lurker}. He has no weapon. */
-    LURKER("Lurker", null, null, Price.FREE, 0, 30, 0, 0, 0, 20, .16, 14);
+    LURKER("Lurker", null, null, Price.FREE, 0, 30, 0, 0, 0, 20, .16, 14),
+    /** The demons of the black tower. The emberwing throws fire, and the priest heals the others. */
+    IMP("Cinder Imp", null, null, Price.FREE, 0, 48, 7, 0, 0, 14, .13, 7),
+    GOREHORN("Gorehorn", null, null, Price.FREE, 0, 240, 18, 2, 0, 30, .075, 7),
+    EMBERWING("Emberwing", null, null, Price.FREE, 0, 85, 12, 0, 5, 26, .13, 9),
+    ASH_PRIEST("Ash Priest", null, null, Price.FREE, 0, 130, 10, 0, 4.5, 30, .08, 8),
+    GNASH("Old Gnash, Lord of the Black Tower", null, null, Price.FREE, 0, 3800, 25, 3, 0, 30, .07, 9);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -141,7 +147,12 @@ public enum Kind {
 
     /** Can be in a squad: soldiers on land, heroes and monks. */
     boolean canJoin() {
-        return !isWorker() && !isTrader() && !isShip() && !isTame() && this != LURKER;
+        return !isWorker() && !isTrader() && !isShip() && !isTame() && this != LURKER && !isDemon();
+    }
+
+    /** It lives in the village of the black tower. */
+    public boolean isDemon() {
+        return compareTo(IMP) >= 0 && compareTo(GNASH) <= 0;
     }
 
     /** An animal from an egg. It follows a hero and takes no orders. */
@@ -216,14 +227,14 @@ public enum Kind {
         return switch (this) {
             case DEER -> 0;
             case WOLF, BOAR -> 8;
-            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, GHOUL -> 14;
-            case BEAR, SPIDER, PIRATE, TOAD -> 20;
-            case TROLL, OGRE -> 45;
+            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, GHOUL, IMP -> 14;
+            case BEAR, SPIDER, PIRATE, TOAD, EMBERWING, ASH_PRIEST -> 20;
+            case TROLL, OGRE, GOREHORN -> 45;
             case REAVER, CYCLOPS -> 90;
             case TAME_WOLF, TAME_BEAR, FALCON, WHITE_STAG, GRIFFIN, DRAKE -> 30;
             case TAME_RAVEN, TAME_BADGER, TAME_OWL, TAME_BOAR, TAME_LYNX, TORTOISE, WART_TOAD, TAME_RAM, MOSS_GOLEM, THREE_TAILS, LAND_SERPENT, TAME_UNICORN, PHOENIX, GRUMBLER -> 30;
             case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON, GULPMAW, OGRE_KING, GAZER -> 150;
-            case TREANT, HYDRA, COLOSSUS, SLUDGE -> 500;
+            case TREANT, HYDRA, COLOSSUS, SLUDGE, GNASH -> 500;
             case HERO -> 80;
             default -> price.sum() / 6;
         };
@@ -233,9 +244,9 @@ public enum Kind {
     int bounty() {
         return switch (this) {
             case WOLF, BOAR, GHOUL -> 5;
-            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER -> 8;
-            case BEAR, SPIDER, TOAD -> 12;
-            case TROLL, OGRE -> 30;
+            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, IMP -> 8;
+            case BEAR, SPIDER, TOAD, EMBERWING, ASH_PRIEST -> 12;
+            case TROLL, OGRE, GOREHORN -> 30;
             case PIRATE -> 40;
             case REAVER, CYCLOPS -> 60;
             default -> 0;

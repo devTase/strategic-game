@@ -121,7 +121,7 @@ final class Peddlers {
 
     /** Dry and open ground, away from all buildings and enemies, in the known land or a little outside of it. */
     private boolean isPlace(Lord lord, int x, int y) {
-        if (!realm.isInside(x - BEYOND, y - BEYOND) || !realm.isInside(x + BEYOND, y + BEYOND) || !isFree(x, y) || !isNearKnown(lord, x, y)) return false;
+        if (!realm.isInside(x - BEYOND, y - BEYOND) || !realm.isInside(x + BEYOND, y + BEYOND) || !isFree(x, y) || !isNearKnown(lord, x, y)) return !realm.thrones.isTaken(x, y) && false;
         for (int ty = y - SITE_GAP; ty <= y + SITE_GAP; ty++) for (int tx = x - SITE_GAP; tx <= x + SITE_GAP; tx++) if (realm.siteAt(tx, ty) != null) return false;
         if (board.deals.stream().anyMatch(d -> Math.hypot((double) d.x - x, (double) d.y - y) < DEAL_GAP)) return false;
         return toTown(lord, x, y, false) > TOWN_GAP && !hasEnemy(lord, x, y, FEAR);

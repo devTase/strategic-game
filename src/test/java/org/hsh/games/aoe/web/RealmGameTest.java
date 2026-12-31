@@ -41,7 +41,7 @@ class RealmGameTest {
 
     @Test
     void thePageHasAPictureForEachBoss() throws IOException {
-        String figures = page("figures.js") + page("monsters.js");
+        String figures = page("figures.js") + page("monsters.js") + page("demons.js");
         for (Object boss : names("Boss")) assertTrue(figures.contains(boss + ": { tall"), "no size for " + boss);
     }
 
@@ -70,7 +70,13 @@ class RealmGameTest {
         String pictures = page("buildings.js") + page("plans.js") + page("university.js").replace("  Art.PLANS.UNIVERSITY = age", "    UNIVERSITY(age)");
         String panel = page("panel.js");
         String pages = panel.substring(panel.indexOf("const HOMES"), panel.indexOf("const CRAFTS"));
+        String gloom = page("gloom.js");
         for (Object structure : names("Structure")) {
+            // Nobody builds the village of the demons, so it has pictures and no button.
+            if (List.of("BLACK_TOWER", "RUIN").contains(structure.toString())) {
+                assertTrue(gloom.contains("name === \"" + structure + "\""), "no picture for " + structure);
+                continue;
+            }
             if (!List.of("WALL", "GATE").contains(structure.toString())) assertTrue(pictures.contains("    " + structure + "("), "no picture for " + structure);
             if (((Structure) structure).ordinal() >= Structure.WELL.ordinal()) assertTrue(pages.contains("\"" + structure + "\""), "no button for " + structure);
         }

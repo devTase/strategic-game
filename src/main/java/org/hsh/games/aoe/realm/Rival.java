@@ -183,7 +183,7 @@ final class Rival implements Serializable {
         }
         if (centre == null) return false;
         for (Site site : sites) wide = Math.max(wide, gap(site, centre.centreX(), centre.centreY()) + site.structure.size);
-        for (Unit unit : realm.census.units(id)) list(unit.kind).add(unit);
+        for (Unit unit : realm.census.units(id)) if (!realm.thrones.isAway(unit)) list(unit.kind).add(unit);
         List<Unit> bosses = realm.wilds.bosses().stream().filter(b -> realm.isVisible(id, b.x, b.y)).toList();
         for (Unit unit : realm.census.near(centre.centreX(), centre.centreY(), wide + DANGER_AT_WALL + DANGER)) {
             if (unit.owner != id && unit.kind.isSoldier() && !unit.kind.isShip() && realm.isEnemy(id, unit.owner) && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < (s.structure.isBarrier() ? DANGER_AT_WALL : DANGER))) dangers.add(unit);

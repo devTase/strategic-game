@@ -134,7 +134,7 @@ final class Wilds {
 
     /** If the map has all its bosses, a weak one that nobody sees goes away for a stronger one. */
     private boolean hasPlace(Boss boss) {
-        List<Unit> all = bosses().stream().filter(b -> !Boss.of(b.kind).isTitan()).toList();
+        List<Unit> all = bosses().stream().filter(b -> Boss.of(b.kind).isRoaming()).toList();
         if (all.size() < Math.max(1, (realm.isWorld() ? 2 * World.AROUND : realm.size) / BOSS_TILES)) return true;
         Unit weakest = all.stream().min(Comparator.comparing(u -> Boss.of(u.kind))).orElseThrow();
         boolean isSeen = realm.lords.stream().anyMatch(l -> !l.isFallen && realm.isVisible(l.id, weakest.x, weakest.y));
@@ -179,7 +179,7 @@ final class Wilds {
 
     private boolean isFree(int x, int y) {
         for (int ty = y - 1; ty <= y + 1; ty++) for (int tx = x - 1; tx <= x + 1; tx++) if (!realm.isOpen(tx, ty, Realm.WILD) || realm.siteAt(tx, ty) != null) return false;
-        return realm.census.near(x, y, GAP).stream().noneMatch(u -> u.owner >= 0);
+        return !realm.thrones.isTaken(x, y) && realm.census.near(x, y, GAP).stream().noneMatch(u -> u.owner >= 0);
     }
 
     private double gap(List<Site> centres, int tile) {

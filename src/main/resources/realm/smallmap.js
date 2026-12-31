@@ -105,11 +105,12 @@ const SmallMap = {};
     for (const site of Realm.towns) if (!site.owner || isOn(site)) { const [x, y, isHere] = pin(site.x + 2, site.y + 2); house(x, y, (isHere ? 5 : 6) * ratio, lightOf(site.owner)); }
     for (const d of dens) if (isOn(d)) den(...spot(d.x + .5, d.y + .5), 4.4 * ratio);
     for (const d of Deals.all()) if (isOn(d)) bale(...spot(d.x + .5, d.y + .5), 4 * ratio, Deals.inkOf(d));
-    const hunt = Realm.state.hunt, tale = Tale.spot();
+    const hunt = Realm.state.hunt, tale = Tale.spot(), { throne } = Realm.state;
+    if (throne) event(...pin(...throne.place).slice(0, 2), 10 * ratio, throne.holder < 0 ? "throne" : "CROWN", Gloom.inkOf(throne));
     if (hunt) { const [x, y, isHere] = pin(...hunt.spot ?? hunt.circle); if (hunt.spot || !isHere) cross(x, y, 4 * ratio); }
     if (tale) event(...pin(tale[1], tale[2]).slice(0, 2), 9 * ratio, tale[0]);
     Lurker.sign(g, pin, ratio);
-    for (const [, , x, y] of Realm.state.bosses) skull(...pin(x, y).slice(0, 2), 5 * ratio);
+    for (const [, kind, x, y] of Realm.state.bosses) if (kind !== "GNASH") skull(...pin(x, y).slice(0, 2), 5 * ratio);
   }
   function drawPings(now) {
     for (const p of Realm.pings) {
@@ -145,8 +146,8 @@ const SmallMap = {};
     g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r);
     g.strokeStyle = "#ffd84a"; g.lineWidth = 2 * ratio; g.stroke();
   }
-  function event(x, y, r, name) {
-    g.fillStyle = "#1d1008"; g.strokeStyle = "#ffd35a"; g.lineWidth = 1.4 * ratio; circle(x, y, r); g.fill(); g.stroke();
+  function event(x, y, r, name, colour = "#ffd35a") {
+    g.fillStyle = "#1d1008"; g.strokeStyle = colour; g.lineWidth = 1.4 * ratio; circle(x, y, r); g.fill(); g.stroke();
     g.drawImage(MapView.signOf(`sign:${name}`), x - r * .8, y - r * .8, r * 1.6, r * 1.6);
   }
   function skull(x, y, r) {

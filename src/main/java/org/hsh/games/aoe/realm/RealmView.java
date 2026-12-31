@@ -131,6 +131,7 @@ public final class RealmView {
         rules.put("ward", Wards.TICKS);
         rules.putAll(Map.of("rideTicks", Tales.RIDE_TICKS, "answerTicks", Tales.ANSWER_TICKS));
         rules.put("works", WorksView.rules());
+        rules.put("throne", ThroneView.rules());
         rules.put("land", land(realm));
         return rules;
     }
@@ -180,12 +181,12 @@ public final class RealmView {
         view.putAll(DealView.state(realm, lord));
         view.put("study", StudyView.state(realm, lord));
         view.put("host", WarView.of(realm, lord));
-        view.put("canMove", realm.canMove());
+        view.putAll(Map.of("canMove", realm.canMove(), "isWorld", realm.isWorld()));
         // Everybody hears where a boss lives. How it is now needs somebody who sees it.
         view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> boss(realm, u)).toList());
         List<Lord> known = realm.lords.stream().filter(l -> World.knows(realm, lord, l)).toList();
         view.put("arena", arena(realm, lord, known));
-        view.put("isWorld", realm.isWorld());
+        view.put("throne", ThroneView.state(realm));
         view.put("season", season(realm, lord));
         view.put("eggs", lord.eggs.stream().map(e -> List.of(e.id(), e.rarity(), Math.max(0, e.readyAt() - realm.ticks()), e.gems(realm.ticks()))).toList());
         view.put("pets", lord.pets.stream().map(p -> pet(realm, p)).toList());
