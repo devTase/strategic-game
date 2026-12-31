@@ -1,13 +1,11 @@
 "use strict";
-/* The heroes of the town: who is there, what they wear, the bag, the chests, and the prize of each chest. */
+/* The heroes of the town: who is there, what they wear, the chests, and the prize of each chest. */
 const Hall = (() => {
   const $ = id => document.getElementById(id);
-  const SIGNS = { WEAPON: "weapon", ARMOUR: "coat", BOOTS: "boots", CHARM: "charm" };
   const SHOW_TIME = 7000;
-  const signOf = slot => `sign:${SIGNS[slot]}`;
-  let isOpen = false, hero = null, gear = null, last = 0, waiting = [], shown = null, shownAt = 0;
+  let isOpen = false, hero = null, last = 0, waiting = [], shown = null, shownAt = 0;
 
-  function open(id) { Books.close(); isOpen = true; hero = id ?? hero; gear = null; $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
+  function open(id) { Books.close(); isOpen = true; hero = id ?? hero; Recycle.stop(); $("hall").hidden = false; draw(); $("hall").querySelector(".close")?.focus(); }
   function close() { isOpen = false; $("hall").hidden = true; }
 
   const pic = (name, props) => Panel.picture(name, props);
@@ -21,9 +19,15 @@ const Hall = (() => {
     const hasHall = [...Realm.sites.values()].some(x => x.owner === 0 && x.structure === "HERO_HALL" && x.built === 1);
     patch($("hall"), h("div", { class: "book" },
       h("header", {}, h("h1", {}, "Heroes"), h("span", {}, `${own.size}/${ids.length}`), h("button", { class: "plain close", onclick: close }, "Close")),
-      Roster.draw(own, hero, id => { hero = id; draw(); }),
-      own.has(hero) ? details(own.get(hero), hasHall) : Roster.lure(hero, hasHall),
-      bag(s, own.has(hero)), hasHall && shop(s)));
+      Roster.draw(own, hero, choose, Recycle.isOn ? Recycle.picked : new Set([hero])),
+      Recycle.isOn ? Recycle.panel(Realm.rules.heroes[hero].rarity) : [own.has(hero) ? details(own.get(hero), hasHall) : Roster.lure(hero, hasHall), Things.side(own.get(hero))], hasHall && shop(s)));
+  }
+
+  /** While the player recycles heroes, a click takes one more of the same category. */
+  function choose(id) {
+    if (Recycle.isOn && Realm.rules.heroes[id].rarity === Realm.rules.heroes[hero].rarity) Recycle.toggle(id);
+    else { hero = id; Recycle.clear(); }
+    draw();
   }
 
   function details(x, hasHall) {
@@ -36,22 +40,11 @@ const Hall = (() => {
         h("ul", { class: "stats" }, h("li", { title: "Health" }, pic("sign:heart"), x.hp), h("li", { title: "Attack" }, pic("sign:attack"), x.attack), h("li", { title: "Armour" }, pic("sign:armour"), x.armour), rule.reach > 0 && h("li", { title: "Range" }, pic("sign:reach"), rule.reach)),
         h("p", { class: "talent" }, rule.talent),
         h("div", { class: "gift", title: `Again after ${rule.power.rest / 10} seconds` }, pic(`sign:p${rule.power.id}`), h("p", {}, h("b", {}, rule.power.label), rule.power.effect))),
-      h("ul", { class: "slots" }, Realm.rules.slots.map(slot => { const worn = x.gear.find(g => g.slot === slot.id); return h("li", { key: slot.id, class: worn?.rarity }, pic(signOf(slot.id), { class: worn ? null : "none" }), h("span", {}, worn ? [h("b", {}, worn.name), h("small", {}, worn.effect)] : h("small", {}, slot.label)), worn && h("button", { title: "Put it in the bag", "aria-label": `Take off: ${worn.name}`, onclick: () => takeOff(x.id, worn) }, pic("sign:remove"))); })),
-      h("div", { class: "do" }, x.unit < 0 ? h("button", { class: "main", onclick: () => { close(); Missions.open(); } }, "On a mission") : x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
+      Things.slots(x),
+      h("div", { class: "do" }, Voyage.shipOf(x.id) ? h("button", { class: "main", onclick: () => { close(); Main.toHero(Voyage.shipOf(x.id)); } }, "On a galleon") : x.unit < 0 ? h("button", { class: "main", onclick: () => { close(); Missions.open(); } }, "On a mission") : x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
         : x.rest > 0 ? h("p", {}, `Rests for ${clock(x.rest)}`)
         : hasHall && h("button", { class: "main", onclick: async () => { if (await Main.order("summon", x.id)) close(); } }, "Call to the map"),
         h("p", {}, `${Realm.state.heroes.filter(y => y.unit).length} of ${places} on the map`)));
-  }
-
-  /** The thing is the selected one in the bag then, so a different hero can get it at once. */
-  async function takeOff(id, worn) { if (await Main.order("takeoff", id, worn.slot)) gear = worn.id; }
-
-  function bag(s, hasHero) {
-    if (!s.bag.some(g => g.id === gear)) gear = null;
-    const chosen = s.bag.find(g => g.id === gear), wearer = Realm.state.heroes.find(x => x.id === hero), worn = chosen && wearer?.gear.find(g => g.slot === chosen.slot);
-    return h("section", { class: "bag" }, h("h2", {}, "Bag"), s.bag.length ? h("ul", {}, [...s.bag].sort((a, b) => b.power - a.power || a.id - b.id).map(g => h("li", { key: g.id }, h("button", { class: `thing ${g.rarity}`, "aria-pressed": String(g.id === gear), title: `${g.name}: ${g.effect}`, onclick: () => { gear = g.id; draw(); }, ondblclick: () => hasHero && Main.order("equip", hero, g.id) }, pic(signOf(g.slot)))))) : h("p", {}, "Empty"),
-      chosen && h("div", { class: "choice" }, h("b", { class: chosen.rarity }, chosen.name), h("span", {}, chosen.effect), worn && h("span", { class: "soft" }, `now ${worn.effect}`),
-        hasHero && h("button", { class: "main", onclick: () => Main.order("equip", hero, chosen.id) }, `Give to ${Realm.rules.heroes[hero].label}`), h("button", { onclick: () => Main.order("sellgear", chosen.id) }, `Sell for ${chosen.gold} gold`)));
   }
 
   function shop(s) {
@@ -78,10 +71,10 @@ const Hall = (() => {
     if (p.title) { showGift(p); return; }
     const rule = p.hero && Realm.rules.heroes[p.hero], level = rule ? rule.rarity : p.gear.rarity, own = p.hero && Realm.state.heroes.find(x => x.id === p.hero);
     $("prize").hidden = false;
-    patch($("prize"), h("button", { key: p.number, class: `find ${level}`, onclick: () => { shown = null; $("prize").hidden = true; if (p.hero) open(p.hero); else { open(); gear = p.gear.id; draw(); } } },
-      h("span", { class: "rays" }), pic(p.hero ? `hero:${p.hero}` : signOf(p.gear.slot)),
+    patch($("prize"), h("button", { key: p.number, class: `find ${level}`, onclick: () => { shown = null; $("prize").hidden = true; if (p.hero) open(p.hero); else Inventory.open(p.gear.id); } },
+      h("span", { class: "rays" }), pic(p.hero ? `hero:${p.hero}` : Things.signOf(p.gear.slot)),
       h("span", { class: "words" }, h("small", {}, rarity(level)), h("b", {}, p.hero ? `${rule.label} ${rule.title}` : p.gear.name),
-        h("span", {}, p.hero ? p.isNew ? "A new hero" : p.isStar ? "A new star" : own?.cardsNeeded ? `Card ${own.cards}/${own.cardsNeeded}` : "One more card" : p.gear.effect),
+        h("span", {}, p.hero ? p.isNew ? "A new hero" : p.isStar ? "A new star" : own?.cardsNeeded ? `Card ${own.cards}/${own.cardsNeeded}` : "One more card" : p.gear.effect), p.gear && Things.traits(p.gear),
         p.gold > 0 && h("span", { class: "extra" }, pic("stuff:2"), `+${p.gold}`, pic("sign:gem"), `+${p.gems}`))));
     Sound.play(`chest${Roster.LEVELS.indexOf(level)}`);
   }
@@ -136,5 +129,5 @@ const Hall = (() => {
     Sound.play(boss || isNight || season ? "triumph" : "coin");
   }
 
-  return { open, close, draw, receive, signOf, get isOpen() { return isOpen; } };
+  return { open, close, draw, receive, get isOpen() { return isOpen; } };
 })();

@@ -33,13 +33,15 @@ The game opens in your browser and works only on your computer. The card at the 
 | Right click on your own cart or merchant ship | The selected soldiers or warships go with it and protect it |
 | Right click on the entrance of a dungeon | The selected heroes and soldiers go in |
 | Right click on fish | The selected fishing boats bring it to the dock |
+| Right click on your own galleon | The selected soldiers and heroes go on board, up to 100 |
+| Right click on land with a loaded galleon | It sails to the nearest coast, and everybody goes on land |
 | Wall, then drag from one point to another | Build a line of wall. The ends hold on to towers and other walls. Two clicks do the same |
 | Spikes, then drag | Put a line of spikes in the way of your enemies |
 | Click on a town in the list at the bottom right | Show this town |
 | `Q` to `B` | The orders at the bottom left |
 | Click on your picture at the top left | Change your name and your picture |
 | `H` | Town center |
-| `Y` | Heroes, their things and the chests |
+| `Y` | Heroes, what they wear, and the chests |
 | `Control` + `1` to `4` | The selected soldiers and heroes are now this squad |
 | `1` to `4` | Select the squad. Press again to see its place |
 | `M` | Missions |
@@ -65,6 +67,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - An ally opens its gates, shows you what it sees, and does not attack you. You win together with your ally
 - Trade carts and merchant ships that bring gold from the towns of your friends. A longer way brings more. Bandits, pirates and enemies rob them, and you can do the same to others
 - A sea in the middle of the land, with fish, docks, fishing boats, merchant ships, war galleys, galleons and pirates. The rival towns use it too
+- Galleons that carry up to 100 soldiers and heroes over the sea. If one sinks, half of the soldiers swim to the coast and the heroes rest in the hall
 - Two sizes of land, large and huge, with forests, lakes, a river with fords, deer, bandit camps and treasure chests. Each new game makes a different one
 - Dungeons on the map: an old mine, a crypt, a nest of spiders, a sunken temple and the vault of a dragon. A hero and up to 11 others go from room to room. You choose the doors: monsters, treasure, traps, healing water or something unknown. Time in there goes 1, 2 or 4 times as fast, as you like. At the end is a boss with a relic, and a relic makes your town better for the whole game
 - Six peoples: Hearthlanders, Northmen, Lion Knights, Forest Folk, Mountain Folk and Sand Riders. Each one has a bonus, a building and a soldier that no other people has. The rivals have different peoples
@@ -82,6 +85,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Nights of the red moon. Hordes attack in waves, more each time, and the Red Reaver leads the last one. The prize grows with the waves that you hold. Spikes, cauldrons with hot oil and ballista towers help you
 - A ring of light around your town (button at the top, or the key `0`). For 10 minutes no enemy can come in or hurt somebody there. It is free again 10 minutes after its end, or costs gems before that. It breaks if you attack a town.
 - Levels for each building, up to 32. Each level makes the building stronger and gives more: faster work, faster training, more people in a house, better arrows or more gold from trade. The level of your town center is the level of your town, and each age opens new levels
+- A list at the right side shows all your buildings and their levels. One click raises a building, one button raises all that you can pay, and you can fold the list away
 - A small town is safe: until level 10 no enemy can attack it. If you attack a town, you lose this protection for 10 minutes
 - Three events with a decision for you. A dragon wants to burn your fields: pay, hide or shoot it down. The king invites a hero to a tournament with three knights, and you choose after each one if you ride again. A plague comes to the town: buy medicine, send the sick to bed or work on
 - An arena for duels of heroes and squads against the other towns. Time your great blow, and lift the shield against theirs. Nobody dies there. Points bring you from Novice to Legend, and each new rank and each third win in a row brings a prize
@@ -96,14 +100,18 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - 48 heroes to collect, in five rarities. They get levels in fights and stars from cards, each one has a talent, and a hero who falls comes back
 - Six mythic heroes, who are very hard to get: about one royal chest in 120 has one, and 30 runes call one. Titans and dungeons leave runes
 - One power for each hero, on the round button beside the picture of the hero: a storm, a rain of arrows, ice that stops everybody, an earthquake against walls, a shield wall, a prayer and six more. Each mythic hero has a power that nobody else has, such as a falling star or the fire of a dragon. The button shines when it is a good moment. The heroes of the other towns have powers too
-- A weapon, armour, boots and a charm for each hero, from chests on the land and in the hall of heroes. Gold and gems come only from the game
+- A weapon, armour, boots and a charm for each hero, from chests, dungeons, the merchant and your own smith. Rare things have buffs, also against animals, the dead, giants, bandits, bosses or other towns. One click gives a hero, or all heroes, the best things. Gold and gems come only from the game
+- An inventory with your things, materials and treasures. Enemies, bosses, dungeons and missions leave materials. With them you make things and change their buffs, and four things of one category become a better one
+- Heroes that you do not need: recycle some of one category into one of the next
 - 4 squads. A hero makes the soldiers of its squad stronger, they walk together, and one click trains the soldiers that are missing
+- A window for the squads: choose the heroes and the number of soldiers of each kind, or let the game build the best squad. Free soldiers join at once, and one click trains the others
 - 9 missions for squads with a hero. They take 3 minutes, 12 minutes or 3 hours, and bring resources, gems, experience and chests
 - A merchant with six wares that change after 12 minutes: resources, things and cards for heroes, chests, a feast for the villagers and drums for the soldiers. Two of the wares are always on sale
 - Sagas: a road with 30 prizes, for 28 days. What you do brings fame, and fame opens the next prize. A hero or an animal waits in the middle, and a legendary one at the end: a dragon, Sir Cedric or Queen Maerwyn. You get all prizes that you reached, also if you forget to take them, and then the next saga begins. Everything is free
 - A gift for each day that you play. After seven days the gifts start again, and a missed day loses nothing
 - Three tasks each day for gems, and a chest for all three
-- 22 buildings, from the house to the castle and the monument
+- 39 buildings, from the house to the castle and the monument. Six of them belong to one people each
+- Nine buildings with one special task each: a well that mends houses, a granary for the winter, a tavern with soldiers for gold, a lighthouse, an infirmary, a training yard for heroes, a beacon that warns you and calls your soldiers, a garden for animals and a treasury that makes gold
 - 21 types of people, machines and ships, from the villager to the royal knight and the galleon, and one more for each people
 - A blacksmith with 6 crafts, and a market where prices move
 - 36 goals, from the first berries to the last rival

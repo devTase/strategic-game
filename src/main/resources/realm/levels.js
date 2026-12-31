@@ -38,7 +38,7 @@ const Levels = (() => {
     if (!site.level || site.built < 1) return null;
     const perk = ruleOf(site).perk, isLast = site.level >= rules().most;
     return h("div", { class: "facts level", key: "level" }, h("h3", {}, h("b", {}, `Level ${site.level}`), site.rise && h("span", {}, clock(site.rise[0]))), site.rise && Panel.meter(1 - site.rise[0] / site.rise[1], true),
-      site.owner === 0 && h("p", {}, `${perk.label}: `, h("em", {}, gain(site, site.level)), !isLast && [" → ", h("em", {}, gain(site, site.level + 1))]));
+      site.owner === 0 && h("p", {}, `${perk.label}: `, h("em", {}, gain(site, site.level)), !isLast && [" → ", h("em", {}, gain(site, site.level + 1))]), Works.fact(site) && h("p", {}, Works.fact(site)));
   }
 
   /** The level of the town beside its age. */
@@ -76,7 +76,7 @@ const Levels = (() => {
       const isReady = isTown && canRise(site) && canPay(site.next);
       plaque(g, x, y - (isReady ? Math.abs(Math.sin(now / 420)) * 4 : 0), (isTown ? 13 : 8.4) * k, site.level, isReady);
     }
-    shine(g, toPlane, now);
+    shine(g, toPlane, now); Works.draw(g, toPlane);
   }
 
   function shine(g, toPlane, now) {

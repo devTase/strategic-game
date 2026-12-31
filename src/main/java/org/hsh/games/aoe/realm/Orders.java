@@ -26,7 +26,8 @@ final class Orders {
 
     Reply execute(Order order) {
         return switch (order) {
-            case Order.Move o -> move(o);
+            case Order.Move o -> move(o, false);
+            case Order.Voyage o -> realm.voyages.execute(lord, o);
             case Order.March o -> march(o);
             case Order.Gather o -> gather(o);
             case Order.Build o -> build(o);
@@ -47,12 +48,11 @@ final class Orders {
             case Order.Trade o -> trade(o);
             case Order.OpenChest o -> openChest(o);
             case Order.Summon o -> summon(o);
-            case Order.Equip o -> new Wardrobe(realm, lord).equip(o);
-            case Order.TakeOff o -> new Wardrobe(realm, lord).takeOff(o);
-            case Order.SellGear o -> new Wardrobe(realm, lord).sell(o);
+            case Order.Outfit o -> new Wardrobe(realm, lord).execute(o);
             case Order.Introduce o -> Persona.introduce(realm, lord, o);
             case Order.Form o -> form(o);
             case Order.Refill o -> refill(o);
+            case Order.Muster o -> new Muster(realm, lord).execute(o);
             case Order.Send o -> send(o);
             case Order.Recall o -> recall(o);
             case Order.Buy o -> buy(o);
@@ -71,6 +71,7 @@ final class Orders {
             case Order.CallToArms o -> realm.envoys.call(lord, o.lord(), realm.units.get(o.boss()));
             case Order.AnswerCall o -> realm.envoys.answerCall(lord, o.lord(), o.isYes(), o.reason());
             case Order.Descent o -> new Descents(realm, lord).execute(o);
+            case Order.Service o -> new Services(realm, lord).execute(o);
             case Order.Hatch o -> hatch(o);
             case Order.Follow o -> follow(o);
             case Order.ReadMap o -> readMap();
@@ -93,10 +94,6 @@ final class Orders {
     private Site ownSite(int id) {
         Site site = realm.sites.get(id);
         return site != null && site.owner == lord.id ? site : null;
-    }
-
-    private Reply move(Order.Move o) {
-        return move(o, false);
     }
 
     private Reply move(Order.Move o, boolean isMarch) {
@@ -155,11 +152,7 @@ final class Orders {
         List<Unit> group = villagers(o.units());
         if (group.isEmpty()) return Reply.no("Only villagers build.");
         Structure structure = o.structure();
-        if (structure.age == null) return Reply.no("You cannot build this.");
-        if (structure.age.compareTo(lord.age) > 0) return Reply.no("You need the " + structure.age.label + ".");
-        Folk folk = Folk.of(structure);
-        if (folk != null && folk != lord.folk) return Reply.no("Only the " + folk.label + " can build this.");
-        String obstacle = realm.obstacle(lord, structure, o.x(), o.y());
+        String obstacle = Works.obstacle(realm, lord, structure, o.x(), o.y());
         if (obstacle != null) return Reply.no(obstacle);
         Price price = structure.price(lord.age);
         if (!lord.canPay(price)) return Reply.no(lord.missing(price));
@@ -422,7 +415,7 @@ final class Orders {
         if (squad.journey != null) return Reply.no("This squad is on a mission.");
         List<Unit> group = own(o.units()).stream().filter(u -> u.kind.canJoin()).toList();
         if (group.isEmpty() && !o.units().isEmpty()) return Reply.no("Only soldiers on land and heroes can be in a squad.");
-        for (Unit unit : realm.quests.units(lord, squad.number)) unit.squad = 0;
+        for (Unit unit : realm.voyages.squad(lord, squad.number)) unit.squad = 0;
         for (Hero hero : lord.heroes) if (hero.squad == squad.number) hero.squad = 0;
         squad.wish.clear();
         for (Unit unit : group) {
@@ -456,7 +449,7 @@ final class Orders {
         if (squad == null) return Reply.no("There is no such squad.");
         if (offer == null) return Reply.no("This mission is not there any more.");
         if (squad.journey != null) return Reply.no("This squad is on a mission.");
-        List<Unit> people = realm.quests.units(lord, squad.number);
+        List<Unit> people = realm.voyages.squad(lord, squad.number);
         if (Quests.leader(people) == null) return Reply.no("A hero must lead the squad.");
         if (people.stream().anyMatch(u -> u.task == Task.FIGHT)) return Reply.no("This squad fights now.");
         if (!realm.quests.isHome(lord, people)) return Reply.no("Bring the squad to your town first.");
@@ -637,6 +630,7 @@ final class Orders {
         Unit unit = realm.units.get(o.id());
         if (unit == null || unit.owner != lord.id) return Reply.no("This is not yours.");
         if (unit.pet != null) return Reply.no("Nobody sends this animal away.");
+        if (unit.crew != null && !unit.crew.people.isEmpty()) return Reply.no("Let the people on this ship go on land first.");
         if (unit.kind == Kind.VILLAGER && realm.census.units(lord.id).stream().filter(u -> u.owner == lord.id && u.kind == Kind.VILLAGER).count() == 1) {
             return Reply.no("You need your last villager.");
         }

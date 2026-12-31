@@ -8,7 +8,9 @@ import java.util.Random;
 final class Fortune {
     static final Price CHEST = new Price(0, 0, 400, 0);
     static final int ROYAL_CHEST = 30;
-    static final int BAG = 24;
+    static final int BAG = 60;
+    /** For a computer player. */
+    private static final int RIVAL_BAG = 24;
     /** Parts of 100 for a card of a hero. The other chests have a thing. */
     private static final int CARDS = 40;
     /** Only the player finds mythic heroes: one in so many chests of each type. */
@@ -85,7 +87,7 @@ final class Fortune {
     private void thing(Lord lord, Rarity rarity, double x, double y) {
         Slot slot = Slot.values()[random.nextInt(Slot.values().length)];
         Gear gear = new Gear(++lord.lastGear, slot, rarity, rarity.power + random.nextInt(3));
-        thing(lord, gear, true, x, y);
+        thing(lord, lord.id == Realm.PLAYER ? gear.rolled(lord.luck(realm.ticks())) : gear, true, x, y);
     }
 
     /** A thing that the player bought. */
@@ -94,10 +96,10 @@ final class Fortune {
     }
 
     private void thing(Lord lord, Gear gear, boolean isChest, double x, double y) {
-        if (lord.bag.size() < BAG) lord.bag.add(gear);
+        if (lord.bag.size() < (lord.id == Realm.PLAYER ? BAG : RIVAL_BAG)) lord.bag.add(gear);
         else lord.stock[Stuff.GOLD.ordinal()] += gear.rarity().gold;
         give(lord, null, false, false, gear, isChest);
-        lord.tell(Notice.Tone.GOOD, lord.bag.contains(gear) ? "You find: " + gear.name() + "." : "Your bag is full. You sell: " + gear.name() + ".", x, y);
+        lord.tell(Notice.Tone.GOOD, lord.bag.contains(gear) ? "You find: " + gear.name() + "." : "Your inventory is full. You sell: " + gear.name() + ".", x, y);
     }
 
     private void give(Lord lord, Champion hero, boolean isNew, boolean isStar, Gear gear, boolean isChest) {

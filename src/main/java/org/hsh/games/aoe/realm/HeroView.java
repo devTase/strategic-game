@@ -35,6 +35,7 @@ final class HeroView {
         one.put("experience", RealmView.round((double) h.experience / h.needed()));
         one.put("stars", h.stars);
         one.put("cards", h.cards);
+        one.put("allCards", h.allCards());
         one.put("cardsNeeded", h.cardsNeeded());
         one.put("hp", h.hp());
         one.put("attack", h.attack());
@@ -43,7 +44,7 @@ final class HeroView {
         one.put("rest", h.unit != 0 ? 0 : Math.max(0, h.readyAt - realm.ticks()));
         one.put("wait", Math.max(0, h.powerAt - realm.ticks()));
         one.put("isWorth", realm.powers.isWorth(h));
-        one.put("gear", h.gear.values().stream().map(RealmView::gear).toList());
+        one.put("gear", h.gear.values().stream().map(BagView::gear).toList());
         return one;
     }
 

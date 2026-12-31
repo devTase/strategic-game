@@ -62,6 +62,11 @@ final class Upgrades {
         return site.structure.room + (site.structure.perk() == Perk.HOME ? Math.max(0, site.level - 1) : 0);
     }
 
+    /** All the room in the houses of a town. The age can permit fewer people. */
+    int homes(Lord lord) {
+        return realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady).mapToInt(Upgrades::room).sum();
+    }
+
     /** The level of a town. A town that builds a new center keeps what its age gives. */
     int town(Lord lord) {
         return Math.max(first(lord.age), realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER).mapToInt(s -> s.level).max().orElse(0));

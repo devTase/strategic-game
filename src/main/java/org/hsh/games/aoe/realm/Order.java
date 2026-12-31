@@ -8,11 +8,52 @@ public sealed interface Order {
     sealed interface Reward extends Order {
     }
 
+    /** Changes who is in a squad. */
+    sealed interface Muster extends Order {
+        int squad();
+    }
+
+    /** The number of one kind in a squad. */
+    record Enlist(int squad, Kind kind, int count) implements Muster {
+    }
+
+    /** Puts a hero in a squad, or takes the hero out. */
+    record Appoint(int squad, Champion hero, boolean isIn) implements Muster {
+    }
+
+    /** Builds the best squad with this number of soldiers from who is there. */
+    record PickBest(int squad, int size) implements Muster {
+    }
+
+    /** Something with the things and the parts in the inventory, or with the heroes in the hall. */
+    sealed interface Outfit extends Order {
+    }
+
     /** Something that the group in the dungeon does. */
     sealed interface Descent extends Order {
     }
 
+    /** Something that a building does for the player at once. */
+    sealed interface Service extends Order {
+    }
+
+    /** Something that a ship does with people. */
+    sealed interface Voyage extends Order {
+    }
+
     record Move(List<Integer> units, double x, double y) implements Order {
+    }
+
+    /** Soldiers and heroes go into an own galleon. */
+    record Board(List<Integer> units, int ship) implements Voyage {
+    }
+
+    /** Ships bring all their people to the coast that is nearest to a place. */
+    record Land(List<Integer> ships, double x, double y) implements Voyage {
+    }
+
+    /** These people of a ship go out at the coast that is nearest to it. Without people, all of them. */
+    record Unload(int ship, List<Integer> people) implements Voyage {
     }
 
     /** As {@link Move}, but the units fight each enemy on the way. */
@@ -116,7 +157,34 @@ public sealed interface Order {
     }
 
     /** Gives a thing from the bag to a hero. What the hero had there goes back to the bag. */
-    record Equip(Champion hero, int gear) implements Order {
+    record Equip(Champion hero, int gear) implements Outfit {
+    }
+
+    /** Gives a hero all things from the inventory that are better. {@code hero} is null for all heroes, the rarest and strongest first. */
+    record EquipBest(Champion hero) implements Outfit {
+    }
+
+    record SellMany(List<Integer> gears) implements Outfit {
+    }
+
+    /** {@code part} is null for all materials. */
+    record SellParts(Part part) implements Outfit {
+    }
+
+    /** Makes a new thing from materials. */
+    record Forge(Slot slot, Rarity rarity) implements Outfit {
+    }
+
+    /** Makes one better thing from some of the same category. */
+    record Fuse(List<Integer> gears) implements Outfit {
+    }
+
+    /** Gives a thing new traits. */
+    record Reforge(int gear) implements Outfit {
+    }
+
+    /** Makes one hero of the next category from some of the same category. */
+    record Recycle(List<Champion> heroes) implements Outfit {
     }
 
     /** The name and the picture of the player. */
@@ -124,10 +192,10 @@ public sealed interface Order {
     }
 
     /** Puts a thing of a hero in the bag. */
-    record TakeOff(Champion hero, Slot slot) implements Order {
+    record TakeOff(Champion hero, Slot slot) implements Outfit {
     }
 
-    record SellGear(int gear) implements Order {
+    record SellGear(int gear) implements Outfit {
     }
 
     /** These units are the squad with this number from now on. Without units the squad is empty. */
@@ -235,6 +303,14 @@ public sealed interface Order {
 
     /** The group comes out of the dungeon with what it has. */
     record ClimbOut() implements Descent {
+    }
+
+    /** A soldier from the tavern, for gold. */
+    record Hire(int site, Kind kind) implements Service {
+    }
+
+    /** The beacon calls all soldiers without work. */
+    record CallGuards(int site) implements Service {
     }
 
     /** Ends the mission of a squad without a prize. */

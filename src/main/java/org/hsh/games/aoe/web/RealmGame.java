@@ -10,10 +10,13 @@ import org.hsh.games.aoe.realm.Craft;
 import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.Folk;
 import org.hsh.games.aoe.realm.Level;
+import org.hsh.games.aoe.realm.LevelView;
 import org.hsh.games.aoe.realm.Medal;
 import org.hsh.games.aoe.realm.Order;
+import org.hsh.games.aoe.realm.Part;
 import org.hsh.games.aoe.realm.Persona;
 import org.hsh.games.aoe.realm.Price;
+import org.hsh.games.aoe.realm.Rarity;
 import org.hsh.games.aoe.realm.Realm;
 import org.hsh.games.aoe.realm.RealmView;
 import org.hsh.games.aoe.realm.Reply;
@@ -92,7 +95,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "figures.js", "champions.js", "monsters.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "hall.js", "missions.js", "merchant.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "powers.js", "spells.js", "powersounds.js", "wonders.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "council.js", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "stable.js", "museum.js", "sagaland.js", "saga.js", "townlist.js", "townlist.css", "main.js", "icon.svg");
     }
 
     @Override
@@ -157,19 +160,16 @@ final class RealmGame implements Page {
         silence = 0;
         rest();
         if (isAdmin) Admin.refill(realm);
-        long since = 0;
-        if (query != null && query.matches("\\d{1,9}-\\d{1,18}")) {
-            String[] parts = query.split("-");
-            if (Integer.parseInt(parts[0]) == game) since = Long.parseLong(parts[1]);
-        }
+        long since = since(query);
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("game", game);
         view.put("speed", speed);
         view.put("isSaveBroken", isSaveBroken);
         view.put("isAdmin", isAdmin);
+        if (isAdmin) view.put("levy", Admin.kinds().stream().map(Kind::name).toList());
         view.put("isFresh", since == 0);
         if (since == 0) view.put("rules", RealmView.rules(realm));
-        view.putAll(RealmView.state(realm, Realm.PLAYER, since));
+        view.putAll(LevelView.with(RealmView.state(realm, Realm.PLAYER, since), realm, Realm.PLAYER));
         if (away != null) view.put("away", Map.of("number", absences, "seconds", away.seconds(), "stock", away.stock(), "prize", away.prize()));
         return Json.write(view);
     }
@@ -212,9 +212,23 @@ final class RealmGame implements Page {
                 save();
                 yield new Reply(true, "");
             }
+            case "levy", "complete" -> admin(parts);
             default -> realm.execute(Realm.PLAYER, order(moved(parts)));
         };
         return Json.write(Map.of("ok", reply.ok(), "text", reply.text()));
+    }
+
+    /** The revision that the page has of this game, or 0. */
+    private long since(String query) {
+        if (query == null || !query.matches("\\d{1,9}-\\d{1,18}")) return 0;
+        String[] parts = query.split("-");
+        return Integer.parseInt(parts[0]) == game ? Long.parseLong(parts[1]) : 0;
+    }
+
+    /** Only the start of the game turns this on, so the page of a normal player cannot do it. */
+    private Reply admin(List<String> parts) {
+        if (!isAdmin) return new Reply(false, "Only an admin can do this.");
+        return parts.getFirst().equals("levy") ? Admin.levy(realm, Kind.valueOf(part(parts, 1))) : Admin.complete(realm);
     }
 
     /**
@@ -232,7 +246,7 @@ final class RealmGame implements Page {
         int dy = realm.shiftY() - Integer.parseInt(shift[1]);
         if (dx == 0 && dy == 0) return order;
         int first = switch (name[0]) {
-            case "move", "march", "wall" -> 1;
+            case "move", "march", "wall", "land" -> 1;
             case "build", "rally" -> 2;
             default -> order.size();
         };
@@ -271,9 +285,7 @@ final class RealmGame implements Page {
             case "chest" -> new Order.OpenChest(part(parts, 1).equals("royal"));
             case "summon" -> new Order.Summon(Champion.valueOf(part(parts, 1)));
             case "introduce" -> new Order.Introduce(part(parts, 1), part(parts, 2));
-            case "takeoff" -> new Order.TakeOff(Champion.valueOf(part(parts, 1)), Slot.valueOf(part(parts, 2)));
-            case "equip" -> new Order.Equip(Champion.valueOf(part(parts, 1)), number(parts, 2));
-            case "sellgear" -> new Order.SellGear(number(parts, 1));
+            case "takeoff", "equip", "best", "sellgear", "sellparts", "forge", "fuse", "reforge", "recycle" -> outfit(parts);
             case "form" -> new Order.Form(number(parts, 1), parts.size() > 2 ? units(parts, 2) : List.of());
             case "refill" -> new Order.Refill(number(parts, 1));
             case "purchase" -> new Order.Buy(number(parts, 1));
@@ -285,6 +297,8 @@ final class RealmGame implements Page {
             case "give" -> new Order.Give(number(parts, 1), Stuff.valueOf(part(parts, 2)));
             case "explore" -> new Order.Explore(units(parts, 2), number(parts, 1));
             case "door", "cry", "climb", "hurry" -> descent(parts);
+            case "hire", "callguards" -> service(parts);
+            case "board", "land", "unload" -> voyage(parts);
             case "duel" -> new Order.Challenge(number(parts, 1), number(parts, 2), parts.size() > 3 ? Champion.valueOf(part(parts, 3)) : null);
             case "blow" -> new Order.GreatBlow();
             case "shield" -> new Order.LiftShield();
@@ -301,6 +315,15 @@ final class RealmGame implements Page {
             case "gift", "claim", "step" -> reward(parts);
             case "recall" -> new Order.Recall(number(parts, 1));
             case "send" -> new Order.Send(number(parts, 1), number(parts, 2));
+            default -> muster(parts);
+        };
+    }
+
+    private static Order muster(List<String> parts) {
+        return switch (parts.getFirst()) {
+            case "enlist" -> new Order.Enlist(number(parts, 1), Kind.valueOf(part(parts, 2)), number(parts, 3));
+            case "appoint" -> new Order.Appoint(number(parts, 1), Champion.valueOf(part(parts, 2)), part(parts, 3).equals("yes"));
+            case "pick" -> new Order.PickBest(number(parts, 1), number(parts, 2));
             default -> throw new IllegalArgumentException("Unknown order: " + parts.getFirst());
         };
     }
@@ -310,6 +333,33 @@ final class RealmGame implements Page {
             case "gift" -> new Order.TakeGift();
             case "claim" -> new Order.Claim(number(parts, 1));
             default -> new Order.TakeStep(number(parts, 1));
+        };
+    }
+
+    /** The things of the heroes. Some of them, or some heroes, are one part with a comma between two. */
+    private static Order outfit(List<String> parts) {
+        return switch (parts.getFirst()) {
+            case "takeoff" -> new Order.TakeOff(Champion.valueOf(part(parts, 1)), Slot.valueOf(part(parts, 2)));
+            case "equip" -> new Order.Equip(Champion.valueOf(part(parts, 1)), number(parts, 2));
+            case "best" -> new Order.EquipBest(parts.size() > 1 ? Champion.valueOf(part(parts, 1)) : null);
+            case "sellgear" -> new Order.SellMany(units(parts, 1));
+            case "sellparts" -> new Order.SellParts(parts.size() > 1 ? Part.valueOf(part(parts, 1)) : null);
+            case "forge" -> new Order.Forge(Slot.valueOf(part(parts, 1)), Rarity.valueOf(part(parts, 2)));
+            case "fuse" -> new Order.Fuse(units(parts, 1));
+            case "reforge" -> new Order.Reforge(number(parts, 1));
+            default -> new Order.Recycle(Arrays.stream(part(parts, 1).split(",")).map(Champion::valueOf).toList());
+        };
+    }
+
+    private static Order service(List<String> parts) {
+        return parts.getFirst().equals("hire") ? new Order.Hire(number(parts, 1), Kind.valueOf(part(parts, 2))) : new Order.CallGuards(number(parts, 1));
+    }
+
+    private static Order voyage(List<String> parts) {
+        return switch (parts.getFirst()) {
+            case "board" -> new Order.Board(units(parts, 2), number(parts, 1));
+            case "land" -> new Order.Land(units(parts, 3), decimal(parts, 1), decimal(parts, 2));
+            default -> new Order.Unload(number(parts, 1), parts.size() > 2 ? units(parts, 2) : List.of());
         };
     }
 

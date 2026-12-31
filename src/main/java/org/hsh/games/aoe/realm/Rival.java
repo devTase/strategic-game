@@ -29,6 +29,8 @@ final class Rival implements Serializable {
     /** Soldiers go to a camp of bandits in this distance from the town. */
     private static final double CAMP_RANGE = 75;
     private static final int CAMP_ARMY = 14;
+    /** More things than this in its bag are for sale. */
+    private static final int MOST_THINGS = 12;
     /** More than this of one resource is for the market. */
     private static final int SURPLUS = 700;
     private static final int MACHINES = 5;
@@ -683,7 +685,7 @@ final class Rival implements Serializable {
             if (realm.powers.isWorth(hero)) give(new Order.UsePower(hero.champion));
             if (unit.task == Task.IDLE && !wave.contains(unit.id) && dangers.isEmpty() && unit.hp > unit.maxHp() * .7) fetch(unit);
         }
-        if (lord.bag.size() > Fortune.BAG / 2) give(new Order.SellGear(lord.bag.stream().min(Comparator.comparingInt(Gear::power)).orElseThrow().id()));
+        if (lord.bag.size() > MOST_THINGS) give(new Order.SellGear(lord.bag.stream().min(Comparator.comparingInt(Gear::power)).orElseThrow().id()));
     }
 
     /** The computers fight each other for the ranking. Only the player decides when the player fights. */

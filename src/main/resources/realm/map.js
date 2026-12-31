@@ -203,7 +203,7 @@ const MapView = (() => {
     if (work?.sound && work.act >= .78 && (unit.lastAct ?? 1) < .78) noise(work.sound, unit.x, unit.y);
     unit.lastAct = work?.act;
     g.save(); g.translate(x, y);
-    Figures.draw(g, { id: unit.id, kind: unit.kind, stage: unit.stage, hero: unit.hero, glow: unit.hero && Realm.rules.heroes[unit.hero].rarity, colour: colourOf(unit.owner), heading: unit.heading, step: unit.isWalking ? ((now + unit.id * 97) / beat) % 1 : null, act: work?.act ?? null, tool: work?.tool, load: unit.amount > 0 ? unit.load : null });
+    Figures.draw(g, { id: unit.id, kind: unit.kind, stage: unit.stage, hero: unit.hero, glow: unit.hero && Realm.rules.heroes[unit.hero].rarity, colour: colourOf(unit.owner), heading: unit.heading, step: unit.isWalking ? ((now + unit.id * 97) / beat) % 1 : null, act: work?.act ?? null, tool: work?.tool, load: unit.amount > 0 ? unit.load : null, heads: Voyage.heads(unit) });
     g.restore(); Tale.mark(g, unit, x, y, now);
   }
 
@@ -276,6 +276,7 @@ const MapView = (() => {
       bar(x, y - Math.min(70, rule.size * 22) - 14, rule.size * 18, isWork ? site.built : site.hp / Realm.hpOf(site));
     }
     Levels.draw(g, toPlane, isNear, camera.zoom, now);
+    Voyage.draw(g, toPlane, isNear, camera.zoom);
     const hunt = Realm.state.hunt; if (hunt?.spot && hunt.dug > 0) { const [x, y] = toPlane(...hunt.spot); bar(x, y + 22, 46, hunt.dug); }
     drawMarks(now); drawGhost(); drawRally(now);
     SmallMap.draw(now);

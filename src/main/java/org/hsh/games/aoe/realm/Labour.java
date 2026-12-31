@@ -165,7 +165,7 @@ final class Labour {
         }
         if (unit.way != null && !realm.walk(unit) || !isInside) return;
         // In the winter the farmer waits for the spring.
-        int work = realm.skies.farm();
+        int work = Math.max(realm.skies.farm(), realm.lords.get(farm.owner).estate.harvest);
         if (work > 0 && piece(unit, Stuff.FOOD, (int) Math.round(Growth.FARM_PACE * 100.0 / work / (1 + Upgrades.bonus(farm)))) && unit.amount % 4 == 0 && unit.task == Task.GATHER) {
             realm.routeNear(unit, farm.x + realm.random.nextInt(farm.structure.size), farm.y + realm.random.nextInt(farm.structure.size));
         }

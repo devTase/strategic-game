@@ -12,7 +12,17 @@ public enum Perk {
     TRADE("Your traders bring more gold", 2),
     REST("Your heroes rest less", 3),
     VISITORS("Visitors pay more gold", 5),
-    GLORY("Your people work and fight better", .5);
+    GLORY("Your people work and fight better", .5),
+    MENDING("It mends faster", 3),
+    /** This one, the ships and the soldiers who come back are added to the number of the building. */
+    PANTRY("More food in the winter", 1.5),
+    HIRE("New mercenaries come sooner", 3),
+    SAIL("Your ships are faster", .5),
+    CURE("More soldiers come back", 1),
+    LESSONS("Heroes learn more", 3),
+    LOOKOUT("It sees farther", 1.5),
+    CARE("Eggs hatch sooner, and animals learn more", 3),
+    INTEREST("More interest", 2);
 
     public final String label;
     public final double percent;

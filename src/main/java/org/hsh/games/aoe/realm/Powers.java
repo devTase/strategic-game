@@ -123,7 +123,7 @@ final class Powers {
         if (left > 0) return Reply.no(champion.label + " needs " + (left + Realm.TICKS_PER_SECOND - 1) / Realm.TICKS_PER_SECOND + " more seconds.");
         if (isFrozen(unit)) return Reply.no(champion.label + " cannot move now.");
         if (!canHelp(unit)) return Reply.no(champion.power.nobody + ".");
-        hero.powerAt = realm.ticks() + champion.power.rest;
+        hero.powerAt = realm.ticks() + (int) (champion.power.rest / (1 + hero.sum(Buff.HASTE) / 100.0));
         Spell spell = new Spell(champion.power, unit, realm.ticks(), realm.might.blow(unit, null));
         realm.spells.add(spell);
         start(spell, unit, lord);

@@ -202,6 +202,7 @@ final class Valley {
         copy.squad = unit.squad;
         copy.isRoaming = unit.isRoaming;
         copy.hero = unit.hero;
+        if (unit.crew != null) copy.crew = unit.crew.moved(shift);
         if (unit.hero != null) unit.hero.unit = copy.id;
         realm.enlist(copy);
     }
@@ -237,6 +238,7 @@ final class Valley {
             lord.delve.hits.clear();
         }
         lord.ringAt = new int[Realm.WORLD_RIVALS + 1];
+        lord.estate.move(realm.ticks() - old.ticks());
         lord.waresUntil += realm.ticks() - old.ticks();
         lord.feastUntil += realm.ticks() - old.ticks();
         lord.drumsUntil += realm.ticks() - old.ticks();

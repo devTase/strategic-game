@@ -108,6 +108,8 @@ final class Lord implements Serializable {
     int pace;
     /** The {@link Runes} since the last mythic hero. */
     int runes;
+    /** How many of each {@link Part} the town has. */
+    int[] parts = new int[Part.values().length];
     /** The duel in the arena that this town asked for, or null, and how many there were. */
     Duel duel;
     int duels;
@@ -145,6 +147,9 @@ final class Lord implements Serializable {
     /** Festivals that the town celebrated. */
     int feasts;
 
+    /** What the buildings of {@link Works} remember. */
+    Estate estate = new Estate();
+
     /** The saga of the town, or null before the first real day. */
     Chronicle chronicle;
 
@@ -174,10 +179,12 @@ final class Lord implements Serializable {
             deeds = new int[Duty.values().length];
         }
         if (folk == null) folk = Folk.HEARTH;
+        if (estate == null) estate = new Estate();
         if (relics == null) relics = new int[Relic.values().length];
         if (ringAt == null) ringAt = new int[Realm.WORLD_RIVALS + 1];
         deeds = Arrays.copyOf(deeds, Duty.values().length);
         addPets();
+        addParts();
         medals = Arrays.copyOf(medals, Medal.values().length);
         if (chronicle != null) chronicle.update(deeds.length);
     }
@@ -197,6 +204,15 @@ final class Lord implements Serializable {
         finds = new ArrayList<>();
         medals = new int[0];
         feastFrom = deeds[Season.SPRING.duty.ordinal()];
+    }
+
+    /** The things of the player from before get their traits now. */
+    private void addParts() {
+        boolean isOld = parts == null;
+        parts = isOld ? new int[Part.values().length] : Arrays.copyOf(parts, Part.values().length);
+        if (!isOld || id != Realm.PLAYER) return;
+        bag.replaceAll(g -> g.rolled(luck(0)));
+        for (Hero hero : heroes) hero.gear.replaceAll((slot, g) -> g.rolled(luck(0)));
     }
 
     private void addSquads() {

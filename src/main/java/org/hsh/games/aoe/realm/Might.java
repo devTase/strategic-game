@@ -91,6 +91,7 @@ final class Might {
     int damage(Unit unit, Unit enemy) {
         double strength = attack(unit) + unit.kind.bonusAgainst(enemy.kind);
         if (isHunter(unit) && enemy.owner == Realm.WILD) strength *= 2;
+        if (unit.hero != null) strength *= unit.hero.against(enemy.kind);
         return Math.max(1, (int) Math.round(strength) - armour(enemy));
     }
 
@@ -100,7 +101,7 @@ final class Might {
 
     /** A hit on a monster in a dungeon. Without a monster it is the strength of a normal hit. */
     double blow(Unit unit, Kind foe) {
-        return foe == null ? attack(unit) : (attack(unit) + unit.kind.bonusAgainst(foe)) * (isHunter(unit) ? 1.5 : 1);
+        return foe == null ? attack(unit) : (attack(unit) + unit.kind.bonusAgainst(foe)) * (isHunter(unit) ? 1.5 : 1) * (unit.hero == null ? 1 : unit.hero.against(foe));
     }
 
     /** Arrows are bad against walls, but a tent is only cloth. */
@@ -121,7 +122,7 @@ final class Might {
         double base = unit.hero != null ? unit.hero.speed() : unit.kind.speed;
         Lord lord = lord(unit);
         if (lord == null) return base;
-        double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0) + (realm.powers.has(Power.WIND, unit) ? Powers.WIND_WALK : 0);
+        double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0) + (unit.kind.isShip() ? lord.estate.sail : 0) + (realm.powers.has(Power.WIND, unit) ? Powers.WIND_WALK : 0);
         return base * (1 + more) * (realm.tales.isSick(unit) ? Tales.SICK_WALK : 1);
     }
 

@@ -99,13 +99,13 @@ public final class Realm implements Serializable {
     int nextId = 1;
     private int tick;
 
-    private transient Paths paths;
+    transient Paths paths;
     private transient int[] crowd;
     /** The tiles of {@code crowd} that are not 0. */
     private transient List<Integer> crowded;
     private transient Labour labour;
     private transient Battle battle;
-    private transient Lookout lookout;
+    transient Lookout lookout;
     transient Might might;
     transient Fortune fortune;
     transient Quests quests;
@@ -115,6 +115,7 @@ public final class Realm implements Serializable {
     transient Envoys envoys;
     transient Caravans caravans;
     transient Sea sea;
+    transient Voyages voyages;
     transient Depths depths;
     transient Arena arena;
     transient Skies skies;
@@ -252,6 +253,7 @@ public final class Realm implements Serializable {
         wilds = new Wilds(this);
         envoys = new Envoys(this);
         caravans = new Caravans(this);
+        voyages = new Voyages(this);
         depths = new Depths(this);
         arena = new Arena(this);
         skies = new Skies(this);
@@ -397,6 +399,7 @@ public final class Realm implements Serializable {
         stable.check(lord);
         treasure.check(lord);
         Museum.check(this, lord);
+        Works.check(this, lord);
         Sagas.check(lord);
     }
 
@@ -487,6 +490,7 @@ public final class Realm implements Serializable {
 
     /** Goes to a tower and becomes one of its guards. */
     private void enter(Unit unit) {
+        if (voyages.advance(unit)) return;
         Node den = nodes.get(unit.target);
         if (den != null) {
             depths.enter(unit, den);
@@ -547,6 +551,7 @@ public final class Realm implements Serializable {
         }
         for (Site site : sites.values()) for (Unit unit : site.guards) unit.hp = Math.min(unit.maxHp(), unit.hp + 1);
         for (Unit unit : units.values()) {
+            if (unit.crew != null) unit.crew.rest();
             if (unit.kind == Kind.MONK) heal(unit.owner, unit.x, unit.y, MONK_RANGE);
             if (unit.kind == Kind.WHITE_STAG) heal(unit.owner, unit.x, unit.y, Stable.STAG_RANGE);
             if (unit.pet != null && unit.task != Task.FIGHT) unit.hp = Math.min(unit.maxHp(), unit.hp + 1 + unit.maxHp() / 60);
@@ -802,6 +807,7 @@ public final class Realm implements Serializable {
         fallen.add(new Fallen(tick, unit.id, unit.kind, unit.owner, unit.x, unit.y, by, gold));
         if (unit.hero != null) tire(unit);
         if (unit.pet != null) stable.tire(unit);
+        if (unit.crew != null) voyages.sink(unit);
     }
 
     /** A hero who fell must rest. */
@@ -847,8 +853,7 @@ public final class Realm implements Serializable {
     Map<Kind, Integer> missing(Lord lord, Squad squad) {
         Map<Kind, Integer> missing = new EnumMap<>(squad.wish);
         for (Unit unit : quests.units(lord, squad.number)) missing.merge(unit.kind, -1, Integer::sum);
-        if (lord.delve != null) for (Unit unit : lord.delve.people) if (unit.squad == squad.number) missing.merge(unit.kind, -1, Integer::sum);
-        if (squad.journey != null) for (Unit unit : squad.journey.people()) missing.merge(unit.kind, -1, Integer::sum);
+        for (Unit unit : voyages.away(lord.id)) if (unit.squad == squad.number) missing.merge(unit.kind, -1, Integer::sum);
         for (Site site : census.sites(lord.id)) {
             for (Site.Item item : site.queue) if (item.squad() == squad.number) missing.merge(item.kind(), -1, Integer::sum);
         }
@@ -856,11 +861,9 @@ public final class Realm implements Serializable {
         return missing;
     }
 
-    /** A hero needs no room, but soldiers on a mission keep theirs. */
+    /** A hero needs no room, but soldiers on a mission or on a ship keep theirs. */
     int people(int owner) {
-        int away = 0;
-        for (Squad squad : owner < 0 ? List.<Squad>of() : lords.get(owner).squads) if (squad.journey != null) for (Unit unit : squad.journey.people()) if (unit.hero == null) away++;
-        if (owner >= 0 && lords.get(owner).delve != null) for (Unit unit : lords.get(owner).delve.people) if (unit.hero == null) away++;
+        int away = (int) voyages.away(owner).stream().filter(u -> u.hero == null).count();
         return away + guards(owner) + (int) census.units(owner).stream().filter(u -> u.owner == owner && u.hero == null && u.pet == null).count();
     }
 
@@ -928,7 +931,7 @@ public final class Realm implements Serializable {
     }
 
     /** The open tile beside the building that is nearest to a point. */
-    private int doorTo(Site site, double x, double y) {
+    int doorTo(Site site, double x, double y) {
         return doorTo(site, x, y, false);
     }
 
@@ -1156,11 +1159,10 @@ public final class Realm implements Serializable {
         if (census.sites(lord.id).stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER)) return;
         lord.isFallen = true;
         units.values().removeIf(u -> u.owner == lord.id);
-        for (Site site : census.sites(lord.id)) if (site.owner == lord.id) site.guards.clear();
+        census.sites(lord.id).forEach(Site::empty);
         for (Squad squad : lord.squads) squad.journey = null;
         lord.delve = null;
         lord.duel = null;
-        for (Site site : census.sites(lord.id)) if (site.owner == lord.id) site.queue.clear();
         for (Lord other : lords) {
             if (World.hears(this, other.id, lord.id)) other.tell(other == lord ? Notice.Tone.ALARM : Notice.Tone.GOOD, other == lord ? "Your town has fallen." : lord.name() + " has fallen.", -1, -1);
         }
@@ -1177,8 +1179,7 @@ public final class Realm implements Serializable {
         for (Hero hero : lord.heroes) sum += 60 * hero.level;
         for (Craft craft : Craft.values()) for (int level = 1; level <= lord.craft(craft); level++) sum += craft.price(level).sum();
         for (Unit unit : census.units(lord.id)) if (unit.owner == lord.id) sum += unit.kind.price.sum();
-        for (Squad squad : lord.squads) if (squad.journey != null) for (Unit unit : squad.journey.people()) sum += unit.kind.price.sum();
-        if (lord.delve != null) for (Unit unit : lord.delve.people) sum += unit.kind.price.sum();
+        for (Unit unit : voyages.away(lord.id)) sum += unit.kind.price.sum();
         for (Site site : census.sites(lord.id)) if (site.owner == lord.id) for (Unit unit : site.guards) sum += unit.kind.price.sum();
         for (Site site : census.sites(lord.id)) if (site.owner == lord.id && site.isReady) sum += site.structure.price.sum();
         return (int) (sum / 10);

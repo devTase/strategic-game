@@ -30,7 +30,7 @@ final class Battle {
     /** Trust between two friends who defeat a boss together. */
     private static final double TOGETHER = 12;
     /** The damage to a boss that a town needs for a part of the loot, and for the royal chest of a titan. */
-    private static final double LEAST_PART = .05;
+    static final double LEAST_PART = .05;
     private static final double ROYAL_PART = .2;
     /** The chance in percent that a boss has an egg or a piece of a map. Titans always have both. */
     private static final int EGG_CHANCE = 50;
@@ -267,7 +267,8 @@ final class Battle {
             }
             if (owner >= 0 && Boss.of(enemy.kind) != null) defeat(Boss.of(enemy.kind), enemy);
             teach(by, enemy.kind.lesson(), enemy.x, enemy.y);
-            if (enemy.hero != null) loseHero(enemy, by);
+            lose(enemy, by);
+            Spoils.fall(realm, owner, enemy);
             if (enemy.kind == Kind.DEER) butcher(enemy);
             return;
         }
@@ -380,6 +381,11 @@ final class Battle {
             Unit unit = realm.units.get(pet.unit);
             if (unit != null && Math.hypot(unit.x - x, unit.y - y) <= LESSON_RANGE) realm.stable.teach(lord, pet, lesson);
         }
+    }
+
+    private void lose(Unit unit, Unit by) {
+        if (unit.hero != null) loseHero(unit, by);
+        else Infirmary.receive(realm, unit);
     }
 
     private void loseHero(Unit unit, Unit by) {

@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.web;
 
 import org.hsh.games.aoe.Storage;
+import org.hsh.games.aoe.realm.Structure;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -42,6 +43,44 @@ class RealmGameTest {
         for (Object boss : names("Boss")) assertTrue(figures.contains(boss + ": { tall"), "no size for " + boss);
     }
 
+    @Test
+    void thePageKnowsEachMaterialAndEachBuff() throws IOException {
+        String signs = page("things.js");
+        for (Object part : names("Part")) assertTrue(signs.contains(" m" + part + "("), "no sign for " + part);
+        for (Object buff : names("Buff")) assertTrue(signs.contains(" b" + buff + "("), "no sign for " + buff);
+        String state = start().state("");
+        assertFalse(state.contains("[I@"), "a list of numbers is not written as one");
+        for (Object part : names("Part")) assertTrue(state.contains("\"id\":\"" + part + "\""), "no rule for " + part);
+    }
+
+    @Test
+    void theOrdersOfTheInventoryTellWhatIsMissing() {
+        RealmGame game = start();
+        for (String order : List.of("equip/ODO/1", "best", "best/ODO", "takeoff/ODO/WEAPON", "sellgear/1", "sellgear/1,2,3", "sellparts", "sellparts/IRON", "forge/WEAPON/RARE", "fuse/1,2,3,4", "reforge/1", "recycle/ODO,BERTA")) {
+            String answer = game.act(List.of(order.split("/")));
+            assertTrue(answer.contains("false") && !answer.contains("\"text\":\"\""), order + " " + answer);
+        }
+        assertThrows(IllegalArgumentException.class, () -> game.act(List.of("forge", "HAT", "RARE")));
+    }
+
+    @Test
+    void thePageHasAPictureAndAPlaceForEachBuilding() throws IOException {
+        String pictures = page("buildings.js") + page("plans.js");
+        String panel = page("panel.js");
+        String pages = panel.substring(panel.indexOf("const HOMES"), panel.indexOf("const CRAFTS"));
+        for (Object structure : names("Structure")) {
+            if (!List.of("WALL", "GATE").contains(structure.toString())) assertTrue(pictures.contains("    " + structure + "("), "no picture for " + structure);
+            if (((Structure) structure).ordinal() >= Structure.WELL.ordinal()) assertTrue(pages.contains("\"" + structure + "\""), "no button for " + structure);
+        }
+    }
+
+    @Test
+    void thePageCanHireAndCall() {
+        RealmGame game = start();
+        assertTrue(game.act(List.of("hire", "1", "MILITIA")).contains("You need a tavern."));
+        assertTrue(game.act(List.of("callguards", "1")).contains("You need a beacon."));
+    }
+
     private static String page(String file) throws IOException {
         try (InputStream in = RealmGame.class.getResourceAsStream("/realm/" + file)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -54,6 +93,13 @@ class RealmGameTest {
         } catch (ClassNotFoundException e) {
             throw new AssertionError(e);
         }
+    }
+
+    @Test
+    void theStateTellsWhyABuildingMustWait() {
+        RealmGame game = start();
+        assertTrue(game.state("").contains("\"holds\":{"));
+        assertTrue(game.files().containsAll(List.of("townlist.js", "townlist.css")));
     }
 
     @Test
@@ -73,6 +119,16 @@ class RealmGameTest {
         assertTrue(game.state("").contains("\"gems\":9999,"));
         assertTrue(game.act(List.of("renew")).contains("true"));
         assertTrue(game.state("").contains("\"gems\":9999,"));
+    }
+
+    @Test
+    void onlyAnAdminGetsSoldiersAndBuildingsForNothing() {
+        for (List<String> wish : List.of(List.of("levy", "KNIGHT"), List.of("complete"))) {
+            assertTrue(start().act(wish).contains("\"ok\":false"));
+            assertTrue(new RealmGame(new Storage(folder), () -> 7, () -> now, true).act(wish).contains("\"ok\":true"));
+        }
+        assertFalse(start().state("").contains("\"levy\""));
+        assertTrue(new RealmGame(new Storage(folder), () -> 7, () -> now, true).state("").contains("\"stock\":[99999,99999,99999,99999]"));
     }
 
     @Test
@@ -109,6 +165,17 @@ class RealmGameTest {
         assertFalse(game.state("").contains("\"away\""), "a clock can go back");
         now += 600_000;
         assertTrue(game.state("").contains("\"seconds\":600"), "a closed page is a break too");
+    }
+
+    @Test
+    void theOrdersForAShipTellWhatIsMissing() {
+        RealmGame game = start();
+        assertTrue(game.act(List.of("board", "5", "1,2")).contains("Only your own galleons take people on board."));
+        assertTrue(game.act(List.of("land@0-0", "9.5", "8.5", "5")).contains("Nobody is on board."));
+        assertTrue(game.act(List.of("unload", "5")).contains("Nobody is on board."));
+        assertTrue(game.act(List.of("unload", "5", "7,8")).contains("Nobody is on board."));
+        assertTrue(game.state("").contains("\"crews\":{}"));
+        assertTrue(game.state("").contains("\"places\":100"));
     }
 
     @Test

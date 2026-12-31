@@ -158,9 +158,9 @@ const Pictures = (() => {
 const Panel = (() => {
   const $ = id => document.getElementById(id);
   const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"];
-  /** The buildings have three pages. */
-  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"], ["SPIKES", "OIL_CAULDRON", "BALLISTA", "MUSEUM"]];
-  const PAGES = [["site:HOUSE", "Buildings for the town"], ["site:BARRACKS", "Buildings for war and sea"], ["site:OIL_CAULDRON", "Traps and the museum"]];
+  /** The buildings have four pages. */
+  const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"], ["WELL", "SPIKES", "OIL_CAULDRON", "BALLISTA", "LIGHTHOUSE", "INFIRMARY", "BEACON"], ["GRANARY", "MUSEUM", "TAVERN", "TRAINING_YARD", "MENAGERIE", "TREASURY"]];
+  const PAGES = [["site:HOUSE", "Buildings for the town"], ["site:BARRACKS", "Buildings for war and sea"], ["site:WELL", "Buildings to protect the town"], ["site:GRANARY", "Buildings for stores, heroes and animals"]];
   const CRAFTS = { BLADES: "attack", POINTS: "reach", MAIL: "armour", TOOLS: "tools", CARTS: "cart", WALLS: "walls" };
   const STUFF = ["food", "wood", "gold", "stone"];
   /** What the new kinds are for. */
@@ -177,7 +177,7 @@ const Panel = (() => {
   function top() {
     const s = Realm.state, idle = s.workers[4];
     patch($("top"), Persona.button(),
-      s.stock.map((amount, i) => h("div", { class: "stuff", title: `${STUFF[i][0].toUpperCase()}${STUFF[i].slice(1)}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, picture(`stuff:${i}`), h("b", {}, amount), h("small", {}, s.workers[i] || ""))),
+      s.stock.map((amount, i) => h("div", { class: "stuff", title: `${STUFF[i][0].toUpperCase()}${STUFF[i].slice(1)}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, picture(`stuff:${i}`), h("b", {}, s.isAdmin ? "∞" : amount), h("small", {}, s.workers[i] || ""))),
       h("div", { class: `stuff ${s.people >= s.room ? "short" : ""}`, title: "People and room for people" }, picture("sign:people"), h("b", {}, `${s.people}/${s.room}`)),
       h("button", { class: "stuff", key: "gems", title: "Gems. Open your heroes (Y)", onclick: () => Hall.open() }, picture("sign:gem"), h("b", {}, s.isAdmin ? "∞" : s.gems)),
       Levels.town(),
@@ -195,6 +195,7 @@ const Panel = (() => {
   function squad(x) {
     return h("li", { key: `squad${x.number}`, class: "team" }, h("button", { class: `hero ${x.leader ? Realm.rules.heroes[x.leader].rarity : "COMMON"} ${x.mission ? "resting" : ""}`, "aria-label": `Squad ${x.number}`, "aria-pressed": String(!x.mission && x.count > 0 && Main.isChosen(x)), title: x.mission ? Realm.rules.missions[x.mission].label : `Squad ${x.number}: ${x.count} units. Two clicks show the place`, onclick: () => Main.toSquad(x.number) },
       picture(squadFace(x)), h("b", { class: "number" }, x.number), h("em", {}, x.count), x.mission ? h("small", {}, clock(x.left)) : h("i", { fill: `${x.hp * 100}%` })),
+      h("button", { class: "more edit", title: `Change squad ${x.number}`, "aria-label": `Change squad ${x.number}`, onclick: () => Squads.open(x.number) }, "✎"),
       x.missing > 0 && h("button", { class: `more ${canPay(x.price) ? "" : "poor"}`, title: `Train ${x.missing} missing`, onclick: () => Main.order("refill", x.number) }, `+${x.missing}`),
       Realm.state.heroes.filter(y => x.units.includes(y.unit)).map(Powers.button));
   }
@@ -204,11 +205,13 @@ const Panel = (() => {
     const s = Realm.state, box = $("heroes"), squads = s.squads.filter(x => x.count || x.missing), led = new Set(squads.flatMap(x => x.units));
     const hasHall = [...Realm.sites.values()].some(x => x.owner === 0 && x.structure === "HERO_HALL" && x.built === 1), places = Realm.rules.ages[s.age].heroes - s.heroes.filter(x => x.unit).length;
     const list = s.heroes.filter(x => x.unit > 0 && !led.has(x.unit) || x.rest > 0), canGo = hasHall && s.squads.some(Missions.isReady), ready = s.heroes.filter(x => !x.unit && !x.rest);
-    box.hidden = s.lords[0][2] || !squads.length && !list.length && !(hasHall && ready.length && places > 0);
+    const army = hasHall || Object.keys(s.muster.squads[0].lines).length || Object.values(s.muster.kinds).some(k => k[0]); box.hidden = s.lords[0][2] || !squads.length && !list.length && !army && !s.isAdmin;
     patch(box, squads.map(squad), list.map(x => { const unit = Realm.units.get(x.unit), rule = Realm.rules.heroes[x.id]; return h("li", { key: x.id, class: "team" }, h("button", { class: `hero ${rule.rarity} ${x.unit ? "" : "resting"}`, title: `${rule.label} ${rule.title}`, onclick: () => x.unit ? Main.toHero(x.unit) : Hall.open(x.id), ondblclick: () => Hall.open(x.id) },
       picture(`hero:${x.id}`), h("b", {}, x.level), x.unit ? h("i", { fill: `${unit ? unit.hp / unit.maxHp * 100 : 0}%` }) : h("small", {}, clock(x.rest))), Powers.button(x)); }),
       hasHall && ready.length > 0 && places > 0 && h("li", { key: "call" }, h("button", { class: "call", onclick: () => Hall.open(ready[0].id) }, "Call a hero")),
-      canGo && h("li", { key: "board" }, h("button", { class: "call", onclick: () => Missions.open() }, "Missions")));
+      army && h("li", { key: "muster" }, h("button", { class: "call", onclick: () => Squads.open() }, "Squads")),
+      canGo && h("li", { key: "board" }, h("button", { class: "call", onclick: () => Missions.open() }, "Missions")),
+      s.isAdmin && h("li", { key: "admin" }, h("button", { class: "call", onclick: () => Admin.open() }, "Admin")));
   }
 
   /** The orders for the selection, each with its place in the grid. */
@@ -218,11 +221,12 @@ const Panel = (() => {
     if (units.some(u => u.kind === "VILLAGER")) {
       [...HOMES[page].map((name, i) => [name, i]), [ownFolk().seat, 13]].forEach(([name, i]) => {
         const rule = Realm.rules.structures[name], made = Realm.madeOf(name, age);
-        put(i, { picture: `site:${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, isOn: Realm.ghost?.structure === name, act: () => Main.place(name) });
+        put(i, { picture: `site:${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, needs: Works.full(name), isOn: Realm.ghost?.structure === name, act: () => Works.place(name) });
       });
-      const next = (page + 1) % HOMES.length; put(12, { picture: PAGES[next][0], label: PAGES[next][1], act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } });
+      for (const [slot, by] of units.some(Main.isSoldier) ? [[12, 1]] : [[12, 1], [11, 3]]) { const next = (page + by) % HOMES.length; put(slot, { picture: PAGES[next][0], label: PAGES[next][1], mark: by > 1 ? "‹" : "›", act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } }); }
     }
     if (!units.some(u => u.kind === "VILLAGER")) Powers.orders(units, put);
+    Voyage.orders(units, put);
     if (pet?.owner === 0) put(0, { picture: "sign:egg1", label: "Companions", act: () => Stable.open() });
     if (units.length) put(10, { picture: "sign:stop", label: "Stop", act: () => Main.command("stop") });
     if (units.some(Main.isSoldier)) put(11, { picture: "sign:march", label: "March", text: "Walk to a place and fight every enemy on the way", isOn: Realm.isAiming, act: () => Main.aim() });
@@ -260,7 +264,7 @@ const Panel = (() => {
       put(3, { picture: "sign:board", label: "Missions", text: "Work for a squad with a hero", act: () => Missions.open() });
     }
     if (site?.built === 1 && site.structure === "MUSEUM") put(0, { picture: "sign:museum", label: "Museum", text: "Maps, collections and medals", act: () => Museum.open() });
-    if (site && !units.length) Levels.orders(site, put);
+    if (site && !units.length) { Works.orders(site, put); Levels.orders(site, put); }
     if (units.length || site) put(14, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
     return list;
   }
@@ -324,8 +328,8 @@ const Panel = (() => {
       if (Realm.rules.bosses[units[0].kind]) { patch(box, boss(units[0].id, units[0].kind, units[0])); return; }
       const [u] = units, mine = u.owner === 0 && Realm.state.heroes.find(x => x.unit === u.id), kind = mine ? { ...mine, reach: Realm.rules.heroes[u.hero].reach } : Realm.rules.kinds[u.kind];
       patch(box, picture(faceOf(u, u.owner), { class: "face" }), h("div", { class: "facts" }, h("h2", {}, nameOf(u)), owner(u), (u.hero || Realm.isTame(u)) && h("p", {}, `Level ${u.level}`), meter(u.hp / u.maxHp), h("p", {}, `${u.hp}/${u.maxHp}`), kind.attack > 0 && (!u.hero || mine) && facts(kind),
-        u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))),
-        u.hero && h("div", { class: "facts wide" }, h("p", {}, Realm.rules.heroes[u.hero].talent), mine && h("ul", { class: "worn" }, mine.gear.map(x => h("li", { class: x.rarity, title: `${x.name}: ${x.effect}` }, picture(Hall.signOf(x.slot))))), mine && h("button", { class: "plain", onclick: () => Hall.open(u.hero) }, "Equipment")));
+        u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))), Voyage.facts(u),
+        u.hero && h("div", { class: "facts wide" }, h("p", {}, Realm.rules.heroes[u.hero].talent), mine && h("ul", { class: "worn" }, mine.gear.map(x => h("li", { class: x.rarity, title: `${x.name}: ${Things.text(x)}` }, picture(Things.signOf(x.slot))))), mine && h("button", { class: "plain", onclick: () => Hall.open(u.hero) }, "Equipment")));
       return;
     }
     const site = Realm.sites.get(ids[0]), node = Realm.nodes.get(ids[0]);
@@ -400,7 +404,7 @@ const Panel = (() => {
     const box = $("menu"); box.hidden = !isOpen;
     if (!isOpen) return;
     const HELP = [["Click", "Select. Drag for a group, two clicks for all of the same type"], ["Right click", "Order: walk, gather, build, attack. For a building: where new units go"], ["Drag with the right button", "Move the map. Also with the arrows or two fingers"], ["Wheel, pinch, + −", "Zoom"],
-      ["March, then click", "Soldiers fight every enemy on the way"], ["Wall, then drag", "Build a line of pieces. It holds on to towers and other walls. Two clicks do the same"], ["L and I", "Your companions, and the museum with your maps and medals"], ["Gate on a wall", "Your people and your friends walk through it"], ["Name at the bottom right", "Show this town"], ["N", "The other towns: truces, alliances and gifts"], ["Cart or merchant ship", "Right click on the market or the dock of a town at peace"], ["Right click on your own trader", "Soldiers walk with it and protect it"], ["Boat, then right click on fish", "It catches them and brings them to the dock"], ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], ["Dungeon", "Send a hero with soldiers into it. Choose the doors, and use the war cry when it is dangerous"], ["U", "The dungeons and your relics"], ["J", "The arena. 1 is the great blow, 2 is the shield"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"], ["K", "Sound and music off or on"]];
+      ["March, then click", "Soldiers fight every enemy on the way"], ["Wall, then drag", "Build a line of pieces. It holds on to towers and other walls. Two clicks do the same"], ["Right click on your galleon", "Soldiers and heroes go on board. Then right click on land, and the ship brings them there"], ["L and I", "Your companions, and the museum with your maps and medals"], ["Gate on a wall", "Your people and your friends walk through it"], ["Name at the bottom right", "Show this town"], ["N", "The other towns: truces, alliances and gifts"], ["Cart or merchant ship", "Right click on the market or the dock of a town at peace"], ["Right click on your own trader", "Soldiers walk with it and protect it"], ["Boat, then right click on fish", "It catches them and brings them to the dock"], ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"], ["Q to B", "The orders at the bottom left. With Shift: 5 units, or more than one building"], ["H", "Town center"], ["Y", "Your heroes, their things and the chests"], ["Treasure chest", "Send a hero to it with the right button"], ["Dungeon", "Send a hero with soldiers into it. Choose the doors, and use the war cry when it is dangerous"], ["U", "The dungeons and your relics"], ["J", "The arena. 1 is the great blow, 2 is the shield"], [".", "Next villager without work"], ["Control + 1 to 4", "The selection is a squad. Its number selects it again"], ["Control + 5 to 9", "Remember a group in the same way"], ["M", "Missions for your squads"], ["O", "The merchant, the gift and the tasks of the day"], ["P", "Pause"], ["K", "Sound and music off or on"]];
     patch(box, h("div", {}, h("h1", {}, "Hearth and Crown"), h("dl", {}, HELP.flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
       h("div", { class: "volumes" }, [["effects", "Sounds"], ["music", "Music"]].map(([name, label]) => h("label", {}, label, h("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round(Sound.volume[name] * 100), oninput: e => { Sound.set(name, e.target.value / 100); $("menu").querySelector(".mute").textContent = "Sound on"; }, onchange: () => name === "effects" && Sound.play("coin") }))),
         h("div", { class: "speeds", role: "group", "aria-label": "Style of the music" }, [["LOFI", "Lofi"], ["FOLK", "Medieval"]].map(([style, label]) => h("button", { "aria-pressed": String(Music.style === style), onclick: () => { Music.style = style; menu(true); } }, label)))),
@@ -458,7 +462,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Missions.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Saga.draw(); Persona.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Saga.draw(); Persona.draw(); Sky.show(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

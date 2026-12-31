@@ -39,6 +39,7 @@ final class Lookout {
         }
         lord.view = view;
         if (lord.id == Realm.PLAYER) isNew |= hear(lord);
+        for (Unit unit : Beacon.seen(realm, lord)) isNew |= see(lord, view, unit.x, unit.y, 1);
         if (isNew) lord.exploredRevision = ++realm.revision;
     }
 
@@ -57,6 +58,11 @@ final class Lookout {
             isNew |= see(lord, null, site.centreX(), site.centreY(), site.structure == Structure.TOWN_CENTER ? TOWN_NEWS : site.structure.size + 2);
         }
         return isNew;
+    }
+
+    /** This town knows the land around a place from now on, also if nobody was there. */
+    void explore(Lord lord, int x, int y, int radius) {
+        if (see(lord, null, x, y, radius)) lord.exploredRevision = ++realm.revision;
     }
 
     /** @param view null if nobody is there now */

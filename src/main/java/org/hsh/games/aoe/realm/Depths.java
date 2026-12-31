@@ -426,6 +426,7 @@ final class Depths {
         for (int i = 0; i < delve.chests; i++) realm.fortune.open(lord, false, x, y);
         if (!delve.isWon) return;
         Runes.dungeon(realm, lord, x, y);
+        Spoils.dungeon(realm, lord);
         relic(lord, delve.den.relic, x, y);
         realm.treasure.piece(lord, x, y);
         realm.stable.perhaps(lord, EGG_CHANCE, true, x, y);

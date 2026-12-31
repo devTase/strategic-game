@@ -195,6 +195,17 @@ final class Paths {
             wall = realm.siteAt(tiles[i] % size, tiles[i] / size).id;
             tiles = Arrays.copyOf(tiles, i);
         }
+        return straight(tiles, startX, startY, owner);
+    }
+
+    /** The same way for people on land, from a search that knows only whole tiles. */
+    int[] onLand(int[] tiles, double startX, double startY, int owner) {
+        isShip = false;
+        return straight(tiles, startX, startY, owner);
+    }
+
+    /** Leaves out each tile that a straight line can pass. */
+    private int[] straight(int[] tiles, double startX, double startY, int owner) {
         if (tiles.length < 2) return tiles;
         int[] straight = new int[tiles.length];
         int kept = 0;

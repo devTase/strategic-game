@@ -86,7 +86,8 @@ final class Quests {
 
     boolean isHome(Lord lord, List<Unit> units) {
         List<Site> homes = realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && (s.structure == Structure.HERO_HALL || s.structure == Structure.TOWN_CENTER)).toList();
-        return units.stream().allMatch(u -> homes.stream().anyMatch(s -> Math.hypot(s.centreX() - u.x, s.centreY() - u.y) <= HOME));
+        List<Unit> aboard = realm.voyages.aboard(lord.id);
+        return units.stream().allMatch(u -> !aboard.contains(u) && homes.stream().anyMatch(s -> Math.hypot(s.centreX() - u.x, s.centreY() - u.y) <= HOME));
     }
 
     void send(Lord lord, Squad squad, Offer offer) {
@@ -129,7 +130,10 @@ final class Quests {
             int hp = unit.hero.hp();
             if (unit.hero.learn(isLost ? offer.lesson() / 3 : offer.lesson())) unit.hp += unit.hero.hp() - hp;
         }
-        if (!isLost) lord.did(Duty.MISSION, 1);
+        if (!isLost) {
+            lord.did(Duty.MISSION, 1);
+            Spoils.mission(realm, lord);
+        }
         realm.fortune.reward(lord, offer, isLost, before - people.size());
         lord.tell(isLost ? Notice.Tone.ALARM : Notice.Tone.GOOD, "Squad " + squad.number + (isLost ? " comes home without success." : " comes home with its prize."), home.centreX(), home.centreY());
         if (!isLost) realm.treasure.perhaps(lord, PIECE_CHANCE, home.centreX(), home.centreY());

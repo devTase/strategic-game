@@ -17,7 +17,7 @@ const Missions = (() => {
     if (!all.some(x => x.number === squad)) squad = (all.find(isReady) ?? all.find(x => !x.mission) ?? all[0])?.number ?? null;
     const own = all.find(x => x.number === squad);
     patch(box, h("div", { class: "book board" },
-      h("header", {}, h("h1", {}, "Missions"), h("button", { class: "plain close", onclick: close }, "Close")),
+      h("header", {}, h("h1", {}, "Missions"), h("button", { class: "plain", onclick: () => Squads.open(squad) }, "Squads"), h("button", { class: "plain close", onclick: close }, "Close")),
       all.length ? h("ul", { class: "squads" }, all.map(x => h("li", { key: x.number }, h("button", { class: x.mission ? "away" : null, "aria-pressed": String(x.number === squad), onclick: () => { squad = x.number; draw(); } },
           pic(Panel.squadFace(x)), h("span", {}, h("b", {}, `Squad ${x.number}`), x.mission ? h("small", {}, x.isRecalled ? "On its way home" : Realm.rules.missions[x.mission].label) : h("small", { title: "Strength" }, pic("sign:attack"), x.strength)),
           x.mission && h("em", {}, clock(x.left)), x.mission && !x.isRecalled && Panel.meter(1 - x.left / Realm.rules.missions[x.mission].ticks, true)))))

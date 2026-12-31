@@ -24,7 +24,7 @@ import java.util.Locale;
 public final class Game {
     private static final String USAGE = """
             (no arguments)       play the medieval game in the browser
-              --admin            play the medieval game with gems that never end
+              --admin            play the medieval game with resources that never end
               --console          play Neon Rebellion in this terminal
               --web              play Neon Rebellion in the browser
               --port N           port on this computer (7777)

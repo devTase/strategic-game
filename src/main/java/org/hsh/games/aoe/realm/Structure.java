@@ -38,7 +38,17 @@ public enum Structure {
     /** The defences against the red moon. */
     SPIKES("Spikes", Age.FEUDAL, 1, 60, 40, new Price(0, 12, 0, 0), 0, 2, "Hurts and slows every enemy who walks over it, until it breaks"),
     OIL_CAULDRON("Oil Cauldron", Age.FEUDAL, 1, 520, 260, new Price(0, 60, 0, 60), 0, 5, "Pours hot oil on all enemies beside it. It can stand in a wall"),
-    BALLISTA("Ballista Tower", Age.CASTLES, 2, 1100, 700, new Price(0, 200, 80, 120), 0, 12, "Shoots heavy bolts very far, and needs no guards");
+    BALLISTA("Ballista Tower", Age.CASTLES, 2, 1100, 700, new Price(0, 200, 80, 120), 0, 12, "Shoots heavy bolts very far, and needs no guards"),
+    /** Only the player builds these. {@link Works} has what they do. */
+    WELL("Well", Age.DARK, 1, 250, 150, new Price(0, 40, 0, 40), 0, 3, "Mends all buildings up to 8 tiles away, and a dragon cannot burn them"),
+    GRANARY("Granary", Age.FEUDAL, 2, 500, 350, new Price(0, 180, 0, 0), 0, 5, "Your farms still give 40% of their food in the winter"),
+    TAVERN("Tavern", Age.GUILDS, 3, 800, 450, new Price(0, 200, 50, 0), 0, 6, "Soldiers for gold, ready at once. Up to 4 of them wait at its tables"),
+    LIGHTHOUSE("Lighthouse", Age.CASTLES, 2, 900, 700, new Price(0, 100, 0, 200), 0, 20, "Sees 20 tiles far, and your ships are 10% faster. It stands at the coast of a sea"),
+    INFIRMARY("Infirmary", Age.FAITH, 3, 800, 500, new Price(0, 250, 100, 0), 0, 6, "35% of the soldiers who fall up to 20 tiles away come back after a minute"),
+    TRAINING_YARD("Training Yard", Age.KNIGHTS, 3, 800, 500, new Price(0, 300, 150, 0), 0, 6, "Heroes who stand up to 6 tiles away learn, until they have the level of your town"),
+    BEACON("Beacon", Age.CROWN, 2, 1000, 600, new Price(0, 200, 0, 250), 0, 10, "Shows every enemy up to 40 tiles away, warns you of an attack, and calls your soldiers"),
+    MENAGERIE("Animal Garden", Age.STEEL, 3, 800, 600, new Price(200, 400, 250, 0), 0, 6, "Eggs hatch 50% sooner, and animals learn while their heroes are away"),
+    TREASURY("Treasury", Age.POWDER, 3, 1800, 1000, new Price(0, 0, 500, 500), 0, 6, "Your gold grows by 2% each minute. It counts up to 6000 gold");
 
     public final String label;
     /** Null if a player cannot build it. */
@@ -134,7 +144,36 @@ public enum Structure {
             case HERO_HALL -> Perk.REST;
             case MUSEUM -> Perk.VISITORS;
             case MONUMENT -> Perk.GLORY;
-            default -> Perk.DRILL;
+            default -> isForPlayer() ? service() : Perk.DRILL;
+        };
+    }
+
+    /** The perk of a building that only the player has. */
+    private Perk service() {
+        return switch (this) {
+            case WELL -> Perk.MENDING;
+            case GRANARY -> Perk.PANTRY;
+            case TAVERN -> Perk.HIRE;
+            case LIGHTHOUSE -> Perk.SAIL;
+            case INFIRMARY -> Perk.CURE;
+            case TRAINING_YARD -> Perk.LESSONS;
+            case BEACON -> Perk.LOOKOUT;
+            case MENAGERIE -> Perk.CARE;
+            default -> Perk.INTEREST;
+        };
+    }
+
+    /** Only the player can build it. */
+    boolean isForPlayer() {
+        return compareTo(WELL) >= 0 && compareTo(TREASURY) <= 0;
+    }
+
+    /** A town can have so many of them, or 0 if there is no limit. */
+    int most() {
+        return switch (this) {
+            case WELL -> 4;
+            case LIGHTHOUSE, BEACON -> 2;
+            default -> isForPlayer() ? 1 : 0;
         };
     }
 

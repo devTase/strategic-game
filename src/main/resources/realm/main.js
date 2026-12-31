@@ -40,7 +40,7 @@ const Realm = {
   /** True if a building can have this tile. The server examines it again. */
   isFree(x, y, structure) {
     const n = this.rules.size;
-    if (x < 0 || y < 0 || x >= n || y >= n || !this.explored[y * n + x] || !(structure === "DOCK" ? "owfs" : "gdsn").includes(Ground.codeAt(x, y)) || this.nodeAt(x, y)) return false;
+    if (x < 0 || y < 0 || x >= n || y >= n || !this.explored[y * n + x] || !(structure === "DOCK" ? "owfs" : "gdsn").includes(Ground.codeAt(x, y)) || this.nodeAt(x, y) || structure === "LIGHTHOUSE" && !Works.isNearSea(x, y)) return false;
     if (["GATE", "WATCH_TOWER", "OIL_CAULDRON"].includes(structure)) { const wall = this.walls.get(y * n + x); if (wall?.structure === "WALL" && wall.owner === 0) return true; }
     for (const site of this.sites.values()) { const s = this.rules.structures[site.structure].size; if (x >= site.x && y >= site.y && x < site.x + s && y < site.y + s) return false; }
     return true;
@@ -50,7 +50,7 @@ const Realm = {
 const Main = (() => {
   const POLL = 100, NOTICE_TIME = 7000;
   /** Orders with a place on the map. */
-  const PLACED = new Set(["move", "march", "build", "wall", "rally"]);
+  const PLACED = new Set(["move", "march", "build", "wall", "rally", "land"]);
   /** The end of a wall goes to a tower or a wall in this distance. */
   const GLUE = 1.7;
   /** A mouse that moves less than this many pixels made a click. */
@@ -74,7 +74,7 @@ const Main = (() => {
     setTimeout(poll, isLost ? 1000 : POLL);
   }
 
-  Books.all.push(Hall, Missions, Merchant, Council, Dungeon, Arena, Stable, Museum, Saga, Persona);
+  Books.all.push(Hall, Inventory, Missions, Squads, Admin, Merchant, Council, Dungeon, Arena, Stable, Museum, Saga, Persona);
   /** The letter that opens and closes a window. */
   const LETTERS = { y: Hall, m: Missions, n: Council, o: Merchant, l: Stable, i: Museum, u: Dungeon, j: Arena };
 
@@ -127,7 +127,7 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
-    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && Panel.isAsked()) Panel.offer();
     else if (isStart) Panel.first();
@@ -328,10 +328,8 @@ const Main = (() => {
       order("rally", site.id, at[0].toFixed(2), at[1].toFixed(2), isWork ? thing.id : 0); MapView.mark(...at, "move"); Sound.play("order");
       return;
     }
-    if (thing?.growth && Realm.denOf(thing)) {
-      explore(thing, units.map(u => u.id));
-      return;
-    }
+    if (Voyage.direct(units, thing, x, y)) return;
+    if (thing?.growth && Realm.denOf(thing)) { explore(thing, units.map(u => u.id)); return; }
     if (thing?.growth === "CHEST") {
       const heroes = units.filter(u => u.hero);
       if (!heroes.length) { refuse("Only a hero can open a chest."); return; }

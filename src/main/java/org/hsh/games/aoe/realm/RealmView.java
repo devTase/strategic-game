@@ -54,6 +54,7 @@ public final class RealmView {
             one.put("isMachine", k.isMachine());
             one.put("canGuard", k.canGuard());
             one.put("isShip", k.isShip());
+            one.put("places", k.places());
             one.put("isTrader", k.isTrader());
             one.put("isWorker", k.isWorker());
             one.put("isSoldier", k.isSoldier());
@@ -85,7 +86,7 @@ public final class RealmView {
         rules.put("heroes", HeroView.rules());
         rules.put("persona", Persona.rules());
         rules.put("rarities", Arrays.stream(Rarity.values()).map(r -> r.label).toList());
-        rules.put("slots", Arrays.stream(Slot.values()).map(s -> Map.of("id", s, "label", s.label)).toList());
+        BagView.rules(rules);
         rules.put("chest", Map.of("gold", Fortune.CHEST.gold(), "gems", Fortune.ROYAL_CHEST, "runes", Runes.NEED, "mythic", Fortune.MYTHIC_ROYAL));
         rules.put("trade", Rates.AMOUNT);
         Map<String, Object> goods = new LinkedHashMap<>();
@@ -125,8 +126,8 @@ public final class RealmView {
         rules.put("pieces", Treasure.PIECES);
         rules.put("siegeWarning", Siege.WARNING);
         rules.put("ward", Wards.TICKS);
-        rules.put("rideTicks", Tales.RIDE_TICKS);
-        rules.put("answerTicks", Tales.ANSWER_TICKS);
+        rules.putAll(Map.of("rideTicks", Tales.RIDE_TICKS, "answerTicks", Tales.ANSWER_TICKS));
+        rules.put("works", WorksView.rules());
         rules.put("land", land(realm));
         return rules;
     }
@@ -157,16 +158,18 @@ public final class RealmView {
         view.put("age", lord.age.ordinal());
         view.put("level", realm.upgrades.town(lord));
         view.put("me", Persona.view(lord));
-        view.put("gems", lord.gems);
+        view.putAll(Map.of("gems", lord.gems, "dens", lord.dens));
         view.put("crafts", Arrays.stream(lord.crafts).boxed().toList());
         view.put("rates", Arrays.stream(Stuff.values()).map(s -> s == Stuff.GOLD ? List.of(0, 0) : List.of(Rates.purchase(lord.rates, s), Rates.sale(lord.rates, s))).toList());
         HeroView.put(view, realm, lord);
-        view.put("bag", lord.bag.stream().map(RealmView::gear).toList());
+        BagView.put(view, lord);
         view.put("prizes", lord.prizes.stream().map(RealmView::prize).toList());
+        view.put("crews", VoyageView.crews(realm, lord));
         view.put("squads", lord.squads.stream().map(s -> squad(realm, lord, s)).toList());
+        view.put("muster", MusterView.of(realm, lord));
         view.put("offers", lord.offers.stream().map(o -> offer(realm, lord, o)).toList());
         view.put("relics", Arrays.stream(lord.relics).boxed().toList());
-        view.put("dens", lord.dens);
+        view.put("works", WorksView.state(realm, lord));
         view.put("delve", lord.delve == null ? null : DelveView.of(realm, lord));
         view.put("powers", powers(realm, player));
         view.put("merchant", merchant(realm, lord));
@@ -205,9 +208,7 @@ public final class RealmView {
         view.put("spells", realm.spells.stream().filter(s -> s.owner == player || realm.isVisible(player, s.x, s.y)).map(s -> HeroView.spell(realm, s)).toList());
         view.put("fallen", realm.fallen.stream().filter(f -> realm.isVisible(player, f.x(), f.y()))
                 .map(f -> List.of(f.tick(), f.id(), f.kind(), f.owner(), round(f.x()), round(f.y()), f.by() == player ? f.gold() : 0)).toList());
-        if (lord.exploredRevision > since) {
-            view.put("explored", lord.known.since(realm.stretched > since ? 0 : since));
-        }
+        if (lord.exploredRevision > since) view.put("explored", lord.known.since(realm.stretched > since ? 0 : since));
         return view;
     }
 
@@ -421,17 +422,17 @@ public final class RealmView {
 
     private static Map<String, Object> squad(Realm realm, Lord lord, Squad s) {
         List<Unit> units = realm.quests.units(lord, s.number);
-        List<Unit> all = s.journey == null ? units : s.journey.people();
+        List<Unit> all = s.journey == null ? realm.voyages.squad(lord, s.number) : s.journey.people();
         Unit leader = Quests.leader(all);
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("number", s.number);
-        one.put("units", units.stream().map(u -> u.id).toList());
+        one.put("units", VoyageView.places(realm, lord, units, s.number));
         one.put("count", all.size());
         one.put("leader", leader == null ? null : leader.hero.champion);
         one.put("face", all.isEmpty() ? null : all.getFirst().kind);
         one.put("hp", all.isEmpty() ? 0 : round(all.stream().mapToDouble(u -> (double) u.hp / u.maxHp()).average().orElse(0)));
         one.put("strength", realm.quests.strength(lord, all));
-        one.put("isHome", s.journey == null && realm.quests.isHome(lord, units));
+        one.put("isHome", s.journey == null && realm.quests.isHome(lord, all));
         Map<Kind, Integer> missing = realm.missing(lord, s);
         one.put("missing", missing.values().stream().mapToInt(Integer::intValue).sum());
         double[] price = new double[Stuff.values().length];
@@ -470,7 +471,7 @@ public final class RealmView {
         one.put("id", w.id());
         one.put("goods", w.goods());
         one.put("loot", w.loot() == null ? null : price(w.loot()));
-        one.put("gear", w.gear() == null ? null : gear(w.gear()));
+        one.put("gear", w.gear() == null ? null : BagView.gear(w.gear()));
         one.put("hero", w.hero());
         one.put("sale", w.sale());
         one.put("gold", w.gold());
@@ -480,17 +481,13 @@ public final class RealmView {
         return one;
     }
 
-    static Map<String, Object> gear(Gear g) {
-        return Map.of("id", g.id(), "slot", g.slot(), "rarity", g.rarity(), "name", g.name(), "effect", g.effect(), "power", g.power(), "gold", g.rarity().gold);
-    }
-
     private static Map<String, Object> prize(Prize p) {
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("number", p.number());
         one.put("hero", p.hero());
         one.put("isNew", p.isNew());
         one.put("isStar", p.isStar());
-        one.put("gear", p.gear() == null ? null : gear(p.gear()));
+        one.put("gear", p.gear() == null ? null : BagView.gear(p.gear()));
         one.put("gold", p.gold());
         one.put("gems", p.gems());
         one.put("offer", p.offer() == null ? null : offer(p.offer()));

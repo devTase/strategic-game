@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.realm;
 
 import java.io.Serializable;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -38,21 +39,45 @@ final class Hero implements Serializable {
     }
 
     int hp() {
-        return (int) Math.round(champion.hp * factor()) + gear.values().stream().mapToInt(Gear::hp).sum();
+        return (int) Math.round((champion.hp * factor() + gear.values().stream().mapToInt(Gear::hp).sum()) * (1 + sum(Buff.HEALTH) / 100.0));
+    }
+
+    /** What all things of the hero give of this. */
+    int sum(Buff buff) {
+        int sum = 0;
+        for (Gear one : gear.values()) sum += one.sum(buff);
+        return sum;
+    }
+
+    /** How strong the hero is without things. */
+    double strength() {
+        return factor() * (champion.hp + 10 * champion.attack);
+    }
+
+    /** All cards of this hero, with those for the stars. */
+    int allCards() {
+        return 1 + cards + Arrays.stream(CARDS).limit(stars).sum();
+    }
+
+    /** How much harder the hero hits this enemy. */
+    double against(Kind enemy) {
+        int sum = 0;
+        for (Gear one : gear.values()) for (Trait trait : one.traits()) if (trait.buff().isAgainst(enemy)) sum += trait.amount();
+        return 1 + sum / 100.0;
     }
 
     int attack() {
         Gear weapon = gear.get(Slot.WEAPON);
-        return (int) Math.round(champion.attack * factor()) + (weapon == null ? 0 : weapon.power());
+        return (int) Math.round((champion.attack * factor() + (weapon == null ? 0 : weapon.power())) * (1 + sum(Buff.ATTACK) / 100.0));
     }
 
     int armour() {
-        return champion.armour + level / 8 + stars / 2;
+        return champion.armour + level / 8 + stars / 2 + sum(Buff.ARMOUR);
     }
 
     double speed() {
         Gear boots = gear.get(Slot.BOOTS);
-        return Kind.HERO.speed * (1 + (boots == null ? 0 : boots.percent()) / 100.0);
+        return Kind.HERO.speed * (1 + ((boots == null ? 0 : boots.percent()) + sum(Buff.SPEED)) / 100.0);
     }
 
     /** Experience for the next level. */

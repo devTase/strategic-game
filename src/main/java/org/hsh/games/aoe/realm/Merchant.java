@@ -80,7 +80,7 @@ final class Merchant {
     private static Ware thing(Lord lord, Random luck) {
         Rarity rarity = roll(THINGS, luck);
         Slot slot = Slot.values()[luck.nextInt(Slot.values().length)];
-        Gear gear = new Gear(++lord.lastGear, slot, rarity, rarity.power + luck.nextInt(3));
+        Gear gear = new Gear(++lord.lastGear, slot, rarity, rarity.power + luck.nextInt(3), Trait.roll(rarity, luck));
         return new Ware(++lord.lastWare, Goods.THING, null, gear, null, 0, rarity.gold * THING_PRICE, 0, false);
     }
 
@@ -119,7 +119,7 @@ final class Merchant {
         if (lord.gems < ware.gems()) return "You need " + (ware.gems() - lord.gems) + " more gems.";
         Price gold = Price.only(Stuff.GOLD, ware.gold());
         if (!lord.canPay(gold)) return lord.missing(gold);
-        if (ware.goods() == Goods.THING && lord.bag.size() >= Fortune.BAG) return "Your bag is full.";
+        if (ware.goods() == Goods.THING && lord.bag.size() >= Fortune.BAG) return "Your inventory is full.";
         if (ware.goods() == Goods.CARD && isComplete(lord, ware.hero())) return "This hero has all stars.";
         return null;
     }

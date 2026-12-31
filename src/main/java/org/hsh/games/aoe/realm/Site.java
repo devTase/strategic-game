@@ -90,6 +90,12 @@ public final class Site implements Serializable {
         most = now;
     }
 
+    /** Nobody is in it any more. */
+    void empty() {
+        guards.clear();
+        queue.clear();
+    }
+
     Price paid() {
         return paid == null ? structure.price : paid;
     }

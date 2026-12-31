@@ -82,7 +82,7 @@ class RealmServerTest {
         assertTrue(send("POST", "/api/train/" + center + "/VILLAGER").body().contains("\"ok\":true"));
         assertTrue(state("").contains("\"queue\":[\"VILLAGER\"]"));
         assertTrue(send("POST", "/api/train/" + center + "/ARCHER").body().contains("\"ok\":false"));
-        for (String bad : List.of("train/" + center + "/UNICORN", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "enter/1", "leave/x/0", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "form/x/1", "send/1", "chest", "wall/1/2/3/1", "propose/1", "propose/1/LOVE", "propose/1/TRUCE/GEMS/5", "give/1", "give/1/GEMS", "answer/1", "route/1", "endpeace/x", "move@80/1/2/1", "move@x-y/1/2/1")) {
+        for (String bad : List.of("train/" + center + "/UNICORN", "train/x/VILLAGER", "train", "move/1/2/", "move/NaN/2/1", "build/HOUSE/1", "fly/1", "speed/3", "enter/1", "leave/x/0", "new/3/NORMAL/100", "buy/DRAGONS", "summon/NOBODY", "form/x/1", "send/1", "chest", "wall/1/2/3/1", "propose/1", "propose/1/LOVE", "propose/1/TRUCE/GEMS/5", "give/1", "give/1/GEMS", "answer/1", "route/1", "endpeace/x", "move@80/1/2/1", "move@x-y/1/2/1", "land/NaN/2/1", "land/1/2", "board/x/1", "board/1", "unload/x")) {
             assertEquals(400, send("POST", "/api/" + bad).statusCode(), bad);
         }
         assertEquals(404, send("GET", "/api/train/" + center + "/VILLAGER").statusCode(), "a link cannot give an order");

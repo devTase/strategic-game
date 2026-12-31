@@ -7,23 +7,23 @@ const Roster = {};
   const label = level => Realm.rules.rarities[LEVELS.indexOf(level)];
   const idsOf = level => Object.keys(Realm.rules.heroes).filter(id => Realm.rules.heroes[id].rarity === level);
 
-  /** The categories, and the cards of the one that the chosen hero has. */
-  function draw(own, hero, choose) {
+  /** The categories, and the cards of the one that the chosen hero has. {@code picked} has the cards with a frame. */
+  function draw(own, hero, choose, picked) {
     const level = Realm.rules.heroes[hero].rarity;
     return [
       h("ul", { class: "ranks", key: "ranks" }, LEVELS.map(one => {
         const ids = idsOf(one);
-        return h("li", { key: one }, h("button", { class: one, "aria-pressed": String(one === level), onclick: () => choose(ids.find(id => own.has(id)) ?? ids[0]) }, label(one), h("small", {}, `${ids.filter(id => own.has(id)).length}/${ids.length}`)));
+        return h("li", { key: one }, h("button", { class: one, "aria-pressed": String(one === level), onclick: () => one !== level && choose(ids.find(id => own.has(id)) ?? ids[0]) }, label(one), h("small", {}, `${ids.filter(id => own.has(id)).length}/${ids.length}`)));
       })),
-      h("ul", { class: "cards", key: level }, idsOf(level).map(id => card(id, own.get(id), id === hero, choose))),
+      h("ul", { class: "cards", key: level }, idsOf(level).map(id => card(id, own.get(id), picked.has(id), choose))),
       level === "MYTHIC" && runes()
     ];
   }
 
   function card(id, x, isChosen, choose) {
     const rule = Realm.rules.heroes[id];
-    return h("li", { key: id }, h("button", { class: `card ${rule.rarity} ${x ? "" : "unknown"}`, "aria-pressed": String(isChosen), "aria-label": x ? null : `${rule.label}, not in your town`, onclick: () => choose(id) },
-      pic(`hero:${id}`), h("b", {}, rule.label.split(" ").at(-1)), x && h("small", {}, `Level ${x.level}`)));
+    return h("li", { key: id }, h("button", { class: `card ${rule.rarity} ${x ? Recycle.isOn && x.unit ? "away" : "" : "unknown"}`, "aria-pressed": String(isChosen), "aria-label": x ? null : `${rule.label}, not in your town`, onclick: () => choose(id) },
+      pic(`hero:${id}`), h("b", {}, rule.label.split(" ").at(-1)), x && h("small", {}, Recycle.isOn ? `${x.allCards} ${x.allCards === 1 ? "card" : "cards"}` : `Level ${x.level}`)));
   }
 
   /** The way to the next mythic hero. */

@@ -280,7 +280,7 @@ final class Tales {
         tale.prey.removeFirst();
         if (tale.choice == Choice.PAY) return;
         tale.fireUntil = tick + FIRE_TICKS;
-        burn(lord, tale, site);
+        if (!Works.isWet(realm, site)) burn(lord, tale, site);
     }
 
     /** True if the dragon is there. */

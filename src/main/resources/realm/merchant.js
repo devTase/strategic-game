@@ -16,7 +16,7 @@ const Merchant = (() => {
   function button() {
     const s = Realm.state, count = s.daily.isGiftReady + s.daily.errands.filter(isDone).length;
     visit.hidden = Boolean(s.lords[0][2]);
-    patch(visit, h("button", { class: `hero ${count ? "calls" : ""}`, title: "Merchant (O)", "aria-label": count ? `Merchant, ${count} for you` : "Merchant", onclick: open }, pic("sign:merchant"), count > 0 && h("b", {}, count)), Saga.button(), Council.button(), Dungeon.button(), Arena.button(), Stable.button(), Museum.button(),
+    patch(visit, h("button", { class: `hero ${count ? "calls" : ""}`, title: "Merchant (O)", "aria-label": count ? `Merchant, ${count} for you` : "Merchant", onclick: open }, pic("sign:merchant"), count > 0 && h("b", {}, count)), Saga.button(), Council.button(), Dungeon.button(), Inventory.button(), Arena.button(), Stable.button(), Museum.button(),
       [["feast", "FEAST"], ["drums", "DRUMS"]].map(([key, name]) => s.merchant[key] > 0 && h("span", { key, class: "help", title: Realm.rules.goods[name].text }, pic(`sign:${key}`), clock(s.merchant[key]))), Panel.bosses());
   }
 
@@ -50,7 +50,7 @@ const Merchant = (() => {
   /** Picture, name, words and rarity of one ware. */
   function about(w) {
     if (w.loot) { const i = w.loot.findIndex(amount => amount > 0); return [`stuff:${i}`, `${number(w.loot[i])} ${STUFF[i]}`]; }
-    if (w.gear) return [Hall.signOf(w.gear.slot), w.gear.name, w.gear.effect, w.gear.rarity];
+    if (w.gear) return [Things.signOf(w.gear.slot), w.gear.name, [w.gear.effect, Things.traits(w.gear)], w.gear.rarity];
     if (!w.hero) return [`sign:${SIGNS[w.goods]}`, Realm.rules.goods[w.goods].label, Realm.rules.goods[w.goods].text];
     const rule = Realm.rules.heroes[w.hero], own = Realm.state.heroes.find(x => x.id === w.hero);
     return [`hero:${w.hero}`, rule.label, w.isSold ? null : own ? own.cardsNeeded ? `Card ${own.cards + 1}/${own.cardsNeeded} for a star` : "All stars" : "A new hero", rule.rarity];

@@ -6,6 +6,7 @@
 <title>Hearth and Crown</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="realm.css">
+<link rel="stylesheet" href="townlist.css">
 </head>
 <body>
 <canvas id="map" tabindex="0" aria-label="Map"></canvas>
@@ -16,6 +17,7 @@
 <section id="tale" aria-label="Decision" hidden></section>
 <ol id="notices" role="status"></ol>
 <ol id="heroes" aria-label="Squads and heroes" hidden></ol>
+<aside id="townlist" aria-label="Your buildings" hidden></aside>
 <div id="visit" hidden></div>
 <ol id="lords" aria-label="Towns" hidden></ol>
 <div id="tip" role="tooltip" hidden></div>
@@ -25,7 +27,10 @@
   <div id="frame"><canvas id="small" aria-label="Small map"></canvas></div>
 </footer>
 <section id="hall" role="dialog" aria-modal="true" aria-label="Heroes" hidden></section>
+<section id="inventory" role="dialog" aria-modal="true" aria-label="Inventory" hidden></section>
 <section id="quests" role="dialog" aria-modal="true" aria-label="Missions" hidden></section>
+<section id="admin" role="dialog" aria-modal="true" aria-label="Admin" hidden></section>
+<section id="muster" role="dialog" aria-modal="true" aria-label="Squads" hidden></section>
 <section id="trade" role="dialog" aria-modal="true" aria-label="Merchant" hidden></section>
 <section id="council" role="dialog" aria-modal="true" aria-label="Other towns" hidden></section>
 <section id="dungeon" role="dialog" aria-modal="true" aria-label="Dungeons" hidden></section>
@@ -39,6 +44,7 @@
 <script src="dom.js"></script>
 <script src="ground.js"></script>
 <script src="buildings.js"></script>
+<script src="plans.js"></script>
 <script src="figures.js"></script>
 <script src="champions.js"></script>
 <script src="monsters.js"></script>
@@ -51,8 +57,14 @@
 <script src="persona.js"></script>
 <script src="ranking.js"></script>
 <script src="roster.js"></script>
+<script src="things.js"></script>
+<script src="recycle.js"></script>
 <script src="hall.js"></script>
+<script src="inventory.js"></script>
+<script src="smithy.js"></script>
 <script src="missions.js"></script>
+<script src="squads.js"></script>
+<script src="admin.js"></script>
 <script src="merchant.js"></script>
 <script src="council.js"></script>
 <script src="dens.js"></script>
@@ -61,7 +73,9 @@
 <script src="sky.js"></script>
 <script src="tale.js"></script>
 <script src="levels.js"></script>
+<script src="works.js"></script>
 <script src="powers.js"></script>
+<script src="voyage.js"></script>
 <script src="spells.js"></script>
 <script src="powersounds.js"></script>
 <script src="wonders.js"></script>
@@ -69,6 +83,7 @@
 <script src="museum.js"></script>
 <script src="sagaland.js"></script>
 <script src="saga.js"></script>
+<script src="townlist.js"></script>
 <script src="main.js"></script>
 <script src="music.js"></script>
 </body>

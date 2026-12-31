@@ -70,6 +70,8 @@ public final class Unit implements Serializable {
     int frozenUntil;
     /** The health of a titan or of the horde, which grows with the age of the town that it visits. 0 for all others. */
     int most;
+    /** Who is inside this ship. Null if nobody ever was. */
+    Crew crew;
     /** Its place in the order of all people, for {@link Census}. */
     transient long turn;
 
@@ -154,6 +156,7 @@ public final class Unit implements Serializable {
         jobX += dx;
         jobY += dy;
         for (int i = 0; way != null && i < way.length; i++) way[i] = Horizon.moved(way[i], dx, dy, before, now);
+        if (crew != null) crew.shift(dx, dy, before, now);
     }
 
     void stand() {

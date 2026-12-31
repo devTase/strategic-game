@@ -164,7 +164,12 @@ public enum Kind {
         return isFoot();
     }
 
-    private boolean isBeast() {
+    /** So many people can go on board. 0 for all except the galleon. */
+    public int places() {
+        return this == GALLEON ? 100 : 0;
+    }
+
+    boolean isBeast() {
         return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == GHOUL || this == DRAGON || this == HYDRA || this == TOAD || this == GULPMAW;
     }
 
