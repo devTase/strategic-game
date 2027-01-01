@@ -1,5 +1,8 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.Arrays;
+import java.util.Comparator;
+
 /** The university of the player: which research can start, the work on it, and what the town gets each second from the ones it has. */
 final class Academy {
     private static final int SECONDS = 60;
@@ -30,17 +33,17 @@ final class Academy {
         return switch (order) {
             case Order.StartStudy o -> start(o.research());
             case Order.StopStudy o -> stop();
+            case Order.AutoStudy o -> automate(o.isOn());
         };
     }
 
     private Reply start(Research research) {
         String obstacle = obstacle(research);
         if (obstacle != null) return Reply.no(obstacle);
-        int step = lord.studies[research.ordinal()] + 1;
-        Price price = research.price(step);
+        Price price = next(research);
         if (!lord.canPay(price)) return Reply.no(lord.missing(price));
         lord.pay(price);
-        lord.study = new Study(research, price, research.ticks(step));
+        lord.study = new Study(research, price, research.ticks(lord.studies[research.ordinal()] + 1));
         return Reply.OK;
     }
 
@@ -57,9 +60,29 @@ final class Academy {
         return null;
     }
 
-    /** The town gets the full price back. */
+    /** The choice stays when the pass ends, and works again after a renewal. */
+    private Reply automate(boolean isOn) {
+        if (isOn && !Passes.isActive(lord)) return Reply.no(Passes.NEEDED);
+        if (isOn && !isOpen()) return Reply.no("You need a university.");
+        lord.isAutoStudy = isOn;
+        startCheapest();
+        return Reply.OK;
+    }
+
+    /** Without work, a university that chooses itself takes the cheapest research that the town can pay. */
+    private void startCheapest() {
+        if (!lord.isAutoStudy || lord.study != null || !Passes.isActive(lord)) return;
+        Arrays.stream(Research.values()).filter(r -> obstacle(r) == null && lord.canPay(next(r))).min(Comparator.comparingInt(r -> next(r).sum())).ifPresent(this::start);
+    }
+
+    private Price next(Research research) {
+        return research.price(lord.studies[research.ordinal()] + 1);
+    }
+
+    /** The town gets the full price back. The same research must not start again at once, so the university stops to choose itself. */
     private Reply stop() {
         if (lord.study == null) return Reply.no("There is no research to stop.");
+        lord.isAutoStudy = false;
         lord.refund(lord.study.paid);
         lord.study = null;
         return Reply.OK;
@@ -77,14 +100,22 @@ final class Academy {
     /** The research goes on for so many ticks, also while the player is away. Without a university it waits. */
     void work(int ticks) {
         Site home = home();
-        if (lord.study == null || home == null) return;
-        lord.study.left -= ticks * speed(home);
-        if (lord.study.left <= 0) finish(home);
+        if (home == null) return;
+        startCheapest();
+        double time = ticks;
+        while (lord.study != null && time > 0) {
+            double needed = lord.study.left / speed(home);
+            lord.study.left -= time * speed(home);
+            if (lord.study.left > 0) return;
+            time -= needed;
+            finish(home);
+            startCheapest();
+        }
     }
 
     private double speed(Site home) {
         double building = home == null ? 0 : Upgrades.bonus(home);
-        return 1 + building + lord.gain(Research.LIBRARIES) + lord.atlas.good(Isle.MUSHROOM);
+        return 1 + building + lord.gain(Research.LIBRARIES) + lord.atlas.good(Isle.MUSHROOM) + Passes.speed(lord);
     }
 
     /** The time that is left if nothing changes. */

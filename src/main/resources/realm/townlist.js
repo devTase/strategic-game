@@ -1,16 +1,26 @@
 "use strict";
-/* The list of all buildings with levels, at the right side: the ones that can go up now, or all. The engine says why one must wait (state.holds). */
+/* The bar at the right side, always on the map: the buildings that can go up with the step to the next age, and the researches (studylist.js).
+   The engine says why something must wait (state.holds and state.step). */
 const TownList = {
   /** True if the list shows each building, and not only the ones that can go up now. */
   isAll: false,
-  /** True after the player raised something in the short list. It closes when nothing is left. */
-  hasRaised: false,
   /** The kinds whose group is open. */
   open: new Set(),
+  /** The sections that the player folded. Null until the first picture. */
+  folded: null,
+  KEY: "realm.bar",
 
-  /** A list that opens shows what can go up. With nothing ready it shows all, with the reasons. */
-  start() { this.isAll = !this.ready().length; this.hasRaised = false; },
-  turn(isAll) { this.isAll = isAll; this.hasRaised = false; this.draw(); },
+  /** A phone has little room, so both sections start folded there. */
+  read() {
+    try { this.folded = new Set(JSON.parse(localStorage.getItem(this.KEY)) ?? (Topbar.isPhone ? ["Buildings", "Researches"] : [])); }
+    catch (e) { console.warn(e); this.folded = new Set(); }
+  },
+  fold(name) {
+    this.folded.has(name) ? this.folded.delete(name) : this.folded.add(name);
+    try { localStorage.setItem(this.KEY, JSON.stringify([...this.folded])); } catch (e) { console.warn(e); }
+    this.draw(); Dock.draw();
+  },
+  turn(isAll) { this.isAll = isAll; this.draw(); },
   toggle(structure) {
     this.open.has(structure) ? this.open.delete(structure) : this.open.add(structure);
     this.draw();
@@ -26,17 +36,14 @@ const TownList = {
   ready() { return this.own().filter(s => this.isFree(s) && !this.holdOf(s)); },
   picture: name => h("canvas", { picture: name, "aria-hidden": "true" }),
 
-  /** One group for each kind, with the town center first. */
+  /** One group for each kind, with the town center first. A town center that waits for the next age has the line of this step. */
   kinds() {
-    const all = this.isAll ? this.own() : this.ready(), order = Object.keys(Realm.rules.structures);
+    const all = (this.isAll ? this.own() : this.ready()).filter(s => s.id !== Realm.state.step?.site), order = Object.keys(Realm.rules.structures);
     const rank = s => s === "TOWN_CENTER" ? -1 : order.indexOf(s);
     return [...new Set(all.map(s => s.structure))].sort((a, b) => rank(a) - rank(b)).map(structure => [structure, all.filter(s => s.structure === structure).sort((a, b) => a.id - b.id)]);
   },
 
-  async raise(sites) {
-    if (!await Main.order("improve", sites.map(s => s.id).join(","))) return;
-    this.hasRaised = true; Sound.play("order");
-  },
+  async raise(sites) { if (await Main.order("improve", sites.map(s => s.id).join(","))) Sound.play("order"); },
 
   show(site) {
     const { size } = Realm.rules.structures[site.structure];
@@ -74,9 +81,9 @@ const TownList = {
   /** The small buttons of a line: the place on the map, and the buildings of a group. */
   side(target, isGroup) {
     const { structure } = target, label = Realm.madeOf(structure, Realm.state.age).label, isOpen = this.open.has(structure);
-    return h("span", { class: "side" },
+    return h("span", { class: "aside" },
       h("button", { class: "show", title: "Show on the map", "aria-label": `Show ${label} on the map`, onclick: () => this.show(target) }, "◎"),
-      isGroup && h("button", { class: "group", title: "Choose one", "aria-label": `Choose one ${label}`, "aria-expanded": String(isOpen), onclick: () => this.toggle(structure) }, isOpen ? "▴" : "▾"));
+      isGroup && h("button", { class: "choose", title: "Choose one", "aria-label": `Choose one ${label}`, "aria-expanded": String(isOpen), onclick: () => this.toggle(structure) }, isOpen ? "▴" : "▾"));
   },
 
   line(key, sites, isMember) {
@@ -90,25 +97,66 @@ const TownList = {
       sites.length > 1 && this.open.has(structure) ? sites.map(s => this.line(`${structure}${s.id}`, [s], true)) : []]);
   },
 
-  /** All that can go up, the lowest level first. The engine stops at the first one that the town cannot pay. */
-  raiseAll() {
-    const all = this.own().filter(s => this.isFree(s)).sort(this.byLevel);
-    return h("button", { class: "all", disabled: !all.length || Boolean(this.holdOf(all[0])), onclick: () => this.raise(all) }, "Raise all that you can pay");
+  // --- The step to the next age
+
+  /** True if the town can start the next age now. */
+  isStepReady: () => Realm.state.step?.hold?.length === 0,
+  async advance() { if (await Main.order("advance", Realm.state.step.site)) Sound.play("order"); },
+
+  /** The line of the town center after the last level of its age. */
+  step() {
+    const { step, age } = Realm.state; if (!step || !(this.isAll || this.isStepReady() || step.part != null)) return null;
+    const next = Realm.rules.ages[age + 1], site = Realm.sites.get(step.site), isBusy = step.part != null;
+    return h("li", { key: "step", class: `age ${isBusy ? "busy" : this.isStepReady() ? "ready" : step.hold[0] ? "held" : "poor"}` },
+      h("button", { class: "raise", disabled: isBusy, onclick: () => this.advance() },
+        h("span", { class: "face" }, this.picture(`site:TOWN_CENTER:${age + 1}`), h("b", {}, site.level + 1)),
+        h("span", { class: "text" }, h("span", { class: "name" }, `Advance to the ${next.label}`), isBusy ? Panel.meter(step.part, true) : [this.price(next.price), step.hold[1] && h("small", { class: "why" }, step.hold[1])])),
+      this.side(site));
   },
+
+  // --- All at once
+
+  /** The age first, if the town can pay it, and then the buildings with the goods that are left, from the lowest level. */
+  async raiseEverything() {
+    const { stock, age } = Realm.state, isNext = this.isStepReady(), price = isNext ? Realm.rules.ages[age + 1].price : [0, 0, 0, 0];
+    const all = this.own().filter(s => this.isFree(s)).sort(this.byLevel);
+    if (isNext) await this.advance();
+    if (all.some(s => s.next.every((p, i) => p <= stock[i] - price[i]))) await this.raise(all);
+  },
+  raiseAll() {
+    return h("button", { class: "raiseall", key: "raiseall", disabled: !this.count(), onclick: () => this.raiseEverything() }, "Raise all that you can pay");
+  },
+  async automate() { if (await Main.order("autoraise", Realm.state.pass.isAutoRaise ? "no" : "yes")) Sound.play("select"); },
+  automatic() {
+    return CrownPass.automatic(Realm.state.pass.isAutoRaise, "The town raises the cheapest building that you can pay", () => this.automate());
+  },
+  count() { return this.ready().length + this.isStepReady(); },
+
+  // --- The bar
 
   tabs() {
-    return h("div", { class: "tabs", role: "tablist" }, [["Ready", false], ["All", true]].map(([label, isAll]) => h("button", { key: label, role: "tab", "aria-selected": String(this.isAll === isAll), disabled: !isAll && !this.ready().length, onclick: () => this.turn(isAll) }, label)));
+    return h("div", { class: "tabs", role: "tablist" }, [["Ready", false], ["All", true]].map(([label, isAll]) => h("button", { key: label, role: "tab", "aria-selected": String(this.isAll === isAll), onclick: () => this.turn(isAll) }, label)));
+  },
+  buildings() {
+    const lines = [this.step(), this.lines()].flat(3).filter(Boolean);
+    return [lines.length ? h("ul", { key: `list${this.isAll}` }, lines) : h("p", { key: "none", class: "why" }, "You cannot raise anything now"), this.raiseAll(), this.automatic()];
   },
 
-  /** The short list is at its end: it closes after the last work, or shows why the others wait. */
-  finish() {
-    if (this.hasRaised) Dock.toggleList("buildings"); else this.isAll = true;
+  /** A heading folds its section, and shows how many things can start now. */
+  section(name, face, count, tools, body) {
+    const isOpen = !this.folded.has(name);
+    return h("section", { key: name, class: isOpen ? "open" : null },
+      h("div", { class: "top" }, h("button", { class: "fold", "aria-expanded": String(isOpen), "aria-label": `${name}, ${count}`, onclick: () => this.fold(name) }, this.picture(face), h("span", {}, name), h("i", { class: count ? "some" : null }, count)), isOpen && tools),
+      isOpen && body());
   },
+  isGone() { return !this.own().length || Boolean(Realm.state.lords[0][2]); },
+  /** True if the bar shows more than its headings. */
+  isOpen() { return Boolean(this.folded) && !this.isGone() && this.folded.size < 2; },
 
   draw() {
-    const box = document.getElementById("townlist"), isGone = !this.own().length || Boolean(Realm.state.lords[0][2]);
-    if (Dock.list === "buildings" && !isGone && !this.isAll && !this.ready().length) this.finish();
-    box.hidden = Dock.list !== "buildings" || isGone; if (box.hidden) return;
-    patch(box, Dock.head(this.tabs()), h("ul", { key: `list${this.isAll}` }, this.lines()), this.ready().length > 0 && this.raiseAll());
+    const box = document.getElementById("townlist"); if (!this.folded) this.read();
+    box.hidden = this.isGone(); if (box.hidden) return;
+    patch(box, this.section("Buildings", "site:HOUSE", this.count(), this.tabs(), () => this.buildings()),
+      this.section("Researches", "sign:study", StudyList.count(), StudyList.tools(), () => StudyList.body()));
   },
 };

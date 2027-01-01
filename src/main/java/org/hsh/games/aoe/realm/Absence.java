@@ -24,7 +24,7 @@ final class Absence {
     Away pass(long seconds) {
         int prize = lord.prize;
         lord.fair.isAsleep = true;
-        List<Integer> stock = work(Math.min(seconds, WORK_SECONDS));
+        List<Integer> stock = work(Math.min(seconds, Passes.wasActive(lord, seconds) ? Passes.HOURS * 3600 : WORK_SECONDS));
         if (!lord.isFallen) rest((int) (Math.min(seconds, MAX_REST) * Realm.TICKS_PER_SECOND));
         return new Away(seconds, stock, prize);
     }

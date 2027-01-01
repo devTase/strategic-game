@@ -1,7 +1,7 @@
 "use strict";
-/* The bar at the bottom left: four groups with the windows of the game, and the two lists at the right side. */
+/* The bar at the bottom left: four groups with the windows of the game, and the list of the towns at the right side. */
 const Dock = {
-  /** The open list at the right side: "buildings", "ranking" or null. */
+  /** The open list beside the bar at the right side: "ranking" or null. */
   list: null,
 };
 
@@ -20,10 +20,10 @@ const Dock = {
 
   function town(s) {
     return [
-      TownList.own().length > 0 && tile("Buildings", "site:HOUSE", () => toggleList("buildings"), { calls: TownList.ready().length }),
       tileOf(Merchant, "Merchant", "O"),
       tileOf(Research, "Research"),
       tileOf(Museum, "Museum", "I"),
+      tileOf(CrownPass, "Crown Pass"),
       s.isAdmin && tile("Admin", "sign:CROWN", () => Admin.open()),
     ];
   }
@@ -104,8 +104,8 @@ const Dock = {
 
   // --- What opens and closes
 
-  /** Opens one of the lists at the right, or closes it. */
-  function toggleList(name) { Dock.list = Dock.list === name ? null : name; close(); TownList.start(); Panel.draw(); TownList.draw(); }
+  /** Opens a list at the right, or closes it. */
+  function toggleList(name) { Dock.list = Dock.list === name ? null : name; close(); Panel.draw(); }
   function close() { group = null; if (Realm.state) draw(); }
   /** For Escape: closes the last thing that is open here, or returns false. */
   function back() {
@@ -118,7 +118,7 @@ const Dock = {
   /** The styles move the other parts of the main screen by what is open now. */
   function arrange() {
     $("card").hidden = !$("chosen").childNodes.length;
-    const open = { picking: group, reading: Dock.list, choosing: !$("card").hidden, speaking: !$("story").hidden };
+    const open = { picking: group, reading: Dock.list || TownList.isOpen(), choosing: !$("card").hidden, speaking: !$("story").hidden };
     for (const [name, is] of Object.entries(open)) document.body.classList.toggle(name, Boolean(is));
   }
 

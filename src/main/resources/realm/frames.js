@@ -37,6 +37,10 @@ const Frames = {};
     frameLANTERNS() {
       border("#4a2414", "#a8582a"); for (const [x, y, colour] of [[4, 3, "#ff9a4a"], [12, 1.6, "#ffcf5a"], [20, 1.6, "#ff7a5a"], [28, 3, "#ffcf5a"], [4, 12, "#ff7a5a"], [28, 12, "#ff9a4a"], [4, 20.6, "#ffcf5a"], [28, 20.6, "#ff7a5a"], [9, 25.4, "#ff9a4a"], [16, 25.8, "#ffcf5a"], [23, 25.4, "#ff9a4a"]]) turned(x, y, 0, () => lamp(colour));
     },
+    frameCROWN() {
+      border("#a87820", "#ffe9a4"); corners(() => { poly([[-3.4, -3.4], [3.6, -3.4], [0, 0], [-3.4, 3.6]], "#f0c850"); oval(-1.2, -1.2, 1.2, 1.2, "#c23a3a"); });
+      poly([[10, 7.4], [8.6, -.4], [12.6, 2.8], [16, -1], [19.4, 2.8], [23.4, -.4], [22, 7.4]], "#f0c850"); poly([[16, -1], [19.4, 2.8], [23.4, -.4], [22, 7.4], [16, 7.4]], "#d09a30"); oval(16, 4.2, 1.3, 1.5, "#54bdd2"); for (const y of [13, 20]) for (const x of [4, 28]) oval(x, y, 1.3, 1.3, "#fff3c0");
+    },
     frameLANCE() {
       border("#7a2f24", "#e0b050");
       for (const s of [-1, 1]) { const at = ([x, y]) => [16 + s * x, y]; stroke([[-13, 31], [13.4, 1.6]].map(at), "#3a1d14", 3.6); pen.g.save(); pen.g.beginPath(); pen.g.rect(0, 0, 32, 32); pen.g.rect(IN, IN, 32 - IN * 2, 32 - IN * 2); pen.g.clip("evenodd"); stroke([[-13, 31], [13.4, 1.6]].map(at), s > 0 ? "#f4e6c0" : "#d8a24a", 2.3); pen.g.restore(); poly([[12, 5], [15.8, -.6], [15, 6]].map(at), "#dfe6ec"); poly([[10.4, 5.6], [5.6, 2], [8, 8.6]].map(at), s > 0 ? "#c0392b" : "#3f7a5a"); }
@@ -50,14 +54,16 @@ const Frames = {};
   /** What a badge with this frame needs more. */
   const classOf = frame => frame ? "framed" : "", around = frame => frame && pic(`sign:frame${frame}`, { key: "frame", class: "frame" });
   const own = () => Realm.state.fair.frame;
+  /** The pass gives a golden frame to a picture without one. */
+  const worn = frame => frame ?? (CrownPass.isActive() ? "CROWN" : null);
 
   /** The frames in the window for the name and the picture. */
   function section(now, pick) {
-    const { events } = Realm.rules.fair, { frames } = Realm.state.fair;
+    const { events } = Realm.rules.fair, { frames } = Realm.state.fair, plain = worn(null) ? "Golden frame" : "No frame";
     return h("section", { key: "Frames" }, h("h2", {}, "Frames"), h("div", { class: "faces frames", role: "group", "aria-label": "Frames" },
-      h("button", { key: "none", type: "button", "aria-pressed": String(!now), "aria-label": "No frame", title: "No frame", onclick: () => pick(null) }, h("span", { class: "none" })),
+      h("button", { key: "none", type: "button", "aria-pressed": String(!now), "aria-label": plain, title: plain, onclick: () => pick(null) }, worn(null) ? pic("sign:frameCROWN") : h("span", { class: "none" })),
       Object.entries(events).map(([id, e]) => { const hasIt = frames.includes(id); return h("button", { key: id, type: "button", class: hasIt ? null : "unknown", disabled: !hasIt, "aria-pressed": String(now === id), "aria-label": e.frame, title: hasIt ? e.frame : `${e.frame}: last step of ${e.label}`, onclick: () => pick(id) }, pic(`sign:frame${id}`)); })));
   }
 
-  Object.assign(Frames, { classOf, around, own, section });
+  Object.assign(Frames, { classOf, around, own, worn, section });
 }

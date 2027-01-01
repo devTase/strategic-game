@@ -12,9 +12,11 @@ public final class LevelView {
     private LevelView() {
     }
 
-    /** The same view with {@code holds}: for each building that must wait, if its rules stop it, and why. */
+    /** The same view with {@code holds}: for each building that must wait, if its rules stop it, and why. {@code step} is the {@link NextAge}. */
     public static Map<String, Object> with(Map<String, Object> view, Realm realm, int player) {
-        view.put("holds", holds(realm, realm.lords.get(player)));
+        Lord lord = realm.lords.get(player);
+        view.put("holds", holds(realm, lord));
+        view.put("step", new NextAge(realm, lord).view());
         return view;
     }
 

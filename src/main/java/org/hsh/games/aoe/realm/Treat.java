@@ -22,4 +22,9 @@ public enum Treat {
         this.label = label;
         this.loot = loot;
     }
+
+    /** True if the Crown Pass gives it more than one time. An egg needs a nest, and a friend comes one time. */
+    boolean repeats() {
+        return this != EGG && this != ROYAL_EGG && this != FRIEND && this != LAST;
+    }
 }

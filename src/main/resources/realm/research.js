@@ -37,6 +37,9 @@ let Research;
     return rule.age > Realm.state.age ? `Needs the ${Realm.rules.ages[rule.age].label}` : null;
   }
   const canPay = id => ruleOf(id).prices[stepsOf(id)].every((p, i) => p <= Realm.state.stock[i]);
+  const priceOf = id => ruleOf(id).prices[stepsOf(id)].reduce((sum, p) => sum + p, 0);
+  /** What the rules permit now, the cheapest first. */
+  const choices = () => Object.keys(rules()).filter(id => !isDone(id) && !lock(id)).sort((a, b) => priceOf(a) - priceOf(b));
   const canStart = id => !isDone(id) && !lock(id) && canPay(id);
 
   // --- The window
@@ -133,5 +136,5 @@ let Research;
     return true;
   }
 
-  Research = { open, close, draw, dockTile, order, show, gain, sooner, get isOpen() { return isOpen; } };
+  Research = { open, close, draw, dockTile, order, show, gain, sooner, choices, canPay, stepsOf, faceOf, effect, get isOpen() { return isOpen; } };
 }

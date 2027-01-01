@@ -5,7 +5,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 /** Checks and does the orders of one player. An order examines everything first and changes the realm last. */
 final class Orders {
@@ -325,36 +324,26 @@ final class Orders {
     private Reply advance(Order.Advance o) {
         Site site = ownSite(o.site());
         if (site == null || !site.isReady || site.structure != Structure.TOWN_CENTER) return Reply.no("Only a town center can do this.");
-        if (lord.age.isLast()) return Reply.no("This is the last age.");
-        boolean isStarted = realm.census.sites(lord.id).stream().anyMatch(s -> s.owner == lord.id && s.queue.stream().anyMatch(i -> i.age() != null));
-        if (isStarted) return Reply.no("Your town prepares for the next age already.");
-        List<Structure> landmarks = lord.age.landmarks();
-        long ready = landmarks.stream().filter(this::hasReady).count();
-        if (ready < lord.age.landmarksNeeded()) {
-            String names = landmarks.stream().map(s -> s.label.toLowerCase()).collect(Collectors.joining(", "));
-            return Reply.no(landmarks.size() > lord.age.landmarksNeeded() ? "You need two of these: " + names + "." : "Build this first: " + names + ".");
-        }
-        int level = Upgrades.last(lord.age);
-        if (realm.upgrades.town(lord) < level) return Reply.no("Your town center needs level " + level + " first.");
+        String obstacle = new NextAge(realm, lord).obstacle();
+        if (obstacle != null) return Reply.no(obstacle);
         return enqueue(site, Site.Item.of(lord.age.next()));
     }
 
-    /** Starts as many levels as the town can pay. */
+    /** Starts all levels that the town can pay, in this order. One that is too expensive does not stop the others. */
     private Reply improve(Order.Improve o) {
-        String reason = "This has no levels.";
+        List<Site> free = o.sites().stream().distinct().map(this::ownSite).filter(s -> realm.upgrades.obstacle(lord, s) == null).toList();
+        if (free.isEmpty()) return Reply.no(realm.upgrades.obstacle(lord, o.sites().isEmpty() ? null : ownSite(o.sites().getLast())));
         boolean isStarted = false;
-        for (int id : o.sites()) {
-            Site site = ownSite(id);
-            String obstacle = realm.upgrades.obstacle(lord, site);
-            if (obstacle == null) {
-                Price price = Upgrades.price(site, lord.age);
-                if (!lord.canPay(price)) return isStarted ? Reply.OK : Reply.no(lord.missing(price));
-                lord.pay(price);
-                realm.upgrades.start(site);
-                isStarted = true;
-            } else reason = obstacle;
-        }
-        return isStarted ? Reply.OK : Reply.no(reason);
+        for (Site site : free) isStarted |= raise(site);
+        return isStarted ? Reply.OK : Reply.no(lord.missing(Upgrades.price(free.getFirst(), lord.age)));
+    }
+
+    private boolean raise(Site site) {
+        Price price = Upgrades.price(site, lord.age);
+        if (!lord.canPay(price)) return false;
+        lord.pay(price);
+        realm.upgrades.start(site);
+        return true;
     }
 
     private boolean hasReady(Structure structure) {
