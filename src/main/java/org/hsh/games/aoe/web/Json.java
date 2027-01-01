@@ -1,7 +1,11 @@
 package org.hsh.games.aoe.web;
 
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.SequencedMap;
 
 /** Writes maps, lists, texts, numbers and booleans as JSON. The page only reads, so there is no parser. */
 final class Json {
@@ -19,7 +23,7 @@ final class Json {
             case null -> out.append("null");
             case Map<?, ?> map -> {
                 out.append('{');
-                for (Iterator<? extends Map.Entry<?, ?>> i = map.entrySet().iterator(); i.hasNext(); ) {
+                for (Iterator<? extends Map.Entry<?, ?>> i = entries(map).iterator(); i.hasNext(); ) {
                     Map.Entry<?, ?> entry = i.next();
                     text(entry.getKey().toString(), out);
                     out.append(':');
@@ -41,6 +45,12 @@ final class Json {
             case Boolean flag -> out.append(flag);
             default -> text(value.toString(), out);
         }
+    }
+
+    /** The order of a map such as {@code Map.of} changes with each start of Java. Sorted by name, equal games give equal texts. */
+    private static Collection<? extends Map.Entry<?, ?>> entries(Map<?, ?> map) {
+        if (map instanceof SequencedMap<?, ?> || map instanceof EnumMap<?, ?>) return map.entrySet();
+        return map.entrySet().stream().sorted(Comparator.comparing(e -> e.getKey().toString())).toList();
     }
 
     private static void text(String text, StringBuilder out) {

@@ -169,7 +169,11 @@ final class RealmGame implements Page {
         silence = 0;
         rest();
         if (isAdmin) Admin.refill(realm);
-        long since = since(query);
+        return Json.write(view(since(query)));
+    }
+
+    /** @param since revision of the last answer that the page has, or 0 for everything */
+    Map<String, Object> view(long since) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("game", game);
         view.put("speed", speed);
@@ -183,7 +187,15 @@ final class RealmGame implements Page {
         if (since == 0) view.put("seaRules", SeaView.rules());
         view.putAll(SeaView.add(FairView.add(ClanView.add(LurkerView.add(LevelView.with(RealmView.state(realm, Realm.PLAYER, since), realm, Realm.PLAYER), realm), realm), realm), realm, since));
         if (away != null) view.put("away", Map.of("number", absences, "seconds", away.seconds(), "stock", away.stock(), "prize", away.prize()));
-        return Json.write(view);
+        return view;
+    }
+
+    Realm realm() {
+        return realm;
+    }
+
+    boolean isSaveBroken() {
+        return isSaveBroken;
     }
 
     @Override
