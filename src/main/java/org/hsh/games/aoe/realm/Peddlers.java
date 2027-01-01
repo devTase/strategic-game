@@ -128,12 +128,16 @@ final class Peddlers {
         return toTown(lord, x, y, false) > TOWN_GAP && !hasEnemy(lord, x, y, FEAR);
     }
 
-    /** Nothing is on this tile and beside it. */
+    /** Nothing is on this tile and beside it, and the village of the black tower is not there. */
     private boolean isFree(int x, int y) {
         for (int ty = y - 1; ty <= y + 1; ty++) {
-            for (int tx = x - 1; tx <= x + 1; tx++) if (!realm.terrain(tx, ty).canBuild || realm.nodeAt(tx, ty) != null || realm.siteAt(tx, ty) != null) return false;
+            for (int tx = x - 1; tx <= x + 1; tx++) if (!isOpen(tx, ty)) return false;
         }
         return true;
+    }
+
+    private boolean isOpen(int x, int y) {
+        return realm.terrain(x, y).canBuild && realm.nodeAt(x, y) == null && realm.siteAt(x, y) == null && !realm.thrones.isTaken(x, y);
     }
 
     private boolean isNearKnown(Lord lord, int x, int y) {
