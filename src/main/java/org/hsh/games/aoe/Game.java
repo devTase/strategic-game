@@ -75,7 +75,8 @@ public final class Game {
     private static void playAsAgent(Options options, PrintStream out) throws IOException {
         String home = System.getenv("NEON_HOME");
         if (home == null || home.isBlank()) throw new IllegalArgumentException("--json needs NEON_HOME, the folder for the game of the agent.");
-        new JsonGame(Storage.standard(), options::seed, Game::today, options.admin).run(new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)), out);
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        new JsonGame(Storage.standard(), options::seed, Game::today, options.admin).run(in, out);
     }
 
     private static void playInBrowser(Options options, PrintStream out) throws IOException {

@@ -3,7 +3,6 @@ package org.hsh.games.aoe.web;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /** One part of a large view, in a size that an agent can read. */
 final class Extract {
@@ -23,12 +22,23 @@ final class Extract {
     }
 
     private static Object step(Object part, String name) {
-        if (part instanceof Map<?, ?> map) {
-            for (Map.Entry<?, ?> entry : map.entrySet()) if (Objects.toString(entry.getKey()).equals(name)) return entry.getValue();
-            throw new IllegalArgumentException("There is no part " + name + ". The names here are " + names(map) + ".");
+        return switch (part) {
+            case Map<?, ?> map -> valueOf(map, name);
+            case List<?> list when isIndex(name, list) -> list.get(Integer.parseInt(name));
+            case null, default -> throw new IllegalArgumentException("There is no part " + name + " here.");
+        };
+    }
+
+    /** The keys can be texts or values of an enum. */
+    private static Object valueOf(Map<?, ?> map, String name) {
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (entry.getKey().toString().equals(name)) return entry.getValue();
         }
-        if (part instanceof List<?> list && name.matches("\\d{1,7}") && Integer.parseInt(name) < list.size()) return list.get(Integer.parseInt(name));
-        throw new IllegalArgumentException("There is no part " + name + " here.");
+        throw new IllegalArgumentException("There is no part " + name + ". The names here are " + names(map) + ".");
+    }
+
+    private static boolean isIndex(String name, List<?> list) {
+        return name.matches("\\d{1,7}") && Integer.parseInt(name) < list.size();
     }
 
     private static List<String> names(Map<?, ?> map) {

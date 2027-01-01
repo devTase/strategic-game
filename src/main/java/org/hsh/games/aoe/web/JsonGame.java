@@ -48,7 +48,7 @@ public final class JsonGame {
 
     String answer(String line) {
         if (isAdmin) Admin.refill(game.realm());
-        if (BriefView.day(game.realm()) == 0) game.realm().dawn(today.getAsLong());
+        beginFirstDayOfNewGame();
         try {
             return reply(parts(line));
         } catch (IllegalArgumentException e) {
@@ -56,8 +56,13 @@ public final class JsonGame {
         }
     }
 
+    private void beginFirstDayOfNewGame() {
+        boolean isNew = BriefView.day(game.realm()) == 0;
+        if (isNew) game.realm().dawn(today.getAsLong());
+    }
+
     private static List<String> parts(String line) {
-        return new ArrayList<>(PART.matcher(line).results().map(m -> m.group(1) != null ? m.group(1) : m.group(2)).toList());
+        return PART.matcher(line).results().map(m -> m.group(m.group(1) != null ? 1 : 2)).toList();
     }
 
     private String reply(List<String> parts) {
@@ -78,16 +83,18 @@ public final class JsonGame {
         if (seconds < 1 || seconds > MAX_WAIT) throw new IllegalArgumentException("Wait 1 to " + MAX_WAIT + " seconds.");
         Realm realm = game.realm();
         List<Map<String, Object>> news = new ArrayList<>();
-        for (int second = 0; second < seconds; second++) {
-            int last = BriefView.lastNews(realm);
-            for (int tick = 0; tick < Realm.TICKS_PER_SECOND; tick++) realm.advance();
-            // The town keeps only some messages, so a long time must not wait for its end.
-            news.addAll(BriefView.newsAfter(realm, last));
-        }
+        // The town keeps only some messages, so the news of each second are taken at once.
+        for (int second = 0; second < seconds; second++) news.addAll(newsOfNextSecond(realm));
         if (isAdmin) Admin.refill(realm);
         Map<String, Object> view = BriefView.of(realm);
         view.put("news", news);
         return Json.write(view);
+    }
+
+    private static List<Map<String, Object>> newsOfNextSecond(Realm realm) {
+        int last = BriefView.lastNews(realm);
+        for (int tick = 0; tick < Realm.TICKS_PER_SECOND; tick++) realm.advance();
+        return BriefView.newsAfter(realm, last);
     }
 
     private String nextDay() {
@@ -96,15 +103,16 @@ public final class JsonGame {
     }
 
     private String near(List<String> parts) {
-        double[] from = from(parts);
-        return Json.write(Map.of("near", Surveyor.near(game.realm(), RealmGame.part(parts, 1), from[0], from[1])));
+        return Json.write(Map.of("near", Surveyor.near(game.realm(), RealmGame.part(parts, 1), from(parts))));
     }
 
     private String place(List<String> parts) {
         Structure structure = Structure.valueOf(RealmGame.part(parts, 1));
         double[] from = from(parts);
-        int[] tile = Surveyor.place(game.realm(), structure, (int) from[0], (int) from[1]);
-        if (tile == null) return refusal(Surveyor.refusal(game.realm(), structure, (int) from[0], (int) from[1]));
+        int x = (int) from[0];
+        int y = (int) from[1];
+        int[] tile = Surveyor.place(game.realm(), structure, x, y);
+        if (tile == null) return refusal(Surveyor.refusal(game.realm(), structure, x, y));
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("ok", true);
         view.put("x", tile[0]);
@@ -124,6 +132,7 @@ public final class JsonGame {
     /** Java names the full class of a wrong word. The agent needs only the word and the type. */
     private static String reason(IllegalArgumentException e) {
         String text = e.getMessage() == null ? "Not an order." : e.getMessage();
-        return text.replaceFirst("No enum constant .*\\.(\\w+)\\.(.*)", "There is no $1 with the name $2.").replaceFirst("For input string: (.*)", "$1 is not a number.");
+        return text.replaceFirst("No enum constant .*\\.(\\w+)\\.(.*)", "There is no $1 with the name $2.")
+                .replaceFirst("For input string: (.*)", "$1 is not a number.");
     }
 }

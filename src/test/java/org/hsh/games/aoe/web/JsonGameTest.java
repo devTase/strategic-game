@@ -57,6 +57,19 @@ class JsonGameTest {
         return found.group(1);
     }
 
+    private static int coordinate(String json, String axis) {
+        return Integer.parseInt(first(json, "\"" + axis + "\":(\\d+)"));
+    }
+
+    /** The town center is the first building of a town. */
+    private static String centreOf(String state) {
+        return first(state, "\"buildings\":\\[\\{\"id\":(\\d+)");
+    }
+
+    private static String refused(String text) {
+        return "{\"ok\":false,\"text\":\"" + text + "\"}";
+    }
+
     @Test
     void theStateOfANewGameShowsTheTownOfTheStart() {
         String state = start("a").answer("state");
@@ -83,27 +96,28 @@ class JsonGameTest {
     void aLineThatIsNotAnOrderIsRefusedAndTheGameGoesOn() throws IOException {
         List<String> answers = play("a", "fly 3", "", "orders");
         assertEquals(2, answers.size());
-        assertEquals("{\"ok\":false,\"text\":\"Unknown order: fly\"}", answers.getFirst());
+        assertEquals(refused("Unknown order: fly"), answers.getFirst());
         for (String order : List.of("gather <", "build <", "train <")) assertTrue(answers.getLast().contains("\"" + order), order);
     }
 
     @Test
     void aWrongWordIsNamed() {
         JsonGame game = start("a");
-        assertEquals("{\"ok\":false,\"text\":\"There is no Kind with the name CAT.\"}", game.answer("train 1 CAT"));
-        assertEquals("{\"ok\":false,\"text\":\"\\\"x\\\" is not a number.\"}", game.answer("gather x 1"));
-        assertEquals("{\"ok\":false,\"text\":\"The order is too short.\"}", game.answer("gather 1"));
+        assertEquals(refused("There is no Kind with the name CAT."), game.answer("train 1 CAT"));
+        assertEquals(refused("\\\"x\\\" is not a number."), game.answer("gather x 1"));
+        assertEquals(refused("The order is too short."), game.answer("gather 1"));
     }
 
     @Test
     void theSameLinesOverSeveralCallsGiveTheSameAnswers() throws IOException {
         String state = start("look").answer("state");
         String berries = first(start("look").answer("near BERRIES"), "\"id\":(\\d+)");
-        String[] lines = {"gather " + berries + " " + first(state, "\"IDLE\":\\[(\\d+,\\d+)"), "train " + first(state, "\"buildings\":\\[\\{\"id\":(\\d+)") + " VILLAGER", "wait 40", "state", "wait 40", "view units"};
-        List<String> several = new ArrayList<>(play("b", lines[0], lines[1], lines[2]));
-        several.addAll(play("b", lines[3], lines[4]));
-        several.addAll(play("b", lines[5]));
-        assertEquals(play("a", lines), several);
+        String gather = "gather " + berries + " " + first(state, "\"IDLE\":\\[(\\d+,\\d+)");
+        String train = "train " + centreOf(state) + " VILLAGER";
+        List<String> several = new ArrayList<>(play("b", gather, train, "wait 40"));
+        several.addAll(play("b", "state", "wait 40"));
+        several.addAll(play("b", "view units"));
+        assertEquals(play("a", gather, train, "wait 40", "state", "wait 40", "view units"), several);
         assertTrue(several.get(4).contains("\"FOOD\":[") && several.get(4).contains("\"isWaiting\":true"), several.get(4));
     }
 
@@ -114,7 +128,7 @@ class JsonGameTest {
         today += 2;
         List<String> after = play("a", "state", "gift");
         assertEquals(before.getLast().replaceFirst(",\"news\":.*", "}"), after.getFirst());
-        assertEquals("{\"ok\":false,\"text\":\"" + TOMORROW + "\"}", after.getLast());
+        assertEquals(refused(TOMORROW), after.getLast());
     }
 
     @Test
@@ -122,7 +136,7 @@ class JsonGameTest {
         JsonGame game = start("a");
         game.answer(SMALL);
         String state = game.answer("state");
-        game.answer("train " + first(state, "\"buildings\":\\[\\{\"id\":(\\d+)") + " VILLAGER");
+        game.answer("train " + centreOf(state) + " VILLAGER");
         String later = game.answer("wait 60");
         assertTrue(later.startsWith("{\"seconds\":60,"), later);
         assertEquals(1, later.split("Build more houses\\.", -1).length - 1, later);
@@ -157,24 +171,25 @@ class JsonGameTest {
         assertEquals(10, places.size(), trees);
         assertTrue(game.answer("near CAT").contains("There is no Kind with the name CAT."));
         String house = game.answer("place HOUSE");
-        String dock = game.answer("place DOCK");
-        assertEquals("{\"ok\":false,\"text\":\"There is no place for this building in a distance of 25 tiles.\"}", dock);
-        assertEquals("{\"ok\":false,\"text\":\"You need the Feudal Age.\"}", game.answer("place STABLE"));
+        assertEquals(refused("There is no place for this building in a distance of 25 tiles."), game.answer("place DOCK"));
+        assertEquals(refused("You need the Feudal Age."), game.answer("place STABLE"));
         assertEquals(before, game.answer("state"));
         String villager = first(before, "\"IDLE\":\\[(\\d+)");
-        assertEquals("{\"ok\":true,\"text\":\"\"}", game.answer("build HOUSE " + first(house, "\"x\":(\\d+)") + " " + first(house, "\"y\":(\\d+)") + " " + villager));
+        assertEquals("{\"ok\":true,\"text\":\"\"}", game.answer("build HOUSE " + coordinate(house, "x") + " " + coordinate(house, "y") + " " + villager));
     }
 
     /** From the place of a thing, this thing is the first one. */
     @Test
     void nearBeginsAtThePlaceInTheLine() {
         JsonGame game = start("a");
-        String last = Pattern.compile("\\{\"id\":(\\d+),\"x\":(\\d+),\"y\":(\\d+)[^}]*}]").matcher(game.answer("near TREE")).results().map(m -> m.group(1) + " " + m.group(2) + " " + m.group(3)).findFirst().orElseThrow();
-        String[] tree = last.split(" ");
-        assertEquals(tree[0], first(game.answer("near TREE " + tree[1] + " " + tree[2]), "\"id\":(\\d+)"));
-        String place = game.answer("place HOUSE " + tree[1] + " " + tree[2]);
-        assertTrue(Math.abs(Integer.parseInt(first(place, "\"x\":(\\d+)")) - Integer.parseInt(tree[1])) <= 3, place);
-        assertTrue(Math.abs(Integer.parseInt(first(place, "\"y\":(\\d+)")) - Integer.parseInt(tree[2])) <= 3, place);
+        String trees = game.answer("near TREE");
+        String last = trees.substring(trees.lastIndexOf('{'));
+        int x = coordinate(last, "x");
+        int y = coordinate(last, "y");
+        assertEquals(first(last, "\"id\":(\\d+)"), first(game.answer("near TREE " + x + " " + y), "\"id\":(\\d+)"));
+        String house = game.answer("place HOUSE " + x + " " + y);
+        assertEquals(x, coordinate(house, "x"), 3, house);
+        assertEquals(y, coordinate(house, "y"), 3, house);
     }
 
     @Test
@@ -197,7 +212,7 @@ class JsonGameTest {
     void anOrderGivesTheSameAnswerAsOnThePage() {
         JsonGame game = start("a");
         RealmGame page = new RealmGame(new Storage(folder.resolve("page")), () -> 7, false);
-        String centre = first(game.answer("state"), "\"buildings\":\\[\\{\"id\":(\\d+)");
+        String centre = centreOf(game.answer("state"));
         for (String kind : List.of("VILLAGER", "GALLEON")) assertEquals(page.act(List.of("train", centre, kind)), game.answer("train " + centre + " " + kind));
         assertTrue(game.answer("train " + centre + " GALLEON").contains("This building does not train that unit."));
         assertTrue(game.answer("state").contains("\"FOOD\":150") && game.answer("state").contains("\"queue\":["));
@@ -213,8 +228,8 @@ class JsonGameTest {
     @Test
     void speedAndTheOrdersOfAnAdminAreRefusedInANormalGame() {
         JsonGame game = start("a");
-        assertEquals("{\"ok\":false,\"text\":\"Time moves only with wait.\"}", game.answer("speed 4"));
-        for (String line : List.of("levy MILITIA", "complete")) assertEquals("{\"ok\":false,\"text\":\"Only an admin can do this.\"}", game.answer(line));
+        assertEquals(refused("Time moves only with wait."), game.answer("speed 4"));
+        for (String line : List.of("levy MILITIA", "complete")) assertEquals(refused("Only an admin can do this."), game.answer(line));
     }
 
     @Test
@@ -224,7 +239,7 @@ class JsonGameTest {
         assertTrue(game.answer("levy MILITIA").contains("true"));
         String state = game.answer("state");
         assertEquals(100, first(state, "\"MILITIA\":\\[([\\d,]+)]").split(",").length);
-        String centre = first(state, "\"buildings\":\\[\\{\"id\":(\\d+)");
+        String centre = centreOf(state);
         game.answer("train " + centre + " VILLAGER");
         assertTrue(game.answer("wait 1").contains("\"FOOD\":99999"));
     }

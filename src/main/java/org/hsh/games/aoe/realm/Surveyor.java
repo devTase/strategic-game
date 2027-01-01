@@ -5,11 +5,13 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /** Finds things and places for an agent that does not see the map. It uses only what the player knows, and it changes nothing. */
 public final class Surveyor {
-    private static final int MOST = 5;
+    private static final int MOST_NEAR = 5;
+    private static final int MOST_DANGERS = 10;
     /** A building has its place in this distance from the wanted tile. */
     private static final int AROUND = 25;
 
@@ -27,21 +29,15 @@ public final class Surveyor {
      *
      * @param name of a {@link Growth} or a {@link Kind}
      */
-    public static List<Map<String, Object>> near(Realm realm, String name, double x, double y) {
-        if (Arrays.stream(Growth.values()).anyMatch(g -> g.name().equals(name))) return nodes(realm, Growth.valueOf(name), x, y);
-        Kind kind = Kind.valueOf(name);
-        return nearest(realm.units.values().stream().filter(u -> u.kind == kind && u.owner != Realm.PLAYER && realm.isVisible(Realm.PLAYER, u.x, u.y)),
-                Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y))).map(BriefView::stranger).toList();
+    public static List<Map<String, Object>> near(Realm realm, String name, double[] place) {
+        boolean isGrowth = Arrays.stream(Growth.values()).anyMatch(g -> g.name().equals(name));
+        return isGrowth ? nodes(realm, Growth.valueOf(name), place) : strangers(realm, Kind.valueOf(name), place);
     }
 
-    private static List<Map<String, Object>> nodes(Realm realm, Growth growth, double x, double y) {
+    private static List<Map<String, Object>> nodes(Realm realm, Growth growth, double[] place) {
         Lord lord = realm.lords.get(Realm.PLAYER);
-        return nearest(realm.nodes.values().stream().filter(n -> n.growth == growth && lord.known.has(n.x, n.y)),
-                Comparator.comparingDouble(n -> Math.hypot(n.x - x, n.y - y))).map(Surveyor::node).toList();
-    }
-
-    private static <T> Stream<T> nearest(Stream<T> all, Comparator<T> distance) {
-        return all.sorted(distance).limit(MOST);
+        return realm.nodes.values().stream().filter(n -> n.growth == growth && lord.known.has(n.x, n.y))
+                .sorted(Comparator.comparingDouble(n -> distance(n.x, n.y, place))).limit(MOST_NEAR).map(Surveyor::node).toList();
     }
 
     private static Map<String, Object> node(Node node) {
@@ -53,13 +49,54 @@ public final class Surveyor {
         return one;
     }
 
+    private static List<Map<String, Object>> strangers(Realm realm, Kind kind, double[] place) {
+        return nearest(seen(realm).filter(u -> u.kind == kind && u.owner != Realm.PLAYER), place, MOST_NEAR);
+    }
+
+    /** The enemies that the player sees and that can hurt somebody, the nearest to the town first. */
+    static List<Map<String, Object>> dangers(Realm realm) {
+        return nearest(seen(realm).filter(u -> u.kind.attack > 0 && realm.isEnemy(Realm.PLAYER, u.owner)), home(realm), MOST_DANGERS);
+    }
+
+    private static Stream<Unit> seen(Realm realm) {
+        return realm.units.values().stream().filter(u -> realm.isVisible(Realm.PLAYER, u.x, u.y));
+    }
+
+    private static List<Map<String, Object>> nearest(Stream<Unit> units, double[] place, int most) {
+        return units.sorted(Comparator.comparingDouble(u -> distance(u.x, u.y, place))).limit(most).map(Surveyor::stranger).toList();
+    }
+
+    private static double distance(double x, double y, double[] place) {
+        return Math.hypot(x - place[0], y - place[1]);
+    }
+
+    private static Map<String, Object> stranger(Unit unit) {
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("id", unit.id);
+        one.put("kind", unit.kind);
+        one.put("owner", unit.owner);
+        one.put("x", RealmView.round(unit.x));
+        one.put("y", RealmView.round(unit.y));
+        one.put("hp", unit.hp);
+        return one;
+    }
+
     /** The nearest tile for the top left corner of a building, or null. */
     public static int[] place(Realm realm, Structure structure, int x, int y) {
         for (int radius = 0; radius <= AROUND; radius++) {
-            for (int ty = y - radius; ty <= y + radius; ty++) {
-                // Only the edge of the square is new.
-                int step = Math.abs(ty - y) == radius ? 1 : Math.max(1, 2 * radius);
-                for (int tx = x - radius; tx <= x + radius; tx += step) if (obstacle(realm, structure, tx, ty) == null) return new int[]{tx, ty};
+            int[] tile = placeAtEdge(realm, structure, x, y, radius);
+            if (tile != null) return tile;
+        }
+        return null;
+    }
+
+    /** Looks only at the edge of the square around the tile, because the smaller squares had no place. */
+    private static int[] placeAtEdge(Realm realm, Structure structure, int x, int y, int radius) {
+        for (int ty = y - radius; ty <= y + radius; ty++) {
+            boolean isFullRow = Math.abs(ty - y) == radius;
+            int step = isFullRow ? 1 : 2 * radius;
+            for (int tx = x - radius; tx <= x + radius; tx += step) {
+                if (obstacle(realm, structure, tx, ty) == null) return new int[]{tx, ty};
             }
         }
         return null;
@@ -68,8 +105,8 @@ public final class Surveyor {
     /** Why {@link #place} found nothing: a rule of the building, or only the land. */
     public static String refusal(Realm realm, Structure structure, int x, int y) {
         String obstacle = obstacle(realm, structure, x, y);
-        boolean isLand = obstacle == null || obstacle.equals(realm.obstacle(realm.lords.get(Realm.PLAYER), structure, x, y));
-        return isLand ? "There is no place for this building in a distance of " + AROUND + " tiles." : obstacle;
+        boolean isOnlyLand = Objects.equals(obstacle, realm.obstacle(realm.lords.get(Realm.PLAYER), structure, x, y));
+        return isOnlyLand ? "There is no place for this building in a distance of " + AROUND + " tiles." : obstacle;
     }
 
     private static String obstacle(Realm realm, Structure structure, int x, int y) {
