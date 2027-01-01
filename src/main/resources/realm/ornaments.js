@@ -65,11 +65,17 @@ const Ornaments = {};
   function stand(context, p) { g = context; ring(p); if (!Charms.DRAWN[p.charm].isMoving) paint(p); live(p, performance.now()); }
   /** The light of the ornaments in the red night, for the sky. */
   function lamps(isNear, zoom) {
-    return [...pieces.values()].filter(p => Charms.LAMPS[p.charm] && isShown(p, isNear)).map(p => { const [dy, r] = Charms.LAMPS[p.charm], half = p.size / 2, [x, y] = MapView.toScreen(p.x + half, p.y + half); return [x, y + (dy - 16) * zoom, r * zoom]; });
+    const lit = [...pieces.values()].filter(p => Charms.LAMPS[p.charm] && isShown(p, isNear));
+    return lit.map(p => {
+      const [dy, r] = Charms.LAMPS[p.charm], [x, y] = MapView.toScreen(p.x + p.size / 2, p.y + p.size / 2);
+      return [x, y + (dy - 16) * zoom, r * zoom];
+    });
   }
   /** What a click can find near this point of the picture. */
   function near(px, py, accepts) {
-    dress(); return [...pieces.values()].filter(p => Math.abs(px - p.place[0]) < p.size * 32 + 24 && py > p.place[1] - 110 && py < p.place[1] + p.size * 32 + 16 && accepts(p)).map(p => {
+    dress();
+    const isClose = ({ size, place: [x, y] }) => Math.abs(px - x) < size * 32 + 24 && py > y - 110 && py < y + size * 32 + 16;
+    return [...pieces.values()].filter(p => isClose(p) && accepts(p)).map(p => {
       const [x, y] = p.place, v = (py - y) / 32 - (px - x) / 64, u = (py - y) / 32 + (px - x) / 64;
       return { thing: p, depth: Charms.DRAWN[p.charm].isFlat ? -2 : p.x + p.y + p.size, x, y, art: p.art, isOn: u >= 0 && v >= 0 && u < p.size && v < p.size };
     });
@@ -128,15 +134,15 @@ const Ornaments = {};
     if (!rule.isLine && strength > .9) Charms.live(g, rule.id, ...place, performance.now(), { style: Art.styleOf(Realm.state.age), season: Ground.season, isCold: Ground.season === "WINTER" || isWhite(x, y), seed: 0 });
   }
   function tint(x, y, isGood) { outline(x, y, 1); g.fillStyle = isGood ? "rgb(120 200 90 / .38)" : "rgb(214 60 40 / .5)"; g.fill(); }
-  function drawLine(ghost) {
-    const { rule } = ghost, line = Realm.lineOf(ghost);
-    if (ghost.charm === "BROOM") {
-      for (const [x, y] of line) {
-        const hit = at(x, y)?.rule.isLine; outline(x, y, 1); g.fillStyle = hit ? "rgb(255 196 90 / .6)" : "rgb(244 234 208 / .2)"; g.fill();
-        if (hit) { g.strokeStyle = "#ffd873"; g.lineWidth = 1.4; g.stroke(); }
-      }
-      return;
+  /** The tiles below the broom. The ones with a way shine. */
+  function drawBroom(line) {
+    for (const [x, y] of line) {
+      const hit = at(x, y)?.rule.isLine; outline(x, y, 1); g.fillStyle = hit ? "rgb(255 196 90 / .6)" : "rgb(244 234 208 / .2)"; g.fill();
+      if (hit) { g.strokeStyle = "#ffd873"; g.lineWidth = 1.4; g.stroke(); }
     }
+  }
+  function drawLine(ghost) {
+    const { rule } = ghost, line = Realm.lineOf(ghost); if (ghost.charm === "BROOM") { drawBroom(line); return; }
     const isGood = ([x, y]) => isNearTown(x + .5, y + .5) && isFree(rule, x, y), free = line.filter(isGood), more = new Set(free.map(([x, y]) => keyOf(x, y)));
     for (const [x, y] of line) if (at(x, y)?.rule !== rule) tint(x, y, more.has(keyOf(x, y)));
     for (const [x, y] of free.sort((a, b) => a[0] + a[1] - b[0] - b[1])) preview(rule, x, y, more, .9);
@@ -144,7 +150,8 @@ const Ornaments = {};
   }
   /** The price of a line at its end. The store comes first. */
   function label(rule, count, isLong, px, py) {
-    const own = Math.min(count, stored(rule.id)), bought = count - own, k = 1 / MapView.camera.zoom, price = rule.price.map((p, i) => p * bought && `${p * bought} ${GOODS[i]}`).filter(Boolean).join(", "), text = isLong ? "Too long" : [own && `${own} from the store`, price].filter(Boolean).join(", ");
+    const own = Math.min(count, stored(rule.id)), bought = count - own, k = 1 / MapView.camera.zoom;
+    const price = rule.price.map((p, i) => p * bought && `${p * bought} ${GOODS[i]}`), text = isLong ? "Too long" : [own && `${own} from the store`, ...price].filter(Boolean).join(", ");
     if (!text) return;
     g.font = `600 ${14 * k}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; const wide = g.measureText(text).width + 18 * k, y = py - 30 - 16 * k;
     g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(px - wide / 2, y - 12 * k, wide, 24 * k, 4 * k); g.fill();
@@ -169,9 +176,15 @@ const Ornaments = {};
   }
   function open(id) { group = id; turned = 0; if (hand()) Realm.ghost = null; Panel.draw(); }
   function order(rule) {
-    const own = stored(rule.id), origin = decor.origins[rule.id], isGone = rule.isRare && !origin && !own, count = Math.min(rule.counted, [...pieces.values()].filter(p => p.rule === rule).length);
-    const text = rule.isRare ? `Beauty ${rule.beauty}` : count < rule.counted ? `Beauty ${rule.beauty} for each of the first ${rule.counted}. You have ${count}` : `No more beauty after ${rule.counted}`, needs = own ? null : origin ?? (isGone ? "Stands in your town" : null);
-    return { picture: `ornament:${rule.id}`, label: rule.label, price: own || rule.gems || rule.isRare ? null : rule.price, gems: own ? null : rule.gems || null, mark: own > 0 ? own : null, text, needs, isOn: hand()?.charm === rule.id && !hand().moved, act: () => needs ? isGone ? show(rule) : Main.refuse(`${origin}.`) : take(rule.id) };
+    const own = stored(rule.id), origin = decor.origins[rule.id], isPlaced = rule.isRare && !origin && !own, needs = own ? null : isPlaced ? "Stands in your town" : origin ?? null;
+    const act = isPlaced ? () => show(rule) : needs ? () => Main.refuse(`${origin}.`) : () => take(rule.id);
+    return { picture: `ornament:${rule.id}`, label: rule.label, price: own || rule.gems || rule.isRare ? null : rule.price, gems: own ? null : rule.gems || null, mark: own > 0 ? own : null, text: worth(rule), needs, isOn: hand()?.charm === rule.id && !hand().moved, act };
+  }
+  /** What one more of this ornament gives. Only the first ones of a kind count. */
+  function worth(rule) {
+    if (rule.isRare) return `Beauty ${rule.beauty}`;
+    const count = [...pieces.values()].filter(p => p.rule === rule).length;
+    return count < rule.counted ? `Beauty ${rule.beauty} for each of the first ${rule.counted}. You have ${count}` : `No more beauty after ${rule.counted}`;
   }
   /** Shows where the only one of its kind stands. */
   function show(rule) { const piece = [...pieces.values()].find(p => p.rule === rule); if (piece) MapView.look(piece.x + rule.size / 2, piece.y + rule.size / 2); }

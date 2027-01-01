@@ -1,11 +1,11 @@
 package org.hsh.games.aoe.realm;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 /** What the page shows about the unknown sea. It has nothing of what the player does not know yet. */
 public final class SeaView {
@@ -13,12 +13,14 @@ public final class SeaView {
     private final Lord lord;
     private final Atlas atlas;
     private final Expeditions expeditions;
+    private final Harbour harbour;
 
     private SeaView(Realm realm) {
         this.realm = realm;
         lord = realm.lords.getFirst();
         atlas = lord.atlas;
         expeditions = new Expeditions(realm, lord);
+        harbour = new Harbour(realm, lord);
     }
 
     /** Puts the data of the sea into the state of the page. The chart is there only if it changed after this revision. */
@@ -29,14 +31,15 @@ public final class SeaView {
 
     private Map<String, Object> state(long since) {
         Map<String, Object> one = new LinkedHashMap<>();
+        Expedition ship = atlas.expedition;
+        boolean isWaiting = ship != null && ship.phase == Expedition.Phase.WAITING;
         if (since == 0 || atlas.revision > since) one.put("marks", atlas.marks.stream().filter(m -> m.isSeen || m.isFound).map(this::mark).toList());
         one.put("seas", atlas.seas);
-        one.put("ship", atlas.expedition == null ? null : ship(atlas.expedition));
-        boolean isWaiting = atlas.expedition != null && atlas.expedition.phase == Expedition.Phase.WAITING;
-        one.put("ways", atlas.expedition == null || isWaiting ? ways() : List.of());
-        if (atlas.expedition == null) addHarbour(one);
-        if (isWaiting) addPoint(one, atlas.expedition, atlas.mark(atlas.expedition.mark));
-        one.put("fight", atlas.expedition == null || atlas.expedition.fight == null ? null : fight(atlas.expedition.fight));
+        one.put("ship", ship == null ? null : ship(ship));
+        one.put("ways", ship == null || isWaiting ? ways() : List.of());
+        if (ship == null) addHarbour(one);
+        if (isWaiting) addPoint(one, ship, atlas.mark(ship.mark));
+        one.put("fight", ship == null || ship.fight == null ? null : fight(ship.fight));
         one.put("tribes", atlas.tribes.entrySet().stream().map(e -> tribe(e.getKey(), e.getValue())).toList());
         one.put("colonies", atlas.colonies.stream().map(this::colony).toList());
         one.put("most", new Colonies(realm, lord).most());
@@ -46,10 +49,6 @@ public final class SeaView {
 
     private static List<Object> yields(List<Yield> all) {
         return all.stream().map(y -> (Object) List.of(y.type(), y.amount())).toList();
-    }
-
-    private static List<Integer> price(Price p) {
-        return List.of(p.food(), p.wood(), p.gold(), p.stone());
     }
 
     private static Map<String, Object> report(Report r) {
@@ -92,10 +91,15 @@ public final class SeaView {
         one.put("name", land.name);
         one.put("tribe", isFound ? land.tribe : null);
         one.put("count", land.count());
-        List<Object> places = new ArrayList<>();
-        for (int i = 0; isFound && i < Land.PLACES; i++) places.add(List.of(land.nooks.get(i).label, land.explored[i] ? land.nooks.get(i).text : "", land.explored[i], land.explored[i] && i == land.treasure));
-        one.put("places", places);
+        one.put("places", isFound ? IntStream.range(0, Land.PLACES).mapToObj(i -> place(land, i)).toList() : List.of());
         return one;
+    }
+
+    /** The name, the text, if it is explored, and if it had the treasure. */
+    private static List<Object> place(Land land, int number) {
+        Nook nook = land.nooks.get(number);
+        boolean isExplored = land.explored[number];
+        return List.of(nook.label, isExplored ? nook.text : "", isExplored, isExplored && number == land.treasure);
     }
 
     /** The real ticks to each point that the ship can reach now, as pairs. */
@@ -108,9 +112,9 @@ public final class SeaView {
 
     private void addHarbour(Map<String, Object> state) {
         Map<String, Object> one = new LinkedHashMap<>();
-        one.put("hold", expeditions.obstacle(false));
-        one.put("rentHold", expeditions.obstacle(true));
-        Unit galleon = expeditions.galleon();
+        one.put("hold", harbour.obstacle());
+        one.put("rentHold", harbour.obstacleToRent());
+        Unit galleon = harbour.galleon();
         one.put("galleon", galleon == null ? 0 : Math.round(100.0 * galleon.hp / galleon.maxHp()));
         one.put("squads", lord.squads.stream().map(this::squad).toList());
         one.put("isFree", atlas.isFriend(Tribe.SNAILHERDS));
@@ -122,7 +126,7 @@ public final class SeaView {
         List<Unit> people = realm.quests.units(lord, squad.number);
         Unit leader = Quests.leader(people);
         one.put("number", squad.number);
-        one.put("hold", expeditions.obstacle(squad));
+        one.put("hold", harbour.obstacle(squad));
         one.put("count", people.size());
         one.put("leader", leader == null ? null : leader.hero.champion);
         one.put("strength", Broadsides.strength(realm, people));
@@ -144,7 +148,7 @@ public final class SeaView {
         one.put("length", ship.length);
         one.put("hull", Math.round(100 * ship.hull));
         one.put("barrels", ship.barrels);
-        one.put("goods", price(ship.price()));
+        one.put("goods", RealmView.price(ship.price()));
         one.put("prizes", List.of(ship.gems, ship.chests, ship.royals));
         one.put("home", expeditions.ticks(Charts.home(atlas.mark(ship.mark))));
         return one;
@@ -158,7 +162,7 @@ public final class SeaView {
         Colonies colonies = new Colonies(realm, lord);
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("hold", colonies.obstacle());
-        one.put("price", price(colonies.price()));
+        one.put("price", RealmView.price(colonies.price()));
         state.put("settle", one);
     }
 
@@ -212,8 +216,8 @@ public final class SeaView {
         one.put("trust", kinship.trust);
         one.put("standing", now.label);
         one.put("next", now == Standing.FAMILY ? 0 : Standing.values()[now.ordinal() + 1].trust);
-        one.put("asks", price(barters.asks(tribe)));
-        one.put("pays", price(barters.pays(tribe)));
+        one.put("asks", RealmView.price(barters.asks(tribe)));
+        one.put("pays", RealmView.price(barters.pays(tribe)));
         one.put("left", kinship.left);
         one.put("hold", barters.obstacle(tribe));
         one.put("isThere", barters.isThere(tribe));
@@ -248,7 +252,7 @@ public final class SeaView {
         one.put("level", level);
         one.put("effect", level == 0 ? null : hut.effect(colony.kind, level));
         one.put("next", isBest ? null : hut.effect(colony.kind, level + 1));
-        one.put("price", isBest ? List.of() : price(Hut.price(level + 1)));
+        one.put("price", isBest ? List.of() : RealmView.price(Hut.price(level + 1)));
         one.put("ticks", isBest ? 0 : Hut.ticks(level + 1));
         one.put("hold", new Colonies(realm, lord).obstacle(colony, hut));
         return one;
@@ -260,7 +264,7 @@ public final class SeaView {
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("barrels", List.of(Expeditions.BARRELS, Expeditions.MOST_BARRELS));
         one.put("barrel", Cargo.BARREL);
-        one.put("rent", Expeditions.RENT);
+        one.put("rent", Harbour.RENT.gold());
         one.put("rows", Charts.ROWS);
         one.put("huts", Hut.MOST);
         one.put("trust", Arrays.stream(Standing.values()).map(s -> List.of(s.label, s.trust)).toList());

@@ -17,8 +17,8 @@ record Ornaments(Realm realm, Lord lord) {
     private static final String IN_THE_WAY = "Something is in the way.";
     private static final String TOO_MANY = "Your town has " + MOST + " ornaments. Take some away first.";
 
-    /** True for a tile of the map before that comes to the new one. */
-    interface Land {
+    /** The part of the map before that comes to the new one. */
+    interface MovingLand {
         boolean isComing(int x, int y);
     }
 
@@ -161,7 +161,7 @@ record Ornaments(Realm realm, Lord lord) {
 
     private boolean isTaken(int x, int y) {
         return realm.nodeAt(x, y) != null || realm.siteAt(x, y) != null || realm.tales.isTaken(x, y) || realm.thrones.isTaken(x, y)
-                || realm.plots.isTaken(lord.id, x, y) || realm.bargains != null && realm.bargains.deals.stream().anyMatch(d -> d.x == x && d.y == y);
+                || realm.plots.isTaken(lord.id, x, y) || realm.bargains.deals.stream().anyMatch(d -> d.x == x && d.y == y);
     }
 
     private boolean isNear(double x, double y) {
@@ -182,14 +182,23 @@ record Ornaments(Realm realm, Lord lord) {
 
     /** One time each second: what the deeds of the town bring, and the ornaments that lost their place. */
     void check() {
-        List<Piece> lost = decor().pieces.stream().filter(p -> !canStay(p)).toList();
-        if (!lost.isEmpty()) {
-            lost.forEach(this::store);
-            Piece first = lost.getFirst();
-            lord.tell(Notice.Tone.NEWS, lost.size() == 1 ? first.what().label + ": back in the store." : lost.size() + " ornaments: back in the store.", first.x(), first.y());
-            decor().changed(realm);
-        }
+        storeLost();
         new Bounty(realm, lord).addEarned().show();
+        showProgress();
+    }
+
+    private void storeLost() {
+        List<Piece> lost = decor().pieces.stream().filter(p -> !canStay(p)).toList();
+        if (lost.isEmpty()) return;
+        lost.forEach(this::store);
+        Piece first = lost.getFirst();
+        String what = lost.size() == 1 ? first.what().label : lost.size() + " ornaments";
+        lord.tell(Notice.Tone.NEWS, what + ": back in the store.", first.x(), first.y());
+        decor().changed(realm);
+    }
+
+    /** The page shows how near the town is to each deed, so it needs the ornaments again after each step. */
+    private void showProgress() {
         int progress = Arrays.hashCode(Arrays.stream(Tally.values()).mapToInt(t -> t.of(lord)).toArray());
         if (progress == decor().progress) return;
         decor().progress = progress;
@@ -205,14 +214,14 @@ record Ornaments(Realm realm, Lord lord) {
     }
 
     /** The town came from a different map. What was too far away, or has no place here, waits in the store. */
-    void arrive(int dx, int dy, Land land) {
+    void arrive(int dx, int dy, MovingLand land) {
         for (Piece piece : List.copyOf(decor().pieces)) if (!isComing(piece, land)) store(piece);
         decor().shift(dx, dy);
         for (Piece piece : List.copyOf(decor().pieces)) if (!canStay(piece)) store(piece);
         decor().changed(realm);
     }
 
-    private static boolean isComing(Piece piece, Land land) {
+    private static boolean isComing(Piece piece, MovingLand land) {
         int last = piece.what().size - 1;
         return land.isComing(piece.x(), piece.y()) && land.isComing(piece.x() + last, piece.y() + last);
     }

@@ -20,7 +20,7 @@ const Jubilee = { isTab: false, isBusy: false };
   let seen = null, known = 0, due = false, moment = -1e6, card = null, cardAt = 0;
   function receive(s, isStart) {
     const time = performance.now(), { fair } = s;
-    if (isStart) { seen = fair.event; known = fair.event ? reached() : 0; due = false; card = null; moment = -1e6; box.hidden = true; Farewell.isOpen = false; $("farewell").hidden = true; }
+    if (isStart) reset(fair);
     if (fair.event !== seen) { seen = fair.event; known = 0; due = false; if (seen) card = seen; }
     if (fair.event && reached() > known) { known = reached(); due = true; }
     if (fair.farewell) card = null;
@@ -30,6 +30,10 @@ const Jubilee = { isTab: false, isBusy: false };
     if (fair.farewell) Farewell.open();
     else if (card) announce(time);
     else if (due && box.hidden) { due = false; moment = time; Sound.play(`tune${fair.event}`); }
+  }
+  function reset(fair) {
+    seen = fair.event; known = fair.event ? reached() : 0; due = false; card = null; moment = -1e6;
+    box.hidden = $("farewell").hidden = true; Farewell.isOpen = false;
   }
   /** A show waits for windows, dialogues, battles and other prizes. */
   const isFree = () => !Books.all.some(b => b.isOpen) && !Panel.isMenuOpen && ["menu", "story", "chapter", "conquest", "prize", "seashow"].every(id => $(id).hidden) && !document.hidden;
@@ -84,21 +88,31 @@ const Jubilee = { isTab: false, isBusy: false };
     const { treat } = steps()[i]; Sound.play(i === steps().length - 1 ? "triumph" : treat === "PIECE" ? "chest1" : treat === "GEMS" ? "coin" : "chest0");
   }
   function step(s, i) {
-    const isTaken = now().taken[i] === 1, ready = isReady(i), isLast = i === steps().length - 1, e = event(), name = isLast ? `${s.label}, ${e.frame} and ${e.ornament}` : s.label;
+    const isLast = i === steps().length - 1, e = event(), name = isLast ? `${s.label}, ${e.frame} and ${e.ornament}` : s.label;
+    const state = now().taken[i] ? "taken" : isReady(i) ? "ready" : "far", words = { taken: "taken", ready: "take it", far: `${s.points} points` }[state];
     return h("li", { key: i, class: isLast ? "large" : null },
-      h("button", { class: isTaken ? "taken" : ready ? "ready" : "far", disabled: !ready, title: isTaken ? null : name, "aria-label": `${name}, ${isTaken ? "taken" : ready ? "take it" : `${s.points} points`}`, onclick: () => take(i) },
-        s.treat === "HARVEST" ? h("span", { class: "pair" }, now().harvest.map((n, k) => n > 0 && pic(`stuff:${k}`))) : pic(TREATS[s.treat]), s.treat === "HARVEST" && h("b", {}, number(Math.max(...now().harvest))), s.gems > 0 && h("b", {}, s.gems),
-        isLast && [h("span", { key: "frame", class: "wears" }, Persona.badge(0, now().event)), pic(`sign:keepsake${now().event}`, { key: "ornament", class: "ornament" })]),
-      isTaken ? h("span", { class: "tick", "aria-hidden": "true" }, "✓") : h("small", {}, number(s.points)));
+      h("button", { class: state, disabled: state !== "ready", title: state === "taken" ? null : name, "aria-label": `${name}, ${words}`, onclick: () => take(i) }, prize(s), isLast && extras()),
+      state === "taken" ? h("span", { class: "tick", "aria-hidden": "true" }, "✓") : h("small", {}, number(s.points)));
   }
+  function prize(s) {
+    const gems = s.gems > 0 && h("b", {}, s.gems), { harvest } = now(); if (s.treat !== "HARVEST") return [pic(TREATS[s.treat]), gems];
+    return [h("span", { class: "pair" }, harvest.map((n, k) => n > 0 && pic(`stuff:${k}`))), h("b", {}, number(Math.max(...harvest))), gems];
+  }
+  /** The frame and the ornament that only the last step has. */
+  const extras = () => [h("span", { key: "frame", class: "wears" }, Persona.badge(0, now().event)), pic(`sign:keepsake${now().event}`, { key: "ornament", class: "ornament" })];
 
   /** What gives points. The first ones are the same in each event. */
   function ways(id) {
-    const { errands } = Realm.state.daily, paid = errands.filter(e => e.isPaid).length, { toy } = rules(), isHere = Toys.all().length > 0;
-    return h("ul", { class: "ways", "aria-label": "What gives points" },
-      h("li", { key: "toy", class: isHere ? "toy" : "toy done" }, h("button", { disabled: !isHere, title: isHere ? "Show it on the map" : "The next one comes soon", onclick: () => { Saga.close(); Toys.visit(); } }, pic(`sign:toy${id}`), h("span", {}, event().toy, h("small", { class: "give" }, pic(`stuff:${event().stuff}`), `+${now().loot}`)), h("b", {}, `+${toy.points}`))),
+    const { errands } = Realm.state.daily, paid = errands.filter(e => e.isPaid).length;
+    return h("ul", { class: "ways", "aria-label": "What gives points" }, toy(id),
       h("li", { key: "tasks" }, h("button", { onclick: () => Merchant.open() }, pic("sign:board"), h("span", {}, "Tasks of today", h("small", {}, `${paid}/${errands.length}`)), h("b", {}, `+${rules().errand}`))),
       now().ways.map(([way, label, share, points]) => h("li", { key: way }, pic(WAYS[way]), h("span", {}, label, share > 1 && h("small", {}, number(share))), h("b", {}, `+${points}`))));
+  }
+  /** The toy of this event. A click shows one on the map. */
+  function toy(id) {
+    const isHere = Toys.all().length > 0, e = event();
+    return h("li", { key: "toy", class: isHere ? "toy" : "toy done" }, h("button", { disabled: !isHere, title: isHere ? "Show it on the map" : "The next one comes soon", onclick: () => { Saga.close(); Toys.visit(); } },
+      pic(`sign:toy${id}`), h("span", {}, e.toy, h("small", { class: "give" }, pic(`stuff:${e.stuff}`), `+${now().loot}`)), h("b", {}, `+${rules().toy.points}`)));
   }
 
   function table() {

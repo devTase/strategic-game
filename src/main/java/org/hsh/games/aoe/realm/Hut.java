@@ -13,7 +13,6 @@ public enum Hut {
         this.label = label;
     }
 
-    /** The price of a level, and its ticks. */
     static Price price(int level) {
         return new Price(0, 300 * level, 150 * level, 150 * level);
     }

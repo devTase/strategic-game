@@ -116,11 +116,11 @@ final class Toys {
         Site home = realm.centre(lord.id);
         if (home == null) return null;
         boolean isPost = fair.event == Jubilee.MILESTONE;
-        return place(home.centreX(), home.centreY(), isPost ? POST_NEAR : NEAR, isPost ? POST_FAR : FAR, toy);
+        return placeAround(home.centreX(), home.centreY(), isPost ? POST_NEAR : NEAR, isPost ? POST_FAR : FAR, toy);
     }
 
-    /** Null if all tries find nothing. */
-    private int[] place(double x, double y, int near, int far, Toy toy) {
+    /** A new place between two distances from a point, or null if all tries find nothing. */
+    private int[] placeAround(double x, double y, int near, int far, Toy toy) {
         for (int i = 0; i < TRIES; i++) {
             double turn = luck.nextDouble() * 2 * Math.PI;
             double way = near + luck.nextDouble() * (far - near);
@@ -203,7 +203,8 @@ final class Toys {
         tracks.trail.add(tracks.x);
         tracks.trail.add(tracks.y);
         tracks.step++;
-        int[] next = isStag(tracks) ? place(tracks.x + .5, tracks.y + .5, STAG_NEAR, STAG_FAR, tracks) : place(tracks.x + .5, tracks.y + .5, STEP_NEAR, STEP_FAR, tracks);
+        boolean isStag = isStag(tracks);
+        int[] next = placeAround(tracks.x + .5, tracks.y + .5, isStag ? STAG_NEAR : STEP_NEAR, isStag ? STAG_FAR : STEP_FAR, tracks);
         tracks.at = realm.ticks();
         // Without a place the next one is here too.
         if (next == null) return Reply.OK;

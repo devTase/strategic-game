@@ -34,8 +34,10 @@ final class Barters {
 
     /** The ship waits at the island of this people. */
     boolean isThere(Tribe tribe) {
-        Mark mark = atlas.expedition == null ? null : atlas.mark(atlas.expedition.mark);
-        return mark != null && mark.land != null && mark.land.tribe == tribe && (atlas.expedition.phase == Expedition.Phase.WAITING || atlas.expedition.phase == Expedition.Phase.EXPLORING);
+        Expedition ship = atlas.expedition;
+        if (ship == null || ship.phase != Expedition.Phase.WAITING && ship.phase != Expedition.Phase.EXPLORING) return false;
+        Mark mark = atlas.mark(ship.mark);
+        return mark != null && mark.land != null && mark.land.tribe == tribe;
     }
 
     /** Null if a trade is possible now, or the reason why not. */

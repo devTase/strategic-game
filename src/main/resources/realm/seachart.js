@@ -9,16 +9,23 @@ const Sea = { rules: null, isTab: false };
   const seenAt = new Map(), now = () => Realm.state?.sea, markOf = id => byId.get(id);
 
   function receive(s, isStart) {
-    if (isStart) { Sea.rules = s.seaRules; marks = []; byId = new Map(); seenAt.clear(); sheet = picked = null; where = ""; SeaPanel.reset(); }
-    if (s.sea?.marks) keep(s.sea.marks, isStart);
-    SeaFight.receive(s.sea, isStart); SeaShow.receive(s.sea, isStart); if (!s.sea) { Sea.isTab = false; return; }
-    const own = s.sea.ship; if (own && own.left !== ship.left) ship = { left: own.left, at: performance.now() };
-    if (own) board(s, own);
-    // The sheet follows the ship, but the player can look at a different one while it waits.
-    const place = own ? `${own.number} ${own.target} ${own.mark} ${own.phase}` : "home"; if (place !== where) { where = place; sheet = null; picked = null; }
+    const { sea } = s;
+    if (isStart) reset(s.seaRules);
+    if (sea?.marks) keep(sea.marks, isStart);
+    SeaFight.receive(sea, isStart); SeaShow.receive(sea, isStart);
+    if (!sea) { Sea.isTab = false; return; }
+    if (sea.ship) { if (sea.ship.left !== ship.left) ship = { left: sea.ship.left, at: performance.now() }; board(s, sea.ship); }
+    follow(sea.ship);
   }
+  function reset(rules) { Sea.rules = rules; marks = []; byId = new Map(); seenAt.clear(); sheet = picked = null; where = ""; SeaPanel.reset(); }
+  /** The sheet follows the ship, but the player can look at a different one while it waits. */
+  function follow(own) {
+    const place = own ? `${own.number} ${own.target} ${own.mark} ${own.phase}` : "home"; if (place === where) return;
+    where = place; sheet = picked = null;
+  }
+  /** Keeps the points, and when the page saw each of them for the first time. */
   function keep(all, isStart) {
-    const time = performance.now(); for (const m of all) { const key = `${m.id}${m.isFound}`; if (!seenAt.has(key)) seenAt.set(key, isStart || !marks.length ? -1e9 : time); }
+    const time = isStart || !marks.length ? -1e9 : performance.now(); for (const m of all) { const key = `${m.id}${m.isFound}`; if (!seenAt.has(key)) seenAt.set(key, time); }
     marks = all; byId = new Map(all.map(m => [m.id, m]));
   }
   /** All lists of the page show the squad of the ship as they show one on a mission. */

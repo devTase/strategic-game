@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,7 +98,7 @@ final class Charts {
         List<Mark> islands = rows.get(1).stream().filter(m -> m.sign == Mark.Sign.ISLAND).toList();
         for (Mark mark : rows.getFirst()) {
             if (islands.stream().anyMatch(m -> mark.lines.contains(m.id))) continue;
-            Mark near = islands.stream().min((a, b) -> Double.compare(Math.abs(a.column - mark.column), Math.abs(b.column - mark.column))).orElseThrow();
+            Mark near = islands.stream().min(Comparator.comparingDouble(m -> Math.abs(m.column - mark.column))).orElseThrow();
             mark.lines.set(1, near.id);
         }
     }
@@ -168,7 +169,7 @@ final class Charts {
         Mark near = atlas.mark(from.lines.getFirst());
         Mark wreck = add(near.sea, near.row, between(near), Mark.Sign.FIND);
         wreck.flotsam = Flotsam.WRECK;
-        tell(from, wreck, near.lines);
+        connect(from, wreck, near.lines);
     }
 
     /** An island beside this point that was not on the chart. */
@@ -176,10 +177,11 @@ final class Charts {
         List<Isle> isles = Arrays.stream(Isle.values()).filter(i -> i.sea <= from.sea).toList();
         Mark island = add(from.sea, from.row, between(from), Mark.Sign.ISLAND);
         island.land = land(any(isles));
-        tell(from, island, from.lines);
+        connect(from, island, from.lines);
     }
 
-    private void tell(Mark from, Mark made, List<Integer> lines) {
+    /** The player knows the new point, and the ship can go there and on along these lines. */
+    private void connect(Mark from, Mark made, List<Integer> lines) {
         made.lines.addAll(lines);
         made.isSeen = true;
         made.isTold = true;
@@ -199,7 +201,8 @@ final class Charts {
 
     /** The nearest monster that the player knows in the next two rows, or null. */
     Mark monster(Mark from) {
-        return atlas.marks.stream().filter(m -> m.isSeen && m.isBlocked() && m.depth() > from.depth() && m.depth() <= from.depth() + 2).min((a, b) -> a.depth() != b.depth() ? a.depth() - b.depth() : a.id - b.id).orElse(null);
+        return atlas.marks.stream().filter(m -> m.isSeen && m.isBlocked() && m.depth() > from.depth() && m.depth() <= from.depth() + 2)
+                .min(Comparator.comparingInt(Mark::depth).thenComparingInt(m -> m.id)).orElse(null);
     }
 
     // --- The ways

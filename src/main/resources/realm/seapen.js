@@ -5,6 +5,10 @@ const Brush = {};
   let g;
   const clamp = t => Math.max(0, Math.min(1, t)), ease = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
   const on = canvas => { const kept = g; g = canvas; return kept; };
+  /** Real pixels for each pixel of the page. */
+  const sharpness = () => Math.min(2, devicePixelRatio || 1);
+  /** Gives the canvas so many real pixels. A new size makes it empty, so it changes only if it must. */
+  function fit(canvas, wide, tall) { if (canvas.width !== wide || canvas.height !== tall) { canvas.width = wide; canvas.height = tall; } }
   const path = points => { g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); };
   const poly = (points, colour) => { path(points); g.closePath(); g.fillStyle = colour; g.fill(); };
   const line = (points, colour, width) => { path(points); g.strokeStyle = colour; g.lineWidth = width; g.lineCap = g.lineJoin = "round"; g.stroke(); };
@@ -74,6 +78,6 @@ const Brush = {};
     if (guard) for (let i = 0; i < 7; i++) at(-58 + i * 19, -37, .62, () => { blob([[-11, -14], [0, -17], [11, -14], [9, 8], [0, 17], [-9, 8]], "#3f6fb8"); poly([[0, -15], [9, -12], [8, 6], [0, 14]], "#2f5490"); oval(0, -1, 4, 4, "#d8b25c"); });
   }
 
-  Object.assign(Brush, { on, clamp, ease, mix, poly, line, oval, ring, curve, blob, trace, inside, at, shade, down, glow, arm, bend, eye, ship });
+  Object.assign(Brush, { on, sharpness, fit, clamp, ease, mix, poly, line, oval, ring, curve, blob, trace, inside, at, shade, down, glow, arm, bend, eye, ship });
   Object.defineProperty(Brush, "g", { get: () => g });
 }

@@ -54,7 +54,7 @@ const SeaPaper = {};
   let veil = null;
   /** holes: [x, y, r] for each place without fog. */
   function fog(scale, holes, now) {
-    const cloud = paper(0, scale, "fog", clouds), w = cloud.width, tall = cloud.height; veil ??= document.createElement("canvas"); if (veil.width !== w || veil.height !== tall) { veil.width = w; veil.height = tall; }
+    const cloud = paper(0, scale, "fog", clouds), w = cloud.width, tall = cloud.height; veil ??= document.createElement("canvas"); Brush.fit(veil, w, tall);
     const g = veil.getContext("2d"), shift = Math.round(now / 90 * scale) % w; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "copy"; g.drawImage(cloud, shift, 0); g.globalCompositeOperation = "destination-over"; g.drawImage(cloud, shift - w, 0);
     g.globalCompositeOperation = "destination-out"; g.setTransform(scale, 0, 0, scale, 0, 0);
     for (const [x, y, r] of holes) { const breath = r + Math.sin(now / 1500 + x) * 2.5, all = g.createRadialGradient(x, y, breath * .5, x, y, breath); all.addColorStop(0, "rgb(0 0 0 / 1)"); all.addColorStop(.6, "rgb(0 0 0 / .8)"); all.addColorStop(1, "rgb(0 0 0 / 0)"); g.fillStyle = all; g.fillRect(x - breath, y - breath, breath * 2, breath * 2); }
@@ -80,20 +80,19 @@ const SeaPaper = {};
     MONSTER(ink) { for (const [x, tall] of [[-13, 15], [0, 24], [13, 17]]) { trace([[x - 7, 8], [x - 7, -tall * .6], [x, -tall], [x + 7, -tall * .6], [x + 7, 8]], ink, 2.6); } line([[-22, 9], [22, 9]], ink, 1.4); oval(7, -15, 1.6, 1.8, ink); },
     CALM(ink) { wave(0, -3, 1.3, ink); wave(4, 6, 1, ink); }
   };
-  const X = ink => { line([[-5, -5], [5, 5]], ink, 2.4); line([[5, -5], [-5, 5]], ink, 2.4); };
-  /** The picture of a point after the ship was there. */
-  function found(mark, ink, now, colony) {
-    if (mark.land) { Isles.draw(mark.land.kind, now, colony); return .36; }
-    if (mark.monster && mark.sign === "MONSTER") { if (mark.isDone) { X(ink); return 1; } glow(0, -40, 240, "rgb(200 40 20 / .4)", .7 + .3 * Math.sin(now / 400)); Leviathans.draw(mark.monster, {}, now); return .2; }
-    if (mark.sign === "EVENT" && !mark.isDone) { glow(0, 0, 30, "rgb(255 214 90 / .9)", .8 + .2 * Math.sin(now / 300)); SIGNS.EVENT(ink); return 1.15; }
-    if (mark.sign === "CALM") { SIGNS.CALM(ink); return 1; }
-    X(ink); return 1;
+  const cross = ink => { line([[-5, -5], [5, 5]], ink, 2.4); line([[5, -5], [-5, 5]], ink, 2.4); };
+  /** What stands at a point after the ship was there: its size, and what draws it. */
+  function lookOf(mark) {
+    if (mark.land) return { size: .36, draw: (ink, now, colony) => Isles.draw(mark.land.kind, now, colony) };
+    if (mark.sign === "MONSTER" && !mark.isDone) return { size: .2, draw: (ink, now) => { glow(0, -40, 240, "rgb(200 40 20 / .4)", .7 + .3 * Math.sin(now / 400)); Leviathans.draw(mark.monster, {}, now); } };
+    if (mark.sign === "EVENT" && !mark.isDone) return { size: 1.15, draw: (ink, now) => { glow(0, 0, 30, "rgb(255 214 90 / .9)", .8 + .2 * Math.sin(now / 300)); SIGNS.EVENT(ink); } };
+    return { size: 1, draw: mark.sign === "CALM" ? SIGNS.CALM : cross };
   }
-  const SIZES = mark => mark.land ? .36 : mark.monster && mark.sign === "MONSTER" && !mark.isDone ? .2 : mark.sign === "EVENT" && !mark.isDone ? 1.15 : 1;
   function point(mark, { ink, now, colonies, isNear }) {
-    const [x, y] = spot(mark), colony = colonies.get(mark.id) ?? null;
-    if (!mark.isFound) { const beat = isNear ? 1 + Math.sin(now / 420 + mark.id) * .05 : 1; if (isNear) glow(x, y, 34, "rgb(255 232 150 / .8)", .7); at(x, y, beat, () => SIGNS[mark.sign](ink)); return; }
-    at(x, y, SIZES(mark), () => found(mark, ink, now, colony));
+    const [x, y] = spot(mark);
+    if (mark.isFound) { const { size, draw } = lookOf(mark); at(x, y, size, () => draw(ink, now, colonies.get(mark.id) ?? null)); return; }
+    if (isNear) glow(x, y, 34, "rgb(255 232 150 / .8)", .7);
+    at(x, y, isNear ? 1 + Math.sin(now / 420 + mark.id) * .05 : 1, () => SIGNS[mark.sign](ink));
   }
   /** The name of an island or a monster, in the hand of an old mapmaker. */
   function write(text, x, y, ink) { const g = Brush.g; g.font = "italic 600 16px Palatino, Georgia, serif"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgb(238 222 180 / .9)"; g.strokeText(text, x, y); g.fillStyle = ink; g.fillText(text, x, y); }
@@ -103,15 +102,21 @@ const SeaPaper = {};
   const startOf = sea => sea === 1 ? [HARBOUR[0] + 34, HARBOUR[1] + 6] : [-26, H / 2];
   /** The ship stops beside an island or a monster, and not on it. */
   const berth = mark => { const [x, y] = spot(mark); return mark.sign === "ISLAND" ? [x - 50, y - 2] : mark.sign === "MONSTER" && !mark.isDone ? [x - 56, y] : [x, y]; };
+  /** One end of a way on this sheet. A point of a different sea is behind the side of the sheet. */
+  const endOf = (mark, sea, beyond) => mark?.sea === sea ? berth(mark) : mark?.sea > sea ? [W + beyond, H / 2] : startOf(sea);
+  /** A soft curve between two places: the place at each part of it, from 0 to 1. */
+  function curveOf(start, end) {
+    const bow = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2 + (Math.abs(end[1] - start[1]) < 40 ? 34 : 14)];
+    return t => [0, 1].map(i => (1 - t) ** 2 * start[i] + 2 * t * (1 - t) * bow[i] + t * t * end[i]);
+  }
   /** Where the ship is on this sheet, or null. */
   function shipAt(sea, ship, byId, progress) {
     if (!ship) return null;
-    const from = byId.get(ship.mark), to = byId.get(ship.target), isMoving = ship.phase === "SAILING" || ship.phase === "HOMING", a = from?.sea === sea ? berth(from) : null;
-    if (!isMoving) return a && { x: a[0], y: a[1] + 10, k: 1, line: null };
-    const b = ship.phase === "HOMING" ? startOf(sea) : to?.sea === sea ? berth(to) : null; if (!a && !b || ship.phase === "HOMING" && !a) return null;
-    const start = a ?? (from && from.sea > sea ? [W + 20, H / 2] : startOf(sea)), end = b ?? (to && to.sea > sea ? [W + 30, H / 2] : startOf(sea)), t = ease(progress);
-    const bow = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2 + (Math.abs(end[1] - start[1]) < 40 ? 34 : 14)], on = s => [0, 1].map(i => (1 - s) ** 2 * start[i] + 2 * s * (1 - s) * bow[i] + s * s * end[i]), [x, y] = on(t);
-    return { x, y: y + 10, k: end[0] < start[0] ? -1 : 1, line: Array.from({ length: 25 }, (_, i) => on(i / 24)), done: t };
+    const from = byId.get(ship.mark), to = byId.get(ship.target), isHere = from?.sea === sea, isHoming = ship.phase === "HOMING";
+    if (ship.phase !== "SAILING" && !isHoming) { if (!isHere) return null; const [x, y] = berth(from); return { x, y: y + 10, k: 1, line: null }; }
+    if (!isHere && (isHoming || to?.sea !== sea)) return null;
+    const start = endOf(from, sea, 20), end = isHoming ? startOf(sea) : endOf(to, sea, 30), curve = curveOf(start, end), [x, y] = curve(ease(progress));
+    return { x, y: y + 10, k: end[0] < start[0] ? -1 : 1, line: Array.from({ length: 25 }, (_, i) => curve(i / 24)) };
   }
   function sailing(place, now) {
     if (place.line) { const g = Brush.g; g.save(); g.setLineDash([7, 7]); g.lineDashOffset = -now / 60; line(place.line, "#8c2f1c", 2.6); g.restore(); const [x, y] = place.line.at(-1); at(x, y, 1, () => { ring(0, 0, 18 + Math.sin(now / 260) * 2, 18 + Math.sin(now / 260) * 2, "#8c2f1c", 2); }); }
@@ -119,25 +124,39 @@ const SeaPaper = {};
     oval(place.x, place.y + 2, 26, 5, "rgb(30 40 40 / .28)"); Brush.g.save(); Brush.g.translate(place.x, place.y); Brush.g.rotate(roll); Brush.g.scale(place.k * .34, .34); Brush.ship(now, { wind: place.line ? 1 : .15, lamp: !place.line }); Brush.g.restore();
   }
 
+  /** Lays a sheet with the real size of the canvas over all of it. */
+  function lay(sheet, scale) { const g = Brush.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); g.setTransform(scale, 0, 0, scale, 0, 0); }
+  /** The lines between the points, and from the harbour to the first ones. */
+  function ways(sea, own, byId, ink) {
+    const g = Brush.g; g.save(); g.setLineDash([3, 6]);
+    for (const m of own) for (const id of m.lines) { const other = byId.get(id); if (other) line([spot(m), other.sea === sea ? spot(other) : [W + 20, mix(spot(m)[1], H / 2, .4)]], ink, 1.6); }
+    if (sea === 1) for (const m of own) if (m.row === 1) line([startOf(1), spot(m)], ink, 1.2);
+    g.restore();
+  }
+  function names(own, ink) {
+    for (const m of own) if (m.label && (m.land || m.sign === "MONSTER" && !m.isDone)) { const [x, y] = spot(m); write(m.label, x, y + (m.land ? 30 : 34), ink); }
+  }
+
   /** The chart in a canvas that has the size of the page. view: sea, marks, near (ids in reach), colonies by point, ship, progress, and when the page saw each point. */
   function paint(canvas, view, now) {
     const wide = canvas.clientWidth; if (!wide) return;
-    const scale = wide * Math.min(2, devicePixelRatio || 1) / W, across = Math.round(W * scale), tall = Math.round(H * scale); if (canvas.width !== across || canvas.height !== tall) { canvas.width = across; canvas.height = tall; }
-    const g = canvas.getContext("2d"), kept = Brush.on(g), ink = INKS[waterOf(view.sea)][2], byId = new Map(view.marks.map(m => [m.id, m])), own = view.marks.filter(m => m.sea === view.sea);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(paper(view.sea, scale, "sheet", sheet), 0, 0); g.setTransform(scale, 0, 0, scale, 0, 0);
-    shadows(now); for (const i of [0, 1]) whale(now, i, ink); if (view.sea === 1) harbour();
-    g.save(); g.setLineDash([3, 6]); for (const m of own) for (const id of m.lines) { const other = byId.get(id); if (other) line([spot(m), other.sea === m.sea ? spot(other) : [W + 20, mix(spot(m)[1], H / 2, .4)]], ink, 1.6); } if (view.sea === 1) for (const m of own) if (m.row === 1) line([startOf(1), spot(m)], ink, 1.2); g.restore();
-    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(fog(scale, holes(view, own, now), now), 0, 0); g.setTransform(scale, 0, 0, scale, 0, 0);
+    const scale = wide * Brush.sharpness() / W; Brush.fit(canvas, Math.round(W * scale), Math.round(H * scale));
+    const kept = Brush.on(canvas.getContext("2d")), { sea } = view, ink = INKS[waterOf(sea)][2], byId = new Map(view.marks.map(m => [m.id, m]));
+    const own = view.marks.filter(m => m.sea === sea), place = shipAt(sea, view.ship, byId, view.progress);
+    lay(paper(sea, scale, "sheet", sheet), scale);
+    shadows(now); for (const i of [0, 1]) whale(now, i, ink); if (sea === 1) harbour();
+    ways(sea, own, byId, ink);
+    lay(fog(scale, holes(view, own, place, now), now), scale);
     for (const m of [...own].sort((a, b) => spot(a)[1] - spot(b)[1])) point(m, { ink, now, colonies: view.colonies, isNear: view.near.has(m.id) });
-    for (const m of own) if (m.label && (m.land || m.sign === "MONSTER" && !m.isDone)) { const [x, y] = spot(m); write(m.label, x, y + (m.land ? 30 : 34), ink); }
-    const place = shipAt(view.sea, view.ship, byId, view.progress); if (place) sailing(place, now);
+    names(own, ink);
+    if (place) sailing(place, now);
     frameOf(ink); Brush.on(kept);
   }
   /** The fog opens slowly when the ship finds something. */
-  function holes(view, own, now) {
+  function holes(view, own, place, now) {
     const all = own.map(m => { const since = clamp((now - (view.seenAt.get(`${m.id}${m.isFound}`) ?? -1e9)) / 1600), [x, y] = spot(m); return [x, y, m.isFound ? mix(56, 118, ease(since)) : mix(8, 56, ease(since))]; });
     if (view.sea === 1) all.push([...HARBOUR, 150]); else all.push([0, H / 2, 90]);
-    const place = shipAt(view.sea, view.ship, new Map(view.marks.map(m => [m.id, m])), view.progress); if (place) all.push([place.x, place.y, 74]);
+    if (place) all.push([place.x, place.y, 74]);
     return all;
   }
   function frameOf(ink) { const g = Brush.g, all = g.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 560); all.addColorStop(0, "rgb(70 40 10 / 0)"); all.addColorStop(1, "rgb(70 40 10 / .5)"); g.fillStyle = all; g.fillRect(0, 0, W, H); g.strokeStyle = ink; g.lineWidth = 1.4; g.strokeRect(9, 9, W - 18, H - 18); g.lineWidth = .8; g.strokeRect(14, 14, W - 28, H - 28); }

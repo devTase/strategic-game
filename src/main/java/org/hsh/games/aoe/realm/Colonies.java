@@ -48,8 +48,13 @@ final class Colonies {
         if (at(mark) != null) return "Your colony is here already.";
         if (mark.land.count() < Land.PLACES) return "Explore all places of the island first.";
         int most = most();
-        if (atlas.colonies.size() >= most) return "Your town can have only " + most + (most == 1 ? " colony." : " colonies.") + (most < LEVELS.length ? " One more at level " + LEVELS[most] + "." : "");
+        if (atlas.colonies.size() >= most) return tooMany(most);
         return lord.canPay(price()) ? null : lord.missing(price());
+    }
+
+    private static String tooMany(int most) {
+        String next = most < LEVELS.length ? " One more at level " + LEVELS[most] + "." : "";
+        return "Your town can have only " + most + (most == 1 ? " colony." : " colonies.") + next;
     }
 
     Reply settle() {
@@ -57,12 +62,12 @@ final class Colonies {
         if (obstacle != null) return Reply.no(obstacle);
         lord.pay(price());
         Mark mark = atlas.mark(atlas.expedition.mark);
-        atlas.colonies.add(new Colony(++atlas.lastColony, mark, calm()));
+        atlas.colonies.add(new Colony(++atlas.lastColony, mark, untilStorm()));
         return Reply.OK;
     }
 
     /** Ticks until the next storm. */
-    private int calm() {
+    private int untilStorm() {
         return CALM + atlas.luck.nextInt(MORE_CALM + 1);
     }
 
@@ -114,19 +119,26 @@ final class Colonies {
         harden();
     }
 
-    /** The work and a storm go on. */
+    /** First the colony gets ready. In the time after that a storm and the work go on. */
     private void pass(Colony colony, int ticks) {
-        int left = ticks;
-        if (colony.left > 0) {
-            left = Math.max(0, ticks - colony.left);
-            colony.left = Math.max(0, colony.left - ticks);
-            if (colony.left == 0) atlas.tell(Report.Type.COLONY, colony.name, "Your colony is ready. The first flag is a shirt.", colony.kind, List.of());
-        }
-        boolean isStorm = colony.stormLeft > 0;
-        colony.stormLeft = Math.max(0, colony.stormLeft - left);
-        if (isStorm && colony.stormLeft == 0) lord.tell(Notice.Tone.NEWS, "The storm on " + colony.name + " is over.", -1, -1);
-        if (colony.work == null) return;
-        colony.workLeft = Math.max(0, colony.workLeft - left);
+        int left = Math.max(0, ticks - colony.left);
+        if (colony.left > 0) prepare(colony, ticks);
+        if (colony.stormLeft > 0) calm(colony, left);
+        if (colony.work != null) build(colony, left);
+    }
+
+    private void prepare(Colony colony, int ticks) {
+        colony.left = Math.max(0, colony.left - ticks);
+        if (colony.left == 0) atlas.tell(Report.Type.COLONY, colony.name, "Your colony is ready. The first flag is a shirt.", colony.kind, List.of());
+    }
+
+    private void calm(Colony colony, int ticks) {
+        colony.stormLeft = Math.max(0, colony.stormLeft - ticks);
+        if (colony.stormLeft == 0) lord.tell(Notice.Tone.NEWS, "The storm on " + colony.name + " is over.", -1, -1);
+    }
+
+    private void build(Colony colony, int ticks) {
+        colony.workLeft = Math.max(0, colony.workLeft - ticks);
         if (colony.workLeft > 0) return;
         int level = ++colony.levels[colony.work.ordinal()];
         lord.tell(Notice.Tone.GOOD, colony.name + ": " + colony.work.label.toLowerCase() + " level " + level + " is ready.", -1, -1);
@@ -135,7 +147,7 @@ final class Colonies {
 
     private void blow(Colony colony) {
         colony.stormLeft = Colony.storm(colony.level(Hut.WALL));
-        colony.stormIn = calm();
+        colony.stormIn = untilStorm();
         lord.tell(Notice.Tone.ALARM, "A storm stops the work on " + colony.name + " for " + Colony.words(colony.stormLeft) + ".", -1, -1);
     }
 

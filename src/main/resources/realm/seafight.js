@@ -70,7 +70,8 @@ const SeaFight = { speed: null };
 
   // --- The stage
 
-  const since = (time, type, life) => { let best = null; for (const blow of seen.values()) if (blow.type === type && time - blow.at < life) best = Math.max(best ?? 0, 1 - (time - blow.at) / life); return best ?? 0; };
+  /** How fresh the last blow of this type is: 1 when it comes, and 0 after its life. */
+  const since = (time, type, life) => Math.max(0, ...[...seen.values()].filter(blow => blow.type === type).map(blow => 1 - (time - blow.at) / life));
   function splash(x, y, t, colour) { for (let i = 0; i < 9; i++) { const a = -2.7 + i * .29; Brush.oval(x + Math.cos(a) * 40 * t, y + Math.sin(a) * 60 * t + 70 * t * t, 5 * (1 - t) + 1, 7 * (1 - t) + 1, colour); } }
   /** Balls fly from the ship to the monster. */
   function shots(time) {
@@ -106,19 +107,22 @@ const SeaFight = { speed: null };
     if (f.open > 0 && !sign && !f.end) text("Fire now", FOE[0], 46, "#ffe08a", 30);
   }
   function crew(f, time, water) {
-    const hull = (Realm.state.sea.ship?.hull ?? 30) / 100, press = Brush.clamp(1 - (time - pressed.at) / 700), turn = pressed.helm === "TURN" ? Math.sin(press * 3.14) : 0, hurt = since(time, "HIT", 600), isLost = f.end === "LOST", gone = isLost ? Math.min(1, (time - over.at) / 2600) : 0;
-    Brush.g.save(); Brush.g.translate(SHIP[0] - turn * 74 - gone * 420, SHIP[1] + turn * 16 + Math.sin(time / 640) * 4); Brush.g.rotate(Math.sin(time / 760) * .03 - turn * .12 + hurt * Math.sin(time / 30) * .08); Brush.g.scale(1.28 * (isLost && gone > .05 ? -1 : 1) * (1 - turn * .2), 1.28);
-    Brush.ship(time, { wind: .6 + turn * .4, fire: Math.max(since(time, "BROADSIDE", 300), pressed.helm === "FIRE" ? press * .6 : 0), guard: pressed.helm === "BRACE" && press > 0, hurt: 1 - hull, lamp: water !== "NEAR_BLUE" }); Brush.g.restore();
+    const hull = (Realm.state.sea.ship?.hull ?? 30) / 100, press = Brush.clamp(1 - (time - pressed.at) / 700), turn = pressed.helm === "TURN" ? Math.sin(press * 3.14) : 0, hurt = since(time, "HIT", 600), g = Brush.g;
+    // A ship that lost turns round and sails out of the picture.
+    const gone = f.end === "LOST" ? Math.min(1, (time - over.at) / 2600) : 0, side = gone > .05 ? -1 : 1;
+    g.save(); g.translate(SHIP[0] - turn * 74 - gone * 420, SHIP[1] + turn * 16 + Math.sin(time / 640) * 4); g.rotate(Math.sin(time / 760) * .03 - turn * .12 + hurt * Math.sin(time / 30) * .08); g.scale(1.28 * side * (1 - turn * .2), 1.28);
+    Brush.ship(time, { wind: .6 + turn * .4, fire: Math.max(since(time, "BROADSIDE", 300), pressed.helm === "FIRE" ? press * .6 : 0), guard: pressed.helm === "BRACE" && press > 0, hurt: 1 - hull, lamp: water !== "NEAR_BLUE" }); g.restore();
     for (const blow of seen.values()) if (blow.type === "HIT" && time - blow.at < 700) splash(SHIP[0] + 30, SHIP[1] - 20, (time - blow.at) / 700, "rgb(225 245 252 / .9)");
   }
 
   function frame(time) {
     const canvas = document.getElementById("seafight"), f = now(), wide = canvas?.clientWidth; if (!wide || !f) return;
-    const scale = wide * Math.min(2, devicePixelRatio || 1) / W, across = Math.round(W * scale), tall = Math.round(H * scale), g = canvas.getContext("2d"), water = Sea.waterOf(); if (canvas.width !== across || canvas.height !== tall) { canvas.width = across; canvas.height = tall; }
+    const scale = wide * Brush.sharpness() / W, g = canvas.getContext("2d"), water = Sea.waterOf(); Brush.fit(canvas, Math.round(W * scale), Math.round(H * scale));
     const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches, hurt = since(time, "HIT", 420), kept = Brush.on(g), up = sign ? Brush.clamp((time - sign.from) / (sign.ends - sign.from)) : 0;
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(Leviathans.water(water, scale), 0, 0); g.setTransform(scale, 0, 0, scale, isStill ? 0 : Math.sin(time / 14) * 8 * hurt * scale, 0);
     Leviathans.waves(water, time);
-    Brush.at(FOE[0], FOE[1], .98, () => Leviathans.draw(f.monster, { beat: sign?.beat ?? -1, up, open: f.open > 0, hurt: since(time, "BROADSIDE", 380), strike: since(time, "HIT", 380), gone: f.end === "WON" || f.end === "DIVED" ? Math.min(1, (time - over.at) / 1900) : 0 }, time));
+    const gone = f.end === "WON" || f.end === "DIVED" ? Math.min(1, (time - over.at) / 1900) : 0;
+    Brush.at(FOE[0], FOE[1], .98, () => Leviathans.draw(f.monster, { beat: sign?.beat ?? -1, up, open: f.open > 0, hurt: since(time, "BROADSIDE", 380), strike: since(time, "HIT", 380), gone }, time));
     Leviathans.front(water, time, 380, W + 10, SURFACE + 32); crew(f, time, water); Leviathans.front(water, time + 900, -10, 420, SURFACE + 34); shots(time); ringOf(f, time); numbers(f, time); Brush.on(kept);
   }
 

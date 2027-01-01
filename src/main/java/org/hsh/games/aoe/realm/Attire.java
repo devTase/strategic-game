@@ -5,9 +5,9 @@ package org.hsh.games.aoe.realm;
  * line here and its look in {@code attire.js}.
  */
 public enum Attire {
-    CHALK("Chalk", "#e9e4d8", null),
-    CHESTNUT("Chestnut", "#5f412a", null),
-    MOSS("Moss", "#4f5a34", null),
+    CHALK("Chalk", "#e9e4d8"),
+    CHESTNUT("Chestnut", "#5f412a"),
+    MOSS("Moss", "#4f5a34"),
     SLATE("Slate", "#7c8794", new Origin("Have 3 things for the museum", Tally.FINDS, 3)),
     CHARCOAL("Charcoal", "#34363c", new Origin("Defeat a boss of a dungeon", Tally.DENS, 1)),
     WINE("Wine", "#6b2233", new Origin("Win 3 duels in the arena", Tally.WINS, 3)),
@@ -28,6 +28,11 @@ public enum Attire {
     final int gems;
     /** Null for clothes that the town has from the start or can buy. */
     final Origin origin;
+
+    /** A colour that the town has from the start. */
+    Attire(String label, String tone) {
+        this(label, tone, 0, null);
+    }
 
     Attire(String label, String tone, int gems) {
         this(label, tone, gems, null);

@@ -2,7 +2,6 @@ package org.hsh.games.aoe.realm;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /** What the town gets at one moment for its deeds and its beauty. The player sees all of it at once. */
 final class Bounty {
@@ -53,12 +52,8 @@ final class Bounty {
         lord.decor.celebrate(ornaments, clothes, beauty, gems);
         lord.decor.changed(realm);
         if (beauty != null) tell("Your town is now a " + beauty.label);
-        if (!ornaments.isEmpty()) tell(news("New ornament", ornaments.stream().map(o -> o.label).toList()));
-        if (!clothes.isEmpty()) tell("New clothes: " + clothes.stream().map(c -> c.label).collect(Collectors.joining(", ")));
-    }
-
-    private static String news(String one, List<String> labels) {
-        return (labels.size() > 1 ? one + "s: " : one + ": ") + String.join(", ", labels);
+        if (!ornaments.isEmpty()) tell((ornaments.size() == 1 ? "New ornament: " : "New ornaments: ") + String.join(", ", ornaments.stream().map(o -> o.label).toList()));
+        if (!clothes.isEmpty()) tell("New clothes: " + String.join(", ", clothes.stream().map(c -> c.label).toList()));
     }
 
     private void tell(String text) {

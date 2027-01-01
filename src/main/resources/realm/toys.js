@@ -41,22 +41,42 @@ const Toys = {};
     const now = performance.now(), before = isStart ? new Map() : toys; Toys.heardAt = now;
     if (isStart) { Realm.rules.fair = s.fairRules; ends = new Map(); runs = []; lastPlayed = 0; tick = s.tick; tickAt = now; }
     toys = new Map(s.fair.toys.map(t => [t.id, { ...t, l: localOf(t, before.get(t.id), now) }]));
-    for (const [number, id, event, x, y, isFine, spot, points, loot] of s.fair.played) {
-      if (number <= lastPlayed) continue; lastPlayed = number; if (isStart) continue;
-      const end = ends.get(id) ?? finish({ id, event, x, y, isLucky: isFine, l: before.get(id)?.l ?? {} }, { isLeft: true, isFine, spot });
-      Object.assign(end, { isFine, spot, points, loot });
+    for (const [number, ...result] of s.fair.played) {
+      if (number <= lastPlayed) continue;
+      lastPlayed = number; if (!isStart) settle(result, before);
     }
-    for (const [id, e] of ends) if (now - e.at > ToyArt.LONG) ends.delete(id); else if (e.points == null && toys.has(id) && now - e.at > DOUBT) { ends.delete(id); toys.get(id).l.isDone = false; }
+    forget(now);
+  }
+  /** The result of the engine, for an end that the page shows already or for a game that ended without a click. */
+  function settle([id, event, x, y, isFine, spot, points, loot], before) {
+    const end = ends.get(id) ?? finish({ id, event, x, y, isLucky: isFine, l: before.get(id)?.l ?? {} }, { isLeft: true, isFine, spot });
+    Object.assign(end, { isFine, spot, points, loot });
+  }
+  function forget(now) {
+    for (const [id, e] of ends) {
+      const age = now - e.at;
+      if (age > ToyArt.LONG) ends.delete(id);
+      else if (age > DOUBT && e.points == null && toys.has(id)) { ends.delete(id); toys.get(id).l.isDone = false; }
+    }
   }
   /** What the page remembers about a toy. The engine is right if they do not agree for a longer time. */
   function localOf(t, old, now) {
-    const l = old?.l ?? { at: -1e6, came: now, born: now, step: t.step, turns: t.turn, sent: 0 }, isSure = now - l.at > DOUBT / 2;
-    if (!old) return l;
-    if (t.event === "HORNS" && t.step > old.step) { runs.push({ from: [old.x, old.y], to: [t.x, t.y], at: now }); l.came = now + (t.step === 3 ? 300 : RUN); l.step = t.step; if (t.step === 3) MapView.noise("stag", t.x, t.y); follow(t); }
+    if (!old) return { at: -1e6, came: now, born: now, step: t.step, turns: t.turn };
+    const { l } = old, isSure = now - l.at > DOUBT / 2;
+    if (t.event === "HORNS" && t.step > old.step) track(t, old, now);
     if (t.event === "LANTERNS" && t.step > old.step) { l.came = now; l.step = 1; l.heard = -1; }
     if (t.step > l.step || isSure) l.step = t.step;
     if (isSure && mod(l.turns, 4) !== t.turn) l.turns = t.turn;
     return l;
+  }
+  /** After the last tracks the stag itself is there. */
+  const isStag = t => t.event === "HORNS" && t.step === 3;
+  /** A light runs from the old tracks to the new ones, and they come when it is there. */
+  function track(t, old, now) {
+    runs.push({ from: [old.x, old.y], to: [t.x, t.y], at: now });
+    old.l.came = now + (isStag(t) ? 300 : RUN); old.l.step = t.step;
+    if (isStag(t)) MapView.noise("stag", t.x, t.y);
+    follow(t);
   }
   /** The next tracks can be outside of the picture, so the camera goes there. */
   function follow(t) {
@@ -102,8 +122,8 @@ const Toys = {};
     HAMMER(t, l, now) { const place = swing(t); l.at = now; hear(t); finish(t, { spot: place * 100, isFine: Math.abs(place) <= rules().middle }); return 0; },
     HORNS(t, l, now) {
       // The next tracks come with the answer of the engine.
-      if (now - l.came < (t.step === 3 ? 0 : 250) || now - l.at < 400) return null;
-      l.at = now; if (t.step === 3) finish(t, { isFine: true }); else hear(t); return 0;
+      if (now - l.came < (isStag(t) ? 0 : 250) || now - l.at < 400) return null;
+      l.at = now; if (isStag(t)) finish(t, { isFine: true }); else hear(t); return 0;
     },
     LANTERNS(t, l, now, x) {
       if (!t.step) { if (now - l.at > 600) { l.at = now; hear(t); return 0; } return null; }

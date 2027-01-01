@@ -181,11 +181,8 @@ final class RealmGame implements Page {
         view.put("isAdmin", isAdmin);
         if (isAdmin) view.put("levy", Admin.kinds().stream().map(Kind::name).toList());
         view.put("isFresh", since == 0);
-        if (since == 0) view.put("rules", RealmView.rules(realm));
-        if (since == 0) view.put("clanRules", ClanView.rules());
-        if (since == 0) view.put("fairRules", FairView.rules());
-        if (since == 0) view.put("seaRules", SeaView.rules());
-        view.putAll(SeaView.add(FairView.add(ClanView.add(LurkerView.add(LevelView.with(RealmView.state(realm, Realm.PLAYER, since), realm, Realm.PLAYER), realm), realm), realm), realm, since));
+        if (since == 0) view.putAll(rules());
+        view.putAll(town(since));
         if (away != null) view.put("away", Map.of("number", absences, "seconds", away.seconds(), "stock", away.stock(), "prize", away.prize()));
         return view;
     }
@@ -196,6 +193,25 @@ final class RealmGame implements Page {
 
     boolean isSaveBroken() {
         return isSaveBroken;
+    }
+
+    /** What never changes during a game. */
+    private Map<String, Object> rules() {
+        Map<String, Object> rules = new LinkedHashMap<>();
+        rules.put("rules", RealmView.rules(realm));
+        rules.put("clanRules", ClanView.rules());
+        rules.put("fairRules", FairView.rules());
+        rules.put("seaRules", SeaView.rules());
+        return rules;
+    }
+
+    private Map<String, Object> town(long since) {
+        Map<String, Object> town = LevelView.with(RealmView.state(realm, Realm.PLAYER, since), realm, Realm.PLAYER);
+        LurkerView.add(town, realm);
+        ClanView.add(town, realm);
+        FairView.add(town, realm);
+        SeaView.add(town, realm, since);
+        return town;
     }
 
     @Override

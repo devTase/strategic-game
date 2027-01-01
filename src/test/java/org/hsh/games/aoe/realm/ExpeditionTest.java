@@ -196,7 +196,7 @@ class ExpeditionTest extends SeaScene {
         assertEquals("Bring the squad to your town first.", depart(false));
         standBehindTheDock(15.5);
         dock.isReady = false;
-        assertEquals("Bring the squad to your town first.", new Expeditions(realm, lord).obstacle(lord.squad(1)), "the dock is not ready");
+        assertEquals("Bring the squad to your town first.", new Harbour(realm, lord).obstacle(lord.squad(1)), "the dock is not ready");
         dock.isReady = true;
         assertEquals("", depart(false));
         does(new SeaOrder.GoHome());

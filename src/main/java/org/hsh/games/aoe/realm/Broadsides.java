@@ -34,6 +34,8 @@ final class Broadsides {
     /** The crew rests after it moved for nothing. */
     private static final int REST = 20;
     private static final int LONGER_SIGN = 5;
+    /** A whistle takes up to so many ticks longer, and nobody knows how many. */
+    private static final int WHISTLE_SWAY = 5;
     private static final double SECOND_SKIN = 1.1;
     private static final int BLOW_TICKS = 14;
 
@@ -68,19 +70,36 @@ final class Broadsides {
 
     Reply act(Helm helm) {
         if (fight.tick < START) return Reply.no("The guns are not in range.");
-        boolean isReady = fight.tick >= fight.firesAt;
-        boolean isAnswer = fight.beat >= 0 && !(helm == Helm.FIRE && isReady && fight.now().answer() != Helm.FIRE && fight.tick - fight.beatFrom < GRACE);
-        if (isAnswer && fight.now().answer() == null && helm != Helm.FIRE) return Reply.no("Wait until the whistle stops.");
-        if (!isAnswer && helm == Helm.FIRE && !isReady) return Reply.no("The guns are not ready.");
-        if (!isAnswer && helm != Helm.FIRE && fight.tick < fight.movesAt) return Reply.no("The crew needs a moment.");
-        if (helm == Helm.FIRE && isReady) {
-            fight.firesAt = fight.tick + RELOAD;
-            hit(fight.rate * BROADSIDE, Skirmish.Blow.Type.BROADSIDE);
-        }
+        boolean isShot = helm == Helm.FIRE && fight.tick >= fight.firesAt;
+        boolean isAnswer = fight.beat >= 0 && !(isShot && isTooEarly());
+        String obstacle = isAnswer ? obstacleToAnswer(helm) : obstacle(helm);
+        if (obstacle != null) return Reply.no(obstacle);
+        if (isShot) shoot();
         if (isAnswer) answer(helm == fight.now().answer());
         else if (helm != Helm.FIRE) move(helm);
         end();
         return Reply.OK;
+    }
+
+    /** A shot now was meant for the time before this sign, so it is no wrong answer. */
+    private boolean isTooEarly() {
+        return fight.now().answer() != Helm.FIRE && fight.tick - fight.beatFrom < GRACE;
+    }
+
+    /** During a whistle the crew can shoot, which is wrong, but not move. */
+    private String obstacleToAnswer(Helm helm) {
+        return isWhistle() && helm != Helm.FIRE ? "Wait until the whistle stops." : null;
+    }
+
+    /** Null if the ship can do this while nothing attacks, or the reason why not. */
+    private String obstacle(Helm helm) {
+        if (helm == Helm.FIRE) return fight.tick < fight.firesAt ? "The guns are not ready." : null;
+        return fight.tick < fight.movesAt ? "The crew needs a moment." : null;
+    }
+
+    private void shoot() {
+        fight.firesAt = fight.tick + RELOAD;
+        hit(fight.rate * BROADSIDE, Skirmish.Blow.Type.BROADSIDE);
     }
 
     /** Nothing attacks now, so this stops nothing. */
@@ -96,11 +115,16 @@ final class Broadsides {
         fight.tick++;
         fight.blows.removeIf(b -> fight.tick - b.tick() > BLOW_TICKS);
         if (fight.tick < START) return;
-        boolean isHolding = fight.beat >= 0 && fight.now().answer() == null;
-        if (!isHolding && fight.tick % SHOT == 0) hit(fight.rate * SHOT * chance(), Skirmish.Blow.Type.SHOT);
+        boolean isWhistle = isWhistle();
+        if (!isWhistle && fight.tick % SHOT == 0) hit(fight.rate * SHOT * chance(), Skirmish.Blow.Type.SHOT);
         if (fight.beat < 0 && fight.tick >= fight.nextAt) attack();
-        else if (fight.beat >= 0 && fight.tick >= fight.beatEnds) answer(isHolding);
+        else if (fight.beat >= 0 && fight.tick >= fight.beatEnds) answer(isWhistle);
         end();
+    }
+
+    /** The part of the attack in which the ship must not shoot. */
+    private boolean isWhistle() {
+        return fight.beat >= 0 && fight.now().answer() == null;
     }
 
     private double chance() {
@@ -127,21 +151,35 @@ final class Broadsides {
     private void begin(int beat) {
         fight.beat = beat;
         fight.beatFrom = fight.tick;
-        boolean isSign = fight.now().answer() != null;
-        fight.beatEnds = fight.tick + fight.now().ticks() + (isSign && atlas.isFriend(Tribe.HUMFOLK) ? LONGER_SIGN : isSign ? 0 : atlas.luck.nextInt(LONGER_SIGN));
+        fight.beatEnds = fight.tick + fight.now().ticks();
+        if (isWhistle()) fight.beatEnds += atlas.luck.nextInt(WHISTLE_SWAY);
+        else if (atlas.isFriend(Tribe.HUMFOLK)) fight.beatEnds += LONGER_SIGN;
     }
 
     /** One part of the attack is over. A shot during the whistle ends the attack at once. */
     private void answer(boolean isStopped) {
-        boolean isHold = fight.now().answer() == null;
-        long parts = isHold ? 1 : fight.monster.beats.stream().filter(b -> b.answer() != null).count();
-        if (isHold) fight.nextAt += fight.tick - fight.beatFrom;
-        if (!isHold || !isStopped) hurt((isStopped ? STOPPED : HIT) / parts, isStopped);
+        boolean isWhistle = isWhistle();
+        if (isWhistle) endWhistle(isStopped);
+        else if (isStopped) hurt(STOPPED / signs(), Skirmish.Blow.Type.STOP);
+        else hurt(HIT / signs(), Skirmish.Blow.Type.HIT);
         fight.isHit |= !isStopped;
-        if (fight.beat + 1 < fight.monster.beats.size() && (isStopped || !isHold)) {
-            begin(fight.beat + 1);
-            return;
-        }
+        boolean isBroken = isWhistle && !isStopped;
+        if (!isBroken && fight.beat + 1 < fight.monster.beats.size()) begin(fight.beat + 1);
+        else endAttack();
+    }
+
+    /** The whistle does not count in the time to the next attack. */
+    private void endWhistle(boolean isStopped) {
+        fight.nextAt += fight.tick - fight.beatFrom;
+        if (!isStopped) hurt(HIT, Skirmish.Blow.Type.HIT);
+    }
+
+    /** The signs of one attack share its damage. */
+    private long signs() {
+        return fight.monster.beats.stream().filter(b -> b.answer() != null).count();
+    }
+
+    private void endAttack() {
         fight.beat = -1;
         fight.nextAt = Math.max(fight.nextAt, fight.tick + PAUSE);
         if (fight.isHit) return;
@@ -149,10 +187,10 @@ final class Broadsides {
         fight.openUntil = fight.tick + OPEN;
     }
 
-    private void hurt(double part, boolean isStopped) {
+    private void hurt(double part, Skirmish.Blow.Type type) {
         double real = part / (atlas.isFriend(Tribe.PATCHWRIGHTS) ? SECOND_SKIN : 1);
         ship.hull -= real;
-        blow(isStopped ? Skirmish.Blow.Type.STOP : Skirmish.Blow.Type.HIT, (int) Math.round(1000 * real));
+        blow(type, (int) Math.round(1000 * real));
     }
 
     private void end() {
