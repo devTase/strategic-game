@@ -126,11 +126,13 @@ const Lasso = {
     }, { capture: true });
   }
 
-  /** A finger that holds still on an order shows its price, and it does not give the order. */
-  const orders = document.getElementById("orders"); let pressedAt = 0;
-  orders.addEventListener("pointerdown", e => { pressedAt = e.pointerType === "touch" ? performance.now() : 0; }, { capture: true });
-  orders.addEventListener("click", e => {
-    if (pressedAt && performance.now() - pressedAt > HOLD) { e.stopPropagation(); e.preventDefault(); }
-    pressedAt = 0;
-  }, { capture: true });
+  /** A finger that holds still on an order shows its price, and it does not give the order. Delete is in the rail. */
+  let pressedAt = 0;
+  for (const box of [document.getElementById("orders"), document.getElementById("rail")]) {
+    box.addEventListener("pointerdown", e => { pressedAt = e.pointerType === "touch" ? performance.now() : 0; }, { capture: true });
+    box.addEventListener("click", e => {
+      if (pressedAt && performance.now() - pressedAt > HOLD) { e.stopPropagation(); e.preventDefault(); }
+      pressedAt = 0;
+    }, { capture: true });
+  }
 }

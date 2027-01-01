@@ -110,7 +110,7 @@ const Dock = {
     return true;
   }
   /** The first line of a list at the right side: what it shows, and the button that closes it. */
-  const head = (...parts) => h("div", { class: "head", key: "head" }, parts, h("button", { class: "shut", "aria-label": "Close the list", onclick: back }, "×"));
+  const head = (...parts) => h("div", { class: "head", key: "head" }, parts, h("button", { class: "shut", "aria-label": "Close the list", onclick: () => turn(Dock.list) }, "×"));
 
   /** The styles move the other parts of the main screen by what is open now. */
   function arrange() {
