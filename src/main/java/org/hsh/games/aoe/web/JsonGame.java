@@ -37,6 +37,12 @@ public final class JsonGame {
         this.isAdmin = isAdmin;
     }
 
+    /** Gems of the shop come without a payment. */
+    public JsonGame withTestShop() {
+        game.openTestShop();
+        return this;
+    }
+
     /** Answers each line, and saves the game at the end of the input. */
     public void run(BufferedReader in, PrintStream out) throws IOException {
         for (String line = in.readLine(); line != null; line = in.readLine()) {

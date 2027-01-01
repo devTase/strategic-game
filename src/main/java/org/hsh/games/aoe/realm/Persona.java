@@ -43,6 +43,7 @@ public final class Persona {
         to.face = from.face;
         Fairs.keep(from, to);
         to.pass = from.pass;
+        Parcels.keep(from, to);
         return fresh;
     }
 

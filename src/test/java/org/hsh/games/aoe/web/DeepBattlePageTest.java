@@ -36,7 +36,7 @@ class DeepBattlePageTest {
     @BeforeEach
     void start() throws IOException {
         files = new RealmGame(new Storage(folder), () -> 7, () -> 1_700_000_000_000L, false).files();
-        server = WebServer.realm(0, new Storage(folder), () -> 7, false);
+        server = WebServer.realm(0, new Storage(folder), () -> 7, false, false);
         server.start();
     }
 

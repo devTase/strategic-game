@@ -5,18 +5,20 @@ import org.hsh.games.aoe.realm.Admin;
 import org.hsh.games.aoe.realm.Away;
 import org.hsh.games.aoe.realm.Beast;
 import org.hsh.games.aoe.realm.Boon;
+import org.hsh.games.aoe.realm.Bundle;
 import org.hsh.games.aoe.realm.Champion;
 import org.hsh.games.aoe.realm.Choice;
 import org.hsh.games.aoe.realm.ClanView;
 import org.hsh.games.aoe.realm.Craft;
-import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.FairView;
 import org.hsh.games.aoe.realm.Folk;
+import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.Level;
 import org.hsh.games.aoe.realm.LevelView;
 import org.hsh.games.aoe.realm.LurkerView;
 import org.hsh.games.aoe.realm.Medal;
 import org.hsh.games.aoe.realm.Order;
+import org.hsh.games.aoe.realm.Parcel;
 import org.hsh.games.aoe.realm.Part;
 import org.hsh.games.aoe.realm.Persona;
 import org.hsh.games.aoe.realm.Price;
@@ -29,6 +31,7 @@ import org.hsh.games.aoe.realm.SeaView;
 import org.hsh.games.aoe.realm.Slot;
 import org.hsh.games.aoe.realm.Structure;
 import org.hsh.games.aoe.realm.Stuff;
+import org.hsh.games.aoe.realm.Till;
 import org.hsh.games.aoe.realm.Wish;
 
 import java.io.IOException;
@@ -64,6 +67,8 @@ final class RealmGame implements Page {
     private final LongSupplier clock;
     /** The gems of the player never end. */
     private final boolean isAdmin;
+    /** Gems of the shop come without a payment, to test it. Only an option of the start turns this on. */
+    private boolean isTestShop;
     private Realm realm;
     /** A different number for each valley, so the page knows when it must start from zero. */
     private int game = 1;
@@ -104,7 +109,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "words.js", "pt-units1.js", "pt-units2.js", "pt-story.js", "pt-news1.js", "pt-news2.js", "pt-page1.js", "pt-page2.js", "pt-town.js", "pt-sea.js", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "demons.js", "gloom.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "topbar.js", "help.js", "dock.js", "touch.js", "hud.css", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "banners.js", "behemoths.js", "clan.js", "clanfight.js", "clan.css", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "portraits.js", "story.js", "storyland.js", "storysounds.js", "storyfoes.js", "storybosses.js", "story.css", "ornaments.js", "charms.js", "charmstone.js", "charmlife.js", "attire.js", "tailoring.js", "joys.js", "ornaments.css", "throne.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war3.js", "town3.js", "town3mason.js", "town3paint.js", "town3homes.js", "town3walls.js", "town3gate.js", "town3castle.js", "town3works.js", "town3great.js", "town3yards.js", "town3land.js", "town3things.js", "town3air.js", "town3folk.js", "town3watch.js", "town3fleet.js", "town3lens.js", "town3marks.js", "town3stage.js", "warlens.js", "three.min.js", "war3shader.js", "war3crowd.js", "war3land.js", "war3sky.js", "war3flora.js", "war3army.js", "war3camera.js", "war3effects.js", "war3/figures.bin", "war3/grass.webp", "war3/dry.webp", "war3/mud.webp", "war3/wood.webp", "war3/rock.webp", "war3/snow.webp", "war3/bark.webp", "war3/grass-normal.webp", "war3/mud-normal.webp", "war3/town.webp", "war3/town-normal.webp", "war.css", "conquest.js", "conquest.css", "frames.js", "keepsakes.js", "charmfar.js", "toyart.js", "jubilee.js", "toys.js", "toysounds.js", "jubilee.css", "seapen.js", "isles.js", "leviathans.js", "seasigns.js", "seasounds.js", "seapaper.js", "seafight.js", "seahomes.js", "seapanel.js", "seashow.js", "seachart.js", "seachart.css", "townlist.js", "studylist.js", "crownpass.js", "crownpass.css", "townlist.css", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "words.js", "pt-units1.js", "pt-units2.js", "pt-story.js", "pt-news1.js", "pt-news2.js", "pt-page1.js", "pt-page2.js", "pt-town.js", "pt-sea.js", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "demons.js", "gloom.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "topbar.js", "help.js", "dock.js", "touch.js", "hud.css", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "banners.js", "behemoths.js", "clan.js", "clanfight.js", "clan.css", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "portraits.js", "story.js", "storyland.js", "storysounds.js", "storyfoes.js", "storybosses.js", "story.css", "ornaments.js", "charms.js", "charmstone.js", "charmlife.js", "attire.js", "tailoring.js", "joys.js", "ornaments.css", "throne.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war3.js", "town3.js", "town3mason.js", "town3paint.js", "town3homes.js", "town3walls.js", "town3gate.js", "town3castle.js", "town3works.js", "town3great.js", "town3yards.js", "town3land.js", "town3things.js", "town3air.js", "town3folk.js", "town3watch.js", "town3fleet.js", "town3lens.js", "town3marks.js", "town3stage.js", "warlens.js", "three.min.js", "war3shader.js", "war3crowd.js", "war3land.js", "war3sky.js", "war3flora.js", "war3army.js", "war3camera.js", "war3effects.js", "war3/figures.bin", "war3/grass.webp", "war3/dry.webp", "war3/mud.webp", "war3/wood.webp", "war3/rock.webp", "war3/snow.webp", "war3/bark.webp", "war3/grass-normal.webp", "war3/mud-normal.webp", "war3/town.webp", "war3/town-normal.webp", "war.css", "conquest.js", "conquest.css", "frames.js", "keepsakes.js", "charmfar.js", "toyart.js", "jubilee.js", "toys.js", "toysounds.js", "jubilee.css", "seapen.js", "isles.js", "leviathans.js", "seasigns.js", "seasounds.js", "seapaper.js", "seafight.js", "seahomes.js", "seapanel.js", "seashow.js", "seachart.js", "seachart.css", "townlist.js", "studylist.js", "crownpass.js", "shop.js", "shop.css", "townlist.css", "main.js", "icon.svg");
     }
 
     @Override
@@ -179,12 +184,17 @@ final class RealmGame implements Page {
         view.put("speed", speed);
         view.put("isSaveBroken", isSaveBroken);
         view.put("isAdmin", isAdmin);
+        view.put("isTestShop", isTestShop);
         if (isAdmin) view.put("levy", Admin.kinds().stream().map(Kind::name).toList());
         view.put("isFresh", since == 0);
         if (since == 0) view.putAll(rules());
         view.putAll(town(since));
         if (away != null) view.put("away", Map.of("number", absences, "seconds", away.seconds(), "stock", away.stock(), "prize", away.prize()));
         return view;
+    }
+
+    void openTestShop() {
+        isTestShop = true;
     }
 
     Realm realm() {
@@ -253,6 +263,7 @@ final class RealmGame implements Page {
                 yield new Reply(true, "");
             }
             case "levy", "complete" -> admin(parts);
+            case "buygems" -> isTestShop ? Till.give(realm, Bundle.valueOf(part(parts, 1))) : new Reply(false, "Gems are not for sale yet.");
             default -> realm.execute(Realm.PLAYER, order(moved(parts)));
         };
         return Json.write(Map.of("ok", reply.ok(), "text", reply.text()));
@@ -354,7 +365,7 @@ final class RealmGame implements Page {
             case "decide" -> new Order.Decide(Choice.valueOf(part(parts, 1)), parts.size() > 2 ? Champion.valueOf(part(parts, 2)) : null);
             case "medal" -> new Order.TakeMedal(Medal.valueOf(part(parts, 1)));
             case "renew" -> new Order.Renew();
-            case "gift", "claim", "step", "boon", "unleash", "listen", "buypass", "passgems", "autoraise" -> reward(parts);
+            case "gift", "claim", "step", "boon", "unleash", "listen", "buypass", "buypack", "passgems", "autoraise" -> reward(parts);
             case "study", "unstudy", "autostudy" -> study(parts);
             case "lurk", "lurkto" -> lurk(parts);
             case "recall" -> new Order.Recall(number(parts, 1));
@@ -388,6 +399,7 @@ final class RealmGame implements Page {
             case "boon" -> new Order.ChooseBoon(Boon.valueOf(part(parts, 1)));
             case "unleash" -> new Order.UseBoon();
             case "buypass" -> new Order.BuyPass();
+            case "buypack" -> new Order.BuyParcel(Parcel.valueOf(part(parts, 1)));
             case "passgems" -> new Order.TakePassGems();
             case "autoraise" -> new Order.AutoRaise(part(parts, 1).equals("yes"));
             case "listen" -> new Order.Listen(number(parts, 1));

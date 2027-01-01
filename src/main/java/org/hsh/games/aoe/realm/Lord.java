@@ -133,6 +133,8 @@ final class Lord implements Serializable {
 
     /** The monthly pass. Only the player can have an active one. */
     CrownPass pass = new CrownPass();
+    /** What the town bought in the shop. Only the player buys there. */
+    Shop shop = new Shop();
 
     /** The eggs and the animals from them. */
     List<Egg> eggs = new ArrayList<>();
@@ -237,6 +239,7 @@ final class Lord implements Serializable {
         if (decor == null) decor = new Decor();
         if (fair == null) fair = new Fair();
         if (pass == null) pass = new CrownPass();
+        if (shop == null) shop = new Shop();
         fair.update();
     }
 

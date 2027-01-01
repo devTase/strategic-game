@@ -184,7 +184,7 @@ class ColonyTest extends SeaScene {
             case ICE -> 1 / tired();
             case DROWNED -> realm.centre(P).most;
             case FIRE -> realm.might.blow(lord, knight, null);
-            case TURTLE -> 1.0 / realm.upgrades.ticks(realm.centre(P), lord);
+            case TURTLE -> 1.0 / realm.upgrades.ticks(realm.centre(P), lord, realm.ticks());
         };
     }
 

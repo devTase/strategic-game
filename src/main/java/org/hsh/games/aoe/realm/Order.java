@@ -325,6 +325,10 @@ public sealed interface Order {
     record BuyPass() implements Premium {
     }
 
+    /** Buys one pack in the shop. */
+    record BuyParcel(Parcel parcel) implements Reward {
+    }
+
     /** Takes the gems of the days with the pass. */
     record TakePassGems() implements Premium {
     }

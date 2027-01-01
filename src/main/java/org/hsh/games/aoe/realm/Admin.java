@@ -11,8 +11,6 @@ public final class Admin {
     static final int PLACES = 99_999;
     /** Soldiers who come at once. */
     static final int LEVY = 100;
-    /** The soldiers look for a place in this distance from the town center. */
-    private static final int AROUND = 40;
 
     private Admin() {
     }
@@ -32,16 +30,8 @@ public final class Admin {
 
     /** A hundred soldiers of one kind stand beside the town center. They need no room. */
     public static Reply levy(Realm realm, Kind kind) {
-        Site centre = realm.centre(Realm.PLAYER);
-        if (centre == null || !kinds().contains(kind)) return Reply.no("They cannot come.");
-        int door = realm.doorTo(centre, centre.centreX(), centre.y + centre.structure.size + 1.0);
-        Flood land = new Flood(realm.size, door, AROUND, realm::isOpen).atLeast(LEVY);
-        for (int i = 0; i < LEVY; i++) {
-            int tile = land.tile(i % land.count());
-            int column = tile % realm.size;
-            int row = tile / realm.size;
-            realm.add(Realm.PLAYER, kind, column + .5, row + .5);
-        }
+        if (realm.centre(Realm.PLAYER) == null || !kinds().contains(kind)) return Reply.no("They cannot come.");
+        Levy.stand(realm, Realm.PLAYER, kind, LEVY);
         return Reply.OK;
     }
 

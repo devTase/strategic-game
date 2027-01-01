@@ -456,7 +456,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { Topbar.draw(); heroes(); Ranking.draw(); drawOrders(); if (!Ornaments.card(!HOMES[page])) chosen(); Dock.draw(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); CrownPass.draw(); Research.draw(); Saga.draw(); Persona.draw(); Army.draw(); Warfield.draw(); Sky.show(); Throne.button(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace,
+    draw() { Topbar.draw(); heroes(); Ranking.draw(); drawOrders(); if (!Ornaments.card(!HOMES[page])) chosen(); Dock.draw(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Shop.draw(); Research.draw(); Saga.draw(); Persona.draw(); Army.draw(); Warfield.draw(); Sky.show(); Throne.button(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

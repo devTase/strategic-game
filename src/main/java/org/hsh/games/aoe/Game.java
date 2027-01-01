@@ -29,6 +29,7 @@ public final class Game {
     private static final String USAGE = """
             (no arguments)       play the medieval game in the browser
               --admin            play the medieval game with resources that never end
+              --test-shop        the shop gives gems without a payment, to test it
               --json             play the medieval game with lines of words and answers in JSON, for an AI agent. Needs NEON_HOME
               --console          play Neon Rebellion in this terminal
               --web              play Neon Rebellion in the browser
@@ -82,14 +83,15 @@ public final class Game {
     private static void playAsAgent(Options options, String home, InputStream in, PrintStream out) throws IOException {
         if (home == null || home.isBlank()) throw new IllegalArgumentException("--json needs NEON_HOME, the folder for the game of the agent.");
         BufferedReader lines = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-        new JsonGame(new Storage(Path.of(home)), options::seed, Game::today, options.admin).run(lines, out);
+        JsonGame game = new JsonGame(new Storage(Path.of(home)), options::seed, Game::today, options.admin);
+        (options.testShop ? game.withTestShop() : game).run(lines, out);
     }
 
     private static void playInBrowser(Options options, PrintStream out) throws IOException {
         WebServer server;
         try {
             server = options.web ? new WebServer(options.port, Storage.standard(), Game::today, options::seed, System::currentTimeMillis)
-                    : WebServer.realm(options.port, Storage.standard(), options::seed, options.admin);
+                    : WebServer.realm(options.port, Storage.standard(), options::seed, options.admin, options.testShop);
         } catch (BindException e) {
             throw new IllegalArgumentException("Port " + options.port + " is in use. Choose a different one with --port.");
         }
@@ -123,6 +125,7 @@ public final class Game {
         private boolean simulate;
         private boolean web;
         private boolean admin;
+        private boolean testShop;
         private boolean json;
         private boolean console;
         private boolean open = true;
@@ -148,6 +151,7 @@ public final class Game {
                     case "--plain" -> options.plain = true;
                     case "--simulate" -> options.simulate = true;
                     case "--admin" -> options.admin = true;
+                    case "--test-shop" -> options.testShop = true;
                     case "--json" -> options.json = true;
                     case "--web" -> options.web = true;
                     case "--console" -> options.console = true;
