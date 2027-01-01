@@ -157,14 +157,25 @@ const Ornaments = {};
     for (const [x, y] of free.sort((a, b) => a[0] + a[1] - b[0] - b[1])) preview(rule, x, y, more, .9);
     if (ghost.from) label(rule, free.length, line.length > Realm.rules.decor.longest, ...plane(ghost.x + .5, ghost.y + .5));
   }
-  /** The price of a line at its end. The store comes first. */
+  /** The price of a line. The store comes first. */
+  function tagOf(rule, count, isLong) {
+    const own = Math.min(count, stored(rule.id)), bought = count - own, price = rule.price.map((p, i) => p * bought && `${p * bought} ${GOODS[i]}`);
+    return { text: Words.say(isLong ? "Too long" : [own && `${own} from the store`, ...price].filter(Boolean).join(", ")), isPoor: isLong || !canPay(rule, bought) };
+  }
+  /** What the 3D view shows of the hand: its tiles, where its forms stand, and the price of a line. */
+  function inHand() {
+    const ghost = hand(); if (!ghost || ghost.x == null || !decor) return null; const { rule, x, y, moved } = ghost;
+    if (!rule.isLine || moved) { const isNearby = isNearTown(x + rule.size / 2, y + rule.size / 2); return { rule, forms: [[x, y]], tiles: tilesOf(x, y, rule.size).map(([u, v]) => [u, v, isNearby && isFree(rule, u, v, moved) ? "free" : "taken"]) }; }
+    const line = Realm.lineOf(ghost); if (ghost.charm === "BROOM") return { rule, forms: [], tiles: line.map(([u, v]) => [u, v, at(u, v)?.rule.isLine ? "way" : "air"]) };
+    const forms = line.filter(([u, v]) => isNearTown(u + .5, v + .5) && isFree(rule, u, v)), more = new Set(forms.map(([u, v]) => keyOf(u, v))), tiles = line.filter(([u, v]) => at(u, v)?.rule !== rule).map(([u, v]) => [u, v, more.has(keyOf(u, v)) ? "free" : "taken"]);
+    return { rule, forms, more, tiles, tag: ghost.from && { at: [x + .5, y + .5], ...tagOf(rule, forms.length, line.length > Realm.rules.decor.longest) } };
+  }
+  /** The price of a line at its end. */
   function label(rule, count, isLong, px, py) {
-    const own = Math.min(count, stored(rule.id)), bought = count - own, k = 1 / MapView.camera.zoom;
-    const price = rule.price.map((p, i) => p * bought && `${p * bought} ${GOODS[i]}`), text = Words.say(isLong ? "Too long" : [own && `${own} from the store`, ...price].filter(Boolean).join(", "));
-    if (!text) return;
+    const { text, isPoor } = tagOf(rule, count, isLong), k = 1 / MapView.camera.zoom; if (!text) return;
     g.font = `600 ${14 * k}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; const wide = g.measureText(text).width + 18 * k, y = py - 30 - 16 * k;
     g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(px - wide / 2, y - 12 * k, wide, 24 * k, 4 * k); g.fill();
-    g.fillStyle = isLong || !canPay(rule, bought) ? "#ff8a6c" : "#f4ead0"; g.fillText(text, px, y + .5 * k);
+    g.fillStyle = isPoor ? "#ff8a6c" : "#f4ead0"; g.fillText(text, px, y + .5 * k);
   }
 
   // --- In the menu and in the panel
@@ -229,5 +240,5 @@ const Ornaments = {};
     if (!rule.isLine) Charms.live(context, id, 0, 0, 2600, { style: Art.styleOf(age), season: Ground.season, isCold: Ground.season === "WINTER", seed: 3 });
   }
 
-  Object.assign(Ornaments, { receive, icon, has, chosen, ground, things, stand, lamps, near, drawHand, orders, choices, card, putAway, take, at, open, press, follow, release, isInHand: () => Boolean(hand()) });
+  Object.assign(Ornaments, { inHand, mask: maskOf, all: () => pieces.values(), receive, icon, has, chosen, ground, things, stand, lamps, near, drawHand, orders, choices, card, putAway, take, at, open, press, follow, release, isInHand: () => Boolean(hand()) });
 }

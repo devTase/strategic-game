@@ -36,7 +36,7 @@
     draw(now, seconds, [width, height, ratio]) {
       const { g } = this; g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, width, height);
       this.chosen(); this.pictures(now); this.arrows(now); Sky.draw(g, width, height, now, seconds, MapView.camera, ratio, [], true);
-      this.medals = Town3.Signs.draw(g, this.stage, now); this.bars(); this.orders(now); this.ghost(); this.rally(now); this.list = this.list.filter(m => now - m.at < MARK_TIME);
+      this.medals = Town3.Signs.draw(g, this.stage, now); this.bars(); for (const paint of Town3.guests.marks) paint(this, now); this.orders(now); this.ghost(); this.rally(now); this.list = this.list.filter(m => now - m.at < MARK_TIME);
     }
     chosen() {
       for (const id of Realm.selection) {
@@ -74,16 +74,17 @@
       const { g, lens } = this; for (const s of Realm.shots.values()) {
         const t = (now - s.at) / SHOT_TIME; if (t < 0) continue; if (t > 1.4) { Realm.shots.delete(s.key); continue; }
         if (!s.isHeard) { s.isHeard = true; MapView.noise(MapView.soundOf(s.by), s.fromX, s.fromY); if (Town3.Beasts.isQuake(s.by)) this.quake(s); if (Town3.Beasts.isFire(s.by)) this.stage.breathe(s, now, this.stage.folk.strike(s)); } if (t > 1) continue;
+        const blast = Town3.blasts[s.by]; if (blast) { blast(this.stage.show, s, t); continue; }
         if (this.beastly(s, t)) continue;
         const isStone = ["CATAPULT", "CANNON", "GALLEON"].includes(s.by), isHouse = s.by in Realm.rules.structures, start = (isHouse ? 5.5 : 1.5) * METRE;
-        const place = q => lens.spot(s.fromX + (s.toX - s.fromX) * q, s.fromY + (s.toY - s.fromY) * q, start * (1 - q) + METRE * q + Math.sin(q * Math.PI) * (isStone ? 12 : 4)), [x, y] = place(t), [px, py] = place(Math.max(0, t - .09)); if (x < -1e5 || px < -1e5) continue;
+        const place = q => lens.spot(s.fromX + (s.toX - s.fromX) * q, s.fromY + (s.toY - s.fromY) * q, start * (1 - q) + METRE * (s.high ??= Tale.lift(s.toX, s.toY) ? 9 : 1) * q + Math.sin(q * Math.PI) * (isStone ? 12 : 4)), [x, y] = place(t), [px, py] = place(Math.max(0, t - .09)); if (x < -1e5 || px < -1e5) continue;
         if (isStone) { g.fillStyle = "#4c4a46"; g.beginPath(); g.arc(x, y, Math.max(1.5, .3 * lens.scaleAt(...lens.land.toUnits(s.toX, s.toY))), 0, 7); g.fill(); } else { g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); this.line("rgb(38 28 18 / .9)", 1.4); }
       }
     }
 
     bars() {
       for (const unit of Realm.units.values()) {
-        const isChosen = Realm.selection.has(unit.id); if (!isChosen && (unit.hp >= unit.maxHp || unit.kind === "DEER")) continue;
+        const isChosen = Realm.selection.has(unit.id); if (Realm.rules.bosses[unit.kind] || !isChosen && (unit.hp >= unit.maxHp || unit.kind === "DEER")) continue;
         const tall = Town3.hasModel(unit) ? (Figures.SHIPS.has(unit.kind) ? 5 : Figures.RIDERS.has(unit.kind) ? 2.9 : this.stage.folk.topOf(unit) + .3) * METRE : Figures.BODIES[unit.kind]?.tall / TILE * UNIT || 4, [x, y] = this.lens.spot(unit.x, unit.y, tall); if (x > -50) this.bar(x, y, unit.hero ? 30 : 22, unit.hp / unit.maxHp);
       }
       for (const site of Realm.sites.values()) {

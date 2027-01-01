@@ -93,5 +93,5 @@ const Levels = (() => {
     }
   }
 
-  return { orders, facts, town, receive, stretch, draw };
+  return { orders, facts, town, receive, stretch, draw, plaque, shines: () => shines, isReady: site => canRise(site) && canPay(site.next) };
 })();

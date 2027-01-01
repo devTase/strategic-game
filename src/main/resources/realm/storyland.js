@@ -162,5 +162,5 @@ const StoryLand = {};
     }
     before = keys;
   }
-  Object.assign(StoryLand, { things, stand, air, receive });
+  Object.assign(StoryLand, { things, stand, air, receive, placeOf, isSeen, walker: () => walker });
 }

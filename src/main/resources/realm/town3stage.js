@@ -25,18 +25,19 @@
       this.sky = new War3.Sky(scene, this.renderer, season, SUN); scene.fog.density = HAZE; this.land = new Town3.Land(scene, corner, season); this.woods = new Town3.Woods(scene, this.land); this.things = new Town3.Things(scene, this.land);
       this.folk = new Town3.Folk(scene, this.land); this.folk.onNew = () => { this.isNew = true; }; this.folk.onDust = (x, y, size) => this.kick(x, y, size);
       this.watch = this.folk.watch = new Town3.Watch(this.folk, this.things); this.fleet = new Town3.Fleet(this.things); this.air = new Town3.Air(scene); this.veil = new Town3.Veil(); this.breaths = [];
+      this.show = new Town3.Show(this); this.show.onDust = (x, y, size) => this.kick(x, y, size);
     }
     /** New land when the camera leaves the middle. The old land goes away last, so the graphics card keeps its programs. */
     move(corner) {
       const { scene, lens, things, folk } = this; this.old = [this.land, this.woods];
       const land = this.land = new Town3.Land(scene, corner, this.season); this.woods = new Town3.Woods(scene, land);
-      lens.settle(land); things.settle(land); folk.land = land; this.veil.isNew = true; this.isNew = true;
+      lens.settle(land); things.settle(land); folk.land = land; this.show.settle(land); this.veil.isNew = true; this.isNew = true;
     }
     /** The map has more land on its low side. Everything gets new numbers and stays where it is. */
     stretch(dx, dy) { this.land.corner[0] += dx; this.land.corner[1] += dy; this.things.forget(); this.watch.forget(); this.marks.stretch(dx, dy); }
     /** The same picture for a new season. */
     turn() { const { now, goal } = this.lens, { corner } = this.land; this.clear(); this.build(corner); this.lens.land = this.land; Object.assign(this.lens, { now, goal }); }
-    clear() { for (const one of [this.air, this.folk, this.things, this.woods, this.land, this.sky, this.veil]) one.end(); this.renderer.renderLists.dispose(); }
+    clear() { for (const one of [this.show, this.air, this.folk, this.things, this.woods, this.land, this.sky, this.veil]) one.end(); this.renderer.renderLists.dispose(); }
 
     // --- One picture
 
@@ -80,7 +81,7 @@
       this.dusk(seconds);
       const { lens, land, things } = this, { far } = lens.now, target = lens.target();
       if (things.advance(now)) this.woods.set(things.trees); if (things.isFresh) { things.isFresh = false; this.air.set(things.vents); this.folk.meat = things.meat; }
-      this.fleet.advance(seconds, now); things.sketch(Realm.ghost); this.isNew ||= things.countForms(); this.clouds(now);
+      this.fleet.advance(seconds, now); this.show.advance(seconds, now); things.sketch(Realm.ghost); this.isNew ||= things.countForms(); this.clouds(now);
       this.sky.advance(seconds, target, Math.max(70, Math.min(420, far * 1.3))); land.advance(seconds, now); this.veil.advance(seconds, land.corner); this.woods.advance(seconds, now, lens.before(target), far, lens);
       this.flames(now, Realm.state.speed ? seconds : 0); this.air.advance(Realm.state.speed ? seconds : 0); this.folk.advance(seconds); this.watch.advance(seconds, now); this.folk.write(lens, now);
     }

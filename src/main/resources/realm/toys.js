@@ -96,7 +96,7 @@ const Toys = {};
   /** The toy below the mouse, and where the mouse is on it. The one in front comes first. */
   function under(sx, sy) {
     const [px, py] = toPlane(...MapView.toMap(sx, sy));
-    return [...toys.values()].filter(t => !t.l.isDone).sort((a, b) => b.x + b.y - a.x - a.y).map(t => { const [x, y] = placeOf(t); return [t, px - x, py - y]; })
+    return [...toys.values()].filter(t => !t.l.isDone).sort((a, b) => b.x + b.y - a.x - a.y).map(t => { const [x, y] = placeOf(t); return Town3.stage ? [t, ...Town3.beside(sx, sy, t.x + .5, t.y + .5)] : [t, px - x, py - y]; })
       .find(([t, x, y]) => { const [wide, up, down] = AREA[t.event]; return Math.abs(x) < wide && y > -up && y < down; });
   }
   /** True if the click was for a toy. */
@@ -204,5 +204,5 @@ const Toys = {};
   });
 
   ToyArt.swing = swing; ToyArt.shieldOf = shieldOf;
-  Object.assign(Toys, { receive, stretch, things, stand, draw, dot, visit, press, all: () => [...toys.values()].filter(t => !t.l.isDone), heardAt: 0 });
+  Object.assign(Toys, { AREA, slide, gain, hear: hearTrick, scene: () => ({ toys: all(), runs }), receive, stretch, things, stand, draw, dot, visit, press, all: () => [...toys.values()].filter(t => !t.l.isDone), heardAt: 0 });
 }

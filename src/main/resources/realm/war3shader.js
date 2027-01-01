@@ -79,7 +79,7 @@
       else if (mat == LEATHER) { c = vec3(.085, .05, .028) * shade * (.7 + .7 * wide); rough = .7; }
       else if (mat == WOOD) c = vec3(.19, .125, .07) * shade * (.65 + .6 * texture2D(noise, at * vec2(9., 1.3)).r);
       else if (mat == SHIELD) { c = shieldOf(vForm, seed, vTeam, fine * .5 + wide * .5) * (.75 + .4 * wide); rough = .75; }
-      else if (mat == COAT) { c = one(hash(seed * 13.), vec3(.13, .062, .03), vec3(.07, .038, .022), vec3(.24, .225, .2), vec3(.028, .023, .02)) * shade * (.8 + .35 * wide); rough = .55; }
+      else if (mat == COAT) { c = one(hash(seed * 13.), vec3(.13, .062, .03), vec3(.07, .038, .022), vec3(.36, .345, .315), vec3(.028, .023, .02)) * shade * (.8 + .35 * wide); rough = .55; }
       else if (mat == HORN) c = vec3(.05, .042, .035) * shade;
       else if (mat == GLOW) c = vec3(3.4, 1.35, .28);
       else if (mat >= FUR) c = wildOf(mat, at, shade * shade, fine, wide, near);

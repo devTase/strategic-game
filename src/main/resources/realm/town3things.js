@@ -88,7 +88,7 @@
     place(tx, ty) { const [x, z] = this.land.toUnits(tx, ty); return { x, y: this.land.height(x, z), z }; }
     isNear({ x, z }) { return x > 0 && z > 0 && x < this.land.W && z < this.land.H; }
     addSite(site) {
-      const rule = Realm.rules.structures[site.structure], half = rule.size / 2, at = this.place(site.x + half, site.y + half); if (!this.isNear(at) || site.structure === "BLACK_TOWER") return;
+      const rule = Realm.rules.structures[site.structure], half = rule.size / 2, at = this.place(site.x + half, site.y + half); if (!this.isNear(at) || site.structure === "BLACK_TOWER" || site.structure === "RUIN") return;
       const [key, make, turn] = this.formOf(site), group = this.group(key, make), hurt = Math.max(0, 1 - site.hp / Realm.hpOf(site)), seed = lookOf(site) % 97 / 97, one = { ...at, turn, built: site.built, hurt: site.built < 1 ? 0 : hurt * hurt, seed, team: this.teamOf(site.owner) };
       if (site.structure === "DOCK") one.y = Math.max(one.y, -1.2); group.list.push(one); this.shapes.push([site, group, one]); this.smoke(site, group, one, hurt); this.lamp(site, rule, one);
       const high = Math.max(rule.size + 1.2, Math.round(group.high / METRE * .8)); if (site.built < 1 && !rule.isBarrier && site.structure !== "FARM") this.group(`scaffold ${rule.size} ${high}`, () => Town3.works.scaffold(rule.size, high, 1)).list.push({ ...one, built: 1, turn: 0 });
@@ -106,9 +106,13 @@
     }
     /** Smoke from the fire in the house, and more of it from a house that burns. */
     smoke(site, group, one, hurt) {
-      if (site.built < 1) return; const c = Math.cos(one.turn), s = Math.sin(one.turn);
-      for (const [x, y, z, size, kind] of group.geometry.userData.vents) this.vents.push({ x: one.x + c * x + s * z, y: one.y + y, z: one.z + c * z - s * x, size, kind, seed: one.seed });
+      if (site.built < 1) return; this.breathe(group, one);
       if (hurt > .5) for (let i = 0; i < 2; i++) this.vents.push({ x: one.x + (i - .5) * 4, y: one.y + group.high * .45, z: one.z + (one.seed - .5) * 5, size: 1.5 + hurt, kind: 1, seed: one.seed + i * .3 });
+    }
+    /** The smoke and the fire that belong to a form. */
+    breathe({ geometry }, one) {
+      const k = one.size ?? 1, c = Math.cos(one.turn) * k, s = Math.sin(one.turn) * k;
+      for (const [x, y, z, size, kind] of geometry.userData.vents) this.vents.push({ x: one.x + c * x + s * z, y: one.y + y * k, z: one.z + c * z - s * x, size: size * k, kind, seed: one.seed });
     }
     addNode(node) {
       if (node.growth === "MEAT") { this.meat.push(node); return; } const form = PLAIN.has(node.growth) ? node.growth : "DEN", look = lookOf(node), at = this.place(node.x + .5, node.y + .5), full = Realm.rules.growths?.[node.growth]?.amount, size = full ? .6 + .4 * Math.min(1, node.amount / full) : 1; if (form === "FISH") at.y = -1.75;
@@ -125,7 +129,7 @@
     advance(now) {
       if (now < this.next) return false; const before = this.shapes;
       this.next = now + 250; this.isFresh = true; this.shapes = []; this.meat = []; this.vents.length = 0; for (const [key, g] of this.groups) if (!key.startsWith("unit")) g.list.length = 0;
-      for (const site of Realm.sites.values()) this.addSite(site); const isNew = this.scan(); for (const g of this.groups.values()) g.write();
+      for (const site of Realm.sites.values()) this.addSite(site); const isNew = this.scan(); this.show?.still(); for (const g of this.groups.values()) g.write();
       for (const [thing, , one] of before) if (thing.structure && one.built === 1 && this.isGone(thing)) this.lost.push(thing); return isNew;
     }
     /** The player saw how this building fell. */

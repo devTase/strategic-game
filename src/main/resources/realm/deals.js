@@ -136,6 +136,7 @@ const Deals = {};
   }
   /** Where a cart goes now, or null if it waits. */
   function goalOf(unit) {
+    if (!ventures.has(unit.id)) return null;
     const deal = deals.get(keyOf(ventures.get(unit.id)?.deal)); if (deal) return [deal.x + .5, deal.y + .5];
     const site = Realm.sites.get(unit.target), size = site && Realm.rules.structures[site.structure].size / 2;
     return site && unit.isWalking ? [site.x + size, site.y + size] : null;
@@ -181,5 +182,5 @@ const Deals = {};
   }
 
   const inkOf = deal => deal.gems ? GEM : INKS[ruleOf(deal).stuff];
-  Object.assign(Deals, { receive, has, chosen, all: () => deals.values(), inkOf, paint, load, things, stand, near, draw, orders, send, facts, panel, cartFor });
+  Object.assign(Deals, { receive, has, chosen, all: () => deals.values(), inkOf, paint, load, things, stand, near, draw, orders, send, facts, panel, cartFor, goalOf });
 }

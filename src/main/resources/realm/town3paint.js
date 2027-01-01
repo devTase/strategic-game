@@ -17,16 +17,16 @@
 
   // --- Buildings
 
-  /** The second number of {@code aSkin} is 0 for the picture, 1 for cloth of the town, 2 for plain cloth and 3 for a window with a fire behind it. {@code iState}: how much is built (in units of height), the snow, the damage, and a number for small differences. {@code iCloth} is the colour of the town. */
+  /** The second number of {@code aSkin} is 0 for the picture, 1 for cloth of the town, 2 for plain cloth, 3 for a window with a fire behind it and 4 for a smooth thing. {@code iState}: how much is built (in units of height), the snow, the damage, and a number for small differences. {@code iCloth} is the colour of the town. */
   const HEAD = "attribute vec2 aSkin; attribute vec3 aTint; attribute vec4 iState; attribute vec3 iCloth; varying vec2 vSkinUv; flat varying vec2 vSkin; varying vec3 vTint; flat varying vec4 vState; flat varying vec3 vCloth; varying vec3 vSpot;";
   const PAINT = `
     precision highp sampler2DArray; uniform sampler2DArray skins, bumps; uniform sampler2D tNoise; uniform float white, night;
-    varying vec2 vSkinUv; flat varying vec2 vSkin; varying vec3 vTint; flat varying vec4 vState; flat varying vec3 vCloth; varying vec3 vSpot; float rough;
+    varying vec2 vSkinUv; flat varying vec2 vSkin; varying vec3 vTint; flat varying vec4 vState; flat varying vec3 vCloth; varying vec3 vSpot; float rough; bool isPane() { return abs(vSkin.y - 3.) < .5; }
     vec3 wallOf(vec3 up) {
       float cloth = min(1., vSkin.y);
       if (vSpot.y > vState.x) discard;
       vec3 c = texture(skins, vec3(vSkinUv, vSkin.x)).rgb * vTint; float a = texture2D(tNoise, vSpot.xz / 31. + vSpot.y / 23. + vState.w).r, b = texture2D(tNoise, vSpot.zx / 7. + vSpot.y / 9.).r; rough = .93;
-      c *= .74 + .5 * a; if (vSkin.y > .5) { float weave = texture2D(tNoise, vSkinUv * 6.).r; c = vSkin.y > 2.5 ? vec3(.012, .01, .009) : (vSkin.y > 1.5 ? vec3(.5, .44, .34) * 1.6 : vCloth) * vTint * (.42 + .3 * b + .16 * weave); rough = 1.; }
+      c *= .74 + .5 * a; if (vSkin.y > .5) { float weave = texture2D(tNoise, vSkinUv * 6.).r; c = isPane() ? vec3(.012, .01, .009) : (vSkin.y > 3.5 ? vec3(.56, .53, .47) : vSkin.y > 1.5 ? vec3(.5, .44, .34) * 1.6 : vCloth) * vTint * (.42 + .3 * b + .16 * weave); rough = 1.; }
       /* Green and damp near the ground and on old roofs, and black where fire was. */
       c = mix(c, c * vec3(.62, .74, .5), smoothstep(.55, .85, b * .5 + a * .6) * .5 * (1. - cloth)); c = mix(c, vec3(.012), vState.z * smoothstep(.75 - vState.z * .5, .95, a * .7 + b * .5));
       float snow = white * smoothstep(.45, .7, up.y + (b - .5) * .3) * (1. - cloth * .5); c = mix(c, vec3(.66, .69, .74) * (.85 + .2 * b), snow * .94); return c;
@@ -42,7 +42,7 @@
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, { skins: { value: skins }, bumps: { value: bumps }, tNoise: { value: War3.noise }, white: { value: isSnowy ? 1 : 0 }, night });
       shader.vertexShader = `${HEAD}\n${shader.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\nvSkinUv = uv; vSkin = aSkin; vTint = aTint; vState = iState; vCloth = iCloth; vSpot = position;");
-      shader.fragmentShader = `${PAINT}\n${shader.fragmentShader}`.replace("#include <color_fragment>", "diffuseColor.rgb = wallOf(normalize((vec4(normalize(vNormal), 0.) * viewMatrix).xyz));").replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;").replace("#include <normal_fragment_maps>", BUMP).replace("#include <emissivemap_fragment>", "if (vSkin.y > 2.5) totalEmissiveRadiance += vec3(2.1, .78, .2) * night * (.7 + .3 * vState.w);");
+      shader.fragmentShader = `${PAINT}\n${shader.fragmentShader}`.replace("#include <color_fragment>", "diffuseColor.rgb = wallOf(normalize((vec4(normalize(vNormal), 0.) * viewMatrix).xyz));").replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;").replace("#include <normal_fragment_maps>", BUMP).replace("#include <emissivemap_fragment>", "if (isPane()) totalEmissiveRadiance += vec3(2.1, .78, .2) * night * (.7 + .3 * vState.w);");
     };
     material.customProgramCacheKey = () => "masonry"; return material;
   }

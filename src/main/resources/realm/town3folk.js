@@ -127,7 +127,7 @@
     }
     write(lens, now) {
       for (const all of this.crowds.values()) for (const crowd of all) crowd?.clear();
-      for (const unit of Realm.units.values()) { const one = this.people.get(unit.id); if (one) this.put(one, unit.x, unit.y, one.phase, lens); } this.writeFallen(lens, now); this.watch?.write(lens);
+      for (const unit of Realm.units.values()) { const one = this.people.get(unit.id); if (one) this.put(one, unit.x, unit.y, one.phase, lens); } this.writeFallen(lens, now); this.watch?.write(lens); this.show?.write(lens);
       for (const all of this.crowds.values()) for (const crowd of all) crowd?.send();
     }
     put(one, tx, ty, phase, lens, floor) {

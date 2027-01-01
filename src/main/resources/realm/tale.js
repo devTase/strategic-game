@@ -185,5 +185,8 @@ const Tale = (() => {
   /** Arrows for the dragon go up to it. */
   function lift(x, y) { return flight && Math.hypot(x - flight.x, y - flight.y) < 1.2 ? HIGH : 0; }
 
-  return { receive, draw, stretch, ground, air, mark, spot, lift, isInBed: id => inBed && sick.has(id) };
+  /** All that the 3D view shows of a tale. */
+  function scene() { const at = now(); return { tale: last, chosen, scars, sick, flight, dragon: flight && dragonAt(at), ride, part: ride ? rideAt(at) / Realm.rules.rideTicks : null, fallen }; }
+
+  return { scene, receive, draw, stretch, ground, air, mark, spot, lift, isInBed: id => inBed && sick.has(id) };
 })();
