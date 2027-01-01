@@ -120,8 +120,35 @@ class WildsTest {
         List<Kind> ugly = List.of(Kind.TOAD, Kind.OGRE, Kind.CYCLOPS);
         for (Age age : Age.values()) assertTrue(Pack.in(age).stream().anyMatch(p -> ugly.contains(p.kind)), age.label);
         assertEquals(List.of(Boss.GREAT_BEAR, Boss.GULPMAW), Boss.in(Age.DARK));
-        assertEquals(List.of(Boss.OGRE_KING, Boss.DRAGON, Boss.GAZER), Boss.in(Age.GOLDEN));
+        assertEquals(List.of(Boss.STONE_GIANT, Boss.OGRE_KING, Boss.GAZER), Boss.in(Age.GOLDEN));
         assertEquals(Boss.SLUDGE, Boss.titan(Age.POWDER));
+    }
+
+    @Test
+    void theDragonIsRareAndGoesAwayAgain() {
+        for (Age age : Age.values()) assertFalse(Boss.in(age).contains(Boss.DRAGON), age.label);
+        clear();
+        int tile = place(30);
+        assertTrue(realm.wilds.visit(Boss.DRAGON, List.of(centre), tile));
+        assertFalse(realm.wilds.visit(Boss.DRAGON, List.of(centre), tile), "there is only one");
+        Unit dragon = realm.units.values().stream().filter(u -> u.kind == Kind.DRAGON).findFirst().orElseThrow();
+        assertTrue(lord.notices.stream().anyMatch(n -> n.text().contains("Few people ever see it")));
+        dragon.leavesAt = realm.ticks() + 20;
+        run(40);
+        assertFalse(realm.units.containsKey(dragon.id));
+    }
+
+    @Test
+    void mostGamesEndBeforeTheDragonComes() {
+        lord.age = Age.GOLDEN;
+        int wakes = 400;
+        int dragons = 0;
+        for (int i = 0; i < wakes; i++) {
+            clear();
+            realm.wilds.wake();
+            if (realm.units.values().stream().anyMatch(u -> u.kind == Kind.DRAGON)) dragons++;
+        }
+        assertTrue(dragons > 0 && dragons < wakes / 12, "it came " + dragons + " times");
     }
 
     @Test

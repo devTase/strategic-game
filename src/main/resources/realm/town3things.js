@@ -53,7 +53,7 @@
     end() { this.mesh?.removeFromParent(); this.mesh?.dispose(); this.geometry.dispose(); }
   }
 
-  const NO_CLOTH = { r: .5, g: .5, b: .5 };
+  const NO_CLOTH = { r: .5, g: .5, b: .5 }, DARK = new Set(["FARM", "SPIKES", "WALL"]);
   class Things {
     constructor(scene, land) { Object.assign(this, { scene, land, groups: new Map(), teams: new Map(), vents: [], shapes: [], meat: [], next: 0, sign: null, stumps: new Map(), trees: [], lost: [], hearts: { next: 0, all: [] } }); this.paint = Town3.masonry(land.year.snow > 0); this.dark = Town3.masonryShadow(); this.glass = Object.assign(Town3.masonry(land.year.snow > 0), { transparent: true, opacity: .62, depthWrite: false }); }
     teamOf(owner) { if (!this.teams.has(owner)) this.teams.set(owner, War3.sober(colourOf(owner))); return this.teams.get(owner); }
@@ -90,7 +90,7 @@
     addSite(site) {
       const rule = Realm.rules.structures[site.structure], half = rule.size / 2, at = this.place(site.x + half, site.y + half); if (!this.isNear(at) || site.structure === "BLACK_TOWER") return;
       const [key, make, turn] = this.formOf(site), group = this.group(key, make), hurt = Math.max(0, 1 - site.hp / Realm.hpOf(site)), seed = lookOf(site) % 97 / 97, one = { ...at, turn, built: site.built, hurt: site.built < 1 ? 0 : hurt * hurt, seed, team: this.teamOf(site.owner) };
-      if (site.structure === "DOCK") one.y = Math.max(one.y, -1.2); group.list.push(one); this.shapes.push([site, group, one]); this.smoke(site, group, one, hurt);
+      if (site.structure === "DOCK") one.y = Math.max(one.y, -1.2); group.list.push(one); this.shapes.push([site, group, one]); this.smoke(site, group, one, hurt); this.lamp(site, rule, one);
       const high = Math.max(rule.size + 1.2, Math.round(group.high / METRE * .8)); if (site.built < 1 && !rule.isBarrier && site.structure !== "FARM") this.group(`scaffold ${rule.size} ${high}`, () => Town3.works.scaffold(rule.size, high, 1)).list.push({ ...one, built: 1, turn: 0 });
     }
     /** The building that the player wants to put here. Lines have only their tiles. */
@@ -98,6 +98,11 @@
       const isShown = ghost?.structure && ghost.x != null && !Realm.isLine(ghost.structure), [key, make, turn] = isShown ? this.formOf({ ...ghost, owner: 0 }) : [null]; if (this.draft && this.draft.key !== key) { this.draft.group.end(); this.draft = null; }
       if (!isShown) return; this.draft ??= { key, group: new Group(this.scene, make(), this.glass, this.dark) }; this.known = -1;
       const half = Realm.rules.structures[ghost.structure].size / 2, { group } = this.draft; group.list = [{ ...this.place(ghost.x + half, ghost.y + half), turn, built: 1, hurt: 0, seed: 0, team: this.teamOf(0) }]; group.write(); group.mesh.castShadow = false;
+    }
+    /** In the night of the red moon, there is light at the houses. */
+    lamp({ structure, built }, { size }, one) {
+      if (built < 1 || DARK.has(structure) || !Realm.state.siege.isNight) return; const far = size * UNIT * .42;
+      this.vents.push({ x: one.x + far, y: one.y + 1.6 * METRE, z: one.z + far, size: (1.5 + size * .8) * METRE, kind: 4, seed: one.seed });
     }
     /** Smoke from the fire in the house, and more of it from a house that burns. */
     smoke(site, group, one, hurt) {

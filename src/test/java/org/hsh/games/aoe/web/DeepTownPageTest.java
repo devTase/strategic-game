@@ -51,6 +51,27 @@ class DeepTownPageTest {
     }
 
     @Test
+    @DisplayName("The night of the red moon has its own light in 3D, and nothing lies over the town")
+    void theRedNightDoesNotHideTheTown() throws IOException {
+        assertTrue(line("town3marks.js", "Sky.draw(").contains("ratio, [], true)"), "the canvas above the town stays clear");
+        assertTrue(line("sky.js", "if (night &&").contains("!isDeep"));
+        assertTrue(line("town3stage.js", "dusk(seconds) {").contains("this.sky.dim("));
+        assertTrue(text("town3paint.js").contains("totalEmissiveRadiance"), "light in the windows");
+    }
+
+    @Test
+    @DisplayName("Each building in 3D has a medal with a sign, but not the walls and the farms")
+    void eachBuildingHasAMedal() throws IOException {
+        String signs = text("town3signs.js");
+        Set<Structure> without = EnumSet.of(Structure.FARM, Structure.WALL, Structure.GATE, Structure.SPIKES, Structure.BLACK_TOWER, Structure.RUIN);
+        for (Structure structure : Structure.values()) {
+            assertEquals(!without.contains(structure), signs.contains("\n    " + structure + ": ["), structure.name());
+        }
+        assertTrue(line("town3stage.js", "this.pickUnit(sx, sy, accepts)").contains("return unit; const medal"), "people first");
+        assertTrue(line("town3stage.js", "this.pickUnit(sx, sy, accepts)").contains("Town3.Signs.hit("), "a click on a medal finds its building");
+    }
+
+    @Test
     @DisplayName("Each building in 3D stands on its tiles with its own look")
     void eachBuildingHasItsOwnLook() throws IOException {
         String works = text("town3works.js") + text("town3great.js") + text("town3yards.js");

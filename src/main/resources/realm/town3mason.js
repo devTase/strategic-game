@@ -59,6 +59,8 @@
       this.quad(c(0, 1, 1), c(1, 1, 1), c(1, 1, 0), c(0, 1, 0), skin, { ...about, dark: [dark[1], dark[1]] });
       return y0 > .05 ? this.quad(c(0, 0, 0), c(1, 0, 0), c(1, 0, 1), c(0, 0, 1), skin, { ...about, dark: [dark[0] * .6, dark[0] * .6] }) : this;
     }
+    /** A window: dark in the day, and with the light of a fire in the night. */
+    pane(...corners) { const { cloth } = this; this.cloth = 3; this.box(...corners, "LOGS", { colour: [1, 1, 1] }); this.cloth = cloth; return this; }
     /** A piece of wood from one place to another. It is a little crooked, as an axe makes it. */
     beam(a, b, thick, { skin = "BEAM", wide = thick, colour = this.vary(), rough = .12, end = 1 } = {}) {
       const way = b.clone().sub(a).normalize(), side = (Math.abs(way.y) > .95 ? V(1, 0, 0) : UP.clone().cross(way)).normalize(), up = way.clone().cross(side), shake = () => 1 + (this.random() - .5) * 2 * rough;

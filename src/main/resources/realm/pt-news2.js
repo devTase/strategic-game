@@ -217,6 +217,7 @@ Words.add({
   "{} goes back to sleep.": "{} volta a dormir.",
   "{} wakes up. Go there with a friend.": "{} acordou. Vai lá com um amigo.",
   "{} is in this land.": "{} anda nesta terra.",
+  "{} is awake. Few people ever see it.": "{} acordou. Poucos o viram alguma vez.",
   "You cannot build this.": "Não podes construir isto.",
   "Only the {} can build this.": "Só este povo pode construir isto: {}.",
   "A town can have only one of these.": "Uma vila só pode ter um destes.",

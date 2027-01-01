@@ -124,10 +124,11 @@ final class Tales {
         int tick = realm.ticks();
         if (realm.taleAt == 0) realm.taleAt = Math.max(FIRST, tick + PAUSE);
         if (tick < realm.taleAt || realm.siege.isNight() || realm.night.nextAt > 0 && realm.night.nextAt - tick < BEFORE_NIGHT || lord.delve != null || lord.duel != null || lord.host.war != null) return;
-        List<Omen> omens = new ArrayList<>(Arrays.stream(Omen.values()).filter(o -> canCome(lord, o)).toList());
-        if (omens.size() > 1) omens.remove(realm.lastOmen);
+        List<Omen> omens = Arrays.stream(Omen.values()).filter(o -> canCome(lord, o)).toList();
         if (omens.isEmpty()) return;
-        start(lord, omens.get(lord.luck(tick).nextInt(omens.size())));
+        Omen omen = Omen.pick(omens, realm.lastOmen, lord.luck(tick));
+        if (omen == null) end();
+        else start(lord, omen);
     }
 
     boolean canCome(Lord lord, Omen omen) {

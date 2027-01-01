@@ -72,7 +72,7 @@ public enum Boss {
         return BY_KIND.get(kind);
     }
 
-    /** The three strongest ones that a town of this age can expect. */
+    /** The three strongest ones that a town of this age can expect. A rare one is not in this list. */
     static List<Boss> in(Age age) {
         List<Boss> all = Arrays.stream(values()).filter(b -> b.isRoaming() && b.age.compareTo(age) <= 0).toList();
         return all.subList(Math.max(0, all.size() - 3), all.size());
@@ -90,7 +90,12 @@ public enum Boss {
 
     /** It appears somewhere on the map, and a stronger one can take its place. */
     boolean isRoaming() {
-        return compareTo(TREANT) < 0;
+        return compareTo(TREANT) < 0 && !isRare();
+    }
+
+    /** Many games end before it comes. It stays for a short time, and nobody takes its place. */
+    public boolean isRare() {
+        return this == DRAGON;
     }
 
     /** The strongest titan for this age, or null. */

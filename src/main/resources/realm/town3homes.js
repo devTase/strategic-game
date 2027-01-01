@@ -55,7 +55,7 @@
     for (const band of [.35, 1.4]) m.box(x - wide / 2, y + band, z + .085, x + wide * .28, y + band + .07, z + .11, "LOGS"); m.turn(0);
   }
   function shutter(m, x, y, z, turn = 0, size = .55) {
-    m.turn(turn); m.dye(.06, .055, .05).box(x - size / 2, y, z - .03, x + size / 2, y + size, z + .04, "LOGS"); m.dye(.6, .48, .36);
+    m.turn(turn); m.pane(x - size / 2, y, z - .03, x + size / 2, y + size, z + .04); m.dye(.6, .48, .36);
     for (const s of SIDES) m.box(x + s * size * .78 - size * .24, y - .03, z + .02, x + s * size * .78 + size * .24, y + size + .03, z + .08, "PLANKS"); m.dye(...OAK); m.beam(V(x - size * .6, y - .05, z + .05), V(x + size * .6, y - .05, z + .05), .09); m.turn(0);
   }
 

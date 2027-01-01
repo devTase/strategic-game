@@ -56,6 +56,22 @@ class TaleTest {
         for (int i = 0; i < ticks; i++) realm.advance();
     }
 
+    @Test
+    void theDragonIsARareTale() {
+        int tales = 200;
+        int dragons = 0;
+        for (int i = 0; i < tales; i++) {
+            realm.tale = null;
+            realm.lastOmen = null;
+            realm.ward = null;
+            realm.taleAt = -1;
+            while (realm.ticks() % Realm.TICKS_PER_SECOND != 0) realm.tales.advance();
+            realm.tales.advance();
+            if (realm.tale != null && realm.tale.omen == Omen.DRAGON) dragons++;
+        }
+        assertTrue(dragons > 0 && dragons < tales / 8, "it came " + dragons + " times");
+    }
+
     private void begin(Omen omen) {
         realm.tales.start(lord, omen);
         assertNotNull(realm.tale);
@@ -250,6 +266,7 @@ class TaleTest {
 
     @Test
     void aTaleComesFromTimeToTimeButNotNearTheRedMoon() {
+        hero();
         realm.taleAt = 0;
         run(20);
         assertTrue(realm.taleAt > 5000);

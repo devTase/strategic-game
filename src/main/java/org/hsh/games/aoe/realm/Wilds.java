@@ -16,6 +16,9 @@ final class Wilds {
     private static final int BOSS_TICKS = 4200;
     /** One enemy for this many tiles of the map. */
     private static final int TILES = 1000;
+    /** One of so many times when a boss can appear, it is the dragon, and it stays for so many ticks. */
+    static final int RARE = 25;
+    static final int RARE_STAY = 9000;
     /** One boss for this many tiles of the length of a side. */
     private static final int BOSS_TILES = 60;
     /** One of so many groups appears near a town, not farther away than this. */
@@ -118,18 +121,31 @@ final class Wilds {
         put(pack.kind, count, tile);
     }
 
-    private void wake() {
+    /** A boss comes, if there is room for it. */
+    void wake() {
         List<Site> centres = centres();
         if (centres.isEmpty()) return;
         int tile = place(centres, null, BOSS_HEART);
         if (tile < 0) return;
-        List<Boss> free = Boss.in(age(centres, tile)).stream().filter(b -> bosses().stream().noneMatch(u -> u.kind == b.kind)).toList();
+        Age age = age(centres, tile);
+        if (age.compareTo(Boss.DRAGON.age) >= 0 && realm.wildLuck.nextInt(RARE) == 0 && visit(Boss.DRAGON, centres, tile)) return;
+        List<Boss> free = Boss.in(age).stream().filter(b -> bosses().stream().noneMatch(u -> u.kind == b.kind)).toList();
         if (free.isEmpty() || !realm.hasWay(centres.getFirst(), tile)) return;
         Boss boss = free.get(realm.wildLuck.nextInt(free.size()));
         if (!hasPlace(boss)) return;
         Unit unit = realm.add(Realm.WILD, boss.kind, tile % realm.size + .5, tile / realm.size + .5);
         if (boss.guard != null) put(boss.guard, boss.guards, tile);
         for (Lord lord : realm.lords) lord.tell(Notice.Tone.NEWS, boss.kind.label + " is in this land.", unit.x, unit.y);
+    }
+
+    /** A rare boss comes, and after some time it goes away again. Answers false if it cannot come now. */
+    boolean visit(Boss boss, List<Site> centres, int tile) {
+        if (bosses().stream().anyMatch(b -> b.kind == boss.kind) || !realm.hasWay(centres.getFirst(), tile)) return false;
+        int row = tile / realm.size;
+        Unit unit = realm.add(Realm.WILD, boss.kind, tile % realm.size + .5, row + .5);
+        unit.leavesAt = realm.ticks() + RARE_STAY;
+        for (Lord lord : realm.lords) lord.tell(Notice.Tone.NEWS, boss.kind.label + " is awake. Few people ever see it.", unit.x, unit.y);
+        return true;
     }
 
     /** If the map has all its bosses, a weak one that nobody sees goes away for a stronger one. */

@@ -61,7 +61,7 @@
     m.turn(0, 0, 0, z); pyramid(m, half - .25, KEEP + .1, 2.9, { roof: "SLATE", straw: LEAD }); m.turn(0); flag(m, 0, z, KEEP + 2.6, 4.4); m.vent(-1.2, KEEP + 1.2, z - 1.2, 1.1);
   }
   /** Two dark openings below one stone. */
-  function window(m, x, y, z) { for (const s of SIDES) m.box(x + s * .19 - .13, y, z - .05, x + s * .19 + .13, y + 1.25, z + .02, "LOGS", { colour: DARK }); m.box(x - .42, y + 1.25, z - .02, x + .42, y + 1.42, z + .1, "STONE", { colour: PALE }).box(x - .42, y - .14, z - .02, x + .42, y, z + .1, "STONE", { colour: PALE }); }
+  function window(m, x, y, z) { for (const s of SIDES) m.pane(x + s * .19 - .13, y, z - .05, x + s * .19 + .13, y + 1.25, z + .02); m.box(x - .42, y + 1.25, z - .02, x + .42, y + 1.42, z + .1, "STONE", { colour: PALE }).box(x - .42, y - .14, z - .02, x + .42, y, z + .1, "STONE", { colour: PALE }); }
 
   // --- The church: a high nave, and a tower that everybody sees
 

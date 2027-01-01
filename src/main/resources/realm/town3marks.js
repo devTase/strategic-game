@@ -9,7 +9,7 @@
   const isSeen = (x, y) => Boolean(Realm.visible[(y | 0) * Realm.rules.size + (x | 0)]);
 
   class Marks {
-    constructor(canvas, stage) { Object.assign(this, { g: canvas.getContext("2d"), stage, list: [] }); }
+    constructor(canvas, stage) { Object.assign(this, { g: canvas.getContext("2d"), stage, list: [], medals: [] }); }
     get lens() { return this.stage.lens; }
     add(x, y, kind) { this.list.push({ x, y, kind, at: performance.now() }); }
     stretch(dx, dy) { for (const m of this.list) { m.x += dx; m.y += dy; } }
@@ -35,8 +35,8 @@
 
     draw(now, seconds, [width, height, ratio]) {
       const { g } = this; g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, width, height);
-      this.chosen(); this.pictures(now); this.arrows(now); Sky.draw(g, width, height, now, seconds, MapView.camera, ratio, []);
-      this.bars(); this.orders(now); this.ghost(); this.rally(now); this.list = this.list.filter(m => now - m.at < MARK_TIME);
+      this.chosen(); this.pictures(now); this.arrows(now); Sky.draw(g, width, height, now, seconds, MapView.camera, ratio, [], true);
+      this.medals = Town3.Signs.draw(g, this.stage, now); this.bars(); this.orders(now); this.ghost(); this.rally(now); this.list = this.list.filter(m => now - m.at < MARK_TIME);
     }
     chosen() {
       for (const id of Realm.selection) {

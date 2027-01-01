@@ -51,6 +51,8 @@
       this.renderer.render(scene, lens.camera); for (const one of this.old ?? []) one.end(); this.old = null;
       this.marks.draw(now, seconds, this.size); SmallMap.draw(now); this.sharpness.measure(seconds);
     }
+    /** The night of the red moon comes and goes slowly. */
+    dusk(seconds) { const { night } = Town3; night.value = Math.max(0, Math.min(1, night.value + (Realm.state.siege.isNight ? seconds : -seconds) * .4)); this.sky.dim(night.value); }
     /** The window of the land goes with the camera. */
     follow() {
       const { lens, land: { corner } } = this, middle = lens.tile(lens.goal), far = middle.map((v, i) => Math.abs(v - corner[i] - SPAN / 2));
@@ -75,6 +77,7 @@
       for (const d of Realm.dust) if (!d.isKicked) { d.isKicked = true; for (let i = 0; i < 5; i++) this.kick(d.x + Math.cos(i * 1.3) * .5, d.y + Math.sin(i * 1.3) * .5, 2.4); } Realm.dust = Realm.dust.filter(d => now - d.at < 900);
     }
     live(now, seconds) {
+      this.dusk(seconds);
       const { lens, land, things } = this, { far } = lens.now, target = lens.target();
       if (things.advance(now)) this.woods.set(things.trees); if (things.isFresh) { things.isFresh = false; this.air.set(things.vents); this.folk.meat = things.meat; }
       this.fleet.advance(seconds, now); things.sketch(Realm.ghost); this.isNew ||= things.countForms(); this.clouds(now);
@@ -84,9 +87,9 @@
 
     // --- What is below the mouse
 
-    /** People first, then the building or the tree that the eye sees there, and at last the ground. */
+    /** People first, then the medal above a building, the building or the tree that the eye sees there, and at last the ground. */
     pick(sx, sy, accepts = () => true) {
-      const unit = this.pickUnit(sx, sy, accepts); if (unit) return unit; const { things, lens } = this, [tx, ty] = lens.toMap(sx, sy).map(Math.floor), found = things.hit(lens, sx, sy, accepts); if (found) return found;
+      const unit = this.pickUnit(sx, sy, accepts); if (unit) return unit; const medal = Town3.Signs.hit(this.marks.medals, sx, sy, accepts); if (medal) return medal; const { things, lens } = this, [tx, ty] = lens.toMap(sx, sy).map(Math.floor), found = things.hit(lens, sx, sy, accepts); if (found) return found;
       const node = Realm.nodeAt(tx, ty); if (node && accepts(node)) return node;
       for (const site of Realm.sites.values()) { const { size } = Realm.rules.structures[site.structure]; if (accepts(site) && tx >= site.x && ty >= site.y && tx < site.x + size && ty < site.y + size) return site; } return null;
     }

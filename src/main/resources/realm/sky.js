@@ -14,9 +14,10 @@ const Sky = (() => {
   }
   const drop = (width, height) => ({ x: Math.random() * width, y: Math.random() * height, far: .5 + Math.random() * .5, turn: Math.random() * 6.28, look: Math.random() });
 
-  function draw(g, width, height, now, seconds, camera, ratio, lamps) {
+  /** {@code isDeep}: the town in 3D has its own red light, and this canvas above it must stay clear. */
+  function draw(g, width, height, now, seconds, camera, ratio, lamps, isDeep = false) {
     g.save(); g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    light(g, width, height, seconds); if (night > 0) shine(g, lamps, now);
+    light(g, width, height, seconds, isDeep); if (night > 0) shine(g, lamps, now);
     const wish = isCalm.matches ? null : falling();
     // The old weather goes away before the new one comes.
     strength = Math.max(0, Math.min(1, strength + (kind === wish ? seconds : -seconds) * .7));
@@ -57,11 +58,11 @@ const Sky = (() => {
   }
 
   /** A grey light below clouds, a red one below the red moon, and now and then a flash in a storm. */
-  function light(g, width, height, seconds) {
+  function light(g, width, height, seconds, isDeep) {
     const { weather } = Realm.state.season, isNight = Realm.state.siege.isNight, now = performance.now();
     night = Math.max(0, Math.min(1, night + (isNight ? seconds : -seconds) * .4));
     const grey = weather === "STORM" ? .2 : weather === "RAIN" ? .11 : 0; if (grey) { g.fillStyle = `rgb(34 46 62 / ${grey * (kind === weather ? strength : 0) * (1 - night * .7)})`; g.fillRect(0, 0, width, height); }
-    if (night) {
+    if (night && !isDeep) {
       g.globalCompositeOperation = "multiply"; const red = 1 - night * .1, dark = 1 - night * .44; g.fillStyle = `rgb(${255 * red} ${255 * dark} ${255 * dark})`; g.fillRect(0, 0, width, height); g.globalCompositeOperation = "source-over";
       const edge = g.createRadialGradient(width / 2, height * .42, height * .3, width / 2, height * .42, width * .68); edge.addColorStop(0, "rgb(40 0 10 / 0)"); edge.addColorStop(1, `rgb(30 0 10 / ${.5 * night})`); g.fillStyle = edge; g.fillRect(0, 0, width, height);
     }
