@@ -42,6 +42,9 @@ function assign(element, name, value) {
   else element.setAttribute(name, READ.has(name) ? Words.say(value) : value);
 }
 
+/** A phone that stands up has one column: the long pictures stand up too. The same rule is in upright.css. */
+const standing = matchMedia("(max-width: 700px) and (orientation: portrait)"), isUpright = () => standing.matches;
+
 /** The windows of the game. Only one of them is open. */
 const Books = { all: [], close() { for (const book of this.all) book.close(); } };
 

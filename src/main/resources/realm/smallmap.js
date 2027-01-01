@@ -175,6 +175,7 @@ const SmallMap = {};
   }
 
   // The large map asks this file too, so nobody can call it before both of them are here.
-  addEventListener("resize", MapView.resize);
+  // A phone that turns tells it before the page has its new size, so the window event comes too early.
+  new ResizeObserver(() => MapView.resize()).observe(MapView.canvas);
   Object.assign(SmallMap, { resize, measure, renew, learn, draw, listen, dens: () => dens });
 }

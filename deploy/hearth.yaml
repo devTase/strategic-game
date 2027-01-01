@@ -1,0 +1,144 @@
+# Hearth and Crown in the k3s cluster of the homelab. `homelab.sh` fills in IMAGE, SETTINGS and HOST_ADDRESS.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hearth
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: saves
+  namespace: hearth
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+# The game accepts only requests of its own computer. This proxy brings the ones of the home network to it,
+# and does the same two checks for the public address: the host name and the site that sends an order.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxy
+  namespace: hearth
+data:
+  default.conf: |
+    map $http_origin $is_foreign {
+      default 1;
+      "" 0;
+      "http://HOST_ADDRESS:30777" 0;
+    }
+    server {
+      listen 8080 default_server;
+      return 403;
+    }
+    server {
+      listen 8080;
+      server_name HOST_ADDRESS;
+      access_log off;
+      gzip on;
+      gzip_types text/css text/javascript application/json image/svg+xml application/octet-stream;
+      if ($is_foreign) {
+        return 403;
+      }
+      location / {
+        proxy_pass http://127.0.0.1:7777;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host localhost:7777;
+        proxy_set_header Origin "";
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hearth
+  namespace: hearth
+spec:
+  replicas: 1
+  # Two games must never write the same save.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: hearth
+  template:
+    metadata:
+      labels:
+        app: hearth
+      annotations:
+        # A new setting of the proxy changes it, so the pod starts again.
+        settings: SETTINGS
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: game
+          image: IMAGE
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 100m, memory: 768Mi }
+            # No limit for the processor: with one, a large town waits up to 3 seconds for an answer. The small request
+            # gives the other programs of the cluster the first place when the processor is full.
+            limits: { memory: 1536Mi }
+          volumeMounts:
+            - { name: saves, mountPath: /saves }
+        - name: proxy
+          image: nginxinc/nginx-unprivileged:1.29-alpine
+          securityContext: *locked
+          ports:
+            - containerPort: 8080
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          # The path must not be /api/realm: the game would think that somebody plays, and its clock would never stop.
+          readinessProbe: &health
+            httpGet:
+              path: /
+              port: 8080
+              httpHeaders:
+                - { name: Host, value: HOST_ADDRESS }
+            timeoutSeconds: 5
+            failureThreshold: 5
+          livenessProbe:
+            <<: *health
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          volumeMounts:
+            - { name: proxy, mountPath: /etc/nginx/conf.d }
+      volumes:
+        - name: saves
+          persistentVolumeClaim:
+            claimName: saves
+        - name: proxy
+          configMap:
+            name: proxy
+---
+# A port of its own and no name of nip.io: the router is also a DNS server in the home network, and it refuses
+# names that lead to a private address. Thus a phone could not find them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: hearth
+  namespace: hearth
+spec:
+  type: NodePort
+  selector:
+    app: hearth
+  ports:
+    - port: 80
+      targetPort: 8080
+      nodePort: 30777

@@ -171,7 +171,7 @@ class DeepTownPageTest {
     @DisplayName("The orders in the turned 3D town do the same as in 2D")
     void theDeepMapHasEachFunctionWithAPlace() throws IOException {
         String town = text("town3.js");
-        Set<String> same = Set.of("noise", "signOf", "resize", "ageOf", "camera", "canvas", "soundOf");
+        Set<String> same = Set.of("noise", "signOf", "fit", "ageOf", "camera", "canvas", "soundOf");
         String names = line("map.js", "  return { start, stretch");
         for (String part : names.substring(names.indexOf("{ ") + 2).split(", ")) {
             String name = part.split(":")[0];

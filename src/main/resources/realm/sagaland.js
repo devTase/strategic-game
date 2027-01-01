@@ -2,7 +2,9 @@
 /* The land of a saga: hills, trees and signs of its story, with the road from the bottom left to the top right. */
 const SagaLand = {};
 {
-  const WIDE = 936, TALL = 348, ROW = 10, ROWS = [294, 182, 74], LEFT = 58, GAP = 91;
+  /** The size of the land, the steps in a row, the height of each row, and the first step and the distance in it. A phone that stands up has short rows, and more of them. */
+  const LYING = { WIDE: 936, TALL: 348, ROW: 10, ROWS: [294, 182, 74], LEFT: 58, GAP: 91 }, STANDING = { WIDE: 374, TALL: 640, ROW: 5, ROWS: [584, 486, 388, 290, 192, 94], LEFT: 50, GAP: 68.5 };
+  const format = () => isUpright() ? STANDING : LYING;
   const LOOKS = {
     EMBER: { sky: ["#54251b", "#8a3f24"], hills: ["#5c3324", "#4c3a26", "#3f4527"], grass: "#4d5a2e", tree: ["#2f3a22", "#435229"] },
     STORM: { sky: ["#232c3d", "#46566c"], hills: ["#3a4757", "#34484a", "#33503d"], grass: "#3c5c40", tree: ["#21382f", "#315345"] },
@@ -12,32 +14,32 @@ const SagaLand = {};
 
   /** The place of a step in pixels. The road goes from side to side and climbs. */
   function spot(step) {
-    const i = Math.max(0, step - 1), row = Math.min(ROWS.length - 1, Math.floor(i / ROW)), c = i - row * ROW, k = row % 2 ? ROW - 1 - c : c;
+    const { ROW, ROWS, LEFT, GAP } = format(), i = Math.max(0, step - 1), row = Math.min(ROWS.length - 1, Math.floor(i / ROW)), c = i - row * ROW, k = row % 2 ? ROW - 1 - c : c;
     return [LEFT + k * GAP, ROWS[row] + Math.sin(c * 1.25 + row * 2) * 13];
   }
-  const share = ([x, y]) => [x / WIDE, y / TALL], place = step => share(spot(step));
+  const share = ([x, y]) => [x / format().WIDE, y / format().TALL], place = step => share(spot(step));
   /** The place between two steps. Before the first one the road comes from the left edge. */
-  const at = t => share(t < 1 ? [12 + t * 14, 316 - t * 6] : along(t));
+  const at = t => share(t < 1 ? [12 + t * 14, format().ROWS[0] + 22 - t * 6] : along(t));
 
   /** A point of the smooth line through all steps. */
   function along(t) {
-    const i = Math.floor(t), k = t - i, points = [-1, 0, 1, 2].map(d => spot(Math.max(1, Math.min(ROW * ROWS.length, i + d))));
+    const { ROW, ROWS } = format(), i = Math.floor(t), k = t - i, points = [-1, 0, 1, 2].map(d => spot(Math.max(1, Math.min(ROW * ROWS.length, i + d))));
     return [0, 1].map(n => { const [a, b, c, d] = points.map(p => p[n]); return .5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k * k * k); });
   }
 
   function road(to, colour, width) {
-    g.beginPath(); g.moveTo(-20, 330); g.lineTo(...spot(1));
+    g.beginPath(); g.moveTo(-20, format().ROWS[0] + 36); g.lineTo(...spot(1));
     for (let t = 1; t < to; t += .05) g.lineTo(...along(t));
     g.lineTo(...along(to)); g.strokeStyle = colour; g.lineWidth = width; g.lineCap = g.lineJoin = "round"; g.stroke();
   }
 
   function hills(look, id) {
-    const sky = g.createLinearGradient(0, 0, 0, TALL * .5); sky.addColorStop(0, look.sky[0]); sky.addColorStop(1, look.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, WIDE, TALL);
+    const { WIDE, TALL } = format(), sky = g.createLinearGradient(0, 0, 0, TALL * .5); sky.addColorStop(0, look.sky[0]); sky.addColorStop(1, look.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, WIDE, TALL);
     look.hills.concat(look.grass).forEach((colour, i) => {
       const y = 46 + i * 74; g.beginPath(); g.moveTo(0, TALL);
       for (let x = 0; x <= WIDE; x += 12) g.lineTo(x, y + Math.sin(x / (120 + i * 30) + i * 2.1) * 16 + Math.sin(x / 47 + i) * 5);
       g.lineTo(WIDE, TALL); g.closePath(); const fill = g.createLinearGradient(0, y - 20, 0, y + 90); fill.addColorStop(0, colour); fill.addColorStop(1, look.hills[Math.min(2, i)]); g.fillStyle = fill; g.fill();
-      if (!i) FAR[id]?.();
+      if (!i) { g.save(); g.translate(WIDE - LYING.WIDE, 0); FAR[id]?.(); g.restore(); }
     });
   }
 
@@ -52,7 +54,7 @@ const SagaLand = {};
 
   /** Trees stand where the road and the prizes are not. */
   function woods(look, id) {
-    const chance = randomOf(id.length * 97 + id.charCodeAt(0)), taken = Array.from({ length: 291 }, (_, i) => along(1 + i / 10)), all = [];
+    const { WIDE, TALL } = format(), chance = randomOf(id.length * 97 + id.charCodeAt(0)), taken = Array.from({ length: 291 }, (_, i) => along(1 + i / 10)), all = [];
     for (let i = 0; i < 420; i++) {
       const x = chance() * WIDE, y = 74 + chance() * (TALL - 78);
       if (taken.some(([a, b]) => Math.hypot(a - x, (b - y + 10) * 1.1) < 43) || all.some(([a, b]) => Math.hypot(a - x, b - y) < 13)) continue;
@@ -79,22 +81,22 @@ const SagaLand = {};
   /** What is in front of the hills: the weather and the flowers. */
   const NEAR = {
     EMBER() {
-      const chance = randomOf(5); for (let i = 0; i < 60; i++) dot(chance() * WIDE, chance() * TALL, 1.3, 1.3, `rgb(255 ${150 + chance() * 70 | 0} 80 / ${.25 + chance() * .5})`);
+      const { WIDE, TALL } = format(), chance = randomOf(5); for (let i = 0; i < 60; i++) dot(chance() * WIDE, chance() * TALL, 1.3, 1.3, `rgb(255 ${150 + chance() * 70 | 0} 80 / ${.25 + chance() * .5})`);
     },
     STORM() {
-      const chance = randomOf(9);
+      const { WIDE, TALL } = format(), chance = randomOf(9);
       for (let i = 0; i < 46; i++) dot(chance() * WIDE, 4 + chance() * 26, 40 + chance() * 46, 10 + chance() * 12, `rgb(${70 + i} ${84 + i} ${104 + i} / .5)`);
-      for (const x of [214, 566, 742]) { g.beginPath(); g.moveTo(x, 20); g.lineTo(x - 13, 47); g.lineTo(x - 2, 45); g.lineTo(x - 20, 82); g.strokeStyle = "#ffe98a"; g.lineWidth = 3; g.shadowColor = "#ffe04a"; g.shadowBlur = 18; g.stroke(); g.shadowBlur = 0; }
+      for (const x of [214, 566, 742].map(x => x * WIDE / LYING.WIDE)) { g.beginPath(); g.moveTo(x, 20); g.lineTo(x - 13, 47); g.lineTo(x - 2, 45); g.lineTo(x - 20, 82); g.strokeStyle = "#ffe98a"; g.lineWidth = 3; g.shadowColor = "#ffe04a"; g.shadowBlur = 18; g.stroke(); g.shadowBlur = 0; }
       g.strokeStyle = "rgb(190 214 236 / .2)"; g.lineWidth = 1; for (let i = 0; i < 170; i++) { const x = chance() * WIDE, y = chance() * TALL; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 5, y + 15); g.stroke(); }
     },
     CROWN() {
-      const chance = randomOf(3); for (let i = 0; i < 90; i++) dot(chance() * WIDE, 120 + chance() * 226, 1.7, 1.4, ["#f6e08a", "#f2b8c0", "#fff4e0"][i % 3]);
+      const { WIDE, TALL } = format(), chance = randomOf(3); for (let i = 0; i < 90; i++) dot(chance() * WIDE, 120 + chance() * (TALL - 122), 1.7, 1.4, ["#f6e08a", "#f2b8c0", "#fff4e0"][i % 3]);
     }
   };
 
   /** {@code done} is the number of the last open step, and the part of the way to the next one. */
   function paint(canvas, id, done) {
-    const key = `${id} ${done.toFixed(2)}`;
+    const { WIDE, TALL, ROW, ROWS } = format(), key = `${id} ${done.toFixed(2)}`;
     if (canvas.width === WIDE * 2 && shown === key) return;
     shown = key; canvas.width = WIDE * 2; canvas.height = TALL * 2; g = canvas.getContext("2d"); g.scale(2, 2);
     const look = LOOKS[id], end = ROW * ROWS.length;

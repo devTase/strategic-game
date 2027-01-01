@@ -1,0 +1,11 @@
+{
+  "name": "Hearth and Crown",
+  "short_name": "Hearth",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0906",
+  "theme_color": "#0b0906",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

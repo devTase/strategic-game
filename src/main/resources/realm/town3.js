@@ -22,6 +22,7 @@ const Town3 = { stage: null };
     start() { flat.start(); if (Town3.stage) { leave(); enter(); } },
     stretch(dx, dy) { flat.stretch(dx, dy); Town3.stage.stretch(dx, dy); },
     draw(now, seconds) { try { Town3.stage.draw(now, seconds); } catch (error) { fail(error); } },
+    resize: () => flat.fit(),
     look: (x, y) => Town3.stage.lens.lookAt(x, y),
     pan: (dx, dy) => Town3.stage.lens.pan(dx, dy),
     slide: (dx, dy) => Town3.stage.lens.slide(dx, dy),

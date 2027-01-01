@@ -61,6 +61,7 @@ final class RealmGame implements Page {
     /** The page tells about a longer time than this. */
     private static final long MIN_REPORT = 300;
 
+    private final Turns turns = new Turns();
     private final Storage storage;
     private final LongSupplier seeds;
     /** The time in milliseconds. */
@@ -74,7 +75,6 @@ final class RealmGame implements Page {
     private int game = 1;
     private int speed = 1;
     private double silence = SECONDS_ALONE;
-    private double pending;
     private double unsaved;
     private boolean isSaveBroken;
     /** What the town did without the player, until the player has read it. */
@@ -109,7 +109,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "words.js", "pt-units1.js", "pt-units2.js", "pt-story.js", "pt-news1.js", "pt-news2.js", "pt-page1.js", "pt-page2.js", "pt-town.js", "pt-sea.js", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "demons.js", "gloom.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "topbar.js", "help.js", "dock.js", "touch.js", "hud.css", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "banners.js", "behemoths.js", "clan.js", "clanfight.js", "clan.css", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "portraits.js", "story.js", "storyland.js", "storysounds.js", "storyfoes.js", "storybosses.js", "story.css", "ornaments.js", "charms.js", "charmstone.js", "charmlife.js", "attire.js", "tailoring.js", "joys.js", "ornaments.css", "throne.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war3.js", "town3.js", "town3mason.js", "town3paint.js", "town3homes.js", "town3walls.js", "town3gate.js", "town3castle.js", "town3works.js", "town3great.js", "town3yards.js", "town3land.js", "town3things.js", "town3air.js", "town3beasts.js", "town3folk.js", "town3watch.js", "town3fleet.js", "town3lens.js", "town3marks.js", "town3stage.js", "warlens.js", "three.min.js", "war3shader.js", "war3crowd.js", "war3land.js", "war3sky.js", "war3flora.js", "war3army.js", "war3camera.js", "war3effects.js", "war3/figures.bin", "war3/beasts.bin", "war3/grass.webp", "war3/dry.webp", "war3/mud.webp", "war3/wood.webp", "war3/rock.webp", "war3/snow.webp", "war3/bark.webp", "war3/grass-normal.webp", "war3/mud-normal.webp", "war3/town.webp", "war3/town-normal.webp", "war.css", "conquest.js", "conquest.css", "frames.js", "keepsakes.js", "charmfar.js", "toyart.js", "jubilee.js", "toys.js", "toysounds.js", "jubilee.css", "seapen.js", "isles.js", "leviathans.js", "seasigns.js", "seasounds.js", "seapaper.js", "seafight.js", "seahomes.js", "seapanel.js", "seashow.js", "seachart.js", "seachart.css", "townlist.js", "studylist.js", "crownpass.js", "shop.js", "shop.css", "townlist.css", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "words.js", "pt-units1.js", "pt-units2.js", "pt-story.js", "pt-news1.js", "pt-news2.js", "pt-page1.js", "pt-page2.js", "pt-town.js", "pt-sea.js", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "demons.js", "gloom.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "topbar.js", "help.js", "dock.js", "touch.js", "hud.css", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "banners.js", "behemoths.js", "clan.js", "clanfight.js", "clan.css", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "portraits.js", "story.js", "storyland.js", "storysounds.js", "storyfoes.js", "storybosses.js", "story.css", "ornaments.js", "charms.js", "charmstone.js", "charmlife.js", "attire.js", "tailoring.js", "joys.js", "ornaments.css", "throne.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war3.js", "town3.js", "town3mason.js", "town3paint.js", "town3homes.js", "town3walls.js", "town3gate.js", "town3castle.js", "town3works.js", "town3great.js", "town3yards.js", "town3land.js", "town3things.js", "town3air.js", "town3beasts.js", "town3folk.js", "town3watch.js", "town3fleet.js", "town3lens.js", "town3marks.js", "town3stage.js", "warlens.js", "three.min.js", "war3shader.js", "war3crowd.js", "war3land.js", "war3sky.js", "war3flora.js", "war3army.js", "war3camera.js", "war3effects.js", "war3/figures.bin", "war3/beasts.bin", "war3/grass.webp", "war3/dry.webp", "war3/mud.webp", "war3/wood.webp", "war3/rock.webp", "war3/snow.webp", "war3/bark.webp", "war3/grass-normal.webp", "war3/mud-normal.webp", "war3/town.webp", "war3/town-normal.webp", "war.css", "conquest.js", "conquest.css", "frames.js", "keepsakes.js", "charmfar.js", "toyart.js", "jubilee.js", "toys.js", "toysounds.js", "jubilee.css", "seapen.js", "isles.js", "leviathans.js", "seasigns.js", "seasounds.js", "seapaper.js", "seafight.js", "seahomes.js", "seapanel.js", "seashow.js", "seachart.js", "seachart.css", "townlist.js", "studylist.js", "crownpass.js", "shop.js", "shop.css", "townlist.css", "upright.css", "main.js", "icon.svg", "icon.png", "app.webmanifest");
     }
 
     @Override
@@ -118,16 +118,29 @@ final class RealmGame implements Page {
     }
 
     @Override
-    public synchronized void onTime(double seconds) {
+    public void onTime(double seconds) {
+        for (int due = turns.take(() -> ticksAfter(seconds)); due > 0; due--) turns.take(this::tick);
+        turns.take(() -> saveAfter(seconds));
+    }
+
+    private int ticksAfter(double seconds) {
         silence += seconds;
-        if (silence > SECONDS_ALONE) {
-            if (unsaved > 0) save();
-            return;
-        }
-        pending += seconds * speed * Realm.TICKS_PER_SECOND;
-        for (; pending >= 1; pending--) realm.advance();
-        unsaved += seconds;
-        if (unsaved > (realm.isWorld() ? SECONDS_FOR_WORLD : SECONDS_BETWEEN_SAVES)) save();
+        return silence > SECONDS_ALONE ? 0 : turns.due(seconds * speed * Realm.TICKS_PER_SECOND);
+    }
+
+    /** The player can stop the clock between two ticks. */
+    private boolean tick() {
+        if (speed > 0) realm.advance();
+        return speed > 0;
+    }
+
+    private boolean saveAfter(double seconds) {
+        boolean isAlone = silence > SECONDS_ALONE;
+        if (!isAlone) unsaved += seconds;
+        double between = realm.isWorld() ? SECONDS_FOR_WORLD : SECONDS_BETWEEN_SAVES;
+        boolean isTime = unsaved > (isAlone ? 0 : between);
+        if (isTime) save();
+        return isTime;
     }
 
     /** A closed page or a closed game: the town goes on without its player. */
@@ -164,17 +177,22 @@ final class RealmGame implements Page {
     }
 
     @Override
-    public synchronized void close() {
-        save();
+    public void close() {
+        turns.take(() -> {
+            save();
+            return null;
+        });
     }
 
     /** The query is {@code <game>-<revision>} of the last answer that the page has. Without it the answer has everything. */
     @Override
-    public synchronized String state(String query) {
-        silence = 0;
-        rest();
-        if (isAdmin) Admin.refill(realm);
-        return Json.write(view(since(query)));
+    public String state(String query) {
+        return turns.take(() -> {
+            silence = 0;
+            rest();
+            if (isAdmin) Admin.refill(realm);
+            return Json.write(view(since(query)));
+        });
     }
 
     /** @param since revision of the last answer that the page has, or 0 for everything */
@@ -225,48 +243,58 @@ final class RealmGame implements Page {
     }
 
     @Override
-    public synchronized String act(List<String> parts) {
+    public String act(List<String> parts) {
+        return turns.take(() -> answer(parts));
+    }
+
+    private String answer(List<String> parts) {
         if (isAdmin) Admin.refill(realm);
         Reply reply = switch (parts.getFirst()) {
-            case "speed" -> {
-                int wish = number(parts, 1);
-                if (!SPEEDS.contains(wish)) throw new IllegalArgumentException("Speed " + wish);
-                speed = wish;
-                yield new Reply(true, "");
-            }
-            case "new" -> {
-                int rivals = parts.size() > 1 ? number(parts, 1) : Realm.WORLD_RIVALS;
-                Level level = parts.size() > 2 ? Level.valueOf(parts.get(2)) : Level.NORMAL;
-                int size = parts.size() > 3 ? number(parts, 3) : Realm.WORLD;
-                if (!SIZES.contains(size)) throw new IllegalArgumentException("Size " + size);
-                Folk folk = parts.size() > 4 ? Folk.valueOf(parts.get(4)) : Folk.HEARTH;
-                realm = Persona.keep(realm, new Realm(seeds.getAsLong(), size, rivals, level, folk));
-                realm.shelter();
-                game++;
-                speed = 1;
-                away = null;
-                save();
-                yield new Reply(true, "");
-            }
+            case "speed" -> hurry(number(parts, 1));
+            case "new" -> begin(parts);
             case "welcome" -> {
                 away = null;
                 yield new Reply(true, "");
             }
             // The town goes to the world and keeps all that it has.
-            case "widen" -> {
-                if (!realm.canMove()) yield new Reply(false, "Your town cannot move to the world.");
-                keepOldLand();
-                realm = realm.widen(seeds.getAsLong(), Realm.WORLD, Realm.WORLD_RIVALS, Level.NORMAL);
-                realm.shelter();
-                game++;
-                save();
-                yield new Reply(true, "");
-            }
+            case "widen" -> widen();
             case "levy", "complete" -> admin(parts);
             case "buygems" -> isTestShop ? Till.give(realm, Bundle.valueOf(part(parts, 1))) : new Reply(false, "Gems are not for sale yet.");
             default -> realm.execute(Realm.PLAYER, order(moved(parts)));
         };
         return Json.write(Map.of("ok", reply.ok(), "text", reply.text()));
+    }
+
+    private Reply hurry(int wish) {
+        if (!SPEEDS.contains(wish)) throw new IllegalArgumentException("Speed " + wish);
+        speed = wish;
+        return new Reply(true, "");
+    }
+
+    /** A new game keeps only the name and the picture of the player. */
+    private Reply begin(List<String> parts) {
+        int rivals = parts.size() > 1 ? number(parts, 1) : Realm.WORLD_RIVALS;
+        Level level = parts.size() > 2 ? Level.valueOf(parts.get(2)) : Level.NORMAL;
+        int size = parts.size() > 3 ? number(parts, 3) : Realm.WORLD;
+        if (!SIZES.contains(size)) throw new IllegalArgumentException("Size " + size);
+        Folk folk = parts.size() > 4 ? Folk.valueOf(parts.get(4)) : Folk.HEARTH;
+        realm = Persona.keep(realm, new Realm(seeds.getAsLong(), size, rivals, level, folk));
+        realm.shelter();
+        game++;
+        speed = 1;
+        away = null;
+        save();
+        return new Reply(true, "");
+    }
+
+    private Reply widen() {
+        if (!realm.canMove()) return new Reply(false, "Your town cannot move to the world.");
+        keepOldLand();
+        realm = realm.widen(seeds.getAsLong(), Realm.WORLD, Realm.WORLD_RIVALS, Level.NORMAL);
+        realm.shelter();
+        game++;
+        save();
+        return new Reply(true, "");
     }
 
     /** The revision that the page has of this game, or 0. */

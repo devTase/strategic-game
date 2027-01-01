@@ -27,7 +27,8 @@ public final class WebServer implements AutoCloseable {
     public static final int DEFAULT_PORT = 7777;
     private static final int FRAME_MILLIS = 50;
     private static final double MAX_GAP_SECONDS = 1;
-    private static final Map<String, String> TYPES = Map.of("html", "text/html", "css", "text/css", "js", "text/javascript", "svg", "image/svg+xml", "webp", "image/webp", "bin", "application/octet-stream");
+    private static final Map<String, String> TYPES = Map.of("html", "text/html", "css", "text/css", "js", "text/javascript", "svg", "image/svg+xml",
+            "webp", "image/webp", "bin", "application/octet-stream", "png", "image/png", "webmanifest", "application/manifest+json");
 
     private final HttpServer server;
     private final ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();

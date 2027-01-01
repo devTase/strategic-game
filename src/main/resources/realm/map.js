@@ -19,7 +19,10 @@ const MapView = (() => {
   const TOOLS = { TREE: "axe", GOLD: "pick", STONE: "pick", BERRIES: "", MEAT: "", FISH: "" };
   let width = 0, height = 0, ratio = 1, fog, fogG, fogImage, fogArea, dim, marks = [], fogTime = 0;
 
-  function resize() {
+  /** The next picture has the new size. */
+  function resize() { width = 0; }
+  /** The new size at once. */
+  function fit() {
     ratio = Math.min(2, devicePixelRatio || 1); width = canvas.clientWidth; height = canvas.clientHeight;
     canvas.width = width * ratio; canvas.height = height * ratio;
     SmallMap.resize(ratio);
@@ -216,7 +219,7 @@ const MapView = (() => {
   }
 
   function draw(now, seconds) {
-    if (!width) resize();
+    if (!width) fit();
     g.setTransform(ratio, 0, 0, ratio, 0, 0); g.fillStyle = "#0b0906"; g.fillRect(0, 0, width, height);
     const z = camera.zoom;
     g.setTransform(ratio * z, 0, 0, ratio * z, ratio * (width / 2 - camera.x * z), ratio * (height / 2 - camera.y * z));
@@ -641,5 +644,5 @@ const MapView = (() => {
     return [...Realm.units.values()].filter(u => { const [x, y] = toScreen(u.x, u.y); return u.owner === 0 && x >= x0 && x <= x1 && y - 10 * camera.zoom >= y0 - 12 && y - 10 * camera.zoom <= y1; });
   }
 
-  return { start, stretch, draw, noise, look, pan, slide, zoom, pick, inBox, toMap, toScreen, mark, signOf, resize, ageOf, camera, canvas, soundOf: by => SHOTS[by] ?? "arrow" };
+  return { start, stretch, draw, noise, look, pan, slide, zoom, pick, inBox, toMap, toScreen, mark, signOf, resize, fit, ageOf, camera, canvas, soundOf: by => SHOTS[by] ?? "arrow" };
 })();
