@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * The words that an agent can write in the JSON mode. An order has the same parts as the one of the page, which
- * {@link RealmGame}, {@link Campaign} and {@link Fellows} read.
+ * {@link RealmGame} and the classes that it asks read.
  */
 final class OrderList {
     static final List<String> COMMANDS = """
@@ -129,6 +129,29 @@ final class OrderList {
             clan smite
             clan brace
             clan retreat
+            plant <ORNAMENT> <x> <y>
+            pave <ORNAMENT> <x> <y> <x> <y>: a way or a hedge in a line
+            sweep - <x> <y> <x> <y>: takes ways and hedges away
+            shift <piece> <x> <y>
+            putaway <piece>: an ornament goes to the store
+            tailor <ATTIRE>: buy clothes
+            wear <HERO> [ATTIRE]
+            fair prize <step>: a prize of the event of the week
+            fair touch <toy> [part]
+            fair wear [JUBILEE]
+            fair close
+            sea depart <squad> <barrels> <mark> <own or rent>
+            sea steer <mark>
+            sea choose <0 or 1>
+            sea explore <place>
+            sea engage
+            sea act <HELM>
+            sea back
+            sea home
+            sea trade <TRIBE>
+            sea settle
+            sea raise <colony> <HUT>
+            sea giveup <colony>
             new [rivals] [LEVEL] [size] [FOLK]: a new game. The size is 1200 with 99 rivals, or 240 or 320 with 0 to 3
             widen: the town goes to a world
             levy <KIND>: 100 soldiers, only with --admin

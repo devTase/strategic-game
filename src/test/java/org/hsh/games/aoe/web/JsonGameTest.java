@@ -291,10 +291,12 @@ class JsonGameTest {
     @Test
     void theListHasEachOrderOfThePage() throws IOException {
         Set<String> expected = new TreeSet<>();
-        for (String file : List.of("RealmGame", "Campaign")) expected.addAll(cases(file));
-        expected.removeAll(Set.of("speed", "welcome", "clan"));
+        for (String file : List.of("RealmGame", "Campaign", "Adornment")) expected.addAll(cases(file));
+        expected.removeAll(Set.of("speed", "welcome", "clan", "fair", "sea"));
         for (String order : cases("Fellows")) expected.add("clan " + order);
-        Set<String> listed = OrderList.ORDERS.stream().map(o -> o.startsWith("clan ") ? o.replaceFirst("^(clan \\w+).*", "$1") : o.split("[ :]")[0]).collect(Collectors.toCollection(TreeSet::new));
+        for (String order : cases("Fairground")) expected.add("fair " + order);
+        for (String order : cases("Sailing")) expected.add("sea " + order);
+        Set<String> listed = OrderList.ORDERS.stream().map(o -> o.matches("(clan|fair|sea) .*") ? o.replaceFirst("^(\\w+ \\w+).*", "$1") : o.split("[ :]")[0]).collect(Collectors.toCollection(TreeSet::new));
         // These two have no case of their own.
         expected.addAll(Set.of("govern", "step"));
         assertEquals(expected, listed);
@@ -323,7 +325,7 @@ class JsonGameTest {
     private static String word(String part) {
         if (part.contains(" or ") && !part.matches(".*(unit|site|node|farm|deal|battalion|squad|town) or.*|.* or 0")) return part.split(" or ")[0];
         return switch (part) {
-            case "CHOICE", "BOON", "ODDS", "FORMATION", "WEAVE", "EMBLEM" -> firstOf(part);
+            case "ORNAMENT", "ATTIRE", "JUBILEE", "HELM", "TRIBE", "HUT", "CHOICE", "BOON", "ODDS", "FORMATION", "WEAVE", "EMBLEM" -> firstOf(part);
             default -> WORDS.getOrDefault(part, "1");
         };
     }
