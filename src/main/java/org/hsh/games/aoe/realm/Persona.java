@@ -41,6 +41,7 @@ public final class Persona {
         Lord to = fresh.lords.get(Realm.PLAYER);
         to.title = from.title;
         to.face = from.face;
+        Fairs.keep(from, to);
         return fresh;
     }
 

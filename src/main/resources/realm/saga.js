@@ -27,8 +27,8 @@ const Saga = { isOpen: false };
   /** The button on the map: the prizes that wait, and the way to the next one. */
   function button() {
     if (!now()) return false;
-    const count = waiting();
-    return h("button", { key: "saga", class: `hero road ${count ? "calls" : ""}`, title: Realm.rules.sagas[now().id].label, "aria-label": count ? `Saga, ${count} for you` : "Saga", onclick: open }, pic("sign:saga"), count > 0 && h("b", {}, count), Panel.meter(part(), true));
+    const count = waiting() + Jubilee.waiting();
+    return h("button", { key: "saga", class: `hero road ${count ? "calls" : ""}`, title: Realm.rules.sagas[now().id].label, "aria-label": count ? `Saga, ${count} for you` : "Saga", onclick: () => { Jubilee.prefer(waiting() > 0); open(); Jubilee.center(); } }, pic("sign:saga"), count > 0 && h("b", {}, count), Panel.meter(part(), true));
   }
 
   async function take(step) {
@@ -39,6 +39,7 @@ const Saga = { isOpen: false };
 
   function draw() {
     if (!Saga.isOpen || !now()) return;
+    if (Jubilee.isTab) { patch(box, Jubilee.page()); return; }
     if (Story.isTab) { patch(box, Story.page()); return; }
     const saga = Realm.rules.sagas[now().id], { from, to } = gap(), days = now().days;
     patch(box, h("div", { key: "road", class: `book road ${now().id}` },

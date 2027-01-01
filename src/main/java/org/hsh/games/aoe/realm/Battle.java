@@ -272,6 +272,7 @@ final class Battle {
             teach(by, enemy.kind.lesson(), enemy.x, enemy.y);
             lose(enemy, by);
             Spoils.fall(realm, owner, enemy);
+            Fairs.hunt(realm, owner, enemy);
             if (enemy.kind == Kind.DEER) butcher(enemy);
             return;
         }

@@ -86,9 +86,8 @@ final class Ordeals {
     }
 
     private String noSquad(int number) {
-        Squad squad = lord.squad(number);
-        if (squad == null) return "There is no such squad.";
-        if (squad.journey != null) return "This squad is on a mission.";
+        String away = lord.away(number);
+        if (away != null) return away;
         return squad(number).isEmpty() ? "Nobody is in this squad." : null;
     }
 

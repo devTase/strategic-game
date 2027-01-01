@@ -63,6 +63,8 @@ public final class Site implements Serializable {
     int level;
     /** The tick when the next level is ready, or 0 if nobody works on it. */
     int levelAt;
+    /** More health from a colony, as a part of one. */
+    double bronze;
     /** Soldiers who stand on it. They are not on the map. */
     List<Unit> guards = new ArrayList<>();
 
@@ -84,7 +86,7 @@ public final class Site implements Serializable {
 
     /** Gives it the material of this age and the health of its level. The part of its health that is left stays the same. */
     void improve(Age age) {
-        double now = structure.hp(age) * Upgrades.health(level);
+        double now = structure.hp(age) * Upgrades.health(level) * (1 + bronze);
         if (now == most) return;
         hp = isDamaged() ? hp * now / most : now;
         most = now;

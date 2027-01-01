@@ -254,9 +254,11 @@ final class Valley {
         realm.lords.set(Realm.PLAYER, lord);
         lord.plot.move();
         realm.plots = new Plots(realm);
+        new Ornaments(realm, lord).arrive(left, top, this::isInside);
         for (Lord other : realm.lords.subList(1, realm.lords.size())) other.seen.removeIf(id -> !realm.sites.containsKey(id));
         lord.tell(Notice.Tone.GOOD, realm.isWorld() ? "Your town is in the world now. 99 other towns live here." : "Your valley is part of a larger land now. Other towns live here too.", -1, -1);
         new Conquest(realm, lord).leave();
+        new Fairs(realm, lord).move();
     }
 
     /** Nobody can stand in the water or in a tree of the other map. */

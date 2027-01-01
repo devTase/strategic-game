@@ -80,6 +80,7 @@ final class Lookout {
                 if (!lord.known.add(tx, ty)) continue;
                 isNew = true;
                 learn(lord, tx, ty);
+                if (view != null) lord.fair.did(Merit.LAND, 1);
             }
         }
         return isNew;

@@ -105,6 +105,7 @@ const SmallMap = {};
     for (const site of Realm.towns) if (!site.owner || isOn(site)) { const [x, y, isHere] = pin(site.x + 2, site.y + 2); house(x, y, (isHere ? 5 : 6) * ratio, lightOf(site.owner)); }
     for (const d of dens) if (isOn(d)) den(...spot(d.x + .5, d.y + .5), 4.4 * ratio);
     for (const d of Deals.all()) if (isOn(d)) bale(...spot(d.x + .5, d.y + .5), 4 * ratio, Deals.inkOf(d));
+    for (const t of Toys.all()) if (isOn(t)) Toys.dot(g, ...spot(t.x + .5, t.y + .5), 4 * ratio);
     const hunt = Realm.state.hunt, tale = Tale.spot(), { throne } = Realm.state;
     if (throne) event(...pin(...throne.place).slice(0, 2), 10 * ratio, throne.holder < 0 ? "throne" : "CROWN", Gloom.inkOf(throne));
     if (hunt) { const [x, y, isHere] = pin(...hunt.spot ?? hunt.circle); if (hunt.spot || !isHere) cross(x, y, 4 * ratio); }

@@ -23,6 +23,7 @@ final class Absence {
 
     Away pass(long seconds) {
         int prize = lord.prize;
+        lord.fair.isAsleep = true;
         List<Integer> stock = work(Math.min(seconds, WORK_SECONDS));
         if (!lord.isFallen) rest((int) (Math.min(seconds, MAX_REST) * Realm.TICKS_PER_SECOND));
         return new Away(seconds, stock, prize);
@@ -31,9 +32,10 @@ final class Absence {
     private List<Integer> work(long seconds) {
         List<Integer> stock = new ArrayList<>();
         Conquest conquest = new Conquest(realm, lord);
+        Colonies colonies = new Colonies(realm, lord);
         for (Stuff stuff : Stuff.values()) {
-            double income = lord.income[stuff.ordinal()] + conquest.perSecond(stuff);
-            double gain = lord.isFallen ? 0 : income * seconds / WORK_PART * (1 + lord.gain(Research.NIGHT_CLERKS));
+            double income = (lord.income[stuff.ordinal()] + conquest.perSecond(stuff)) * seconds + colonies.sent(stuff, seconds);
+            double gain = lord.isFallen ? 0 : income / WORK_PART * (1 + lord.gain(Research.NIGHT_CLERKS));
             lord.stock[stuff.ordinal()] += gain;
             stock.add((int) Math.round(gain));
         }
@@ -57,7 +59,13 @@ final class Absence {
         lord.lurker.rest(realm, lord, passed);
         realm.quests.check(lord);
         realm.merchant.check(lord);
+        elsewhere(passed);
+    }
+
+    /** What goes on outside the map. */
+    private void elsewhere(int passed) {
         new Academy(realm, lord).work(passed);
         new Clans(realm, lord).rest(passed);
+        new Expeditions(realm, lord).rest(passed);
     }
 }

@@ -4,7 +4,10 @@ const Missions = (() => {
   const box = document.getElementById("quests"), pic = (name, props) => Panel.picture(name, props);
   let isOpen = false, squad = null;
 
-  function open(number) { Books.close(); isOpen = true; squad = number ?? squad; box.hidden = false; draw(); box.querySelector(".close")?.focus(); }
+  function open(number, isChart = false) { Books.close(); isOpen = true; Sea.isTab = isChart; squad = number ?? squad; box.hidden = false; turn(isChart); box.querySelector(".close")?.focus(); }
+  function turn(isChart) { Sea.isTab = isChart; draw(); if (isChart) requestAnimationFrame(Sea.frame); }
+  /** In a fight at sea the keys belong to the ship. */
+  function key(e) { if (e.key === "Escape") close(); else SeaFight.key(e); }
   function close() { isOpen = false; box.hidden = true; }
 
   const isReady = s => s.leader && !s.mission && s.isHome;
@@ -13,16 +16,17 @@ const Missions = (() => {
 
   function draw() {
     if (!isOpen || !Realm.state) return;
+    if (Sea.isTab) { patch(box, Sea.draw()); return; }
     const s = Realm.state, all = s.squads.filter(x => x.count);
     if (!all.some(x => x.number === squad)) squad = (all.find(isReady) ?? all.find(x => !x.mission) ?? all[0])?.number ?? null;
     const own = all.find(x => x.number === squad);
-    patch(box, h("div", { class: "book board" },
-      h("header", {}, h("h1", {}, "Missions"), h("button", { class: "plain", onclick: () => Squads.open(squad) }, "Squads"), h("button", { class: "plain close", onclick: close }, "Close")),
+    patch(box, h("div", { key: "board", class: "book board" },
+      h("header", {}, Sea.tabs(), h("button", { class: "plain", onclick: () => Squads.open(squad) }, "Squads"), h("button", { class: "plain close", onclick: close }, "Close")),
       all.length ? h("ul", { class: "squads" }, all.map(x => h("li", { key: x.number }, h("button", { class: x.mission ? "away" : null, "aria-pressed": String(x.number === squad), onclick: () => { squad = x.number; draw(); } },
           pic(Panel.squadFace(x)), h("span", {}, h("b", {}, `Squad ${x.number}`), x.mission ? h("small", {}, x.isRecalled ? "On its way home" : Realm.rules.missions[x.mission].label) : h("small", { title: "Strength" }, pic("sign:attack"), x.strength)),
-          x.mission && h("em", {}, clock(x.left)), x.mission && !x.isRecalled && Panel.meter(1 - x.left / Research.sooner("ROAD_MAPS", Realm.rules.missions[x.mission].ticks), true)))))
+          x.mission && h("em", {}, clock(x.left)), x.mission && x.mission !== "SEA" && !x.isRecalled && Panel.meter(1 - x.left / Research.sooner("ROAD_MAPS", Realm.rules.missions[x.mission].ticks), true)))))
         : h("p", {}, "Select a hero and some soldiers, and press Control + 1. Then they are squad 1."),
-      own?.mission && !own.isRecalled && h("div", { class: "back" }, h("span", {}, `${own.chance}% success`), h("button", { class: "plain", title: "The squad comes home without a prize", onclick: () => Main.order("recall", own.number) }, "Call back")),
+      own?.mission && own.mission !== "SEA" && !own.isRecalled && h("div", { class: "back" }, h("span", {}, `${own.chance}% success`), h("button", { class: "plain", title: "The squad comes home without a prize", onclick: () => Main.order("recall", own.number) }, "Call back")),
       h("ul", { class: "offers" }, s.offers.map(o => offer(o, own)))));
   }
 
@@ -35,5 +39,5 @@ const Missions = (() => {
           : h("small", {}, "Needs a hero"))));
   }
 
-  return { open, close, draw, loot, isReady, get isOpen() { return isOpen; } };
+  return { open, turn, close, draw, loot, isReady, get isOpen() { return isOpen; }, get key() { return Sea.isTab && SeaFight.isOn ? key : undefined; } };
 })();

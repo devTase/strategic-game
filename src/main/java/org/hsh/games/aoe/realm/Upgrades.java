@@ -89,7 +89,7 @@ final class Upgrades {
 
     /** The same with what the town learned. */
     static int ticks(Site site, Lord lord) {
-        return (int) Math.round(ticks(site) / (1 + lord.gain(Research.MASTER_MASONS)));
+        return (int) Math.round(ticks(site) / (1 + lord.gain(Research.MASTER_MASONS) + lord.atlas.good(Isle.TURTLE)));
     }
 
     /** Null if the next level can start. The price is not a part of this. */
@@ -111,6 +111,7 @@ final class Upgrades {
         site.levelAt = 0;
         site.level++;
         site.improve(lord.age);
+        lord.fair.did(Merit.LEVEL, 1);
         if (site.structure == Structure.TOWN_CENTER) tell(lord, site);
     }
 

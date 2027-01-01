@@ -104,7 +104,7 @@ final class Caravans {
             return;
         }
         unit.load = Stuff.GOLD;
-        double more = 1 + realm.upgrades.best(unit.owner, Structure.MARKET) + realm.lords.get(unit.owner).gain(Research.TRADE_ROUTES);
+        double more = 1 + realm.upgrades.best(unit.owner, Structure.MARKET) + realm.lords.get(unit.owner).gain(Research.TRADE_ROUTES) + (unit.kind == Kind.CART ? realm.lords.get(unit.owner).atlas.good(Isle.CORAL) : 0);
         unit.amount = Math.max(1, (int) Math.round(more * gold(Math.hypot(home.centreX() - market.centreX(), home.centreY() - market.centreY()))));
         realm.lords.get(market.owner).stock[Stuff.GOLD.ordinal()] += unit.amount * SHARE;
         realm.bond(unit.owner, market.owner).trust(market.owner, VISIT_TRUST);
@@ -116,6 +116,7 @@ final class Caravans {
         lord.stock[unit.load.ordinal()] += unit.amount;
         lord.brought[unit.load.ordinal()] += unit.amount;
         if (unit.load == Stuff.GOLD) lord.traded += unit.amount;
+        lord.fair.did(Merit.LOAD, 1);
         if (unit.owner == Realm.PLAYER) {
             lord.gems += Venture.of(unit).gems;
             unit.venture.count(unit.load, unit.amount);

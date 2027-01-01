@@ -157,14 +157,22 @@ final class Lord implements Serializable {
     /** The battalions and the wars. Only the player has some. */
     Host host = new Host();
     Fellowship fellowship = new Fellowship();
+    /** The unknown sea. Only the player goes there. */
+    Atlas atlas = new Atlas();
     /** The story of the First Hearth. Only the one of the player goes on. */
     Plot plot = new Plot();
+
+    /** The ornaments of the town and the clothes of its heroes. Only the player has some. */
+    Decor decor = new Decor();
 
     /** The man who explores the land. Only the player sends him out. */
     Lurker lurker = new Lurker();
 
     /** The saga of the town, or null before the first real day. */
     Chronicle chronicle;
+
+    /** The event of the week. Only the player has one. */
+    Fair fair = new Fair();
 
     /** What the villagers brought home in this second, and in a normal second of the last minutes. */
     double[] brought = new double[Stuff.values().length];
@@ -219,7 +227,11 @@ final class Lord implements Serializable {
         if (host == null) host = new Host();
         if (host.dominion == null) host.dominion = new Dominion();
         if (fellowship == null) fellowship = new Fellowship();
+        if (atlas == null) atlas = new Atlas();
         if (plot == null) plot = new Plot();
+        if (decor == null) decor = new Decor();
+        if (fair == null) fair = new Fair();
+        fair.update();
     }
 
     /** New medals and researches begin at zero. */
@@ -273,6 +285,7 @@ final class Lord implements Serializable {
 
     void did(Duty duty, int amount) {
         deeds[duty.ordinal()] += amount;
+        fair.did(Merit.of(duty), amount);
     }
 
     int craft(Craft craft) {
@@ -310,6 +323,24 @@ final class Lord implements Serializable {
     /** Null if there is no squad with this number. */
     Squad squad(int number) {
         return number >= 1 && number <= Squad.COUNT ? squads.get(number - 1) : null;
+    }
+
+    /** Why this squad cannot do something now, or null if it is not away. */
+    String away(int number) {
+        Squad squad = squad(number);
+        if (squad == null) return "There is no such squad.";
+        if (squad.journey != null) return "This squad is on a mission.";
+        return atlas.isAtSea(squad) ? "This squad is at sea." : null;
+    }
+
+    /** Nobody of a fallen town comes back from a place outside the map. */
+    void fall() {
+        isFallen = true;
+        for (Squad squad : squads) squad.journey = null;
+        delve = null;
+        duel = null;
+        host = new Host();
+        atlas = new Atlas();
     }
 
     /** One time each second. In the winter the farms rest, but the town does not forget what they give. */

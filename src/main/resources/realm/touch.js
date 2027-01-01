@@ -24,7 +24,7 @@ const Lasso = {
   /** Milliseconds until a finger that stays still is the right button, and the pixels that a still finger can move. */
   const HOLD = 420, STILL = 10;
   const canvas = MapView.canvas, ring = document.getElementById("hold"), fingers = new Map();
-  /** What the fingers do: wait, move, box, place, line, zoom, or rest until all of them are gone. */
+  /** What the fingers do: wait, move, box, place, line, adorn, zoom, or rest until all of them are gone. */
   let mode = null, first = null, timer = 0, isLineStart = false;
 
   const isHeld = () => !ring.hidden;
@@ -45,11 +45,14 @@ const Lasso = {
     fingers.set(e.pointerId, finger);
     if (fingers.size > 1) { interrupt(); return; }
     first = finger;
-    if (Realm.ghost) startBuilding(finger); else wait(finger);
+    if (Ornaments.isInHand()) { mode = "adorn"; Ornaments.press(finger.x, finger.y); }
+    else if (Realm.ghost) startBuilding(finger);
+    else if (!Realm.isAiming && Toys.press(finger.x, finger.y)) mode = "rest";
+    else wait(finger);
   }
   /** One more finger ends what the first one did. */
   function interrupt() {
-    if (mode === "line" && isLineStart) Realm.ghost.from = null;
+    if ((mode === "line" && isLineStart || mode === "adorn") && Realm.ghost) Realm.ghost.from = null;
     stop(); mode = fingers.size === 2 ? "zoom" : "rest";
   }
   function startBuilding({ x, y }) {
@@ -87,6 +90,7 @@ const Lasso = {
     if (mode === "move") MapView.pan(finger.x - x, finger.y - y);
     finger.x = x; finger.y = y;
     if (mode === "box") Lasso.draw(finger);
+    if (mode === "adorn" && Ornaments.isInHand()) Ornaments.follow(x, y);
     if ((mode === "place" || mode === "line") && Realm.ghost) Main.moveGhost(x, y);
   }
 
@@ -102,15 +106,16 @@ const Lasso = {
     lift(e); endHold();
     if (last === "box") Lasso.end(finger, false);
     else if (last === "line") Main.endLine(isLineStart);
+    else if (last === "adorn") Ornaments.release();
     else if (last === "place" && Realm.ghost) Main.build(false);
     else if (last === "wait" && wasHeld) Main.direct(finger.x, finger.y);
     else if (last === "wait") tap(finger.x, finger.y);
   }
 
-  /** With own people selected a tap on the ground, on an enemy or on something to gather is an order. All other things are selected. */
+  /** With own people selected a tap on the ground or an ornament, on an enemy or on something to gather is an order. All other things are selected. */
   function tap(x, y) {
     if (Realm.isAiming) { Main.march(x, y, false); return; }
-    const thing = MapView.pick(x, y), units = Main.chosenUnits();
+    const units = Main.chosenUnits(), thing = MapView.pick(x, y, t => !t.charm || !units.length);
     const isOrder = thing ? units.length && (isWork(thing, units) || isFoe(thing)) : units.length || isLurkerChosen();
     if (isOrder) Main.direct(x, y); else Main.click(x, y, false);
   }

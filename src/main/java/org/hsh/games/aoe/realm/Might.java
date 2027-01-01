@@ -94,7 +94,7 @@ final class Might {
         if (unit.pet != null) return 0;
         Kind kind = unit.kind;
         Research own = kind.isRider() ? Research.SADDLES : kind.isShip() ? Research.NAVAL_GUNS : !kind.isFoot() ? null : kind.reach > 0 ? Research.LONG_RANGES : Research.FOOTWORK;
-        return lord.gain(Research.ART_OF_WAR) + (own == null ? 0 : lord.gain(own));
+        return lord.atlas.good(Isle.FIRE) + lord.gain(Research.ART_OF_WAR) + (own == null ? 0 : lord.gain(own));
     }
 
     int armour(Unit unit) {
@@ -145,7 +145,7 @@ final class Might {
         double base = unit.hero != null ? unit.hero.speed() : unit.kind.speed;
         Lord lord = lord(unit);
         if (lord == null) return base * realm.stable.knacks.slow(unit) * Foes.pace(unit);
-        double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0) + (unit.kind.isShip() ? lord.estate.sail : 0) + (realm.powers.has(Power.WIND, unit) ? Powers.WIND_WALK : 0) + lord.gain(walk(unit.kind));
+        double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0) + (unit.kind.isShip() ? lord.estate.sail : 0) + (realm.powers.has(Power.WIND, unit) ? Powers.WIND_WALK : 0) + lord.gain(walk(unit.kind)) + (unit.hero != null || unit.kind.canJoin() ? lord.atlas.good(Isle.BIRD) : 0);
         return base * (1 + more) * (realm.tales.isSick(unit) ? Tales.SICK_WALK : 1) * realm.stable.knacks.slow(unit);
     }
 
@@ -161,7 +161,7 @@ final class Might {
 
     private static double skill(Lord lord, Stuff stuff) {
         return switch (stuff) {
-            case FOOD -> Relic.FIELD * lord.relic(Relic.DISC) + (lord.folk == Folk.HEARTH ? Folk.FARM : 0) + Museum.bonus(lord, Trove.HARVEST);
+            case FOOD -> lord.atlas.good(Isle.PALM) + Relic.FIELD * lord.relic(Relic.DISC) + (lord.folk == Folk.HEARTH ? Folk.FARM : 0) + Museum.bonus(lord, Trove.HARVEST);
             case WOOD -> Relic.FIELD * lord.relic(Relic.DISC) + (lord.folk == Folk.WOOD ? Folk.LUMBER : 0) + Museum.bonus(lord, Trove.HARVEST);
             case GOLD, STONE -> Relic.MINE * lord.relic(Relic.LAMP) + (lord.folk == Folk.STONE ? Folk.MINE : 0) + Museum.bonus(lord, Trove.KINGS);
         };

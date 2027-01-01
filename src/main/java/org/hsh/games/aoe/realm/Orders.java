@@ -77,6 +77,8 @@ final class Orders {
             case Order.Service o -> new Services(realm, lord).execute(o);
             case Order.Campaign o -> new WarOrders(realm, lord).execute(o);
             case Order.Union o -> new Clans(realm, lord).execute((ClanOrder) o);
+            case Order.Adorn o -> new Ornaments(realm, lord).execute((DecorOrder) o);
+            case Order.Sail o -> new Expeditions(realm, lord).execute((SeaOrder) o);
             case Order.Hatch o -> hatch(o);
             case Order.Follow o -> follow(o);
             case Order.ReadMap o -> readMap();
@@ -416,8 +418,8 @@ final class Orders {
 
     private Reply form(Order.Form o) {
         Squad squad = lord.squad(o.squad());
-        if (squad == null) return Reply.no("There is no such squad.");
-        if (squad.journey != null) return Reply.no("This squad is on a mission.");
+        String away = lord.away(o.squad());
+        if (away != null) return Reply.no(away);
         List<Unit> group = own(o.units()).stream().filter(u -> u.kind.canJoin()).toList();
         if (group.isEmpty() && !o.units().isEmpty()) return Reply.no("Only soldiers on land and heroes can be in a squad.");
         for (Unit unit : realm.voyages.squad(lord, squad.number)) unit.squad = 0;
@@ -451,9 +453,9 @@ final class Orders {
     private Reply send(Order.Send o) {
         Squad squad = lord.squad(o.squad());
         Offer offer = lord.offers.stream().filter(x -> x.id() == o.offer()).findFirst().orElse(null);
-        if (squad == null) return Reply.no("There is no such squad.");
+        String away = lord.away(o.squad());
+        if (away != null) return Reply.no(away);
         if (offer == null) return Reply.no("This mission is not there any more.");
-        if (squad.journey != null) return Reply.no("This squad is on a mission.");
         List<Unit> people = realm.voyages.squad(lord, squad.number);
         if (Quests.leader(people) == null) return Reply.no("A hero must lead the squad.");
         if (people.stream().anyMatch(u -> u.task == Task.FIGHT)) return Reply.no("This squad fights now.");
@@ -496,10 +498,9 @@ final class Orders {
             if (hero.unit == Hero.AWAY) return Reply.no(hero.champion.label + " is away.");
             own = realm.arena.alone(lord, hero, 1);
         } else {
-            Squad squad = lord.squad(o.squad());
-            if (squad == null) return Reply.no("There is no such squad.");
-            if (squad.journey != null) return Reply.no("This squad is on a mission.");
-            own = realm.arena.team(lord, realm.quests.units(lord, squad.number), 1);
+            String away = lord.away(o.squad());
+            if (away != null) return Reply.no(away);
+            own = realm.arena.team(lord, realm.quests.units(lord, o.squad()), 1);
             if (Quests.leader(own) == null) return Reply.no("A hero must lead the squad.");
             if (own.size() < 2) return Reply.no("Put some soldiers in this squad first.");
         }

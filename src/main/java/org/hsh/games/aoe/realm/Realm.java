@@ -345,6 +345,7 @@ public final class Realm implements Serializable {
         daily.dawn(lord, day);
         Sagas.dawn(this, lord, day);
         new Clans(this, lord).dawn(day);
+        new Fairs(this, lord).dawn(day);
     }
 
     public int ticks() {
@@ -365,6 +366,7 @@ public final class Realm implements Serializable {
             if (lord.duel != null) arena.advance(lord);
             if (lord.host.war != null) new Campaigns(this, lord).advance();
             if (lord.fellowship.ordeal != null) new Ordeals(this, lord).advance();
+            if (lord.atlas.isFighting()) new Broadsides(this, lord).advance();
         }
         for (Site site : new ArrayList<>(sites.values())) {
             if (!site.isReady || site.hp <= 0) continue;
@@ -412,6 +414,9 @@ public final class Realm implements Serializable {
         new Academy(this, lord).check();
         new Campaigns(this, lord).check();
         new Clans(this, lord).check();
+        new Ornaments(this, lord).check();
+        new Fairs(this, lord).check();
+        new Expeditions(this, lord).check();
     }
 
     /** Makes room for more land. All that is on the map moves by (dx, dy), and the new tiles are empty. */
@@ -444,6 +449,8 @@ public final class Realm implements Serializable {
             if (lord.delve != null) lord.delve.shift(dx, dy, old, now);
             if (lord.hunt != null) lord.hunt.shift(dx, dy);
             lord.plot.shift(dx, dy, old, now);
+            lord.decor.shift(dx, dy);
+            lord.fair.shift(dx, dy);
         }
         shots.replaceAll(s -> new Shot(s.tick, s.fromX + dx, s.fromY + dy, s.toX + dx, s.toY + dy, s.by, s.from));
         fallen.replaceAll(f -> new Fallen(f.tick, f.id, f.kind, f.owner, f.x + dx, f.y + dy, f.by, f.gold));
@@ -775,6 +782,7 @@ public final class Realm implements Serializable {
     Site put(Site site) {
         sites.put(site.id, site);
         census.add(site);
+        new Ornaments(this, lords.getFirst()).yieldTo(site);
         for (int ty = site.y; ty < site.y + site.structure.size; ty++) {
             for (int tx = site.x; tx < site.x + site.structure.size; tx++) siteAt[ty * size + tx] = site.id;
         }
@@ -823,7 +831,7 @@ public final class Realm implements Serializable {
     void tire(Unit unit) {
         unit.hero.unit = 0;
         unit.hero.squad = unit.squad;
-        unit.hero.readyAt = tick + (int) (REST_TICKS / (1 + upgrades.best(unit.owner, Structure.HERO_HALL) + lords.get(unit.owner).gain(Research.HOT_BATHS)));
+        unit.hero.readyAt = tick + (int) (REST_TICKS / (1 + upgrades.best(unit.owner, Structure.HERO_HALL) + lords.get(unit.owner).gain(Research.HOT_BATHS) + lords.get(unit.owner).atlas.good(Isle.ICE)));
     }
 
     /** Puts a hero of the hall on the map. */
@@ -1167,13 +1175,9 @@ public final class Realm implements Serializable {
         if (lord.hasSeat && lord.folk == Folk.SAND) lord.stock[Stuff.GOLD.ordinal()] += Folk.INN;
         Rates.recover(lord.rates);
         if (census.sites(lord.id).stream().anyMatch(s -> s.owner == lord.id && s.isReady && s.structure == Structure.TOWN_CENTER)) return;
-        lord.isFallen = true;
+        lord.fall();
         units.values().removeIf(u -> u.owner == lord.id);
         census.sites(lord.id).forEach(Site::empty);
-        for (Squad squad : lord.squads) squad.journey = null;
-        lord.delve = null;
-        lord.duel = null;
-        lord.host = new Host();
         for (Lord other : lords) {
             if (World.hears(this, other.id, lord.id)) other.tell(other == lord ? Notice.Tone.ALARM : Notice.Tone.GOOD, other == lord ? "Your town has fallen." : lord.name() + " has fallen.", -1, -1);
         }

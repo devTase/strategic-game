@@ -67,8 +67,18 @@ const Dock = {
     const news = Clan.waiting(), show = isClan => { Council.open(); Council.turn(isClan); };
     return [{ ...towns, act: () => show(false), calls: Math.max(0, towns.calls - news) }, tile("Clan", "sign:sagaflag", () => show(true), { calls: news })];
   }
+  /** The saga, the story and the event of the week are three tiles for one window. The button of the saga counts the event too. */
+  function tales(s) {
+    const saga = from("Saga", Saga.button()), prizes = Jubilee.waiting();
+    return [
+      { ...saga, act: () => { Story.isTab = Jubilee.isTab = false; Saga.open(); }, calls: Math.max(0, saga.calls - prizes), note: null },
+      tile("Story", "talker:OONA", () => Story.open()),
+      s.fair.event && tile("Event", `sign:toy${s.fair.event}`, () => { Jubilee.open(); Jubilee.center(); }, { calls: prizes }),
+    ];
+  }
+  const chart = s => s.sea && tile("Chart", "sign:seachart", () => Sea.open(), { calls: Sea.waits() });
   const ranking = s => s.lords.length > 1 && tile("Ranking", "sign:star", () => turn("ranking"));
-  const world = s => [...neighbours(), from("Saga", Saga.button()), tile("Story", "talker:OONA", () => Story.open()), ranking(s)];
+  const world = s => [...neighbours(), ...tales(s), chart(s), ranking(s)];
 
   /** The groups with at least one tile. A town that has fallen can only look at the others. */
   function groups() {

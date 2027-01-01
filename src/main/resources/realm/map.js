@@ -223,7 +223,7 @@ const MapView = (() => {
     const view = { left: camera.x - width / 2 / z, right: camera.x + width / 2 / z, top: camera.y - height / 2 / z, bottom: camera.y + height / 2 / z };
     if (Ground.turn(Realm.state.season.id, Realm.state.season.isFrozen)) SmallMap.renew();
     Ground.draw(g, view); Ground.glitter(g, view, now); Gloom.ground(g, toPlane, view); drawHunt(now); wardGround(now, seconds); Tale.ground(g, toPlane, now); Spells.ground(g, toPlane, now);
-    const isNear = (px, py, margin) => px > view.left - margin && px < view.right + margin && py > view.top - margin && py < view.bottom + margin + 60;
+    const isNear = (px, py, margin) => px > view.left - margin && px < view.right + margin && py > view.top - margin && py < view.bottom + margin + 60; Ornaments.ground(g, isNear, now);
 
     // Rings are on the ground, below everything that stands.
     for (const id of Realm.selection) {
@@ -246,20 +246,20 @@ const MapView = (() => {
     }
     nodesIn(view.left - 70, view.right + 70, view.top - 50, view.bottom + 110, node => things.push([node.x + node.y + 1, 1, node]));
     for (const unit of Realm.units.values()) if (isNear(...toPlane(unit.x, unit.y), 30)) things.push([unit.x + unit.y, 2, unit]);
-    things.push(...Deals.things(isNear), ...StoryLand.things(isNear));
+    things.push(...Deals.things(isNear), ...StoryLand.things(isNear), ...Ornaments.things(isNear), ...Toys.things(isNear), ...Jubilee.things());
     things.sort((a, b) => a[0] - b[0]);
     drawFallen(now);
     for (const [, type, thing] of things) {
       if (type === 0) drawSite(thing, now);
       else if (type === 1) { picture(nodeArt(thing), ...nodePlace(thing)); if (thing.growth === "FISH") leap(thing, now); }
-      else if (type === 3) (thing.prop ? StoryLand : Deals).stand(g, thing);
+      else if (type === 3) (thing.prop ? StoryLand : thing.charm ? Ornaments : thing.stall ? Deals : Toys).stand(g, thing);
       else drawUnit(thing, now);
     }
     drawArrows(now); drawDust(now);
     drawFog(seconds);
     wardDome(now); Spells.air(g, toPlane, now); Tale.air(g, toPlane, now); Lurker.air(g, toPlane);
     // In the night of the red moon, there is light at the houses.
-    const lamps = Realm.state.siege.isNight ? things.filter(([, type, site]) => type === 0 && site.built === 1 && !["FARM", "SPIKES", "WALL"].includes(site.structure)).map(([, , site]) => { const s = Realm.rules.structures[site.structure].size, [x, y] = toScreen(site.x + s * .85, site.y + s * .85); return [x, y - 10 * z, (46 + s * 30) * z]; }) : [];
+    const lamps = Realm.state.siege.isNight ? things.filter(([, type, site]) => type === 0 && site.built === 1 && !["FARM", "SPIKES", "WALL"].includes(site.structure)).map(([, , site]) => { const s = Realm.rules.structures[site.structure].size, [x, y] = toScreen(site.x + s * .85, site.y + s * .85); return [x, y - 10 * z, (46 + s * 30) * z]; }).concat(Ornaments.lamps(isNear, z)) : [];
     Sky.draw(g, width, height, now, seconds, camera, ratio, lamps);
     drawTowns(isNear); drawLairs(now); drawGains(now);
 
@@ -281,9 +281,9 @@ const MapView = (() => {
     Levels.draw(g, toPlane, isNear, camera.zoom, now);
     Banners.fly(g, toPlane, isNear, now);
     Voyage.draw(g, toPlane, isNear, camera.zoom);
-    Deals.draw(g, isNear, camera.zoom, now); StoryLand.air(g, isNear, camera.zoom, now);
+    Deals.draw(g, isNear, camera.zoom, now); StoryLand.air(g, isNear, camera.zoom, now); Toys.draw(g, isNear, camera.zoom, now);
     const hunt = Realm.state.hunt; if (hunt?.spot && hunt.dug > 0) { const [x, y] = toPlane(...hunt.spot); bar(x, y + 22, 46, hunt.dug); }
-    drawMarks(now); drawGhost(); drawRally(now);
+    drawMarks(now); drawGhost(); Ornaments.drawHand(g); drawRally(now);
     SmallMap.draw(now);
   }
 
@@ -606,7 +606,7 @@ const MapView = (() => {
       const [x, y] = nodePlace(node);
       if (accepts(node) && Math.abs(px - x) < (Realm.denOf(node) ? 70 : 40) && Math.abs(py - y) < 90) things.push({ thing: node, depth: node.x + node.y + 1, x, y, art: nodeArt(node), isOn: Math.floor(tx) === node.x && Math.floor(ty) === node.y });
     });
-    things.push(...Deals.near(px, py, accepts));
+    things.push(...Deals.near(px, py, accepts), ...Ornaments.near(px, py, accepts));
     things.sort((a, b) => b.depth - a.depth);
     return (things.find(t => t.art && isPainted(t.art, px - t.x, py - t.y)) ?? things.find(t => t.isOn))?.thing ?? null;
   }

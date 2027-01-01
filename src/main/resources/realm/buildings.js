@@ -905,13 +905,8 @@ const Art = (() => {
     });
   }
 
-  /** The large bow of a ballista tower, with its foot at (x, y). {@code back} is 1 right after a shot, and 0 when the next bolt is there. */
-  function bow(g, x, y, a, back) {
-    const p = (along, side) => [x + Math.cos(a) * along - Math.sin(a) * side, y + (Math.sin(a) * along + Math.cos(a) * side) * .7];
-    const draw = (points, colour, w) => { g.beginPath(); points.forEach(([u, v], i) => i ? g.lineTo(u, v) : g.moveTo(u, v)); g.strokeStyle = colour; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.stroke(); };
-    draw([[x, y + 12], [x, y]], "#4a3320", 5); draw([p(-15 - back * 3, 0), p(17 - back * 3, 0)], "#6d4a2a", 5); draw([p(5, -21), p(12, -11), p(14, 0), p(12, 11), p(5, 21)], "#8a5a30", 3.4); draw([p(5, -21), p(-10 + back * 14, 0), p(5, 21)], "#e6dcc2", 1);
-    if (!back) { draw([p(-10, 0), p(20, 0)], "#d8c9a0", 1.8); draw([p(17, -2.4), p(22, 0), p(17, 2.4)], "#c6cacf", 2); }
-  }
+  /** Lets a different file draw on its own canvas with the tools of the buildings. */
+  function paint(context, step, isSnowy, seed, draw) { [g, style, isWhite, random] = [context, step, isSnowy, randomOf(seed)]; draw(); isWhite = false; }
 
-  return { building, barrier, growth, bow, at, styleOf, SIDES, PLANS, kit: { yard, shadow, box, top, gable, turret, glass, door, windowAt, shape, line, css, dark, roofOf, bodyOf, baseOf, tones: { THATCH, TILES, COPPER, GILT }, get g() { return g; }, get isWhite() { return isWhite; } }, pen: { shape, line, inside, wallLeft, wallRight, box, roofArea, gable, pyramid, knob, turret, door, windowAt, yard, shadow, barrel, crate, sack, logs, fence, post, chimney, top, battlements, css, dark, roofOf, bodyOf, baseOf, random: () => random(), get g() { return g; }, get isWhite() { return isWhite; } } };
+  return { building, barrier, growth, at, styleOf, paint, SIDES, PLANS, kit: { yard, shadow, box, top, gable, turret, glass, door, windowAt, shape, line, css, dark, roofOf, bodyOf, baseOf, tones: { THATCH, TILES, COPPER, GILT }, get g() { return g; }, get isWhite() { return isWhite; } }, pen: { shape, line, inside, wallLeft, wallRight, box, roofArea, gable, pyramid, knob, turret, door, windowAt, yard, shadow, barrel, crate, sack, logs, fence, post, chimney, top, battlements, css, dark, roofOf, bodyOf, baseOf, random: () => random(), get g() { return g; }, get isWhite() { return isWhite; } } };
 })();
