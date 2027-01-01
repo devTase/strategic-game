@@ -87,6 +87,6 @@ const Sea = { rules: null, isTab: false };
   const coloured = c => ({ left: c.left, storm: c.storm, flag: c.flag, huts: Object.fromEntries(c.huts.map(x => [x.id, x.level])) });
 
   const waterOf = () => SeaPaper.waterOf(seaOf(now()?.ship?.mark));
-  Object.assign(Sea, { receive, has, act, open, tabs, draw, frame, pick, target, wayTo, markOf, labelOf, coloured, waterOf, progress, loot: yields => SeaPanel.loot(yields) });
+  Object.assign(Sea, { receive, has, act, open, tabs, waits, draw, frame, pick, target, wayTo, markOf, labelOf, coloured, waterOf, progress, loot: yields => SeaPanel.loot(yields) });
   Object.defineProperty(Sea, "isOpen", { get: () => Missions.isOpen && Sea.isTab });
 }

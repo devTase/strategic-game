@@ -46,8 +46,8 @@ const MapView = (() => {
 
   const toScreen = (x, y) => { const [px, py] = toPlane(x, y); return [(px - camera.x) * camera.zoom + width / 2, (py - camera.y) * camera.zoom + height / 2]; };
   const toMap = (sx, sy) => toTile((sx - width / 2) / camera.zoom + camera.x, (sy - height / 2) / camera.zoom + camera.y);
-  /** Puts a place in the middle of the free area between the two bars. */
-  function look(x, y) { [camera.x, camera.y] = toPlane(x, y); camera.y += 74 / camera.zoom; clamp(); }
+  /** Puts a place in the middle of the screen. */
+  function look(x, y) { [camera.x, camera.y] = toPlane(x, y); clamp(); }
   function pan(dx, dy) { camera.x += dx / camera.zoom; camera.y += dy / camera.zoom; clamp(); }
   function clamp() {
     const n = Realm.rules?.size ?? 240;
@@ -323,7 +323,7 @@ const MapView = (() => {
     const k = 1 / camera.zoom;
     for (const site of Realm.towns) {
       if (!site.owner && !Realm.state.me.name || !isNear(...toPlane(site.x + 2, site.y + 2), 260)) continue;
-      const size = Realm.rules.structures.TOWN_CENTER.size, [x, py] = toPlane(site.x + size / 2, site.y + size / 2), y = py - 128 - 16 * k, name = `${Realm.rules.names[site.owner]}  ${Realm.state.lords[site.owner][3]}`, pact = Council.townOf(site.owner)?.pact, hasSign = pact && pact !== "WAR";
+      const size = Realm.rules.structures.TOWN_CENTER.size, [x, py] = toPlane(site.x + size / 2, site.y + size / 2), y = py - 128 - 16 * k, name = Words.say(`${Realm.rules.names[site.owner]}  ${Realm.state.lords[site.owner][3]}`), pact = Council.townOf(site.owner)?.pact, hasSign = pact && pact !== "WAR";
       g.font = `600 ${15 * k}px Georgia, serif`; g.textAlign = "left"; g.textBaseline = "middle";
       const wide = g.measureText(name).width + (hasSign ? 60 : 34) * k;
       g.fillStyle = "rgb(24 15 9 / .88)"; g.strokeStyle = colourOf(site.owner); g.lineWidth = 1.6 * k; g.beginPath(); g.roundRect(x - wide / 2, y - 13 * k, wide, 26 * k, 4 * k); g.fill(); g.stroke();
@@ -337,7 +337,7 @@ const MapView = (() => {
     const [x, py] = toPlane(unit.x, unit.y), y = py - tallOf(unit) - 14;
     bar(x, y, Realm.rules.bosses[unit.kind].isTitan ? 130 : 78, unit.hp / unit.maxHp);
     g.font = "600 13px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineWidth = 3; g.lineJoin = "round"; g.strokeStyle = "rgb(16 10 6 / .85)"; g.fillStyle = "#ffd9a8";
-    const name = Realm.rules.kinds[unit.kind].label.split(",")[0]; g.strokeText(name, x, y - 5); g.fillText(name, x, y - 5);
+    const name = Words.say(Realm.rules.kinds[unit.kind].label.split(",")[0]); g.strokeText(name, x, y - 5); g.fillText(name, x, y - 5);
   }
 
   /** Dust where an enemy came out of the ground. */
@@ -569,7 +569,7 @@ const MapView = (() => {
     }
     if (!free.length) return;
     const price = Realm.madeOf(ghost.structure, Realm.state.age).price.map(p => p * free.length), names = ["food", "wood", "gold", "stone"], isPoor = price.some((p, i) => p > Realm.state.stock[i]);
-    const [px, py] = toPlane(ghost.x + .5, ghost.y + .5), k = 1 / camera.zoom, text = price.map((p, i) => p && `${p} ${names[i]}`).filter(Boolean).join(", ");
+    const [px, py] = toPlane(ghost.x + .5, ghost.y + .5), k = 1 / camera.zoom, text = price.map((p, i) => p && `${p} ${names[i]}`).filter(Boolean).map(Words.say).join(", ");
     g.font = `600 ${14 * k}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; const wide = g.measureText(text).width + 18 * k, y = py - 46 - 16 * k;
     g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(px - wide / 2, y - 12 * k, wide, 24 * k, 4 * k); g.fill(); g.fillStyle = isPoor ? "#ff8a6c" : "#f4ead0"; g.fillText(text, px, y + .5 * k);
   }
@@ -641,6 +641,5 @@ const MapView = (() => {
     return [...Realm.units.values()].filter(u => { const [x, y] = toScreen(u.x, u.y); return u.owner === 0 && x >= x0 && x <= x1 && y - 10 * camera.zoom >= y0 - 12 && y - 10 * camera.zoom <= y1; });
   }
 
-  addEventListener("resize", resize);
   return { start, stretch, draw, noise, look, pan, slide, zoom, pick, inBox, toMap, toScreen, mark, signOf, resize, ageOf, camera, canvas };
 })();

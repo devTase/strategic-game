@@ -21,7 +21,7 @@ import static org.hsh.games.aoe.realm.Yield.Type.WRECK;
 public enum Incident {
     BARREL_MAN("The man in the barrel", "A man floats by in a barrel. He says that he likes it there.",
             new Way("Take him on board", Yield.of(BARRELS, 1), 100, new Outcome("He asks for a second barrel, for his feet. Then he shows you a wreck.", Yield.of(WRECK, 1)), null),
-            new Way("Wave", null, 100, new Outcome("He waves back with a fish. Then he throws it.", Yield.of(FOOD, 60)), null)),
+            new Way("Wave to him", null, 100, new Outcome("He waves back with a fish. Then he throws it.", Yield.of(FOOD, 60)), null)),
     BOTTLE("The singing bottle", "A bottle sings your name. It is a little out of tune.",
             new Way("Open it", null, 50, new Outcome("The song flies away. Five gems stay in the bottle.", Yield.of(GEMS, 5)), new Outcome("The song is in your head now. The helmsman hums it and turns too late.", Yield.of(LATE, 30))),
             new Way("Sell it", null, 100, new Outcome("A gull buys it. You ask no questions.", Yield.of(GOLD, 80)), null)),

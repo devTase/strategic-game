@@ -1,16 +1,10 @@
 /* The list of all buildings, at the right side between the top bar and the footer. */
-#townlist { --wide: 270px; position: fixed; top: 58px; right: 12px; width: var(--wide); max-height: calc(100vh - 264px); display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
-#townlist.folded { width: auto; }
-#townlist .head { display: flex; justify-content: flex-end; gap: 4px; }
-#townlist .head button { height: 36px; background: rgb(30 20 12 / .92); border: 1px solid var(--line); border-radius: 4px; }
-#townlist .fold { flex: none; width: 36px; font-size: 20px; }
-#townlist .fold canvas { width: 28px; height: 28px; vertical-align: middle; }
-#townlist .all { flex: 1; color: var(--gold); }
+#townlist .all { flex: none; height: 42px; border: 0; border-radius: 10px; font-size: 17px; font-weight: 600; color: #21160c; background: linear-gradient(#f0cf7a, #c9983f); }
 #townlist button:hover:enabled { border-color: var(--gold); }
 #townlist button:disabled { cursor: default; }
-#townlist .all:disabled { color: var(--soft); opacity: .6; }
+#townlist .all:disabled { opacity: .4; }
 #townlist ul { min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; display: flex; flex-direction: column; gap: 3px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-#townlist li { flex: none; display: flex; background: rgb(30 20 12 / .9); border: 1px solid var(--line); border-radius: 4px; }
+#townlist li { flex: none; display: flex; background: rgb(30 20 12 / .9); border: 1px solid var(--line); border-radius: 9px; }
 #townlist li.ready { border-color: #6fbf44; background: rgb(38 52 22 / .94); }
 #townlist li.member { margin-left: 16px; }
 #townlist .raise { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 6px; text-align: left; border: 1px solid transparent; border-radius: 3px; }
@@ -29,28 +23,3 @@
 #townlist .work .meter { width: 70px; }
 #townlist .side { flex: none; display: flex; flex-direction: column; width: 28px; border-left: 1px solid var(--line); }
 #townlist .side button { flex: 1; min-height: 26px; border: 1px solid transparent; color: var(--soft); }
-/* The list moves the other things of the right side away. The buttons end above the ranking, so it never covers one. */
-#townlist.open ~ #visit, #townlist.open ~ #lords { right: 290px; }
-#visit { --top: 58px; --ranking: 236px; top: var(--top); max-height: calc(100vh - 216px - var(--top) - var(--ranking)); }
-#townlist.folded ~ #visit { --top: 100px; }
-/* Room for three columns of buttons beside the goal. */
-@media (min-width: 1401px) { body:has(#townlist.open) #status { max-width: calc(100vw - 530px); } }
-/* A low screen has small buttons, and only the best towns and the own one. */
-@media (max-height: 800px) {
-  #visit { --ranking: 126px; }
-  #visit .hero, #visit .hero canvas { width: 46px; height: 46px; }
-  #lords { right: 12px; }
-  #lords li:nth-child(n+4):not(.me) { display: none; }
-}
-/* A narrow screen has no room beside the season and the goal, so the open list starts below them. */
-@media (max-width: 1400px) {
-  #townlist.open { top: 120px; max-height: calc(100vh - 326px); }
-  #townlist.open ~ #visit { --top: 120px; }
-}
-/* Here the goal has three lines. */
-@media (max-width: 1150px) {
-  #townlist { --wide: 232px; }
-  #townlist.open { top: 148px; max-height: calc(100vh - 354px); }
-  #townlist.open ~ #visit { --top: 148px; right: 252px; }
-  #townlist.open ~ #lords { right: 252px; }
-}

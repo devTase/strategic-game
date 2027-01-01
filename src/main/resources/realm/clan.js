@@ -57,7 +57,7 @@ const Clan = { rules: null };
   function lobby(s) {
     return h("div", { key: "lobby", class: "lobby" }, s.hold && h("p", { class: "hold" }, s.hold),
       h("ul", { class: "clans", "aria-label": "Clans near you" }, s.offers.map(c => h("li", { key: c.number }, pic(Banners.nameOf(c.banner, c.level)),
-        h("div", {}, h("h2", {}, c.name), h("p", { class: "soft" }, `Level ${c.level}`), h("ul", { class: "folk" }, c.towns.map(t => h("li", { key: t[0] }, Persona.badge(t[0]), t[1])))),
+        h("div", {}, h("h2", {}, Words.keep(c.name)), h("p", { class: "soft" }, `Level ${c.level}`), h("ul", { class: "folk" }, c.towns.map(t => h("li", { key: t[0] }, Persona.badge(t[0]), t[1])))),
         h("button", { class: "main", disabled: Boolean(s.hold), onclick: () => join("join", c.number) }, "Join")))),
       !s.hold && (isMaking ? maker() : h("button", { key: "make", class: "own", onclick: () => { isMaking = true; Council.draw(); } }, "Make your own clan")));
   }
@@ -80,7 +80,7 @@ const Clan = { rules: null };
 
   function crest(c) {
     const prize = c.waits > 0 && c.level - c.waits + 1, royal = l => l % Clan.rules.royal === 0, chest = l => pic(royal(l) ? "sign:royal" : "sign:chest");
-    return h("div", { class: "crest" }, h("canvas", { id: "crest", "aria-hidden": "true" }), h("div", {}, h("h2", {}, c.name), h("p", {}, `Level ${c.level}`, c.next > 0 && h("span", {}, `${number(c.points)}/${number(c.next)}`)),
+    return h("div", { class: "crest" }, h("canvas", { id: "crest", "aria-hidden": "true" }), h("div", {}, h("h2", {}, Words.keep(c.name)), h("p", {}, `Level ${c.level}`, c.next > 0 && h("span", {}, `${number(c.points)}/${number(c.next)}`)),
       c.next > 0 && h("div", { class: "track", "aria-label": "Points" }, h("i", { fill: `${(c.points - c.from) / (c.next - c.from) * 100}%` })),
       prize ? h("button", { key: "prize", class: "main calls", "aria-label": `Take the prize for level ${prize}`, onclick: () => act("level") }, pic("sign:gem"), Clan.rules.gems, chest(prize), c.waits > 1 && h("b", {}, c.waits))
         : c.next > 0 && h("p", { key: "next", class: "soon", title: `Prize for level ${c.level + 1}` }, pic("sign:gem"), Clan.rules.gems, chest(c.level + 1))));

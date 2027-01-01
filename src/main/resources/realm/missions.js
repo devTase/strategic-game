@@ -39,5 +39,5 @@ const Missions = (() => {
           : h("small", {}, "Needs a hero"))));
   }
 
-  return { open, turn, close, draw, loot, isReady, get isOpen() { return isOpen; }, get key() { return Sea.isTab && SeaFight.isOn ? key : undefined; } };
+  return { open, turn, close, draw, loot, get isOpen() { return isOpen; }, get key() { return Sea.isTab && SeaFight.isOn ? key : undefined; } };
 })();

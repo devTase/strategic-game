@@ -94,5 +94,5 @@ const Throne = {};
     boonBLESSING() { oval(16, 17, 14, 14, "rgb(140 224 92 / .22)"); stroke([[16, 30], [16, 9]], "#c3cad0", 4.6); stroke([[16, 28], [16, 9]], "#f2f5f7", 1.6); stroke([[9, 22], [23, 22]], "#8a6a2c", 3); poly([[13, 10], [16, 1], [19, 10]], "#eef2f5"); for (const [x, y, k] of [[6, 14, 1], [26, 14, 1], [8, 5, .7], [24, 5, .7]]) { pen.g.save(); pen.g.translate(x, y); pen.g.scale(k, k); poly([[-3, 4], [-3.4, 0], [0, -6], [3.4, 0], [3, 4]], "#5da83a"); poly([[-1.4, 4], [-1.6, 1], [0, -2], [1.6, 1], [1.4, 4]], "#d6ffb0"); pen.g.restore(); } }
   });
 
-  Object.assign(Throne, { panel, orders, button, crown, isNear, isPlace, receive });
+  Object.assign(Throne, { select, panel, orders, button, crown, isNear, isPlace, receive });
 }

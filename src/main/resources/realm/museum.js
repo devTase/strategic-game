@@ -10,11 +10,11 @@ const Museum = (() => {
   const levelOf = i => Realm.rules.medals[i].amounts.filter(a => a <= Realm.state.medals[i][1]).length, isWaiting = i => levelOf(i) > Realm.state.medals[i][0];
   const canRead = () => !Realm.state.hunt && Realm.state.pieces >= Realm.rules.pieces;
 
-  /** The button on the map: medals that wait, and a map that is complete. */
-  function button() {
+  /** The tile in the dock: medals that wait, and a map that is complete. */
+  function dockTile() {
     const s = Realm.state, count = s.medals.filter((_, i) => isWaiting(i)).length + canRead();
-    if (!count && !s.hunt && !s.pieces && !s.finds.length && !s.hasMuseum && !s.medals.some(([taken]) => taken)) return false;
-    return h("button", { key: "museum", class: `hero ${count ? "calls" : ""}`, title: "Museum (I)", "aria-label": count ? `Museum, ${count} for you` : "Museum", onclick: open }, pic(s.hunt || canRead() ? "sign:piece" : "sign:museum"), count > 0 && h("b", {}, count));
+    if (!count && !s.hunt && !s.pieces && !s.finds.length && !s.hasMuseum && !s.medals.some(([taken]) => taken)) return null;
+    return { face: s.hunt || canRead() ? "sign:piece" : "sign:museum", act: open, calls: count, note: count ? `Museum, ${count} for you` : "Museum" };
   }
 
   function draw() {
@@ -46,5 +46,5 @@ const Museum = (() => {
   }
   const short = n => n >= 10000 ? `${Math.floor(n / 1000)}k` : String(n);
 
-  return { open, close, draw, button, get isOpen() { return isOpen; } };
+  return { open, close, draw, dockTile, get isOpen() { return isOpen; } };
 })();

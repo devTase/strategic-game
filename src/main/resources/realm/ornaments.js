@@ -111,14 +111,23 @@ const Ornaments = {};
   }
   async function putAway(p = chosen()) { if (p && await Main.order("putaway", p.number)) Sound.play("sweep"); }
 
+  /** The mouse or a finger comes down with the hand. True if a line starts there. */
+  function press(x, y) {
+    follow(x, y); const isLine = Boolean(hand().rule.isLine && !hand().moved);
+    if (isLine) Realm.ghost.from = [Realm.ghost.x, Realm.ghost.y];
+    return isLine;
+  }
+  /** The end of a line, or the place of one ornament. */
+  function release() { const ghost = hand(); if (!ghost) return; if (ghost.from) { draw(ghost); Realm.ghost.from = null; } else put(false); }
+
   const canvas = MapView.canvas, stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
   // This file comes before main.js, so these see a click first. All other clicks go on.
   canvas.addEventListener("pointerdown", e => {
-    if (!hand() || e.button !== 0 || e.ctrlKey) return; stop(e); canvas.focus({ preventScroll: true }); follow(e.clientX, e.clientY);
-    if (hand().rule.isLine && !hand().moved) { stroke = e.pointerId; Realm.ghost.from = [Realm.ghost.x, Realm.ghost.y]; canvas.setPointerCapture(e.pointerId); } else put(e.shiftKey);
+    if (!hand() || e.button !== 0 || e.ctrlKey) return; stop(e); canvas.focus({ preventScroll: true });
+    if (press(e.clientX, e.clientY)) { stroke = e.pointerId; canvas.setPointerCapture(e.pointerId); } else put(e.shiftKey);
   });
   canvas.addEventListener("pointermove", e => { mouse = [e.clientX, e.clientY]; if (hand()) follow(...mouse); });
-  canvas.addEventListener("pointerup", e => { if (stroke !== e.pointerId) return; stroke = null; const ghost = hand(); if (!ghost?.from) return; stop(e); draw(ghost); Realm.ghost.from = null; });
+  canvas.addEventListener("pointerup", e => { if (stroke !== e.pointerId) return; stroke = null; const ghost = hand(); if (!ghost?.from) return; stop(e); release(); });
   canvas.addEventListener("pointercancel", () => { stroke = null; if (hand()) Realm.ghost.from = null; });
 
   /** What the hand holds, below the mouse. */
@@ -151,7 +160,7 @@ const Ornaments = {};
   /** The price of a line at its end. The store comes first. */
   function label(rule, count, isLong, px, py) {
     const own = Math.min(count, stored(rule.id)), bought = count - own, k = 1 / MapView.camera.zoom;
-    const price = rule.price.map((p, i) => p * bought && `${p * bought} ${GOODS[i]}`), text = isLong ? "Too long" : [own && `${own} from the store`, ...price].filter(Boolean).join(", ");
+    const price = rule.price.map((p, i) => p * bought && `${p * bought} ${GOODS[i]}`), text = Words.say(isLong ? "Too long" : [own && `${own} from the store`, ...price].filter(Boolean).join(", "));
     if (!text) return;
     g.font = `600 ${14 * k}px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; const wide = g.measureText(text).width + 18 * k, y = py - 30 - 16 * k;
     g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(px - wide / 2, y - 12 * k, wide, 24 * k, 4 * k); g.fill();
@@ -220,5 +229,5 @@ const Ornaments = {};
     if (!rule.isLine) Charms.live(context, id, 0, 0, 2600, { style: Art.styleOf(age), season: Ground.season, isCold: Ground.season === "WINTER", seed: 3 });
   }
 
-  Object.assign(Ornaments, { receive, icon, has, chosen, ground, things, stand, lamps, near, drawHand, orders, choices, card, putAway, take, at, open });
+  Object.assign(Ornaments, { receive, icon, has, chosen, ground, things, stand, lamps, near, drawHand, orders, choices, card, putAway, take, at, open, press, follow, release, isInHand: () => Boolean(hand()) });
 }

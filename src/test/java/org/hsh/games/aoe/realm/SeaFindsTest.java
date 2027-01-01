@@ -31,7 +31,7 @@ class SeaFindsTest extends SeaScene {
         List<?> ways = (List<?>) event.get("ways");
         assertEquals("Take him on board", ((Map<?, ?>) ways.getFirst()).get("label"));
         assertEquals(List.of(List.of(Yield.Type.BARRELS, 1)), ((Map<?, ?>) ways.getFirst()).get("cost"));
-        assertEquals("Wave", ((Map<?, ?>) ways.getLast()).get("label"));
+        assertEquals("Wave to him", ((Map<?, ?>) ways.getLast()).get("label"));
         assertEquals(List.of(), ((Map<?, ?>) ways.getLast()).get("cost"));
         does(new SeaOrder.Choose(0));
         assertEquals(2, shown().get("barrels"));

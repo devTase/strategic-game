@@ -66,8 +66,6 @@ const Jubilee = { isTab: false, isBusy: false };
   // --- The tab in the window of the saga
 
   function open() { Jubilee.isTab = true; Story.isTab = false; Saga.open(); }
-  /** The button on the map opens the page where a prize waits. */
-  function prefer(hasSaga) { if (waiting()) { Jubilee.isTab = true; Story.isTab = false; } else if (hasSaga) Jubilee.isTab = Story.isTab = false; }
 
   function page() {
     const head = () => h("header", {}, h("h1", {}, now().event ? event().label : "Event"), Story.tabs(), h("button", { class: "plain close", onclick: Saga.close }, "Close"));
@@ -172,5 +170,5 @@ const Jubilee = { isTab: false, isBusy: false };
   const SHOTS = { TABLE: [.3, 15, 22, { step: 2 }], MILESTONE: [.33, 14, 29, { turns: 3 }], HAMMER: [.225, 16, 29.6, {}], HORNS: [.36, 17, 30, { step: 3 }], LANTERNS: [.27, 16, 29, {}], LANCE: [.31, 15.6, 29.4, {}] };
   for (const [id, [k, x, y, more]] of Object.entries(SHOTS)) Pictures.SIGNS[`toy${id}`] = () => { const { g } = pen, toy = { id: 1, event: id, isLucky: false, step: more.step ?? 0, turn: 0, at: 0, moves: [0], l: {} }; g.save(); g.translate(x, y); g.scale(k, k); ToyArt.play(g, toy, { at: -1e6, came: -1e6, step: more.step ?? 0, turns: more.turns ?? 0 }, 700); g.restore(); };
 
-  Object.assign(Jubilee, { receive, page, waiting, open, prefer, center, hop, things, flags, draw, INKS });
+  Object.assign(Jubilee, { receive, page, waiting, open, center, hop, things, flags, draw, INKS });
 }

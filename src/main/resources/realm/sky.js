@@ -104,7 +104,7 @@ const Sky = (() => {
     const s = Realm.state, { season, siege } = s, rule = Realm.rules.seasons.find(x => x.id === season.id), weather = Realm.rules.weathers[season.weather];
     const prize = season.loot.map((amount, i) => amount > 0 && [pic(`stuff:${i}`), amount]);
     $("season").hidden = Boolean(s.lords[0][2]);
-    patch($("season"), h("div", { class: "year", title: [`${rule.label} of year ${season.year}`, rule.effect, weather.effect].filter(Boolean).join(". ") }, pic(`sign:${season.id}`), h("b", {}, clock(season.left)), season.weather !== "CLEAR" && pic(`sign:${season.weather}`, { class: "weather" })),
+    patch($("season"), h("div", { class: "year", tabindex: 0, title: [`${rule.label} of year ${season.year}`, rule.effect, weather.effect].filter(Boolean).join(". ") }, pic(`sign:${season.id}`), h("b", {}, clock(season.left)), season.weather !== "CLEAR" && pic(`sign:${season.weather}`, { class: "weather" })),
       season.isDone ? h("div", { key: "done", class: "feast done" }, rule.feast, h("span", { class: "tick", "aria-label": "Done" }, "✓"))
         : h("div", { key: "feast", class: "feast" }, h("span", {}, `${rule.feast}: ${rule.task.toLowerCase()}`), h("em", {}, `${season.done.toLocaleString("en-US")}/${season.amount.toLocaleString("en-US")}`), Panel.meter(season.done / season.amount, true), h("span", { class: "pay" }, prize, pic("sign:gem"), season.gems)));
     const isSoon = !siege.isNight && siege.next >= 0 && siege.next <= Realm.rules.siegeWarning, box = $("siege"); box.hidden = !isSoon && !siege.isNight;

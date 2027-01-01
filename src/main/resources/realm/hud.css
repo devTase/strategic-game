@@ -1,0 +1,157 @@
+/* The main screen: plates at the top, the goal and the squads at the left, the bar of the groups, the card of the selection, and the small map.
+   A phone has the same parts at other places (at the end of this file). The rule for a phone is the same in topbar.js. */
+:root { --plate: linear-gradient(rgb(64 44 27 / .95), rgb(32 21 13 / .96)); --frame: #7d5d37; --go: #93d861; --depth: 0 0 0 1px #150d07, inset 0 1px 0 rgb(255 226 160 / .17), 0 6px 18px rgb(20 12 4 / .42);
+  --left: calc(14px + env(safe-area-inset-left)); --right: calc(14px + env(safe-area-inset-right)); --low: calc(14px + env(safe-area-inset-bottom)); }
+body { touch-action: manipulation; -webkit-touch-callout: none; }
+.plate, .wing, .tile, #card, #townlist, #ranking, #season, #ward, #throne, .help, #goal { background: var(--plate); border: 1px solid var(--frame); border-radius: 10px; box-shadow: var(--depth); font-variant-numeric: tabular-nums; }
+.waits { position: absolute; right: -6px; top: -8px; display: grid; place-items: center; min-width: 25px; height: 25px; padding: 0 6px; font: 800 14px/1 system-ui, sans-serif; color: #fff; background: #d1412b; border: 2px solid #ffe7c0; border-radius: 13px; box-shadow: 0 2px 5px rgb(0 0 0 / .5); }
+#hold { position: fixed; width: 92px; height: 92px; margin: -46px 0 0 -46px; border: 3px solid var(--gold); border-radius: 50%; pointer-events: none; animation: held .18s ease-out; }
+@keyframes held { from { opacity: 0; transform: scale(1.5); } }
+
+/* The top: the player, the goods, the time */
+#top { position: fixed; left: var(--left); right: var(--right); top: calc(14px + env(safe-area-inset-top)); display: flex; align-items: flex-start; gap: 14px; pointer-events: none; }
+.plate { display: flex; align-items: center; height: 46px; pointer-events: auto; }
+#top .me { position: relative; flex: none; display: grid; align-content: center; height: 60px; min-width: 196px; padding: 0 18px 0 84px; border-radius: 30px 10px 10px 30px; }
+#top .me .self { text-align: left; }
+#top .me .self::after { content: ""; position: absolute; inset: 0; }
+#top .me .badge { position: absolute; left: -2px; top: -4px; width: 66px; height: 66px; border: 3px solid var(--gold); border-radius: 50%; background: radial-gradient(#4b86e0, #1d3f86); box-shadow: 0 0 0 1px #150d07; }
+#top .me .self b { display: block; max-width: 150px; overflow: hidden; font-size: 19px; font-weight: 600; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+#top .me .age { font-size: 15px; line-height: 1.15; color: var(--gold); white-space: nowrap; }
+#top .me .level { position: absolute; z-index: 1; left: 42px; bottom: -8px; } #top .me .level span { display: none; }
+#top .me .level b { display: grid; place-items: center; width: 34px; height: 34px; font: 800 14px/1 system-ui, sans-serif; color: #fff3d2; background: #8a5f2a; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+#top .me .level:hover b { filter: brightness(1.2); } #top .me .level.ready b { background: #4c9433; }
+.stock { min-width: 0; padding: 0 6px; }
+.stuff { position: relative; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; } .stuff + .stuff { border-left: 1px solid rgb(125 93 55 / .5); }
+.stuff canvas { width: 28px; height: 28px; } .stuff b { min-width: 2ch; font-size: 18px; font-weight: 600; } .stuff small { font-size: 13px; color: var(--soft); } .stuff.short b { color: var(--alarm); }
+.stuff em { position: absolute; left: 42px; top: 32px; font: 700 15px/1 system-ui, sans-serif; color: var(--go); text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; pointer-events: none; animation: won 1.6s ease-out forwards; }
+@keyframes won { 0% { opacity: 0; transform: translateY(-4px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(18px); } }
+.stock button:hover b { color: var(--gold); }
+#top .time { flex: none; margin-left: auto; padding: 0 5px; gap: 3px; } .pace { display: flex; gap: 3px; }
+#top .time button { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 42px; height: 36px; padding: 0 8px; border-radius: 6px; font-size: 17px; }
+#top .time button:hover { background: rgb(255 226 160 / .12); } #top .time [aria-pressed=true], #top .time [aria-pressed=true]:hover { background: var(--gold); color: #21160c; }
+#top .time .idle { color: var(--gold); } #top .time .idle canvas { width: 30px; height: 30px; }
+
+/* The left side: the goal, small signs, the squads and heroes */
+#side { position: fixed; left: var(--left); top: calc(94px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-start; gap: 9px; pointer-events: none; } #side > * , #status > *, #heroes button { pointer-events: auto; }
+#goal { position: relative; display: flex; align-items: center; max-width: 420px; min-height: 42px; padding: 4px 14px; overflow: hidden; font-size: 16px; }
+#goal::after { content: ""; position: absolute; left: 0; bottom: 0; width: var(--done); height: 3px; background: var(--gold); }
+#goal b { margin-left: 10px; color: var(--gold); white-space: nowrap; }
+#goal:has(.quest) { padding: 0; }
+#status { display: flex; flex-wrap: wrap; gap: 7px; max-width: 460px; pointer-events: none !important; } #helps { display: contents; } #helps > * { pointer-events: auto; }
+#season, #ward, #throne, .help { position: relative; flex: none; display: flex; align-items: center; height: 38px; border-radius: 19px; }
+.year, .help, #ward > *, #throne button { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 12px 0 6px; }
+#status canvas { width: 27px; height: 27px; } #status b { font-size: 16px; font-weight: 600; } .year { border-radius: 19px; outline-offset: 1px; } .year .weather { width: 23px !important; height: 23px !important; }
+.help.titan { border-color: var(--gold); }
+/* The feast of the season opens below its sign. */
+.feast { position: absolute; z-index: 2; left: 0; top: calc(100% + 6px); display: none; grid-template-columns: auto auto auto; gap: 4px 10px; align-items: center; width: max-content; max-width: 320px; padding: 9px 13px; border: 1px solid var(--frame); border-radius: 10px; background: #2a1c11; box-shadow: var(--depth); font-size: 15px; }
+#season:is(:hover, :focus-within) .feast { display: grid; } .feast > span:first-child { grid-column: 1 / 3; } .feast .pay { grid-column: 2 / 4; } .feast em { justify-self: end; font-style: normal; color: var(--gold); } .feast .meter { width: 100%; min-width: 110px; }
+.feast .pay { display: flex; align-items: center; justify-content: flex-end; gap: 3px; color: var(--soft); } #status .feast .pay canvas { width: 17px; height: 17px; } .feast .pay canvas:not(:first-child) { margin-left: 5px; }
+#ward.ready { border-color: #8fd8f0; } #ward.on { border-color: #8fd8f0; background: linear-gradient(rgb(34 58 72 / .95), rgb(18 32 42 / .96)); } #ward .late b { color: var(--alarm); } #ward.on div b { min-width: 40px; } #ward.on .words { min-width: 0; font-size: 15px; }
+#ward.on button { border-left: 1px solid rgb(143 216 240 / .4); padding-left: 10px; } #ward .pay, #ward .cost { color: var(--soft); } #ward .pay { display: flex; align-items: center; gap: 4px; } #status #ward .pay canvas, #status #ward.on button canvas { width: 17px; height: 17px; } #ward.rest button > span:not(.pay) { color: var(--soft); } #ward .poor .pay, #ward.on .poor { color: var(--alarm); }
+#throne { border-color: var(--gold); } #throne.far { display: none; } #status:has(#throne:not(.far, [hidden])) #ward { display: none; } #throne button + button { border-left: 1px solid var(--line); } #throne .resting canvas { opacity: .45; } #throne.late { border-color: var(--alarm); } #throne.late b { color: var(--alarm); }
+:is(#ward, #throne) button:hover, .help.titan:hover { filter: brightness(1.25); }
+/* A new column begins before the messages above the bar. */
+#heroes { display: flex; flex-flow: column wrap; align-content: flex-start; gap: 6px; max-height: calc(100vh - 430px); list-style: none; pointer-events: none !important; }
+#heroes .hero { width: 54px; height: 54px; border-radius: 10px; } #heroes .hero canvas { width: 50px; height: 50px; }
+
+/* The bar with the groups, their tiles, and the messages above it */
+#base { position: fixed; z-index: 1; left: var(--left); bottom: var(--low); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; pointer-events: none; }
+#dock { display: flex; gap: 8px; } #dock > *, .tile { pointer-events: auto; }
+.wing { position: relative; width: 82px; height: 88px; padding-top: 6px; border-radius: 12px; font-size: 17px; line-height: 1.2; transition: transform .14s, border-color .14s; }
+.wing canvas { display: block; width: 52px; height: 52px; margin: 0 auto 1px; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .5)); transition: transform .14s; }
+.wing:hover canvas { transform: translateY(-3px) scale(1.07); } .wing[aria-expanded=true] { border-color: var(--gold); transform: translateY(-4px); color: var(--gold); }
+#fan:empty, #notices:empty, .picking #notices li:not(:last-child) { display: none; }
+.tiles { display: grid; grid-template-columns: repeat(var(--fill), 118px); gap: 8px; }
+.tile { position: relative; height: 102px; padding-top: 5px; border-radius: 12px; font-size: 17px; line-height: 1.15; animation: pop .2s backwards; animation-delay: var(--ink); }
+.tile canvas { display: block; width: 58px; height: 58px; margin: 0 auto 4px; } .tile:hover { border-color: var(--gold); } .tile kbd { position: absolute; left: 9px; top: 7px; font: 600 12px/1 system-ui, sans-serif; color: var(--soft); }
+@keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.94); } }
+#notices { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 352px; list-style: none; }
+#notices li { padding: 4px 13px; border-radius: 15px; background: rgb(26 17 10 / .86); font-size: 16px; line-height: 1.25; animation: come .25s; } #notices button { pointer-events: auto; text-align: left; } #notices .ALARM { color: var(--alarm); } #notices .GOOD { color: var(--gold); }
+
+/* The middle: who speaks, and the card of the selection. The card never changes its width, so no button comes below the mouse by itself. */
+#middle { position: fixed; z-index: 1; left: calc(376px + var(--left)); right: calc(286px + var(--right)); bottom: var(--low); display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+#card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; width: min(700px, 100%); min-height: 132px; padding: 12px; border-radius: 14px; pointer-events: auto; animation: up .22s cubic-bezier(.2, 1.2, .4, 1); }
+@keyframes up { from { opacity: 0; transform: translateY(60px); } }
+#chosen { display: flex; gap: 14px; min-width: 0; max-height: 180px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#chosen .face { flex: none; width: 104px; height: 104px; border: 1px solid var(--frame); border-radius: 10px; background: radial-gradient(#7d6440, #2a1c11); }
+#chosen .queue { flex: 1 1 130px; } #chosen .queue .now { flex-wrap: wrap; gap: 3px 8px; line-height: 1.2; } #chosen .queue .meter { width: 100%; } #chosen:has(.queue) .level p { display: none; } #chosen:has(.queue) .level { flex: 0 0 116px; } #chosen .level h3 { white-space: nowrap; } #chosen .level .meter { max-width: 100%; }
+#orders { display: grid; grid-template-columns: repeat(var(--columns), 52px); gap: 5px; } #orders:empty { display: none; }
+.order { position: relative; width: 52px; height: 52px; border: 1px solid var(--frame); border-radius: 9px; background: radial-gradient(#6b5134, #38271a); overflow: hidden; }
+.order canvas { width: 50px; height: 50px; display: block; } .order kbd { position: absolute; left: 5px; top: 3px; font: 700 11px/1 system-ui, sans-serif; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+.order em { position: absolute; right: 4px; bottom: 1px; font: 700 18px/1 system-ui, sans-serif; color: var(--gold); text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.order:hover { border-color: var(--gold); } .order:active { transform: translateY(1px); } .order[aria-pressed=true] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.order.poor canvas { opacity: .5; } .order.locked canvas { opacity: .25; filter: grayscale(1); } .order.done canvas { opacity: .55; }
+#rail { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; } #rail .order { width: 34px; height: 34px; margin-top: auto; } #rail .order canvas { width: 32px; height: 32px; } #rail kbd { left: 3px; font-size: 9px; }
+#rail .end { display: none; width: 44px; height: 44px; border-radius: 9px; font: 400 26px/1 system-ui, sans-serif; color: var(--soft); }
+@media (pointer: coarse) { #rail .end { display: block; } #rail .order { width: 44px; height: 44px; } #rail .order canvas { width: 42px; height: 42px; } }
+#tip { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 3; width: 292px; padding: 10px 13px; border: 1px solid var(--frame); border-radius: 10px; background: rgb(24 16 9 / .97); pointer-events: none; }
+
+/* The small map is a diamond, and only the diamond takes the clicks. */
+#frame { position: fixed; right: var(--right); bottom: var(--low); filter: drop-shadow(0 4px 8px rgb(20 12 4 / .6)); pointer-events: none; }
+#frame > div { padding: 2px 4px; background: var(--gold); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); pointer-events: auto; }
+#small { display: block; width: 264px; height: 132px; background: #0c0a08; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); cursor: pointer; touch-action: none; }
+
+/* The two lists at the right */
+#townlist, #ranking { position: fixed; z-index: 1; right: var(--right); top: calc(74px + env(safe-area-inset-top)); width: 318px; max-height: calc(100vh - 250px); display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; animation: side .22s cubic-bezier(.2, 1.1, .4, 1); }
+@keyframes side { from { opacity: 0; transform: translateX(50px); } }
+.head { display: flex; align-items: center; } .head h2 { font-size: 20px; font-weight: 600; color: var(--gold); } .head .tabs button { font-size: 17px; padding: 4px 13px; } .head .tabs :disabled { opacity: .5; cursor: default; }
+.shut { margin-left: auto; width: 36px; height: 36px; border-radius: 8px; font: 400 22px/1 system-ui, sans-serif; } .shut:hover { background: rgb(255 226 160 / .12); }
+#lords { overflow-y: auto; list-style: none; } #lords button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 1px 4px; border-radius: 5px; text-align: left; } #lords button:hover:enabled { background: rgb(255 226 160 / .1); } #lords button:disabled { cursor: default; }
+#lords b { margin-left: auto; font-weight: 600; } #lords .gone { color: var(--soft); text-decoration: line-through; } #lords .me { color: var(--gold); } #lords .far { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+#lords u { min-width: 22px; color: var(--soft); font-size: 13.5px; text-decoration: none; text-align: right; } #lords em { display: flex; margin-left: 2px; } #lords em canvas { width: 18px; height: 18px; }
+#lords small { margin-left: -2px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; color: var(--gold); font-size: 12.5px; line-height: 1.3; }
+#lords li.me { display: block; min-width: 0; height: auto; padding: 0; } #lords .me .badge { position: static; width: 24px; height: 24px; border: 2px solid var(--ink); border-radius: 5px; }
+
+/* What comes and goes below the top */
+#siege { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 1; display: flex; align-items: center; gap: 12px; padding: 7px 20px 7px 10px; background: linear-gradient(rgb(74 16 14 / .94), rgb(36 8 8 / .94)); border: 1px solid #c9412c; border-radius: 12px; box-shadow: 0 0 26px -4px #c9412c; font-variant-numeric: tabular-nums; }
+#prize { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 4; } .besieged #prize { top: 158px; } .told #prize { top: 300px; }
+
+/* No room for the small map beside the card: it goes up, and a list takes its place for a while. */
+@media (max-width: 1400px) {
+  #middle { right: var(--right); } #small { width: 208px; height: 104px; } #frame { bottom: auto; top: calc(70px + env(safe-area-inset-top)); } .reading #frame { visibility: hidden; }
+  #townlist, #ranking { max-height: calc(100vh - 270px); }
+}
+@media (max-width: 1280px) {
+  #top { gap: 8px; } #top .me { min-width: 0; padding-right: 12px; } .stuff { padding: 0 6px; gap: 4px; } .stuff canvas { width: 24px; height: 24px; } .stuff b { font-size: 16px; } .stuff small { font-size: 12px; } #top .time button { min-width: 36px; padding: 0 5px; }
+}
+/* The window of the army gives .choices three columns, and a tale does not want them. */
+#tale .choices { grid-template-columns: none; }
+/* The question of a tale has the place of the small map, so the goal and the season stay free. */
+@media (max-width: 1280px) { #tale.open { left: auto; right: var(--right); transform: none; animation-name: come; } .told #frame { visibility: hidden; } }
+@media (max-width: 1100px) { #top .me .self b { max-width: 90px; font-size: 17px; } #top .me .age { font-size: 13.5px; } .stock { padding: 0 3px; } #siege, #tale { top: 82px; } }
+@media (max-height: 800px) { #heroes { max-height: calc(100vh - 390px); } #side { top: 90px; } }
+
+/* A phone: the thumbs reach the groups at the left and the orders at the right. */
+@media (max-width: 700px), (max-height: 500px) {
+  :root { --left: max(12px, env(safe-area-inset-left)); --right: max(12px, env(safe-area-inset-right)); --low: max(10px, env(safe-area-inset-bottom)); }
+  #top { top: max(8px, env(safe-area-inset-top)); gap: 10px; }
+  #top .me, #top .me .badge { width: 48px; height: 48px; padding: 0; } #top .me { min-width: 0; background: none; border: 0; box-shadow: none; } #top .me .badge { left: 0; top: 0; } #top .me .self b, #top .me .age { display: none; } #top .me .level { left: 27px; bottom: -11px; } #top .me .level b { width: 29px; height: 29px; font-size: 12px; }
+  .stock { height: 36px; margin: 0 0 0 4px; } .stuff { height: 24px; padding: 0 7px; } .stuff canvas { width: 22px; height: 22px; } .stuff small { display: none; } .stuff em { left: 28px; top: 27px; }
+  #top .time { height: 46px; padding: 0 1px; gap: 0; } #top .time button { min-width: 46px; height: 44px; }
+  #ward button, button.stuff { position: relative; } #ward button::after, button.stuff::after { content: ""; position: absolute; inset: -7px 0; } button.stuff::after { inset: -10px 0; }
+  #side { display: contents; } #goal { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); max-width: calc(100vw - 420px); min-height: 32px; font-size: 14.5px; line-height: 1.15; } #goal .quest { min-height: 32px; padding: 2px 11px 2px 6px; } #goal .quest canvas { width: 22px; height: 22px; } :is(.besieged, .told) #goal { display: none; }
+  #status { position: fixed; right: var(--right); top: 62px; max-width: 190px; justify-content: flex-end; } #season, #ward, #throne, .help { height: 32px; } #status canvas { width: 22px; height: 22px; } #status b { font-size: 14px; } .feast { left: auto; right: 0; } .reading :is(#status, #goal, #heroes) { display: none; }
+  #heroes { position: fixed; z-index: 1; left: calc(74px + var(--left)); right: calc(166px + var(--right)); bottom: var(--low); flex-flow: row; max-height: none; overflow-x: auto; scrollbar-width: none; } :is(.choosing, .picking, .speaking) #heroes { display: none; }
+  #base { top: 74px; bottom: auto; flex-direction: row; align-items: flex-start; gap: 10px; } #dock { order: -1; flex-direction: column; gap: 7px; } .wing { width: 60px; height: 69px; padding-top: 3px; border-radius: 11px; font-size: 13.5px; } .wing canvas { width: 45px; height: 45px; margin-bottom: 0; } .wing[aria-expanded=true] { transform: translateX(3px); } .wing .waits { min-width: 21px; height: 21px; padding: 0 4px; font-size: 12px; top: -6px; }
+  #fan { margin-top: 18px; } .tiles { grid-template-columns: repeat(var(--fill), 104px); } .tile { height: 92px; font-size: 15.5px; } .tile canvas { width: 50px; height: 50px; } .tile kbd, .order kbd { display: none; }
+  #notices { order: 1; margin-top: 20px; max-width: min(330px, calc(100vw - 300px)); } #notices li { font-size: 14.5px; } #notices li:nth-last-child(n+3), .picking #notices { display: none; }
+  #small { width: 142px; height: 71px; } #frame { top: auto; bottom: var(--low); } :is(.choosing, .reading, .speaking) #frame { visibility: hidden; }
+  #middle { left: calc(74px + var(--left)); right: var(--right); gap: 8px; } #card { gap: 9px; min-height: 0; padding: 8px 9px; } #chosen { max-height: 112px; gap: 10px; font-size: 14px; } #chosen .face { width: 70px; height: 70px; } #chosen h2 { font-size: 18px; } #chosen .wide:not(:only-child, :has(.crowd, .warn)) { display: none; }
+  #orders { grid-template-columns: repeat(max(2, var(--half)), 52px); } #tip { width: 260px; } .picking #card { display: none; } #rail .end { display: block; } #rail .order { width: 44px; height: 44px; } #rail .order canvas { width: 42px; height: 42px; }
+  #story { width: min(560px, 100%); } #story .says { min-height: 82px; gap: 12px; padding: 6px 48px 15px 8px; } #story .says canvas { width: 62px; height: 62px; } #story .text { font-size: 15.5px; line-height: 1.25; } #story .skip { width: 44px; height: 44px; top: 0; right: 0; } .speaking #notices li:not(:last-child) { display: none; }
+  #middle:not(:has(#card:not([hidden]))) { right: calc(12px + var(--right)); }
+  #townlist, #ranking { top: 62px; width: 300px; max-height: calc(100vh - 72px); padding: 7px 9px; gap: 5px; } .shut { width: 44px; height: 40px; }
+  #tale.open { width: min(740px, calc(100vw - 98px)); padding: 7px 10px; gap: 10px; } #tale.open .face canvas { width: 52px; height: 52px; } #tale .ask { gap: 3px; font-size: 14.5px; line-height: 1.2; } #tale h2 { font-size: 18px; } #tale .choices button { min-height: 44px; padding: 5px 9px; gap: 1px; } .told #status { display: none; }
+  #siege, #tale { top: 58px; } #siege { padding: 4px 14px 4px 8px; } #siege > canvas { width: 38px; height: 38px; } .besieged #prize { top: 116px; }
+}
+/* A small phone that lies down has no room for the goal beside an open group. */
+@media (max-width: 740px) and (max-height: 500px) { #side:has(~ #base #fan > *) #goal { display: none; } }
+/* A phone that stands up has less room beside the groups, and more below. */
+@media (max-width: 700px) and (orientation: portrait) {
+  #top { flex-wrap: wrap; } .stock { order: 1; flex: 1 1 100%; margin: 6px 0 0; justify-content: space-between; } .stuff { padding: 0 4px; } .stuff + .stuff { border: 0; } .stuff b { font-size: 14.5px; }
+  #goal { top: 116px; left: calc(74px + var(--left)); transform: none; max-width: calc(100vw - 98px); } #status { top: 158px; left: calc(74px + var(--left)); right: auto; justify-content: flex-start; max-width: calc(100vw - 98px); } .feast { left: 0; right: auto; } #base { top: 116px; } #fan { margin-top: 84px; } .tiles { grid-template-columns: repeat(2, 104px); } #notices { margin-top: 84px; max-width: calc(100vw - 98px); }
+  #heroes { left: var(--left); } #middle { left: var(--left); } #card { grid-template-columns: minmax(0, 1fr) auto; } #orders { grid-row: 2; grid-column: 1 / -1; grid-template-columns: repeat(6, 52px); } #rail { flex-flow: row-reverse; align-items: flex-start; gap: 8px; } #rail .order { margin-top: 0; } #chosen { max-height: 190px; } #townlist, #ranking { top: 112px; width: min(300px, calc(100vw - 98px)); max-height: calc(100vh - 130px); } .picking #status { display: none; } #siege, #tale { top: 116px; }
+  #chosen { grid-column: 1 / -1; flex-wrap: wrap; gap: 8px 10px; } #chosen .level { flex: 1 1 100%; } #chosen .crowd { max-width: calc(100% - 112px); } #chosen .face + .facts { max-width: calc(100% - 190px); } #rail { position: absolute; right: 9px; top: 8px; }
+  #tale .choices { grid-auto-flow: row; gap: 5px; } #tale.open { flex-wrap: wrap; } #tale.open .ask { flex: 1 1 100%; } #tale.open .face { display: none; } #siege { left: calc(74px + var(--left)); transform: none; } .besieged #status { top: 198px; } .besieged #notices { margin-top: 124px; }
+}
+@media (prefers-reduced-motion: reduce) { #notices li, .tile, #card, #townlist, #ranking, #hold { animation: none; } .stuff em { animation: none; display: none; } .wing, .wing canvas { transition: none; } }

@@ -48,3 +48,10 @@
 #jubilee .herald { margin-left: max(-280px, -45vw); }
 @media (max-height: 800px) { .book.fair { gap: 8px; } .rungs button { width: 80px; height: 80px; } .rungs .large button { width: 226px; height: 96px; } .fair .ways li { min-height: 40px; } .rosette { width: 170px; height: 170px; } .rosette b { font-size: 60px; } }
 @media (prefers-reduced-motion: reduce) { .party { display: none; } .rungs .ready, .rosette { animation: none; } }
+/* The card of a new event stays away from the goal, the season and the messages. */
+@media (max-width: 1230px) { #jubilee .herald { top: 190px; } }
+@media (max-width: 700px), (max-height: 500px) {
+  #jubilee .herald { left: auto; right: var(--right); top: 140px; gap: 12px; width: min(410px, calc(100vw - 24px)); margin-left: 0; padding: 8px 14px 8px 10px; }
+  .herald > canvas { width: 62px; height: 62px; } .herald > span { gap: 1px; line-height: 1.25; } .herald small { font-size: 13px; } .herald b { font-size: 20px; }
+}
+@media (max-width: 700px) { #jubilee .herald { top: 424px; } }
