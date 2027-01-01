@@ -22,8 +22,8 @@ public enum Buff {
     SOLDIERS("War", "against other towns", 6, 1.5);
 
     private static final Set<Kind> DEAD = EnumSet.of(Kind.SKELETON, Kind.SKELETON_ARCHER, Kind.GHOUL, Kind.REAVER, Kind.BONE_KING);
-    private static final Set<Kind> LARGE = EnumSet.of(Kind.TROLL, Kind.OGRE, Kind.CYCLOPS, Kind.OGRE_KING, Kind.STONE_GIANT, Kind.COLOSSUS);
-    private static final Set<Kind> THIEVES = EnumSet.of(Kind.BANDIT, Kind.BANDIT_ARCHER, Kind.BANDIT_QUEEN, Kind.PIRATE);
+    private static final Set<Kind> LARGE = EnumSet.of(Kind.TROLL, Kind.OGRE, Kind.CYCLOPS, Kind.OGRE_KING, Kind.STONE_GIANT, Kind.COLOSSUS, Kind.GRABB);
+    private static final Set<Kind> THIEVES = EnumSet.of(Kind.BANDIT, Kind.BANDIT_ARCHER, Kind.BANDIT_QUEEN, Kind.PIRATE, Kind.WAX_THIEF, Kind.WAX_GUARD, Kind.WAX_HOUSE, Kind.RUSK);
     /** The amount grows by these factors with the {@link Rarity} of the thing. */
     private static final double[] GROWTH = {1, 1.5, 2.2, 3};
 

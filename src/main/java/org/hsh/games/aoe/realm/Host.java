@@ -32,6 +32,8 @@ final class Host implements Serializable {
     int menaceLeft;
     /** The towns that lost a war, and the ticks until they have a new army. */
     final Map<Integer, Integer> rests = new TreeMap<>();
+    /** The towns that the player rules or can rule. It stays in the land when the town moves. */
+    Dominion dominion = new Dominion();
 
     Battalion battalion(int id) {
         return battalions.stream().filter(b -> b.id == id).findFirst().orElse(null);

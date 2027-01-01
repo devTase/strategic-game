@@ -1,7 +1,9 @@
 package org.hsh.games.aoe.realm;
 
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The large enemies. Each one is on the map only one time, and everybody hears where it is. {@code army} is the number
@@ -22,10 +24,24 @@ public enum Boss {
     COLOSSUS(Kind.COLOSSUS, Age.CROWN, 80, 1.5, new Price(0, 0, 2800, 1400), 90, true, null, 0),
     SLUDGE(Kind.SLUDGE, Age.POWDER, 75, 1.5, new Price(1500, 0, 3400, 800), 110, true, null, 0),
     /** It never leaves the {@link Throne}. */
-    GNASH(Kind.GNASH, Age.KNIGHTS, 65, 1.5, new Price(600, 0, 1500, 400), 50, true, Kind.IMP, 3);
+    GNASH(Kind.GNASH, Age.KNIGHTS, 65, 1.5, new Price(600, 0, 1500, 400), 50, true, Kind.IMP, 3),
+    /** The bosses of the story. Each one waits at his place, and {@link Chapter} has his prize. */
+    RUSK(Kind.RUSK, Age.DARK, 6, 0, Price.FREE, 20, false, null, 0),
+    DRIPSNOUT(Kind.DRIPSNOUT, Age.FEUDAL, 12, 0, Price.FREE, 25, true, null, 0),
+    GRABB(Kind.GRABB, Age.GUILDS, 18, .8, Price.FREE, 30, false, null, 0),
+    TALLOW(Kind.TALLOW, Age.CASTLES, 24, 0, Price.FREE, 35, true, null, 0),
+    LAMPBLACK(Kind.LAMPBLACK, Age.FAITH, 28, .8, Price.FREE, 40, false, null, 0),
+    REGENT(Kind.REGENT, Age.KNIGHTS, 32, .8, Price.FREE, 45, true, Kind.WAX_GUARD, 2),
+    LONG_THREAD(Kind.LONG_THREAD, Age.STEEL, 36, .8, Price.FREE, 50, true, null, 0),
+    TALLOW_LAST(Kind.TALLOW_LAST, Age.GOLDEN, 40, .8, Price.FREE, 60, false, null, 0);
 
     /** More health for each age after the first one of a titan. */
     private static final double GROWTH = .3;
+    private static final Map<Kind, Boss> BY_KIND = new EnumMap<>(Kind.class);
+
+    static {
+        for (Boss boss : values()) BY_KIND.put(boss.kind, boss);
+    }
 
     public final Kind kind;
     public final Age age;
@@ -53,22 +69,7 @@ public enum Boss {
 
     /** Null if this kind is not a boss. */
     static Boss of(Kind kind) {
-        return switch (kind) {
-            case GREAT_BEAR -> GREAT_BEAR;
-            case BANDIT_QUEEN -> BANDIT_QUEEN;
-            case BONE_KING -> BONE_KING;
-            case STONE_GIANT -> STONE_GIANT;
-            case DRAGON -> DRAGON;
-            case TREANT -> TREANT;
-            case HYDRA -> HYDRA;
-            case COLOSSUS -> COLOSSUS;
-            case GULPMAW -> GULPMAW;
-            case OGRE_KING -> OGRE_KING;
-            case GAZER -> GAZER;
-            case SLUDGE -> SLUDGE;
-            case GNASH -> GNASH;
-            default -> null;
-        };
+        return BY_KIND.get(kind);
     }
 
     /** The three strongest ones that a town of this age can expect. */
@@ -84,12 +85,12 @@ public enum Boss {
 
     /** So strong that two towns must fight it together. */
     public boolean isTitan() {
-        return compareTo(TREANT) >= 0 && this != GNASH;
+        return compareTo(TREANT) >= 0 && compareTo(GNASH) < 0;
     }
 
     /** It appears somewhere on the map, and a stronger one can take its place. */
     boolean isRoaming() {
-        return !isTitan() && this != GNASH;
+        return compareTo(TREANT) < 0;
     }
 
     /** The strongest titan for this age, or null. */

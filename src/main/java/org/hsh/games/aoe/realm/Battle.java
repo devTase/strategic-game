@@ -57,8 +57,8 @@ final class Battle {
             }
         }
         if (unit.owner != Realm.WILD || unit.horde > 0) return;
-        boolean isFar = Math.hypot(unit.x - unit.homeX, unit.y - unit.homeY) > 5;
-        if (!isFar && realm.random.nextInt(24) != 0) return;
+        boolean isFar = Math.hypot(unit.x - unit.homeX, unit.y - unit.homeY) > (unit.kind.isStory() ? 1 : 5);
+        if (!isFar && (unit.kind.isStory() || realm.random.nextInt(24) != 0)) return;
         unit.task = Task.MOVE;
         int x = (int) unit.homeX + (isFar ? 0 : realm.random.nextInt(7) - 3);
         int y = (int) unit.homeY + (isFar ? 0 : realm.random.nextInt(7) - 3);
@@ -68,7 +68,7 @@ final class Battle {
 
     /** Who stands on land shoots at a ship that is near enough, but does not run along the coast. The same is true for ships. */
     private Unit nearestEnemy(Unit unit) {
-        return nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight, u -> !isLost(unit, u) && (u.kind.isShip() == unit.kind.isShip() || Math.hypot(u.x - unit.x, u.y - unit.y) <= Math.max(ARM, unit.reach())));
+        return nearestEnemy(unit.owner, unit.x, unit.y, unit.kind.sight, u -> !Foes.areApart(unit.owner, unit.kind, u) && !isLost(unit, u) && (u.kind.isShip() == unit.kind.isShip() || Math.hypot(u.x - unit.x, u.y - unit.y) <= Math.max(ARM, unit.reach())));
     }
 
     /** True if the unit found no way to an enemy some moments ago, and this one is not beside it. */
@@ -159,7 +159,7 @@ final class Battle {
     }
 
     private boolean isOnFriend(Unit unit) {
-        return realm.census.units(unit.owner).stream().anyMatch(u -> u != unit && u.owner == unit.owner && u.way == null && u.tileX() == unit.tileX() && u.tileY() == unit.tileY());
+        return realm.census.units(unit.owner).stream().anyMatch(u -> u != unit && u.owner == unit.owner && u.kind.isStory() == unit.kind.isStory() && u.way == null && u.tileX() == unit.tileX() && u.tileY() == unit.tileY());
     }
 
     private boolean isTooFar(Unit unit) {
@@ -253,10 +253,11 @@ final class Battle {
 
     /** @param by null for the arrow of a building. {@code from} is the number of the unit or the building */
     void hit(Unit enemy, int force, Unit by, int owner, int from) {
-        if (enemy.kind == Kind.LURKER || realm.isWarded(owner, enemy.x, enemy.y)) return;
+        if (enemy.kind == Kind.LURKER || Foes.areApart(owner, by == null ? null : by.kind, enemy) || realm.isWarded(owner, enemy.x, enemy.y)) return;
         int damage = realm.stable.knacks.guard(enemy, enemy.kind.isSoldier() && realm.powers.has(Power.WALL, enemy) ? Math.max(1, (int) (force * Powers.WALL_PART)) : force);
         if (owner >= 0 && Boss.of(enemy.kind) != null) enemy.harm(owner, Math.min(damage, enemy.hp));
         enemy.hp -= damage;
+        if (enemy.kind.isStory()) realm.plots.foes.suffer(enemy);
         if (enemy.owner >= 0) alarm(enemy.owner, words(enemy.kind), enemy.x, enemy.y);
         if (enemy.hp <= 0 && !realm.stable.knacks.rises(enemy)) {
             int gold = owner >= 0 ? (int) Math.round(enemy.kind.bounty() * (1 + realm.lords.get(owner).gain(Research.WAR_CHEST))) + (enemy.kind.isTrader() && enemy.load == Stuff.GOLD ? enemy.amount : 0) : 0;
@@ -300,6 +301,10 @@ final class Battle {
 
     /** Each town gets the part of the loot that is its part of the damage. */
     private void defeat(Boss boss, Unit unit) {
+        if (unit.kind.isStory()) {
+            realm.plots.win(unit);
+            return;
+        }
         List<Lord> winners = realm.lords.stream().filter(l -> !l.isFallen && unit.part(l.id) >= LEAST_PART).toList();
         Lord best = realm.lords.stream().max(Comparator.comparingDouble(l -> unit.part(l.id))).orElseThrow();
         for (Lord lord : realm.lords) {
@@ -421,7 +426,7 @@ final class Battle {
             site.wait--;
             return;
         }
-        Unit enemy = nearestEnemy(site.owner, site.centreX(), site.centreY(), site.structure.range(), u -> true);
+        Unit enemy = nearestEnemy(site.owner, site.centreX(), site.centreY(), site.structure.range(), u -> !Foes.areApart(site.owner, null, u));
         if (enemy == null) {
             site.wait = WATCH_TICKS;
             return;

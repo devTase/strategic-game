@@ -169,9 +169,9 @@ const Warfield = { isOpen: false };
         h("div", { class: "force foe" }, h("b", {}, number(others)), h("span", {}, war.foe), foe < 0 ? pic(`sign:war${war.menace}`) : Persona.badge(foe)),
         war.isBegun && war.winner < 0 && h("div", { class: "speeds", role: "group", "aria-label": "Speed of the battle" }, PACES.map(([pace, label]) => h("button", { "aria-pressed": String(war.pace === pace), onclick: () => tempo(pace) }, label))),
         war.isBegun && war.winner < 0 && h("span", { class: "time" }, clock(war.left)),
-        !war.end && (war.winner < 0) && h("button", { class: "plain leave", onclick: leave }, !war.isBegun ? "Go home" : isLeaving ? "Give up this battle?" : "Retreat"),
+        !war.end && (war.winner < 0) && h("button", { class: "plain leave", onclick: leave }, !war.isBegun ? "Go home" : isLeaving ? Conquest.defended(war) != null ? `Give up ${Realm.rules.names[Conquest.defended(war)]}?` : "Give up this battle?" : "Retreat"),
         h("button", { class: "plain close", onclick: close }, "To the town")),
-      !war.isBegun && h("div", { key: "begin", class: "begin" }, h("p", {}, "Drag your battalions to their places"), h("button", { class: "main", onclick: () => Main.order("begin") }, "Begin the battle")),
+      !war.isBegun && h("div", { key: "begin", class: "begin" }, h("p", {}, Conquest.defended(war) != null && h("b", {}, `Defend ${Realm.rules.names[Conquest.defended(war)]}. `), "Drag your battalions to their places"), h("button", { class: "main", onclick: () => Main.order("begin") }, "Begin the battle")),
       war.end ? result(war.end) : h("div", { key: "low", class: "warlow" }, h("ol", { class: "corps", "aria-label": "Your battalions" }, own().map(card)), orders()));
     if (canvas !== box.firstChild) bind(box.firstChild);
   }
@@ -203,7 +203,7 @@ const Warfield = { isOpen: false };
       pic(end.isWon ? `sign:glory${Realm.state.host.glory}` : "sign:warLost"), h("h1", {}, end.isWon ? "Victory" : end.isRetreat ? "You left the field" : "Defeat"), end.isNewGlory && h("h2", {}, glory.label),
       h("dl", {}, h("dt", {}, "Enemies defeated"), h("dd", {}, number(end.beaten)), h("dt", {}, "Soldiers lost"), h("dd", {}, number(end.fallen)), end.saved > 0 && [h("dt", {}, "Wounded who come home"), h("dd", {}, number(end.saved))]),
       goods.length > 0 && h("ul", { class: "loot" }, goods.map(([n, name]) => h("li", {}, pic(name), number(n)))),
-      h("button", { class: "main", onclick: () => Main.order("withdraw") }, "Go home")));
+      Conquest.outcome(war.number), h("button", { class: "main", onclick: () => Main.order("withdraw") }, "Go home")));
   }
 
   // --- Each frame

@@ -108,6 +108,7 @@ const SmallMap = {};
     const hunt = Realm.state.hunt, tale = Tale.spot(), { throne } = Realm.state;
     if (throne) event(...pin(...throne.place).slice(0, 2), 10 * ratio, throne.holder < 0 ? "throne" : "CROWN", Gloom.inkOf(throne));
     if (hunt) { const [x, y, isHere] = pin(...hunt.spot ?? hunt.circle); if (hunt.spot || !isHere) cross(x, y, 4 * ratio); }
+    const flame = Story.place(); if (flame) event(...pin(...flame).slice(0, 2), 9 * ratio, "story", "#ffb040");
     if (tale) event(...pin(tale[1], tale[2]).slice(0, 2), 9 * ratio, tale[0]);
     Lurker.sign(g, pin, ratio);
     for (const [, kind, x, y] of Realm.state.bosses) if (kind !== "GNASH") skull(...pin(x, y).slice(0, 2), 5 * ratio);

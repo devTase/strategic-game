@@ -22,7 +22,19 @@ final class Campaign {
             case "lead" -> new Order.Lead(RealmGame.number(parts, 1), parts.size() > 2 ? Champion.valueOf(parts.get(2)) : null);
             case "declare" -> new Order.Declare(RealmGame.number(parts, 1), Odds.valueOf(RealmGame.part(parts, 2)));
             case "withdraw" -> new Order.Withdraw();
+            case "conquer", "plunder", "release", "govern", "defend" -> rule(parts);
             default -> command(parts);
+        };
+    }
+
+    private static Order rule(List<String> parts) {
+        if (parts.getFirst().equals("defend")) return new Order.Defend(RealmGame.part(parts, 1).equals("battle"));
+        int town = RealmGame.number(parts, 1);
+        return switch (parts.getFirst()) {
+            case "conquer" -> new Order.Conquer(town);
+            case "plunder" -> new Order.Plunder(town);
+            case "release" -> new Order.Release(town);
+            default -> new Order.Govern(town, parts.size() > 2 ? Champion.valueOf(parts.get(2)) : null);
         };
     }
 

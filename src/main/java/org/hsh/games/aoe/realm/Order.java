@@ -49,6 +49,10 @@ public sealed interface Order {
     sealed interface Peddle extends Order {
     }
 
+    /** What the player does with the clan of his town. */
+    sealed interface Union extends Order permits ClanOrder {
+    }
+
     /** Something for the university. */
     sealed interface Study extends Order {
     }
@@ -59,6 +63,30 @@ public sealed interface Order {
 
     /** An order on the field of a great battle. {@code corps} are the numbers of the battalions there. */
     sealed interface Command extends Campaign {
+    }
+
+    /** A decision about a town that the player broke or rules. */
+    sealed interface Rule extends Campaign {
+    }
+
+    /** The player rules this broken town. */
+    record Conquer(int town) implements Rule {
+    }
+
+    /** Takes the loot of a broken town and leaves it. */
+    record Plunder(int town) implements Rule {
+    }
+
+    /** Sets a ruled town free. */
+    record Release(int town) implements Rule {
+    }
+
+    /** Sends a hero to govern a ruled town. {@code hero} is null to call the hero back. */
+    record Govern(int town, Champion hero) implements Rule {
+    }
+
+    /** The answer to an attack on a ruled town: a great battle, or the hero and the guard fight alone. */
+    record Defend(boolean isBattle) implements Rule {
     }
 
     /** Something that the player asks the {@link Lurker} to do. */
@@ -275,6 +303,10 @@ public sealed interface Order {
     }
 
     record TakeGift() implements Reward {
+    }
+
+    /** The player heard what somebody of the story said, or did not want to. The first one is 1. */
+    record Listen(int talk) implements Reward {
     }
 
     /** Takes the gems for a task of the day that is complete. The first one is 0. */

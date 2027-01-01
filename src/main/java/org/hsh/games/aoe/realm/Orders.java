@@ -76,6 +76,7 @@ final class Orders {
             case Order.Descent o -> new Descents(realm, lord).execute(o);
             case Order.Service o -> new Services(realm, lord).execute(o);
             case Order.Campaign o -> new WarOrders(realm, lord).execute(o);
+            case Order.Union o -> new Clans(realm, lord).execute((ClanOrder) o);
             case Order.Hatch o -> hatch(o);
             case Order.Follow o -> follow(o);
             case Order.ReadMap o -> readMap();
@@ -225,7 +226,7 @@ final class Orders {
         Unit enemy = realm.units.get(o.target());
         Site site = realm.sites.get(o.target());
         int owner = enemy != null ? enemy.owner : site != null ? site.owner : Realm.WILD;
-        if (owner != lord.id && !realm.isEnemy(lord.id, owner)) return Reply.no((realm.isAlly(lord.id, owner) ? "%s is your ally." : "You have a truce with %s.").formatted(realm.lords.get(owner).name()));
+        if (owner != lord.id && !realm.isEnemy(lord.id, owner)) return Reply.no((realm.envoys.isRuled(owner) ? "You rule %s." : realm.isAlly(lord.id, owner) ? "%s is your ally." : "You have a truce with %s.").formatted(realm.lords.get(owner).name()));
         boolean isKnown = enemy != null ? enemy.owner != lord.id && realm.isVisible(lord.id, enemy.x, enemy.y)
                 : site != null && site.owner != lord.id && realm.knows(lord, site);
         if (!isKnown) return Reply.no("You do not see this target.");

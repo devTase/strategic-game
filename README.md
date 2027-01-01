@@ -46,7 +46,8 @@ The game opens in your browser and works only on your computer. The card at the 
 | `Control` + `1` to `4` | The selected soldiers and heroes are now this squad |
 | `1` to `4` | Select the squad. Press again to see its place |
 | `M` | Missions |
-| `N` | The other towns: truces, alliances, gifts and tributes |
+| `N` | The other towns: truces, alliances, gifts, tributes and your clan |
+| `1`, `2` | In the fight with the boss of the clan: the great blow and the shields |
 | `U` | The dungeons and your relics |
 | `L` | The companions: eggs and animals |
 | `I` | The museum: the treasure map, the collections and the medals |
@@ -104,7 +105,7 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - Watch towers with up to three guards. A tower shoots at every enemy in its circle, but only when a guard is on it. Archers hit harder, and more guards shoot faster
 - Villagers repair buildings, and soldiers go back to their place after a fight
 - 10 ages, from the Dark Age to the Golden Age. Each one gives new buildings, new soldiers or more power, and the town gets a new look five times
-- 48 heroes to collect, in five rarities. They get levels in fights and stars from cards, each one has a talent, and a hero who falls comes back
+- 50 heroes to collect, in five rarities. They get levels in fights and stars from cards, each one has a talent, and a hero who falls comes back
 - Six mythic heroes, who are very hard to get: about one royal chest in 120 has one, and 30 runes call one. Titans and dungeons leave runes
 - One power for each hero, on the round button beside the picture of the hero: a storm, a rain of arrows, ice that stops everybody, an earthquake against walls, a shield wall, a prayer and six more. Each mythic hero has a power that nobody else has, such as a falling star or the fire of a dragon. The button shines when it is a good moment. The heroes of the other towns have powers too
 - A weapon, armour, boots and a charm for each hero, from chests, dungeons, the merchant and your own smith. Rare things have buffs, also against animals, the dead, giants, bandits, bosses or other towns. One click gives a hero, or all heroes, the best things. Gold and gems come only from the game
@@ -115,6 +116,9 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - 9 missions for squads with a hero. They take 3 minutes, 12 minutes or 3 hours, and bring resources, gems, experience and chests
 - A merchant with six wares that change after 12 minutes: resources, things and cards for heroes, chests, a feast for the villagers and drums for the soldiers. Two of the wares are always on sale
 - Sagas: a road with 30 prizes, for 28 days. What you do brings fame, and fame opens the next prize. A hero or an animal waits in the middle, and a legendary one at the end: a dragon, Sir Cedric or Queen Maerwyn. You get all prizes that you reached, also if you forget to take them, and then the next saga begins. Everything is free
+- A story in eight chapters, The Last Flame. Somebody steals the fire from all hearths, and only yours still burns. Old Oona, the apprentice Snip and Dame Hesper Rook go with you: free a prisoner, light beacons, hold a toll house, follow a trail of wax and find a cat that does not want to be found. A boss waits at the end of each chapter, and two heroes and a hearth cat come only from here. Click on the mission at the top to see its place, and open the tab "Story" in the window of the saga to read all dialogues again
+- Conquer towns: a win in a great battle takes resistance from a town, more for a harder one. A town without resistance gives up, and you choose: rule it, or take a large loot one time. A ruled town keeps its people, has peace with you, shows you what it sees and sends food, wood, gold and stone all the time. You can rule 1 town from town level 19 and 6 at level 32. Send a hero to govern it: it sends more and stays calm. A town without a hero rebels after some time, and others attack your towns. You have 5 minutes to answer: defend it in a great battle, or let the hero and the guard fight alone with the chance that you see
+- A clan with other towns, from level 5. Join one near you, or make your own with a name and a banner. Its towns have peace with you and help you. Together you fight an enormous boss with health for some days: you attack it three times each day, and the others also attack while you are away. Lift the shields at the correct moment, and then hit. Each town gets a prize for its part
 - A gift for each day that you play. After seven days the gifts start again, and a missed day loses nothing
 - Three tasks each day for gems, and a chest for all three
 - 40 buildings, from the house to the castle and the monument. Six of them belong to one people each

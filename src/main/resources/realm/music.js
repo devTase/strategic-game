@@ -144,6 +144,7 @@ const Music = (() => {
   function mood(now) {
     if (Warfield.isOpen) return "BATTLE";
     if (Arena.isOpen && Realm.state.duel && Realm.state.duel.winner < 0) return "ARENA";
+    if (Council.isOpen && Realm.state.clan.fight) return "BOSS";
     if (Dungeon.isOpen && Realm.state.delve) return "DUNGEON";
     if (Realm.state.siege.isNight) return "NIGHT";
     return now - foughtAt < CALM ? isBossFight ? "BOSS" : "BATTLE" : Throne.isNear() ? "DUNGEON" : "PEACE";

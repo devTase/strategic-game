@@ -112,13 +112,57 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] A window "Admin" brings 100 soldiers of one kind with each click.
 - [x] One button builds the complete town: all buildings, walls, gates and towers with the best level.
 
+## 13. Conquer towns — ready
+
+> Conquistar aldeias: quando ganhas uma guerra, a aldeia rival passa a ser tua: dá-te recursos, pões lá um herói a mandar e tens de a defender. Dá um objetivo às batalhas gigantes. (an idea from Claude that Tiago chose on 2026-12-31)
+
+- [x] A town that loses great battles against the player becomes his. It stays on the map with its people and buildings.
+- [x] It sends resources all the time.
+- [x] One hero of the player can govern it, and makes it better.
+- [x] The player must defend it: others attack it, and it can rebel. He can lose it.
+- [x] Decided: each town has a resistance of 100. A win takes 34 (easy), 50 (fair) or 100 (hard), and it grows back slowly. At 0 the player chooses: rule the town, or take a large loot one time and leave it.
+- [x] Decided: a ruled town has peace with the player and shares its view. It is no ally, so it does not use the place of the one alliance. It counts as beaten for the end of a game on a small map.
+- [x] Decided: the number of ruled towns has a limit that grows with the level of the town center, from 1 to 6.
+- [x] Decided: a hero who governs stays there: not on the map, on a mission or in a battalion at the same time. The player can call him back at any time.
+- [x] Decided: an attack on a ruled town gives a warning and time to answer. The player fights a great battle as the defender, or lets the hero and the guard fight alone with a fair chance that he can see before. Nothing occurs while the player is away or has a different battle.
+- [x] Decided: only the player can rule towns. No new button on the map: all of it is in the window of the battalions and in the window of the other towns.
+
+## 14. A clan with other towns — ready
+
+> Clã com outras aldeias: entras num clã com aldeias do computador: ajudam-se, juntam-se contra bosses enormes e há prémios de clã. Mais tarde, os teus amigos entram no mesmo clã. (an idea from Claude that Tiago chose on 2026-12-31)
+
+- [x] The player joins a clan with towns of the computer, with a name and a banner.
+- [x] Members help each other: the player asks for help and gets it, and the others ask him too.
+- [x] The clan fights enormous bosses together. Each member has a part of the damage, and the prize depends on it.
+- [x] Prizes for the clan: what all do gives points, a level of the clan and chests.
+- [x] Decided: from level 5 of the town. The player chooses one of three clans of towns near him, or makes his own and invites towns that trust him. A clan has a maximum of 8 towns. He can leave it.
+- [x] Decided: members have peace with the player and never attack him. The relations between the towns of the computer do not change, so the world keeps its balance.
+- [x] Decided: a small map with few rivals has a clan too, also with one other town.
+- [x] Decided: the boss of the clan is a fight in a place of its own, not on the map. It has health for some days and some attacks for each real day. The other members attack it too, also while the player is away.
+- [x] Decided: a member is a town with a name and a picture, and the code does not ask if it is a computer. Later, friends can be members in the same way.
+- [x] Decided: gems and prizes come only from the game. No new button on the map: the clan is a tab in the window of the other towns.
+
+## 15. A campaign with a story — ready
+
+> Campanha com história: capítulos com missões, personagens e um vilão, cada um com um boss e um prémio grande no fim. (an idea from Claude that Tiago chose on 2026-12-31)
+
+- [x] Chapters with missions, in an order, with a story.
+- [x] Characters who speak, with a picture and short texts, and one villain who returns.
+- [x] A boss at the end of each chapter, and a large prize.
+- [x] Decided: 8 chapters with 4 missions and a boss each, from the first town to the last age. A new player can start immediately, and a town that is far ahead goes through the first chapters fast.
+- [x] Decided: missions are things that the player does on his own map (gather, build, explore, defeat, rescue somebody, hold a place), and at least one in each chapter is something that only the story brings to the map.
+- [x] Decided: all names, characters and texts are our own. Short texts: at most two sentences at a time, and the player can skip them.
+- [x] Decided: the story never destroys a building or a town, and nobody is late: a mission waits.
+- [x] Decided: the prizes are gems, chests, things, and at three points a hero or a companion that only the story gives.
+- [x] Decided: no new button on the map. The story is a tab in the window of the saga, and its mission has the place of the next goal at the top when the first goals are done.
+
 ## Later
 
 - [ ] Play online with a friend, first against the enemies of the map ("Nao tanto ofensivo entre players, mas mais para PvE"), on the homelab and on a phone. Tiago set this aside: "podes avancar por agora com outras features, maturar mais o jogo, e depois pensamos nisso".
 
 # Rules for who does one of these
 
-1. Work only in your own worktree. Start from commit `b815162`. Do not commit, push, stash, or change a branch.
+1. Work only in your own worktree. Start from commit `7171aea`. Do not commit, push, stash, or change a branch.
 2. Read `AGENTS.md` first. The parts about saves, chance, `Realm.execute` and the page are strict: a save from before must open, and rivals must not change.
 3. Others work at the same time. In shared files (`Order.java`, `Orders.java`, `Realm.java`, `RealmView.java`, `RealmGame.java`, `Lord.java`, `Structure.java`, `main.js`, `panel.js`, `merchant.js`, `index.html`, `realm.css`) change as few lines as you can. Put new code in new files. Do not format or move old code.
 4. `wb shape` stops files of more than 500 lines, functions of more than 30 lines (Java 20), and old ones that get longer. `Orders.java`, `RealmView.java`, `Realm.java`, `RealmGame.java`, `panel.js` and `main.js` are near or above the limit. Group new orders in one sealed interface below `Order` (as `Order.Descent` does), so the large `switch` gets one line. Do not add `NOSONAR` or `@SuppressWarnings`.

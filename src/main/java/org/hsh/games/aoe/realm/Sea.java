@@ -18,6 +18,7 @@ final class Sea {
     private static final int MOST_PIRATES = 6;
     /** Pirates do not appear nearer to people than this. */
     private static final double PIRATE_GAP = 16;
+    private static final double DOCK_RANGE = 6;
 
     private final Realm realm;
     private final int[] tiles;
@@ -118,5 +119,12 @@ final class Sea {
             }
         }
         return best;
+    }
+
+    /** Ships near an own dock get healthy again. */
+    void repair(Site dock) {
+        for (Unit unit : realm.census.units(dock.owner)) {
+            if (unit.kind.isShip() && unit.hp < unit.maxHp() && Realm.gap(unit, dock.x, dock.y, dock.structure.size) <= DOCK_RANGE) unit.hp = Math.min(unit.maxHp(), unit.hp + Realm.HEAL);
+        }
     }
 }

@@ -39,9 +39,10 @@ const Saga = { isOpen: false };
 
   function draw() {
     if (!Saga.isOpen || !now()) return;
+    if (Story.isTab) { patch(box, Story.page()); return; }
     const saga = Realm.rules.sagas[now().id], { from, to } = gap(), days = now().days;
-    patch(box, h("div", { class: `book road ${now().id}` },
-      h("header", {}, h("h1", {}, saga.label), h("span", { class: "soft" }, days === 1 ? "Last day" : `${days} days left`),
+    patch(box, h("div", { key: "road", class: `book road ${now().id}` },
+      h("header", {}, h("h1", {}, saga.label), Story.tabs(), h("span", { class: "soft" }, days === 1 ? "Last day" : `${days} days left`),
         h("span", { class: "fame" }, pic("sign:fame"), Panel.meter(part(), true), `${now().fame - from}/${to - from}`),
         chests() > 0 && h("button", { class: "main", "aria-label": "Take the chest after the end of the road", onclick: () => take(last() + 1) }, pic("sign:chest"), chests() > 1 && chests()),
         h("button", { class: "plain close", onclick: close }, "Close")),

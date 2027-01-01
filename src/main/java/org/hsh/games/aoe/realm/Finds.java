@@ -45,7 +45,7 @@ final class Finds implements Serializable {
         }
         for (Unit unit : realm.census.units(Realm.WILD)) {
             Boss boss = Boss.of(unit.kind);
-            if (boss != null && isNew(lord, man, unit.id, unit.tileX(), unit.tileY())) lord.tell(Notice.Tone.NEWS, "The lurker sees " + boss.kind.label + ".", unit.x, unit.y);
+            if (boss != null && !unit.kind.isStory() && isNew(lord, man, unit.id, unit.tileX(), unit.tileY())) lord.tell(Notice.Tone.NEWS, "The lurker sees " + boss.kind.label + ".", unit.x, unit.y);
         }
         for (Lord other : realm.lords) {
             Site town = other == lord || other.isFallen ? null : realm.centre(other.id);

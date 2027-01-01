@@ -156,6 +156,9 @@ final class Lord implements Serializable {
 
     /** The battalions and the wars. Only the player has some. */
     Host host = new Host();
+    Fellowship fellowship = new Fellowship();
+    /** The story of the First Hearth. Only the one of the player goes on. */
+    Plot plot = new Plot();
 
     /** The man who explores the land. Only the player sends him out. */
     Lurker lurker = new Lurker();
@@ -214,6 +217,9 @@ final class Lord implements Serializable {
         if (lurker == null) lurker = new Lurker();
         if (estate == null) estate = new Estate();
         if (host == null) host = new Host();
+        if (host.dominion == null) host.dominion = new Dominion();
+        if (fellowship == null) fellowship = new Fellowship();
+        if (plot == null) plot = new Plot();
     }
 
     /** New medals and researches begin at zero. */
@@ -315,7 +321,7 @@ final class Lord implements Serializable {
     }
 
     long heroesOut() {
-        return heroes.stream().filter(h -> h.unit != 0).count();
+        return heroes.stream().filter(h -> h.unit != 0 && host.dominion.of(h.champion) == null).count();
     }
 
     String name() {

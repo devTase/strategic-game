@@ -202,7 +202,7 @@ final class Thrones {
         for (int i = 1; i < count.length; i++) if (count[i] > count[best]) best = i;
         int first = best;
         boolean isBusy = Arrays.stream(count).filter(c -> c > 0).count() > 1 && realm.lords.stream().anyMatch(l -> count[l.id] > 0 && realm.isEnemy(l.id, first));
-        boolean isDefended = throne.holder >= 0 && realm.lords.stream().anyMatch(l -> count[l.id] > 0 && (l.id == throne.holder || realm.isAlly(l.id, throne.holder)));
+        boolean isDefended = throne.holder >= 0 && realm.lords.stream().anyMatch(l -> count[l.id] > 0 && (l.id == throne.holder || realm.envoys.standsWith(l.id, throne.holder)));
         boolean isClosed = isGuarded || throne.holder == Realm.WILD && boss() != null || throne.holder >= 0 && !realm.isEnemy(first, throne.holder);
         throne.isContested = isBusy || isDefended && count[first] > 0 && first != throne.holder;
         if (count[first] == 0 || isClosed || isDefended) fall();

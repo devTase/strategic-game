@@ -3,6 +3,8 @@
 {
   /** Each hero has its own clothes. The cape has the colour of the town. */
   Object.assign(Figures.HEROES, {
+    HESPER: { tunic: "#6a7486", shade: "#4a5262", hat: "rook", hair: "#1f1a1c", skin: "#8a5638", skinDark: "#6d4028", mail: true, sleeves: true, shield: "tall", weapon: "halberd", trim: "#e8c766" },
+    OONA: { tunic: "#5b7348", shade: "#435636", hat: "scarf", hair: "#d9d6cc", long: true, sash: "#e2d3b0", weapon: "hearthstaff", back: "embers", trim: "#ffb040" },
     ODO: { tunic: "#6f7a3c", shade: "#525a2a", hat: "feather", hair: "#8a8478", weapon: "sword" },
     BERTA: { tunic: "#8a5432", shade: "#663c22", hat: "hair", hair: "#b5512a", weapon: "maul", sleeves: false },
     WYNN: { tunic: "#8fa05a", shade: "#6d7c42", hat: "hair", hair: "#e0bc62", weapon: "bow" },
@@ -75,6 +77,7 @@
     lamp(p) { bowl(p, "#9a7a4a", "#74582f"); p.oval(3.4, -25.4, 3.6, 3.6, "rgb(255 220 120 / .35)"); p.oval(3.2, -25.4, 1.4, 1.4, "#fff0b0"); },
     furs(p, look) { hair(p, look.hair, true); p.area([[-2.6, -24.6], [-1.8, -28.4], [2.6, -28.4], [3.6, -24.6]], look.cap); for (let i = 0; i < 6; i++) p.oval(-3 + i * 1.4, -24.2, 1.3, 1.3, i % 2 ? "#f6f0e2" : "#ded4c0"); },
     veil(p, look) { p.area([[-4.4, -14.6], [-3.6, -23.6], [-.4, -26.2], [3.2, -24.8], [3.4, -23], [-.6, -23.4], [-1.6, -18.4], [-1.2, -14.6]], look.cap); p.limb([[-1, -23.6], [3.4, -23.4]], look.trim, 1); },
+    rook(p) { p.area([[-3, -20.6], [-2.8, -25], [.5, -27.2], [3.8, -25], [4, -22.4]], "#a8b2be"); p.area([[.5, -27.2], [3.8, -25], [4, -22.4], [1.4, -22.2]], "#78828f"); p.area([[-2.4, -26], [-2.6, -31], [-1.2, -31], [-1.2, -29.6], [0, -29.6], [0, -31], [1.4, -31], [1.4, -29.6], [2.6, -29.6], [2.6, -31], [4, -31], [3.6, -26]], "#e8c766"); p.limb([[-3, -23], [4, -22.8]], "#e8edf2", .9); },
     jester(p, look) { hair(p, look.hair); p.area([[-3.2, -23.4], [-6.6, -27.6], [-1.6, -26.6], [.6, -30], [2.4, -26.4], [6.8, -27], [3.8, -23.2]], look.cap); p.area([[-3.2, -23.4], [-6.6, -27.6], [-1.6, -26.6], [.2, -23.4]], "#8c2f3a"); for (const [x, y] of [[-6.6, -27.4], [.6, -30], [6.8, -26.8]]) p.oval(x, y, 1, 1, "#ffe9a4"); },
     turban(p, look) { p.oval(.2, -24.6, 4.1, 2.9, look.cap); p.limb([[-3.4, -25], [0, -26.6], [3.8, -24]], "rgb(0 0 0 / .2)", .9); p.limb([[-3.6, -23.6], [.4, -24.6], [3.6, -25.6]], "rgb(255 255 255 / .3)", .9); p.oval(2.6, -25, 1, 1.2, "#e8c04a"); },
     wolf(p, look) {
@@ -97,6 +100,7 @@
   const string = p => p.limb([[.1, -8], [.1, 8]], "#f4ecd8", .5);
 
   Object.assign(Figures.TOOLS, {
+    hearthstaff(p) { p.limb([[0, 10], [0, -12]], "#7d5a36", 1.7); p.oval(0, -16, 6, 6.4, "rgb(255 170 60 / .32)"); p.area([[-3, -12], [-3.6, -15], [3.6, -15], [3, -12]], "#3a3430"); p.area([[-2.6, -15], [0, -23], [2.6, -15]], "#ff9a2e"); p.area([[-1.2, -15], [0, -19.4], [1.2, -15]], "#fff0b0"); },
     fork(p) { p.limb([[0, 9], [0, -12]], "#7d5a36", 1.3); p.limb([[-2.6, -18], [-2.6, -13], [2.6, -13], [2.6, -18]], "#aeb4ba", 1.1); p.limb([[0, -12], [0, -18]], "#aeb4ba", 1.1); },
     sickle(p) { p.limb([[0, 2], [0, -4]], "#7d5a36", 1.6); p.g.beginPath(); p.g.arc(3.4, -6, 4.4, 2.8, 6); p.g.strokeStyle = "#dfe3e7"; p.g.lineWidth = 1.6; p.g.stroke(); },
     harpoon(p) { p.limb([[0, 5], [0, -14]], "#8a6a40", 1.4); p.area([[-2.2, -12.4], [0, -19], [2.2, -12.4], [0, -14]], "#dfe3e7"); },
@@ -125,6 +129,7 @@
   const wing = (p, k, points, colour) => p.area(points.map(([x, y]) => [x * k - 1, y]), colour);
 
   Object.assign(Figures.BACKS, {
+    embers(p, look, swing) { for (const [x, y, r] of [[-9, -14, 1.5], [9, -22, 1.2], [-7, -26, 1], [10, -11, 1.3], [-10, -20, .9]]) { p.oval(x, y - swing * 1.4, r * 2.2, r * 2.2, "rgb(255 140 40 / .3)"); p.oval(x, y - swing * 1.4, r, r, "#ffc44a"); } },
     quiver(p) { p.limb([[-6, -11], [-3, -19]], "#6d4a2a", 3.2); for (const x of [-4, -2.8, -1.6]) p.limb([[x, -19], [x + .8, -22]], "#f0e4c8", 1); },
     pack(p) { p.oval(-6.4, -14, 4.4, 5.4, "#8a6238"); p.oval(-6.8, -19.4, 3.8, 1.8, "#c8a878"); p.limb([[-10, -14], [-3, -14]], "#5a3a20", 1); p.oval(-9.6, -9.8, 1.4, 1.6, "#c6cacf"); },
     falcon(p) { p.oval(-4.6, -21.6, 1.9, 2.9, "#6d5236", .3); p.oval(-4, -25, 1.5, 1.4, "#e8dcc0"); p.area([[-2.8, -25.4], [-1.4, -24.6], [-2.8, -24.2]], "#e2ab35"); p.limb([[-5.6, -19.6], [-7.4, -16.4]], "#4c3822", 1.8); },

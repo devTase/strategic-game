@@ -52,7 +52,10 @@ public enum Champion {
     BRANOK("King Branok", "under the Mountain", Rarity.MYTHIC, Talent.SHIELD, Power.METEOR, 430, 28, 6, 0),
     LINNEA("Linnea", "of the Greenwood", Rarity.MYTHIC, Talent.STEWARD, Power.ROOTS, 320, 27, 3, 6),
     VALDRIC("Valdric", "the Dragon's Son", Rarity.MYTHIC, Talent.BANNER, Power.EMBERS, 400, 31, 5, 0),
-    OPHIRA("Ophira", "of the Hours", Rarity.MYTHIC, Talent.SWIFT, Power.HOURGLASS, 310, 28, 3, 6);
+    OPHIRA("Ophira", "of the Hours", Rarity.MYTHIC, Talent.SWIFT, Power.HOURGLASS, 310, 28, 3, 6),
+    /** The friends of the story: see {@link Chapter}. No chest and nobody else has them. */
+    HESPER("Dame Hesper", "Rook", Rarity.EPIC, Talent.BANNER, Power.WALL, 275, 17, 4, 0),
+    OONA("Oona", "Marl", Rarity.LEGENDARY, Talent.HEALER, Power.STORM, 290, 22, 2, 0);
 
     public final String label;
     public final String title;
@@ -75,5 +78,9 @@ public enum Champion {
         this.attack = attack;
         this.armour = armour;
         this.reach = reach;
+    }
+
+    boolean isFromStory() {
+        return this == HESPER || this == OONA;
     }
 }

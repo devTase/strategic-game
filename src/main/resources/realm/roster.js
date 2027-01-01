@@ -39,7 +39,8 @@ const Roster = {};
     return h("section", { class: "details lure" }, h("span", { class: `portrait unknown ${rule.rarity}` }, pic(`hero:${id}`)),
       h("div", { class: "facts" }, h("h2", {}, `${rule.label} ${rule.title}`), h("p", { class: `rank ${rule.rarity}` }, label(rule.rarity)), h("p", { class: "talent" }, rule.talent),
         h("div", { class: "gift", title: `Again after ${Math.round(Research.sooner("FOCUS", rule.power.rest) / 10)} seconds` }, pic(`sign:p${rule.power.id}`), h("p", {}, h("b", {}, rule.power.label), rule.power.effect)),
-        !hasHall && h("p", {}, "Build a hall of heroes. Your first hero comes with it.")));
+        rule.isFromStory && h("p", {}, "Comes with the story The Last Flame."),
+        !hasHall && !rule.isFromStory && h("p", {}, "Build a hall of heroes. Your first hero comes with it.")));
   }
 
   Object.assign(Roster, { LEVELS, draw, lure });

@@ -76,6 +76,7 @@ final class Valley {
         for (Site site : old.sites.values()) if (isComing(site)) move(site);
         for (Unit unit : old.units.values()) if (unit.owner <= Realm.PLAYER) move(unit);
         realm.sea = new Sea(realm);
+        new Clans(old, old.lords.getFirst()).depart();
         realm.meetAgain(Realm.PLAYER);
         lord();
         for (Unit unit : List.copyOf(realm.units.values())) free(unit);
@@ -174,7 +175,7 @@ final class Valley {
     }
 
     private void move(Unit unit) {
-        if (unit.horde > 0 || unit.kind == Kind.LURKER || unit.kind.isDemon()) return;
+        if (unit.horde > 0 || unit.kind == Kind.LURKER || unit.kind.isDemon() || unit.kind.isStory()) return;
         if (unit.pet != null) {
             // It comes again beside its hero.
             unit.pet.unit = 0;
@@ -251,8 +252,11 @@ final class Valley {
         lord.heard.clear();
         for (int i = 0; i < lord.heroes.size(); i++) if (lord.heroes.get(i).unit > 0 && realm.units.get(lord.heroes.get(i).unit) == null) lord.heroes.get(i).unit = 0;
         realm.lords.set(Realm.PLAYER, lord);
+        lord.plot.move();
+        realm.plots = new Plots(realm);
         for (Lord other : realm.lords.subList(1, realm.lords.size())) other.seen.removeIf(id -> !realm.sites.containsKey(id));
         lord.tell(Notice.Tone.GOOD, realm.isWorld() ? "Your town is in the world now. 99 other towns live here." : "Your valley is part of a larger land now. Other towns live here too.", -1, -1);
+        new Conquest(realm, lord).leave();
     }
 
     /** Nobody can stand in the water or in a tree of the other map. */

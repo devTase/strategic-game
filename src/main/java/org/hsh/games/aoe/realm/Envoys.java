@@ -34,6 +34,16 @@ final class Envoys {
         this.realm = realm;
     }
 
+    /** True if the player rules this town: see {@link Conquest}. */
+    boolean isRuled(int town) {
+        return town > Realm.PLAYER && realm.bond(Realm.PLAYER, town).pact == Pact.RULED;
+    }
+
+    /** An ally, or a town that the player rules: it is no rival, and it shows what it sees. */
+    boolean standsWith(int town, int lord) {
+        return realm.isAlly(town, lord) || lord == Realm.PLAYER && isRuled(town);
+    }
+
     // --- Orders
 
     Reply propose(Lord lord, int other, Wish wish, Price price) {
@@ -41,6 +51,7 @@ final class Envoys {
         if (obstacle != null) return Reply.no(obstacle);
         Bond bond = realm.bond(lord.id, other);
         String name = realm.lords.get(other).name();
+        if (bond.pact == Pact.RULED) return Reply.no("You rule " + name + ".");
         for (Stuff stuff : Stuff.values()) if (price.of(stuff) < 0) return Reply.no("This is not a price.");
         if (bond.proposal != null) return Reply.no(bond.proposal.from() == lord.id ? name + " still thinks about your last offer." : "Answer the offer of " + name + " first.");
         if (bond.quietUntil(lord.id) > realm.ticks()) return Reply.no(name + " wants to rest from your envoys. Wait a minute.");
@@ -68,7 +79,8 @@ final class Envoys {
     /** Null if these two can be allies, or the reason why not. */
     private String noAlliance(Bond bond, Lord lord, Lord other) {
         if (bond.pact == Pact.ALLIANCE) return other.name() + " is your ally.";
-        if (bond.pact == Pact.WAR || bond.isEnding) return "Make a truce with " + other.name() + " first.";
+        if (bond.pact == Pact.RULED) return "You rule " + other.name() + ".";
+        if (bond.isWar() || bond.isEnding || bond.clanUntil != 0) return "Make a truce with " + other.name() + " first.";
         if (ally(lord.id) != null || ally(other.id) != null) return "A town can have only one ally.";
         if (realm.lords.stream().noneMatch(l -> l != lord && l != other && !l.isFallen)) return "An alliance needs a common enemy.";
         return null;
@@ -144,8 +156,10 @@ final class Envoys {
         if (obstacle != null) return Reply.no(obstacle);
         Bond bond = realm.bond(lord.id, other);
         Lord victim = realm.lords.get(other);
-        if (bond.pact == Pact.WAR) return Reply.no("You are at war with " + victim.name() + " already.");
-        if (bond.isEnding) return Reply.no("This peace ends already.");
+        if (bond.isWar()) return Reply.no("You are at war with " + victim.name() + " already.");
+        if (bond.pact == Pact.RULED) return Reply.no("You rule " + victim.name() + ". Set it free first.");
+        if (bond.isClan) return Reply.no(victim.name() + " is in your clan. Only who leaves it can end this peace.");
+        if (bond.isEnding || bond.clanUntil != 0) return Reply.no("This peace ends already.");
         bond.until = bond.pact == Pact.TRUCE ? Math.min(bond.until, realm.ticks() + WARNING) : realm.ticks() + WARNING;
         bond.pact = Pact.TRUCE;
         bond.isEnding = true;
@@ -174,10 +188,10 @@ final class Envoys {
     Reply call(Lord lord, int other, Unit boss) {
         String obstacle = obstacle(lord, other);
         if (obstacle != null) return Reply.no(obstacle);
-        if (boss == null || Boss.of(boss.kind) == null) return Reply.no("This boss is not there any more.");
+        if (boss == null || boss.kind.isStory() || Boss.of(boss.kind) == null) return Reply.no("This boss is not there any more.");
         String name = realm.lords.get(other).name();
         Bond bond = realm.bond(lord.id, other);
-        if (bond.pact == Pact.WAR) return Reply.no("Make a truce with " + name + " first.");
+        if (bond.isWar()) return Reply.no("Make a truce with " + name + " first.");
         Bond.Call last = bond.call;
         if (last != null && last.isYes() == null) return Reply.no(name + " still thinks about it.");
         if (last != null && last.isYes()) return Reply.no("The army of " + name + " helps already.");
@@ -213,15 +227,17 @@ final class Envoys {
         for (Bond bond : bonds()) {
             Lord one = realm.lords.get(bond.one);
             Lord two = realm.lords.get(bond.two);
-            if (bond.call != null && (bond.pact == Pact.WAR || !realm.units.containsKey(bond.call.boss()))) bond.call = null;
+            if (bond.call != null && (bond.isWar() || !realm.units.containsKey(bond.call.boss()))) bond.call = null;
             if (one.isFallen || two.isFallen) {
                 bond.pact = Pact.WAR;
+                bond.isClan = false;
+                bond.clanUntil = 0;
                 bond.proposal = null;
                 continue;
             }
             for (int id : new int[]{bond.one, bond.two}) {
                 double trust = bond.trust(id);
-                if (bond.pact == Pact.WAR) bond.trust(id, Math.clamp(-trust, -FORGET, FORGET));
+                if (bond.isWar()) bond.trust(id, Math.clamp(-trust, -FORGET, FORGET));
                 else if (trust < PEACE_LIMIT) bond.trust(id, PEACE_TRUST);
             }
             Bond.Proposal offer = bond.proposal;
@@ -230,17 +246,24 @@ final class Envoys {
                 refuse(bond, offer);
                 realm.lords.get(offer.from()).tell(Notice.Tone.NEWS, realm.lords.get(bond.other(offer.from())).name() + " does not answer.", -1, -1);
             }
+            boolean isPeace = !bond.isWar();
+            if (bond.clanUntil <= realm.ticks()) bond.clanUntil = 0;
+            if (isPeace && bond.isWar()) begin(one, two);
             if (bond.pact != Pact.TRUCE) continue;
-            if (!bond.isEnding && bond.until - realm.ticks() == WARNING) {
+            if (!bond.isEnding && !bond.isClan && bond.until - realm.ticks() == WARNING) {
                 one.tell(Notice.Tone.NEWS, "The truce with " + two.name() + " ends in one minute.", -1, -1);
                 two.tell(Notice.Tone.NEWS, "The truce with " + one.name() + " ends in one minute.", -1, -1);
             }
             if (bond.until > realm.ticks()) continue;
             bond.pact = Pact.WAR;
             bond.isEnding = false;
-            one.tell(Notice.Tone.ALARM, "You are at war with " + two.name() + ".", -1, -1);
-            two.tell(Notice.Tone.ALARM, "You are at war with " + one.name() + ".", -1, -1);
+            if (bond.isWar()) begin(one, two);
         }
+    }
+
+    private static void begin(Lord one, Lord two) {
+        one.tell(Notice.Tone.ALARM, "You are at war with " + two.name() + ".", -1, -1);
+        two.tell(Notice.Tone.ALARM, "You are at war with " + one.name() + ".", -1, -1);
     }
 
     /** One for each two towns. */

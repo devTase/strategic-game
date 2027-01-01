@@ -209,7 +209,8 @@ class CompanionTest {
 
     @Test
     void eachCategoryHasAnimalsAndEggsGiveEachOne() {
-        assertEquals(20, Beast.values().length);
+        assertEquals(21, Beast.values().length);
+        assertFalse(Beast.of(Beast.SOOT.rarity).contains(Beast.SOOT), "the hearth cat comes only from the story");
         int egg = 0;
         for (Rarity rarity : new Rarity[] {Rarity.COMMON, Rarity.RARE, Rarity.EPIC, Rarity.LEGENDARY}) {
             List<Beast> all = Beast.of(rarity);
@@ -221,7 +222,7 @@ class CompanionTest {
             assertTrue(all.stream().allMatch(b -> lord.pet(b) != null), rarity.toString());
             assertEquals(1, all.stream().filter(b -> lord.pet(b).level > 1).count(), "One more egg teaches one of them");
         }
-        assertEquals(Beast.values().length, lord.pets.size());
+        assertEquals(Beast.values().length - 1, lord.pets.size());
         assertTrue(Arrays.stream(Beast.values()).allMatch(b -> b.kind.isTame() && b.effects().size() == 3));
     }
 

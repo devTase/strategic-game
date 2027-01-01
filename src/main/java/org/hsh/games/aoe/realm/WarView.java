@@ -18,7 +18,7 @@ final class WarView {
         rules.put("steps", List.of(Upgrades.first(Age.STEEL), Upgrades.first(Age.POWDER)));
         rules.put("arms", Arrays.stream(Arm.values()).map(a -> Map.of("id", a, "label", a.label, "text", a.text, "reach", a.reach, "against", Arrays.stream(Arm.values()).map(a::against).toList())).toList());
         rules.put("formations", Arrays.stream(Formation.values()).map(f -> Map.of("id", f, "label", f.label, "text", f.text)).toList());
-        rules.put("odds", Arrays.stream(Odds.values()).map(o -> Map.of("id", o, "label", o.label)).toList());
+        rules.put("odds", Arrays.stream(Odds.values()).map(o -> Map.of("id", o, "label", o.label, "breach", o.breach)).toList());
         rules.put("glories", Arrays.stream(Glory.values()).map(g -> Map.of("label", g.label, "laurels", g.laurels, "gems", g.gems)).toList());
         rules.put("menaces", Arrays.stream(Menace.values()).collect(Collectors.toMap(Menace::name, m -> Map.of("label", m.label, "text", m.text))));
         rules.put("talents", Arrays.stream(Talent.values()).collect(Collectors.toMap(Talent::name, Skills::effect)));
@@ -41,6 +41,7 @@ final class WarView {
         view.put("lost", host.lost);
         view.put("triumphs", host.triumphs.stream().map(t -> List.of(t.number(), t.foe(), t.owner(), t.odds(), t.own(), t.others(), t.lost(), t.minutes())).toList());
         view.put("war", host.war == null ? null : war(host.war));
+        view.put("conquest", ConquestView.of(realm, lord));
         if (!muster.isOpen()) return view;
         battalions(view, lord, muster);
         if (host.war == null) wars(view, realm, lord);
@@ -70,16 +71,21 @@ final class WarView {
         view.put("menaceLeft", host.menaceLeft);
         List<Object> foes = new ArrayList<>();
         if (!ready.isEmpty()) {
-            if (host.menace != null) foes.add(foe(campaigns, Campaigns.WILD));
-            for (Lord other : realm.lords) if (other != lord && (campaigns.obstacle(other.id) == null || host.rests.containsKey(other.id) && !other.isFallen)) foes.add(foe(campaigns, other.id));
+            if (host.menace != null) foes.add(foe(campaigns, lord, Campaigns.WILD));
+            for (Lord other : realm.lords) if (other != lord && (campaigns.obstacle(other.id) == null || host.rests.containsKey(other.id) && realm.isEnemy(lord.id, other.id) && host.dominion.resistance(other.id) > 0)) foes.add(foe(campaigns, lord, other.id));
         }
         view.put("foes", foes);
-        double part = campaigns.part(ready.stream().mapToInt(Battalion::ready).sum());
-        view.put("prizes", Arrays.stream(Odds.values()).map(o -> List.of(RealmView.price(campaigns.loot(o, part)), Campaigns.gems(o, part), Campaigns.great(o.chests, part), Campaigns.great(o.royals, part), Campaigns.great(o.laurels, part))).toList());
+        view.put("prizes", Arrays.stream(Odds.values()).map(o -> prize(campaigns, o)).toList());
     }
 
-    private static List<Object> foe(Campaigns campaigns, int id) {
-        return List.of(id, campaigns.arms(id), Arrays.stream(Odds.values()).map(o -> campaigns.soldiers(id, o)).toList(), campaigns.rest(id));
+    /** What a win gives with the soldiers who are ready now. */
+    static List<Object> prize(Campaigns campaigns, Odds o) {
+        double part = campaigns.part(campaigns.ready().stream().mapToInt(Battalion::ready).sum());
+        return List.of(RealmView.price(campaigns.loot(o, part)), Campaigns.gems(o, part), Campaigns.great(o.chests, part), Campaigns.great(o.royals, part), Campaigns.great(o.laurels, part));
+    }
+
+    private static List<Object> foe(Campaigns campaigns, Lord lord, int id) {
+        return List.of(id, campaigns.arms(id), Arrays.stream(Odds.values()).map(o -> campaigns.soldiers(id, o)).toList(), campaigns.rest(id), id == Campaigns.WILD ? Resolve.MOST : lord.host.dominion.resistance(id));
     }
 
     private static Map<String, Object> war(War war) {

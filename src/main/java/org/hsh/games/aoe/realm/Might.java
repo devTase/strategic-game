@@ -69,6 +69,7 @@ final class Might {
     private double attack(Unit unit) {
         Lord lord = lord(unit);
         double base = unit.hero != null ? unit.hero.attack() : unit.pet != null ? unit.pet.attack() : unit.kind.attack;
+        if (unit.kind.isStory()) base *= realm.plots.foes.force(unit);
         if (unit.horde > 0) base *= Siege.strength(realm.lords.getFirst().age);
         if (lord == null) return base;
         if (!unit.kind.isSoldier()) return base * (1 + lord.gain(Research.PITCHFORKS));
@@ -98,14 +99,14 @@ final class Might {
 
     int armour(Unit unit) {
         Lord lord = lord(unit);
-        int base = unit.hero != null ? unit.hero.armour() : unit.pet != null ? unit.pet.armour() : unit.kind.armour;
+        int base = unit.hero != null ? unit.hero.armour() : unit.pet != null ? unit.pet.armour() : Foes.armour(unit);
         if (lord == null || !unit.kind.isSoldier()) return base;
         boolean hasPlate = unit.hero == null && unit.pet == null && !unit.kind.isShip();
         return base + lord.craft(Craft.MAIL) + (hasPlate ? lord.learned(Research.PLATE) : 0) + (has(lord, Talent.SHIELD, unit) ? SHIELD : 0) + (lord.folk == Folk.LION && unit.kind.isRider() ? Folk.RIDER_ARMOUR : 0) + realm.stable.knacks.armour(unit);
     }
 
     int damage(Unit unit, Unit enemy) {
-        double strength = attack(unit) + unit.kind.bonusAgainst(enemy.kind);
+        double strength = (attack(unit) + unit.kind.bonusAgainst(enemy.kind)) * realm.stable.knacks.soften(unit);
         if (isHunter(unit) && enemy.owner == Realm.WILD) strength *= 2;
         if (unit.hero != null) strength *= unit.hero.against(enemy.kind);
         if (enemy.owner == Realm.WILD) strength *= 1 + gain(unit, Research.MONSTER_LORE);
@@ -143,7 +144,7 @@ final class Might {
     double speed(Unit unit) {
         double base = unit.hero != null ? unit.hero.speed() : unit.kind.speed;
         Lord lord = lord(unit);
-        if (lord == null) return base * realm.stable.knacks.slow(unit);
+        if (lord == null) return base * realm.stable.knacks.slow(unit) * Foes.pace(unit);
         double more = Relic.WALK * lord.relic(Relic.SILK) + (lord.folk == Folk.SAND ? Folk.WALK : 0) + Museum.bonus(lord, Trove.TRAVELLERS) + (has(lord, Talent.SWIFT, unit) ? SWIFT : 0) + (unit.kind.isShip() ? lord.estate.sail : 0) + (realm.powers.has(Power.WIND, unit) ? Powers.WIND_WALK : 0) + lord.gain(walk(unit.kind));
         return base * (1 + more) * (realm.tales.isSick(unit) ? Tales.SICK_WALK : 1) * realm.stable.knacks.slow(unit);
     }

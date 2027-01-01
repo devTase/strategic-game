@@ -68,6 +68,15 @@ const Companions = {};
       for (const d of [0, 1.6]) limb([[x + 4, y + 2 + d * .5], [x + 9, y + 1.2 + d]], "#fbf4e4", .45); collar(o, x - 2.4, y + 2.4, x + .4, y + 4.2); } });
   }
 
+  /** The hearth cat: black fur with embers in it, and they glow more when she grows. */
+  function soot(o) {
+    beast(o, { long: 8, tall: 7.4, body: "#28232c", belly: "#3a333f", legs: ["#1f1b20", "#151216"], neck: [1.1, .8], width: 1.3, head(x, y) {
+      pride(o, 7, 8); const tip = wave(700) * 2; limb([[-7.6, -10], [-12, -14], [-13 + tip, -20]], "#28232c", 2.6); oval(-13 + tip, -20.6, 1.9, 2.2, "#ff8a2a"); oval(-13 + tip, -20.8, 4 + o.stage, 4 + o.stage, "rgb(255 130 30 / .25)");
+      for (const [px, py] of [[-6, -11], [-3, -9], [0, -11.6], [3, -9.4], [5, -11.4], [-4.6, -13]].slice(0, 3 + o.stage * 2)) { const glow = .6 + wave(300, px) * .4; oval(px, py, 1.9, 1.7, `rgb(255 110 20 / ${glow * .4})`); oval(px, py, .8, .7, `rgb(255 190 80 / ${glow})`); }
+      oval(x + 1.4, y, 4.4, 3.9, "#28232c"); for (const e of [-1.4, 2.4]) { area([[x + e - 1.7, y - 2.4], [x + e - .2, y - 7.6], [x + e + 1.8, y - 2.8]], "#28232c"); area([[x + e - .7, y - 3], [x + e, y - 5.8], [x + e + .9, y - 3]], "#8a4a44"); }
+      for (const e of [0, 3.2]) { oval(x + e + .6, y - .4, 1.3, 1.4, "#ffc030"); limb([[x + e + .7, y - 1.2], [x + e + .7, y + .4]], "#120c0a", .7); } oval(x + 3.4, y + 1.6, .7, .5, "#e07a6a"); for (const d of [0, 1.4]) limb([[x + 4, y + 1.8 + d * .4], [x + 9, y + .8 + d]], "rgb(240 232 220 / .7)", .4); collar(o, x - 2.4, y + 2.6, x + .6, y + 4); } });
+  }
+
   function tortoise(o) {
     facing(o); const s = swing(o) * 2.4, reach = bite(o) * 4 + wave(1100) * .6, skin = "#93a05a", low = "#76824a";
     for (const [x, d, c] of [[-11, -1, low], [8, 1, low], [-7, 1, skin], [11, -1, skin]]) { limb([[x, -7], [x + d * s, -1.6]], c, 5); oval(x + d * s + 1, -1, 2.8, 1.4, c); }
@@ -198,10 +207,10 @@ const Companions = {};
     for (let i = 0; i < 5; i++) { const k = Math.min(1, t * (1 + i * .12)); g.fillStyle = `rgb(176 216 90 / ${.8 * (1 - t)})`; g.beginPath(); g.arc(ax + (bx - ax) * k + Math.sin(i * 2 + t * 9) * 5, ay - 18 + (by - ay) * k - i * 2, 2.2, 0, 7); g.fill(); }
   }
 
-  Object.assign(TAME, { TAME_RAVEN: raven, TAME_BADGER: badger, TAME_OWL: owl, TAME_BOAR: boar, TAME_LYNX: lynx, TORTOISE: tortoise, WART_TOAD: wartToad, TAME_RAM: ram, MOSS_GOLEM: golem, THREE_TAILS: threeTails, LAND_SERPENT: serpent, TAME_UNICORN: unicorn, PHOENIX: phoenix, GRUMBLER: grumbler });
+  Object.assign(TAME, { TAME_RAVEN: raven, TAME_BADGER: badger, TAME_OWL: owl, TAME_BOAR: boar, TAME_LYNX: lynx, TORTOISE: tortoise, WART_TOAD: wartToad, TAME_RAM: ram, MOSS_GOLEM: golem, THREE_TAILS: threeTails, LAND_SERPENT: serpent, TAME_UNICORN: unicorn, PHOENIX: phoenix, GRUMBLER: grumbler, HEARTH_CAT: soot });
   Object.assign(BODIES, {
     TAME_RAVEN: { tall: 26, wide: 14 }, TAME_BADGER: { tall: 16, wide: 16 }, TAME_OWL: { tall: 34, wide: 12 }, TAME_BOAR: { tall: 19, wide: 15 }, TAME_LYNX: { tall: 28, wide: 15 }, TORTOISE: { tall: 31, wide: 22 }, WART_TOAD: { tall: 28, wide: 18 },
-    TAME_RAM: { tall: 25, wide: 16 }, MOSS_GOLEM: { tall: 40, wide: 17 }, THREE_TAILS: { tall: 28, wide: 19 }, LAND_SERPENT: { tall: 36, wide: 31 }, TAME_UNICORN: { tall: 40, wide: 18 }, PHOENIX: { tall: 40, wide: 21 }, GRUMBLER: { tall: 39, wide: 19 },
+    TAME_RAM: { tall: 25, wide: 16 }, MOSS_GOLEM: { tall: 40, wide: 17 }, THREE_TAILS: { tall: 28, wide: 19 }, LAND_SERPENT: { tall: 36, wide: 31 }, TAME_UNICORN: { tall: 40, wide: 18 }, PHOENIX: { tall: 40, wide: 21 }, GRUMBLER: { tall: 39, wide: 19 }, HEARTH_CAT: { tall: 26, wide: 15 },
   });
   Object.assign(Companions, { burp });
 }

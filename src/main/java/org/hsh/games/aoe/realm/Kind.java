@@ -98,7 +98,21 @@ public enum Kind {
     GOREHORN("Gorehorn", null, null, Price.FREE, 0, 240, 18, 2, 0, 30, .075, 7),
     EMBERWING("Emberwing", null, null, Price.FREE, 0, 85, 12, 0, 5, 26, .13, 9),
     ASH_PRIEST("Ash Priest", null, null, Price.FREE, 0, 130, 10, 0, 4.5, 30, .08, 8),
-    GNASH("Old Gnash, Lord of the Black Tower", null, null, Price.FREE, 0, 3800, 25, 3, 0, 30, .07, 9);
+    GNASH("Old Gnash, Lord of the Black Tower", null, null, Price.FREE, 0, 3800, 25, 3, 0, 30, .07, 9),
+    /** The enemies of the story, see {@link Foes}. The house is only wax, so it stands still and does nothing. */
+    WAX_THIEF("Wax Thief", null, null, Price.FREE, 0, 34, 4, 0, 0, 20, .10, 7),
+    WAX_GUARD("Wax Guard", null, null, Price.FREE, 0, 70, 6, 1, 0, 22, .09, 7),
+    WAX_HOUSE("Wax House", null, null, Price.FREE, 0, 150, 0, 0, 0, 20, 0, 0),
+    RUSK("Captain Rusk", null, null, Price.FREE, 0, 380, 13, 1, 0, 18, .10, 7),
+    DRIPSNOUT("Dripsnout, the Wax Boar", null, null, Price.FREE, 0, 820, 17, 5, 0, 19, .105, 7),
+    GRABB("Grabb, the Toll Ogre", null, null, Price.FREE, 0, 1300, 21, 2, 0, 30, .075, 7),
+    TALLOW("Wendric Tallow, the Candle Lord", null, null, Price.FREE, 0, 2700, 38, 2, 4, 19, .09, 8),
+    LAMPBLACK("Mother Lampblack, the Great Moth", null, null, Price.FREE, 0, 2500, 23, 2, 0, 20, .13, 9),
+    REGENT("The Wax Regent", null, null, Price.FREE, 0, 2350, 23, 3, 0, 20, .095, 8),
+    LONG_THREAD("The Long Thread", null, null, Price.FREE, 0, 3700, 27, 3, 0, 19, .08, 8),
+    TALLOW_LAST("Wendric Tallow, the Candle Lord", null, null, Price.FREE, 0, 3300, 40, 3, 4, 19, .09, 9),
+    /** The friend from the story. {@link Beast} has what she does. */
+    HEARTH_CAT("Hearth Cat", null, null, Price.FREE, 0, 85, 7, 0, 0, 16, .18, 9);
 
     public final String label;
     /** The building that trains it. Null if nobody can train it. */
@@ -147,7 +161,17 @@ public enum Kind {
 
     /** Can be in a squad: soldiers on land, heroes and monks. */
     boolean canJoin() {
-        return !isWorker() && !isTrader() && !isShip() && !isTame() && this != LURKER && !isDemon();
+        return !isWorker() && !isTrader() && !isShip() && !isTame() && this != LURKER && !isDemon() && !isStory();
+    }
+
+    /** Only the story brings it to the map, and only the player fights it. */
+    public boolean isStory() {
+        return compareTo(WAX_THIEF) >= 0 && compareTo(TALLOW_LAST) <= 0;
+    }
+
+    /** He gives up and does not fall. */
+    boolean givesUp() {
+        return this == RUSK || this == TALLOW || this == TALLOW_LAST;
     }
 
     /** It lives in the village of the black tower. */
@@ -157,7 +181,7 @@ public enum Kind {
 
     /** An animal from an egg. It follows a hero and takes no orders. */
     public boolean isTame() {
-        return compareTo(TAME_WOLF) >= 0 && compareTo(DRAKE) <= 0 || compareTo(TAME_RAVEN) >= 0 && compareTo(GRUMBLER) <= 0;
+        return compareTo(TAME_WOLF) >= 0 && compareTo(DRAKE) <= 0 || compareTo(TAME_RAVEN) >= 0 && compareTo(GRUMBLER) <= 0 || this == HEARTH_CAT;
     }
 
     /** A church cannot heal wood. */
@@ -198,7 +222,7 @@ public enum Kind {
     }
 
     boolean isBeast() {
-        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == GHOUL || this == DRAGON || this == HYDRA || this == TOAD || this == GULPMAW;
+        return this == WOLF || this == BOAR || this == BEAR || this == SPIDER || this == SPIDER_QUEEN || this == GREAT_BEAR || this == GHOUL || this == DRAGON || this == HYDRA || this == TOAD || this == GULPMAW || this == DRIPSNOUT || this == LAMPBLACK;
     }
 
     /** Looks for enemies without an order. A ram is only for buildings. */
@@ -208,6 +232,7 @@ public enum Kind {
 
     /** Spears are for animals and riders. */
     int bonusAgainst(Kind enemy) {
+        if (enemy == WAX_HOUSE) return bonusAgainstWalls();
         boolean isTarget = enemy.isRider() || enemy.isBeast();
         return !isTarget ? 0 : this == SPEARMAN ? 10 : this == YEOMAN ? 6 : this == HALBERDIER ? 20 : 0;
     }
@@ -227,13 +252,13 @@ public enum Kind {
         return switch (this) {
             case DEER -> 0;
             case WOLF, BOAR -> 8;
-            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, GHOUL, IMP -> 14;
+            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, GHOUL, IMP, WAX_THIEF, WAX_GUARD -> 14;
             case BEAR, SPIDER, PIRATE, TOAD, EMBERWING, ASH_PRIEST -> 20;
             case TROLL, OGRE, GOREHORN -> 45;
             case REAVER, CYCLOPS -> 90;
             case TAME_WOLF, TAME_BEAR, FALCON, WHITE_STAG, GRIFFIN, DRAKE -> 30;
-            case TAME_RAVEN, TAME_BADGER, TAME_OWL, TAME_BOAR, TAME_LYNX, TORTOISE, WART_TOAD, TAME_RAM, MOSS_GOLEM, THREE_TAILS, LAND_SERPENT, TAME_UNICORN, PHOENIX, GRUMBLER -> 30;
-            case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON, GULPMAW, OGRE_KING, GAZER -> 150;
+            case TAME_RAVEN, TAME_BADGER, TAME_OWL, TAME_BOAR, TAME_LYNX, TORTOISE, WART_TOAD, TAME_RAM, MOSS_GOLEM, THREE_TAILS, LAND_SERPENT, TAME_UNICORN, PHOENIX, GRUMBLER, HEARTH_CAT -> 30;
+            case GREAT_BEAR, SPIDER_QUEEN, BANDIT_QUEEN, BONE_KING, STONE_GIANT, DRAGON, GULPMAW, OGRE_KING, GAZER, RUSK, DRIPSNOUT, GRABB, TALLOW, LAMPBLACK, REGENT, LONG_THREAD, TALLOW_LAST -> 150;
             case TREANT, HYDRA, COLOSSUS, SLUDGE, GNASH -> 500;
             case HERO -> 80;
             default -> price.sum() / 6;
@@ -244,7 +269,7 @@ public enum Kind {
     int bounty() {
         return switch (this) {
             case WOLF, BOAR, GHOUL -> 5;
-            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, IMP -> 8;
+            case BANDIT, BANDIT_ARCHER, SKELETON, SKELETON_ARCHER, IMP, WAX_THIEF, WAX_GUARD -> 8;
             case BEAR, SPIDER, TOAD, EMBERWING, ASH_PRIEST -> 12;
             case TROLL, OGRE, GOREHORN -> 30;
             case PIRATE -> 40;

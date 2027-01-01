@@ -81,10 +81,10 @@ final class Council {
     /** One wish for this town. False if there is none. */
     private boolean ask(Lord other) {
         Bond bond = realm.bond(lord.id, other.id);
-        if (bond.proposal != null || bond.quietUntil(lord.id) > realm.ticks() || !hasMet(other)) return false;
+        if (bond.pact == Pact.RULED || bond.proposal != null || bond.quietUntil(lord.id) > realm.ticks() || !hasMet(other)) return false;
         double strength = realm.envoys.strength(lord, other);
-        if (bond.pact != Pact.WAR) {
-            if (bond.isEnding) return false;
+        if (!bond.isWar()) {
+            if (bond.isEnding || bond.clanUntil != 0 || bond.isClan && bond.pact != Pact.ALLIANCE) return false;
             if (trusts(other) < HATE) return give(new Order.EndPeace(other.id)).ok();
             if (bond.pact == Pact.TRUCE && trusts(other) >= FOR_ALLIANCE && realm.envoys.canAlly(lord.id, other.id)) return propose(other, Wish.ALLIANCE, Price.FREE);
             if (bond.pact == Pact.TRUCE && bond.until - realm.ticks() < 2 * ENVOY_TICKS && feels(other) >= FOR_TRUCE) return propose(other, Wish.TRUCE, Price.FREE);

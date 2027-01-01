@@ -21,6 +21,7 @@ record WarOrders(Realm realm, Lord lord) {
             case Order.Lead o -> muster.lead(o.battalion(), o.hero());
             case Order.Declare o -> new Campaigns(realm, lord).declare(o.foe(), o.odds());
             case Order.Withdraw o -> new Campaigns(realm, lord).leave();
+            case Order.Rule o -> new Conquest(realm, lord).execute(o);
             case Order.Command o -> lord.host.war == null ? Reply.no("Your battalions are at home.") : command(lord.host.war, o);
         };
     }

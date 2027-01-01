@@ -117,6 +117,7 @@ final class Smithy {
     private String obstacle(List<Hero> heroes, Rarity rarity) {
         if (rarity == Rarity.MYTHIC) return "Nobody is better than a mythic hero.";
         if (heroes.stream().anyMatch(h -> h.champion.rarity != rarity)) return "All of them must have the same category.";
+        if (heroes.stream().anyMatch(h -> h.champion.isFromStory())) return "This hero came with the story, and stays.";
         if (heroes.stream().anyMatch(h -> h.unit != 0)) return "Send these heroes to the hall first.";
         if (lord.duel != null) return "Your people are in the arena.";
         int need = RECYCLE[rarity.ordinal()];
@@ -126,7 +127,7 @@ final class Smithy {
 
     /** Who the town does not have yet, or else who can get one more star. */
     private List<Champion> next(Rarity rarity) {
-        List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity).toList();
+        List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity && !c.isFromStory()).toList();
         List<Champion> free = all.stream().filter(c -> lord.hero(c) == null).toList();
         return free.isEmpty() ? all.stream().filter(c -> lord.hero(c).cardsNeeded() > 0).toList() : free;
     }
@@ -135,6 +136,11 @@ final class Smithy {
         lord.bag.addAll(hero.gear.values());
         lord.heroes.remove(hero);
         for (Pet pet : lord.pets) if (pet.master == hero.champion) pet.master = null;
+    }
+
+    /** A thing from the story, for any slot. */
+    void gift(Rarity rarity) {
+        make(Slot.values()[luck().nextInt(Slot.values().length)], rarity);
     }
 
     private void make(Slot slot, Rarity rarity) {

@@ -326,7 +326,7 @@ final class Lurker implements Serializable {
     /** In the ring of light nobody can hurt him, so he does not run. */
     private static boolean isThreat(Realm realm, Lord lord, Unit man, Unit unit) {
         if (realm.isWarded(unit.owner, man.tileX(), man.tileY())) return false;
-        return realm.isEnemy(lord.id, unit.owner) && unit.kind.attack > 0 && unit.kind != Kind.DEER && !unit.kind.isShip();
+        return realm.isEnemy(lord.id, unit.owner) && unit.kind.attack > 0 && unit.kind != Kind.DEER && !unit.kind.isStory() && !unit.kind.isShip();
     }
 
     /** Away from the enemy, or to the side if the way is closed. */

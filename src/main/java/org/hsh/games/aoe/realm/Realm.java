@@ -41,9 +41,7 @@ public final class Realm implements Serializable {
     /** Distance and strength of a church. A monk is the same for a smaller area. */
     private static final double CHURCH_RANGE = 9;
     private static final double MONK_RANGE = 5;
-    private static final int HEAL = 2;
-    /** Ships near an own dock get healthy again. */
-    private static final double DOCK_RANGE = 6;
+    static final int HEAL = 2;
     /** A new fishing boat finds its first fish in this distance. */
     private static final int FISH_RANGE = 24;
     /** The place for a unit of a group is not farther away than this. */
@@ -106,6 +104,7 @@ public final class Realm implements Serializable {
     private transient Battle battle;
     transient Lookout lookout;
     transient Thrones thrones;
+    transient Plots plots;
     transient Might might;
     transient Fortune fortune;
     transient Quests quests;
@@ -226,7 +225,7 @@ public final class Realm implements Serializable {
 
     /** The wild is the enemy of every town. */
     boolean isEnemy(int one, int two) {
-        return one != two && (one < 0 || two < 0 || bond(one, two).pact == Pact.WAR);
+        return one != two && (one < 0 || two < 0 || bond(one, two).isWar());
     }
 
     boolean isAlly(int one, int two) {
@@ -265,6 +264,7 @@ public final class Realm implements Serializable {
         powers = new Powers(this);
         upgrades = new Upgrades(this);
         thrones = new Thrones(this);
+        plots = new Plots(this);
         if (land[0] != null) sea = new Sea(this);
     }
 
@@ -344,6 +344,7 @@ public final class Realm implements Serializable {
         if (lord.isFallen) return;
         daily.dawn(lord, day);
         Sagas.dawn(this, lord, day);
+        new Clans(this, lord).dawn(day);
     }
 
     public int ticks() {
@@ -363,6 +364,7 @@ public final class Realm implements Serializable {
             if (lord.delve != null) depths.advance(lord);
             if (lord.duel != null) arena.advance(lord);
             if (lord.host.war != null) new Campaigns(this, lord).advance();
+            if (lord.fellowship.ordeal != null) new Ordeals(this, lord).advance();
         }
         for (Site site : new ArrayList<>(sites.values())) {
             if (!site.isReady || site.hp <= 0) continue;
@@ -373,6 +375,7 @@ public final class Realm implements Serializable {
         battle.sting();
         powers.advance();
         tales.advance();
+        plots.advance();
         lookout.advance();
         if (tick % TICKS_PER_SECOND != 0) return;
         lords.forEach(this::checkTown);
@@ -408,6 +411,7 @@ public final class Realm implements Serializable {
         Sagas.check(lord);
         new Academy(this, lord).check();
         new Campaigns(this, lord).check();
+        new Clans(this, lord).check();
     }
 
     /** Makes room for more land. All that is on the map moves by (dx, dy), and the new tiles are empty. */
@@ -439,6 +443,7 @@ public final class Realm implements Serializable {
             for (Squad squad : lord.squads) if (squad.journey != null) for (Unit unit : squad.journey.people()) unit.shift(dx, dy, old, now);
             if (lord.delve != null) lord.delve.shift(dx, dy, old, now);
             if (lord.hunt != null) lord.hunt.shift(dx, dy);
+            lord.plot.shift(dx, dy, old, now);
         }
         shots.replaceAll(s -> new Shot(s.tick, s.fromX + dx, s.fromY + dy, s.toX + dx, s.toY + dy, s.by, s.from));
         fallen.replaceAll(f -> new Fallen(f.tick, f.id, f.kind, f.owner, f.x + dx, f.y + dy, f.by, f.gold));
@@ -557,7 +562,7 @@ public final class Realm implements Serializable {
     private void heal() {
         for (Site site : sites.values()) {
             if (site.isReady && (site.structure == Structure.CHURCH || site.structure == Structure.VILLAGE_GREEN)) heal(site.owner, site.centreX(), site.centreY(), CHURCH_RANGE);
-            if (site.isReady && site.structure == Structure.DOCK) repair(site);
+            if (site.isReady && site.structure == Structure.DOCK) sea.repair(site);
         }
         for (Site site : sites.values()) for (Unit unit : site.guards) unit.hp = Math.min(unit.maxHp(), unit.hp + 1);
         for (Unit unit : units.values()) {
@@ -571,12 +576,6 @@ public final class Realm implements Serializable {
         }
     }
 
-    private void repair(Site dock) {
-        for (Unit unit : census.units(dock.owner)) {
-            if (unit.kind.isShip() && unit.hp < unit.maxHp() && gap(unit, dock.x, dock.y, dock.structure.size) <= DOCK_RANGE) unit.hp = Math.min(unit.maxHp(), unit.hp + HEAL);
-        }
-    }
-
     private void heal(int owner, double x, double y, double range) {
         for (Unit unit : census.near(x, y, range)) {
             if (unit.owner == owner && unit.kind.isAlive() && unit.hp < unit.maxHp()) unit.hp = Math.min(unit.maxHp(), unit.hp + HEAL + (owner == WILD ? 0 : lords.get(owner).learned(Research.MEDICINE)));
@@ -585,7 +584,7 @@ public final class Realm implements Serializable {
 
     public Reply execute(int player, Order order) {
         Lord lord = lords.get(player);
-        return lord.isFallen ? Reply.no("Your town has fallen.") : new Orders(this, lord, labour).execute(order);
+        return lord.isFallen ? Reply.no("Your town has fallen.") : new Governors(this, lord).execute(order, new Orders(this, lord, labour));
     }
 
     // --- The land
@@ -671,7 +670,7 @@ public final class Realm implements Serializable {
                 if (!isDock && !land[tile].canBuild) return "The ground is too wet here.";
                 Site site = sites.get(siteAt[tile]);
                 boolean isOwnWall = site != null && site.structure == Structure.WALL && site.owner == lord.id && structure.fitsInWall();
-                if (nodeAt[tile] != 0 || site != null && !isOwnWall || tales.isTaken(tile % size, tile / size) || thrones.isTaken(tile % size, tile / size)) return "Something is in the way.";
+                if (nodeAt[tile] != 0 || site != null && !isOwnWall || tales.isTaken(tile % size, tile / size) || thrones.isTaken(tile % size, tile / size) || plots.isTaken(lord.id, tile % size, tile / size)) return "Something is in the way.";
             }
         }
         return isDock ? sea.noDock(x, y) : null;
@@ -814,7 +813,7 @@ public final class Realm implements Serializable {
         unit.hp = 0;
         units.remove(unit.id);
         census.remove(unit);
-        fallen.add(new Fallen(tick, unit.id, unit.kind, unit.owner, unit.x, unit.y, by, gold));
+        if (!unit.kind.givesUp()) fallen.add(new Fallen(tick, unit.id, unit.kind, unit.owner, unit.x, unit.y, by, gold));
         if (unit.hero != null) tire(unit);
         if (unit.pet != null) stable.tire(unit);
         if (unit.crew != null) voyages.sink(unit);
@@ -970,7 +969,7 @@ public final class Realm implements Serializable {
         crowded.clear();
         // In a world nobody shares the work of a different town.
         for (Unit unit : isWorld() ? census.units(except.owner) : units.values()) {
-            if (unit == except) continue;
+            if (unit == except || unit.kind.isStory() != except.kind.isStory()) continue;
             int tile = unit.way == null || unit.way.length == 0 ? unit.tileY() * size + unit.tileX() : unit.way[unit.way.length - 1];
             if (crowd[tile]++ == 0) crowded.add(tile);
         }
@@ -1039,7 +1038,7 @@ public final class Realm implements Serializable {
         int cy = Math.clamp((int) y, 0, size - 1);
         Set<Integer> used = new HashSet<>();
         for (Unit unit : census.near(cx, cy, 2.0 * GROUP_RANGE)) {
-            if (unit.task == Task.IDLE && !group.contains(unit)) take(used, unit.tileY() * size + unit.tileX(), unit.kind.isShip());
+            if (unit.task == Task.IDLE && !unit.kind.isStory() && !group.contains(unit)) take(used, unit.tileY() * size + unit.tileX(), unit.kind.isShip());
         }
         for (Unit unit : group) {
             int tile = place(cx, cy, used, unit.kind.isShip());
@@ -1180,9 +1179,9 @@ public final class Realm implements Serializable {
         }
     }
 
-    /** Rivals that still have a town. An ally is not a rival. */
+    /** Rivals that still have a town. An ally and a ruled town are no rivals. */
     int rivalsLeft(Lord lord) {
-        return (int) lords.stream().filter(l -> l != lord && !l.isFallen && !isAlly(l.id, lord.id)).count();
+        return (int) lords.stream().filter(l -> l != lord && !l.isFallen && !envoys.standsWith(l.id, lord.id)).count();
     }
 
     /** What the units and the buildings of a town cost, divided by 10. */

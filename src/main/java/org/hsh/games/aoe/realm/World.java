@@ -212,7 +212,7 @@ final class World {
 
     /** True if the first town hears what happens to the second one. */
     static boolean hears(Realm realm, int one, int two) {
-        if (!realm.isWorld() || one == two || realm.bond(one, two).pact != Pact.WAR) return true;
+        if (!realm.isWorld() || one == two || !realm.bond(one, two).isWar()) return true;
         Site home = realm.centre(one);
         Site other = realm.centre(two);
         // The buildings of a town that fell still burn for a moment.

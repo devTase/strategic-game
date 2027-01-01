@@ -184,9 +184,9 @@ final class Rival implements Serializable {
         if (centre == null) return false;
         for (Site site : sites) wide = Math.max(wide, gap(site, centre.centreX(), centre.centreY()) + site.structure.size);
         for (Unit unit : realm.census.units(id)) if (!realm.thrones.isAway(unit)) list(unit.kind).add(unit);
-        List<Unit> bosses = realm.wilds.bosses().stream().filter(b -> realm.isVisible(id, b.x, b.y)).toList();
+        List<Unit> bosses = realm.wilds.bosses().stream().filter(b -> !b.kind.isStory() && realm.isVisible(id, b.x, b.y)).toList();
         for (Unit unit : realm.census.near(centre.centreX(), centre.centreY(), wide + DANGER_AT_WALL + DANGER)) {
-            if (unit.owner != id && unit.kind.isSoldier() && !unit.kind.isShip() && realm.isEnemy(id, unit.owner) && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < (s.structure.isBarrier() ? DANGER_AT_WALL : DANGER))) dangers.add(unit);
+            if (unit.owner != id && unit.kind.isSoldier() && !unit.kind.isStory() && !unit.kind.isShip() && realm.isEnemy(id, unit.owner) && realm.isVisible(id, unit.x, unit.y) && canBeat(unit) && sites.stream().anyMatch(s -> Realm.gap(unit, s.x, s.y, s.structure.size) < (s.structure.isBarrier() ? DANGER_AT_WALL : DANGER))) dangers.add(unit);
         }
         for (Unit boss : bosses) if (canBeat(boss) && !dangers.contains(boss) && villagers.stream().anyMatch(v -> Math.hypot(v.x - boss.x, v.y - boss.y) < DANGER_AT_WORK)) dangers.add(boss);
         ring = radius == 0 ? null : new Ring(realm, centre, radius);
@@ -822,7 +822,7 @@ final class Rival implements Serializable {
             if (other == lord || other.isFallen) continue;
             Bond.Call call = realm.bond(id, other.id).call;
             if (call == null || call.from() == id || call.isYes() != null || realm.ticks() - call.since() < THINKING) continue;
-            boolean isAlly = realm.isAlly(id, other.id);
+            boolean isAlly = realm.envoys.standsWith(id, other.id);
             List<Unit> army = soldiers.stream().filter(u -> u.kind != Kind.SCOUT && u.kind != Kind.RAM && !wave.contains(u.id)).toList();
             String reason = !isAlly && realm.bond(id, other.id).trust(id) + level.temper < TRUST_FOR_HELP ? "They do not trust you enough. Gifts and trade help."
                     : !dangers.isEmpty() ? "They defend their own town." : !wave.isEmpty() ? "Their army is away." : army.size() < HELPERS ? "Their army is too small." : null;
@@ -911,7 +911,7 @@ final class Rival implements Serializable {
         for (Unit unit : army) {
             if (unit.task == Task.FIGHT && realm.units.containsKey(unit.target)) continue;
             // Who has soldiers beside him does not hit a wall.
-            Unit enemy = realm.census.near(unit.x, unit.y, 5).stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isSoldier() && !u.kind.isShip() && !realm.isWarded(id, u.x, u.y) && realm.isVisible(id, u.x, u.y))
+            Unit enemy = realm.census.near(unit.x, unit.y, 5).stream().filter(u -> realm.isEnemy(id, u.owner) && u.kind.isSoldier() && !u.kind.isStory() && !u.kind.isShip() && !realm.isWarded(id, u.x, u.y) && realm.isVisible(id, u.x, u.y))
                     .min(Comparator.comparingDouble(u -> Math.hypot(u.x - unit.x, u.y - unit.y))).orElse(null);
             if (enemy != null) give(new Order.Attack(List.of(unit.id), enemy.id));
             else if (unit.task != Task.IDLE) continue;

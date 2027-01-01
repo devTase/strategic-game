@@ -22,6 +22,10 @@ final class Bond implements Serializable {
     int until;
     /** One of the two ended the pact, and the last minute runs. */
     boolean isEnding;
+    /** The two are in the same clan: they have peace, and the pact waits below it. */
+    boolean isClan;
+    /** After one of them left the clan, the peace goes on until this tick. 0 if nobody left. */
+    int clanUntil;
     /** Null if nobody waits for an answer. */
     Proposal proposal;
     /** Null if nobody asked for help. */
@@ -36,6 +40,21 @@ final class Bond implements Serializable {
     Bond(int one, int two) {
         this.one = one;
         this.two = two;
+    }
+
+    /** The only question for peace and war: nothing else looks at the {@link #pact} for it. */
+    boolean isWar() {
+        return pact == Pact.WAR && !isClan && clanUntil == 0;
+    }
+
+    /** What the player sees: a peace without a pact looks as a truce. */
+    Pact seen() {
+        return pact == Pact.WAR && !isWar() ? Pact.TRUCE : pact;
+    }
+
+    /** The tick when a peace with an end is over, or 0. */
+    int seenUntil() {
+        return pact == Pact.TRUCE ? until : clanUntil;
     }
 
     private int side(int lord) {

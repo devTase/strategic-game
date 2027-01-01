@@ -132,6 +132,7 @@ public final class RealmView {
         rules.putAll(Map.of("rideTicks", Tales.RIDE_TICKS, "answerTicks", Tales.ANSWER_TICKS));
         rules.put("works", WorksView.rules());
         rules.put("throne", ThroneView.rules());
+        rules.put("story", PlotView.rules(realm));
         rules.put("land", land(realm));
         return rules;
     }
@@ -183,7 +184,7 @@ public final class RealmView {
         view.put("host", WarView.of(realm, lord));
         view.putAll(Map.of("canMove", realm.canMove(), "isWorld", realm.isWorld()));
         // Everybody hears where a boss lives. How it is now needs somebody who sees it.
-        view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null).map(u -> boss(realm, u)).toList());
+        view.put("bosses", realm.units.values().stream().filter(u -> Boss.of(u.kind) != null && !u.kind.isStory()).map(u -> boss(realm, u)).toList());
         List<Lord> known = realm.lords.stream().filter(l -> World.knows(realm, lord, l)).toList();
         view.put("arena", arena(realm, lord, known));
         view.put("throne", ThroneView.state(realm));
@@ -198,10 +199,11 @@ public final class RealmView {
         view.put("ward", ward(realm));
         view.put("tale", realm.tale == null ? null : tale(realm, lord, realm.tale));
         view.put("duel", lord.duel == null ? null : duel(realm, lord.duel));
-        view.put("goal", goal(realm, lord));
+        view.put("goal", PlotView.goal(realm, lord));
+        view.put("story", PlotView.state(realm, lord));
         view.put("lords", realm.lords.stream().map(l -> List.of(l.age.ordinal(), realm.score(l), l.isFallen ? 1 : 0, realm.upgrades.town(l))).toList());
         view.put("towns", known.stream().filter(l -> l != lord).map(l -> town(realm, lord, l)).toList());
-        view.put("pacts", realm.envoys.bonds().stream().filter(b -> b.pact != Pact.WAR && known.contains(realm.lords.get(b.one)) && known.contains(realm.lords.get(b.two))).map(b -> List.of(b.one, b.two, b.pact)).toList());
+        view.put("pacts", realm.envoys.bonds().stream().filter(b -> !b.isWar() && known.contains(realm.lords.get(b.one)) && known.contains(realm.lords.get(b.two))).map(b -> List.of(b.one, b.two, b.seen())).toList());
         view.put("traded", (int) lord.traded);
         view.put("isWon", realm.lords.size() > 1 && !lord.isFallen && realm.rivalsLeft(lord) == 0);
         view.put("notices", lord.notices.stream().map(n -> List.of(n.number(), n.tone(), n.text(), n.x(), n.y())).toList());
@@ -225,9 +227,9 @@ public final class RealmView {
         Bond.Proposal offer = bond.proposal;
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("id", other.id);
-        one.put("pact", bond.pact);
-        one.put("left", bond.pact == Pact.TRUCE ? Math.max(0, bond.until - realm.ticks()) : 0);
-        one.put("isEnding", bond.isEnding);
+        one.put("pact", bond.seen());
+        one.put("left", bond.seen() == Pact.TRUCE ? Math.max(0, bond.seenUntil() - realm.ticks()) : 0);
+        one.put("isEnding", bond.isEnding || bond.clanUntil != 0 && bond.pact == Pact.WAR);
         one.put("trust", (int) Math.round(bond.trust(other.id)));
         one.put("quiet", Math.max(0, bond.quietUntil(lord.id) - realm.ticks()));
         if (bond.quietUntil(lord.id) > realm.ticks() && bond.refusal != null) one.put("refusal", bond.refusal);
@@ -549,16 +551,6 @@ public final class RealmView {
         for (Stuff stuff : Stuff.values()) workers.add(count.getOrDefault(stuff, 0));
         workers.add(idle);
         return workers;
-    }
-
-    private static Map<String, Object> goal(Realm realm, Lord lord) {
-        if (lord.isFallen || lord.goal >= Goal.values().length || Goal.values()[lord.goal].amount(realm) == 0) return null;
-        Goal goal = Goal.values()[lord.goal];
-        Map<String, Object> view = new LinkedHashMap<>();
-        view.put("label", goal.label);
-        view.put("done", Math.min(goal.amount(realm), goal.done(realm, lord)));
-        view.put("amount", goal.amount(realm));
-        return view;
     }
 
     static double round(double value) {

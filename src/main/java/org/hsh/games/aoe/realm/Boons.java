@@ -81,7 +81,7 @@ final class Boons {
     /** Only enemies that the town sees, the nearest ones first. */
     private List<Unit> enemies(int owner, double x, double y, double range) {
         return realm.census.near(x, y, range).stream()
-                .filter(u -> u.kind != Kind.DEER && realm.isEnemy(owner, u.owner) && realm.isVisible(owner, u.x, u.y) && !realm.isWarded(owner, u.x, u.y))
+                .filter(u -> u.kind != Kind.DEER && !Foes.areApart(owner, null, u) && realm.isEnemy(owner, u.owner) && realm.isVisible(owner, u.x, u.y) && !realm.isWarded(owner, u.x, u.y))
                 .sorted(Comparator.comparingDouble(u -> Math.hypot(u.x - x, u.y - y))).limit(TARGETS).toList();
     }
 

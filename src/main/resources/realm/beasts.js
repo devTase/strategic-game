@@ -6,6 +6,7 @@ const Beasts = {};
   /** The animal whose choice of a hero is open, or null. */
   let picking = null;
 
+  const whereIs = id => Realm.rules.story.chapters.some(c => c.bounty.beast === id) ? "Comes with the story" : "Still in an egg";
   /** A card for each animal that the town has, and a shadow for each other one. {@code draw} draws the window again. */
   function category(rarity, label, own, draw) {
     const all = Object.entries(Realm.rules.beasts).filter(([, rule]) => rule.rarity === rarity);
@@ -13,7 +14,7 @@ const Beasts = {};
     const mine = all.filter(([id]) => own.has(id)), others = all.filter(([id]) => !own.has(id));
     return h("section", { key: rarity, class: `kind ${rarity}` }, h("h2", {}, label, h("small", {}, `${mine.length}/${all.length}`)),
       mine.length > 0 && h("ul", { class: "beasts" }, mine.map(([id, rule]) => card(id, rule, own.get(id), draw))),
-      others.length > 0 && h("ul", { class: "shadows" }, others.map(([id, rule]) => h("li", { key: id, title: "Still in an egg", "aria-label": "Still in an egg" }, pic(`pet:${rule.kind}:1`)))));
+      others.length > 0 && h("ul", { class: "shadows" }, others.map(([id, rule]) => h("li", { key: id, title: whereIs(id), "aria-label": whereIs(id) }, pic(`pet:${rule.kind}:1`)))));
   }
 
   function card(id, rule, pet, draw) {

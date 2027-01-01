@@ -35,7 +35,7 @@ const Squads = {
 
   note(hero) {
     const other = this.squadOf(hero.id);
-    if (hero.unit < 0) return "Away";
+    if (hero.unit < 0) return Conquest.placeOf(hero.id) ? `Governs ${Realm.rules.names[Conquest.placeOf(hero.id)]}` : "Away";
     if (other && other !== this.number) return `Squad ${other}`;
     if (hero.rest > 0) return `Rests ${clock(hero.rest)}`;
     return hero.unit ? null : "In the hall";

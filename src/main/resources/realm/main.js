@@ -127,11 +127,11 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
-    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Throne.receive(s, isStart); Deals.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Warfield.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Throne.receive(s, isStart); Conquest.receive(s, isStart); Deals.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Clan.receive(s, isStart); Warfield.receive(s, isStart); Story.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && Panel.isAsked()) Panel.offer();
     else if (isStart) Panel.first();
-    const end = s.lords[0][2] ? "lost" : s.isWon ? "won" : null;
+    const end = s.lords[0][2] ? "lost" : s.isWon && !Conquest.isShown() ? "won" : null;
     // A victory from before does not come again each time that the page opens.
     if (end && end !== ended && !(isStart && end === "won")) { Sound.play(end === "won" ? "victory" : "defeat"); Books.close(); Panel.end(end); }
     ended = end;
@@ -171,7 +171,7 @@ const Main = (() => {
     const n = Realm.rules.size, visible = Realm.visible; visible.fill(0);
     const see = (x, y, r) => { for (let ty = Math.max(0, (y | 0) - r); ty <= Math.min(n - 1, y + r); ty++) for (let tx = Math.max(0, (x | 0) - r); tx <= Math.min(n - 1, x + r); tx++) if (Math.hypot(tx + .5 - x, ty + .5 - y) <= r + .3) visible[ty * n + tx] = 1; };
     // An ally shows what it sees.
-    const ally = Realm.state.towns.find(t => t.pact === "ALLIANCE")?.id ?? 0, isOurs = thing => thing.owner === 0 || thing.owner === ally;
+    const ally = Realm.state.towns.find(t => t.pact === "ALLIANCE")?.id ?? 0, isOurs = thing => thing.owner === 0 || thing.owner === ally || Conquest.rules(thing.owner);
     for (const u of Realm.units.values()) if (isOurs(u)) see(u.toX, u.toY, Realm.rules.kinds[u.kind].sight + (u.owner === 0 ? Research.gain("SPYGLASS") : 0));
     for (const s of Realm.sites.values()) if (isOurs(s)) { const rule = Realm.rules.structures[s.structure]; see(s.x + rule.size / 2, s.y + rule.size / 2, s.built === 1 ? rule.sight : 2); }
   }

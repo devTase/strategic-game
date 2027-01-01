@@ -75,6 +75,12 @@ final class Knacks {
         return isSlow ? 1 - amount(serpent) / 100.0 : 1;
     }
 
+    /** An enemy of the player near the hearth cat hits softer. */
+    double soften(Unit unit) {
+        Unit soot = unit.owner == Realm.PLAYER ? null : companion(Beast.SOOT);
+        return soot != null && isNear(soot, unit) && realm.isEnemy(Realm.PLAYER, unit.owner) ? 1 - amount(soot) / 100.0 : 1;
+    }
+
     /** A boar that is hurt hits harder. */
     double rage(Unit unit) {
         if (unit.pet == null || unit.pet.beast != Beast.BOAR) return 1;

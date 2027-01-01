@@ -87,7 +87,7 @@ const MapView = (() => {
     }
     picture(p, x, y);
     const { flags = [], smoke = [], sails, fire = [] } = p.extra;
-    flags.forEach(([fx, fy], i) => flag(x + fx, y + fy, colourOf(site.owner), now + i * 700 + site.id * 130));
+    flags.forEach(([fx, fy], i) => flag(x + fx, y + fy, Conquest.flagOf(site), now + i * 700 + site.id * 130));
     for (const [sx, sy] of smoke) puff(x + sx, y + sy, now + site.id * 977);
     for (const [fx, fy] of fire) flame(x + fx, y + fy, now);
     if (p.extra.turn) drawBow(site, x + p.extra.turn[0], y + p.extra.turn[1], now);
@@ -246,13 +246,13 @@ const MapView = (() => {
     }
     nodesIn(view.left - 70, view.right + 70, view.top - 50, view.bottom + 110, node => things.push([node.x + node.y + 1, 1, node]));
     for (const unit of Realm.units.values()) if (isNear(...toPlane(unit.x, unit.y), 30)) things.push([unit.x + unit.y, 2, unit]);
-    things.push(...Deals.things(isNear));
+    things.push(...Deals.things(isNear), ...StoryLand.things(isNear));
     things.sort((a, b) => a[0] - b[0]);
     drawFallen(now);
     for (const [, type, thing] of things) {
       if (type === 0) drawSite(thing, now);
       else if (type === 1) { picture(nodeArt(thing), ...nodePlace(thing)); if (thing.growth === "FISH") leap(thing, now); }
-      else if (type === 3) Deals.stand(g, thing);
+      else if (type === 3) (thing.prop ? StoryLand : Deals).stand(g, thing);
       else drawUnit(thing, now);
     }
     drawArrows(now); drawDust(now);
@@ -279,8 +279,9 @@ const MapView = (() => {
     }
     Gloom.draw(g, toPlane, isNear, camera.zoom, now);
     Levels.draw(g, toPlane, isNear, camera.zoom, now);
+    Banners.fly(g, toPlane, isNear, now);
     Voyage.draw(g, toPlane, isNear, camera.zoom);
-    Deals.draw(g, isNear, camera.zoom, now);
+    Deals.draw(g, isNear, camera.zoom, now); StoryLand.air(g, isNear, camera.zoom, now);
     const hunt = Realm.state.hunt; if (hunt?.spot && hunt.dug > 0) { const [x, y] = toPlane(...hunt.spot); bar(x, y + 22, 46, hunt.dug); }
     drawMarks(now); drawGhost(); drawRally(now);
     SmallMap.draw(now);
@@ -328,7 +329,7 @@ const MapView = (() => {
       g.fillStyle = "rgb(24 15 9 / .88)"; g.strokeStyle = colourOf(site.owner); g.lineWidth = 1.6 * k; g.beginPath(); g.roundRect(x - wide / 2, y - 13 * k, wide, 26 * k, 4 * k); g.fill(); g.stroke();
       g.fillStyle = colourOf(site.owner); g.fillRect(x - wide / 2 + 9 * k, y - 5.5 * k, 11 * k, 11 * k);
       g.fillStyle = "#f4ead0"; g.fillText(name, x - wide / 2 + 26 * k, y + .5 * k);
-      if (hasSign) g.drawImage(signOf(pact === "ALLIANCE" ? "sign:ally" : "sign:truce"), x + wide / 2 - 27 * k, y - 10 * k, 20 * k, 20 * k);
+      if (hasSign) Conquest.mark(g, signOf(Conquest.signOf(pact)), pact, x + wide / 2 - 27 * k, y - 10 * k, 20 * k, [x, py - 74]);
     }
   }
 
@@ -399,10 +400,10 @@ const MapView = (() => {
     for (let i = 0; i < 6; i++) { const q = (t * 3 + i / 6) % 1; g.strokeStyle = `rgb(236 246 246 / ${(1 - q) * (1 - t)})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x + Math.sin(i * 2.4) * wide * .6, y + Math.cos(i * 1.7) * 5, 3 + q * 9, 1.4 + q * 4, 0, 0, 7); g.stroke(); }
   }
 
-  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", OGRE_KING: "stomp", SLUDGE: "stomp", GAZER: "ray", DRAKE: "fire", EMBERWING: "fire", ASH_PRIEST: "ray", GNASH: "stomp", BLACK_TOWER: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt", GRUMBLER: "burp" };
+  const SHOTS = { GUNNER: "gun", CANNON: "boom", GALLEON: "boom", CATAPULT: "fling", DRAGON: "fire", HYDRA: "fire", STONE_GIANT: "stomp", TREANT: "stomp", COLOSSUS: "stomp", OGRE_KING: "stomp", SLUDGE: "stomp", GAZER: "ray", DRAKE: "fire", EMBERWING: "fire", ASH_PRIEST: "ray", GNASH: "stomp", BLACK_TOWER: "fire", OIL_CAULDRON: "oil", BALLISTA: "bolt", GRUMBLER: "burp", TALLOW: "fire", TALLOW_LAST: "fire", LAMPBLACK: "wings", GRABB: "stomp", REGENT: "great", LONG_THREAD: "stomp" };
   const shake = (ax, ay, bx, by, t) => quake(bx, by, t);
   /** Shots that are no arrows and no balls. */
-  const BLASTS = { DRAGON: (...way) => breathe(...way, false), HYDRA: (...way) => breathe(...way, true), GAZER: (...way) => Monsters.ray(g, ...way), EMBERWING: (...way) => Monsters.fire(g, ...way), ASH_PRIEST: (...way) => Monsters.hex(g, ...way), BLACK_TOWER: (...way) => Gloom.rain(g, ...way), GNASH: (...way) => shake(...way), OIL_CAULDRON: pour, STONE_GIANT: shake, TREANT: shake, COLOSSUS: shake, OGRE_KING: shake, SLUDGE: shake, GRUMBLER: (...way) => Companions.burp(g, ...way) };
+  const BLASTS = { DRAGON: (...way) => breathe(...way, false), HYDRA: (...way) => breathe(...way, true), GAZER: (...way) => Monsters.ray(g, ...way), EMBERWING: (...way) => Monsters.fire(g, ...way), ASH_PRIEST: (...way) => Monsters.hex(g, ...way), BLACK_TOWER: (...way) => Gloom.rain(g, ...way), GNASH: (...way) => shake(...way), OIL_CAULDRON: pour, STONE_GIANT: shake, TREANT: shake, COLOSSUS: shake, OGRE_KING: shake, SLUDGE: shake, GRUMBLER: (...way) => Companions.burp(g, ...way), TALLOW: (...way) => StoryFoes.wax(g, ...way), TALLOW_LAST: (...way) => StoryFoes.wax(g, ...way), LAMPBLACK: (...way) => StoryFoes.soot(g, ...way), GRABB: shake, REGENT: shake, LONG_THREAD: shake };
   function drawArrows(now) {
     for (const s of Realm.shots.values()) {
       const t = (now - s.at) / 380;

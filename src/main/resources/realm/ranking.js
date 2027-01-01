@@ -8,7 +8,7 @@ const Ranking = {};
   /** A friend of the player has a sign. */
   function signOf(id) {
     const pact = Council.townOf(id)?.pact;
-    return pact && pact !== "WAR" && h("em", { title: pact === "ALLIANCE" ? "Your ally" : "Truce" }, Panel.picture(pact === "ALLIANCE" ? "sign:ally" : "sign:truce"));
+    return pact && pact !== "WAR" && h("em", { title: { ALLIANCE: "Your ally", RULED: "You rule this town" }[pact] ?? "Truce" }, Panel.picture(Conquest.signOf(pact)));
   }
 
   function all() {

@@ -41,7 +41,7 @@ class RealmGameTest {
 
     @Test
     void thePageHasAPictureForEachBoss() throws IOException {
-        String figures = page("figures.js") + page("monsters.js") + page("demons.js");
+        String figures = page("figures.js") + page("monsters.js") + page("demons.js") + page("storybosses.js");
         for (Object boss : names("Boss")) assertTrue(figures.contains(boss + ": { tall"), "no size for " + boss);
     }
 

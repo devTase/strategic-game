@@ -52,7 +52,7 @@ final class Fortune {
 
     /** One card of a hero. A town gets its first hero in this way. */
     void card(Lord lord, Rarity rarity, double x, double y) {
-        List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity).toList();
+        List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity && !c.isFromStory()).toList();
         card(lord, all.get(random.nextInt(all.size())), true, x, y);
     }
 

@@ -17,10 +17,10 @@ final class Campaigns {
     private static final int STAY = 18_000;
     private static final int REST_WON = 3000;
     private static final int REST = 6000;
-    private static final Price LOOT = new Price(900, 500, 700, 200);
+    static final Price LOOT = new Price(900, 500, 700, 200);
     private static final double GOLDHAND = 1.2;
     /** A small army fights a small enemy, and the prize is smaller too. Only a large part brings chests and laurels. */
-    private static final double GREAT_PART = .3;
+    static final double GREAT_PART = .3;
     /** Who holds the field brings a part of the fallen home. */
     private static final double WOUNDED = .35;
     private static final double HEALED = .25;
@@ -44,6 +44,7 @@ final class Campaigns {
 
     /** One time each second: recruits come, and great enemies come and go. */
     void check() {
+        new Conquest(realm, lord).check();
         Recruits muster = new Recruits(realm, lord);
         if (!muster.isOpen()) return;
         muster.pass(Realm.TICKS_PER_SECOND);
@@ -76,6 +77,8 @@ final class Campaigns {
         if (foe == WILD) return host.menace == null ? "No great enemy is in the land now." : null;
         if (foe < 0 || foe >= realm.lords.size() || foe == lord.id || !World.knows(realm, lord, realm.lords.get(foe))) return "You do not know this town.";
         if (realm.lords.get(foe).isFallen) return "This town has fallen.";
+        if (realm.envoys.isRuled(foe)) return "You rule this town.";
+        if (host.dominion.resistance(foe) == 0) return "This town gave up. Rule it or take its loot.";
         if (host.rests.containsKey(foe)) return "This town needs time for a new army.";
         return realm.isEnemy(lord.id, foe) ? null : "You have peace with this town.";
     }
@@ -91,8 +94,12 @@ final class Campaigns {
 
     /** The battalions of the enemy. They stay the same until the next war, so the player can prepare. */
     List<Arm> arms(int foe) {
+        return arms(foe, foe == WILD ? host.menace : null);
+    }
+
+    private List<Arm> arms(int foe, Menace menace) {
         int count = Math.max(1, ready().size());
-        if (foe == WILD) return host.menace.arms.subList(0, count);
+        if (menace != null) return menace.arms.subList(0, count);
         Random luck = new Random(7919L * (foe + 1) + 104_729L * host.wars);
         List<Arm> arms = new ArrayList<>(List.of(favourite(realm.lords.get(foe).folk)));
         while (arms.size() < count) {
@@ -112,34 +119,59 @@ final class Campaigns {
     }
 
     int soldiers(int foe, Odds odds) {
-        double crowd = foe == WILD ? host.menace.crowd : 1;
-        return (int) Math.round(ready().stream().mapToInt(Battalion::ready).sum() * odds.men * crowd / 10) * 10;
+        return soldiers(foe == WILD ? host.menace : null, odds, 0);
+    }
+
+    private int soldiers(Menace menace, Odds odds, double least) {
+        double crowd = menace == null ? 1 : menace.crowd;
+        return (int) Math.round(Math.max(least, ready().stream().mapToInt(Battalion::ready).sum()) * odds.men * crowd / 10) * 10;
+    }
+
+    /** Who attacks a ruled town comes with a great army, also against a small one. */
+    int strength(Assault assault) {
+        return soldiers(assault.menace, Odds.FAIR, GREAT_PART * largest());
     }
 
     // --- The start
 
     Reply declare(int foe, Odds odds) {
+        Reply no = refusal(foe, false);
+        if (no != null) return no;
+        start(foe, foe == WILD ? host.menace : null, odds, soldiers(foe, odds));
+        return Reply.OK;
+    }
+
+    /** A battle for a town that the player rules. */
+    Reply defend(Assault assault) {
+        Reply no = refusal(assault.foe, true);
+        if (no != null) return no;
+        start(assault.foe, assault.menace, Odds.FAIR, strength(assault));
+        assault.war = host.war.number;
+        return Reply.OK;
+    }
+
+    /** Null if a war can begin. In a defence the enemy is on its way, so nobody chooses it. */
+    private Reply refusal(int foe, boolean isDefence) {
         Recruits muster = new Recruits(realm, lord);
         if (!muster.isOpen()) return Reply.no("Your town center needs level " + Recruits.FIRST + ".");
         if (host.war != null) return Reply.no("Your battalions are in a war already.");
-        String obstacle = obstacle(foe);
+        String obstacle = isDefence ? null : obstacle(foe);
         if (obstacle != null) return Reply.no(obstacle);
         if (ready().isEmpty()) return Reply.no("Raise a battalion first.");
         for (Battalion battalion : ready()) {
             Hero hero = battalion.hero == null ? null : lord.hero(battalion.hero);
             if (hero != null && hero.unit == Hero.AWAY) return Reply.no(hero.champion.label + " is away. Choose another hero.");
         }
-        start(foe, odds, Recruits.most(muster.level()));
-        return Reply.OK;
+        return null;
     }
 
-    private void start(int foe, Odds odds, int most) {
-        Menace menace = foe == WILD ? host.menace : null;
-        List<Arm> arms = arms(foe);
+    private void start(int foe, Menace menace, Odds odds, int soldiers) {
+        List<Arm> arms = arms(foe, menace);
+        int most = Recruits.most(realm.upgrades.town(lord));
         int number = ++host.wars;
         long seed = 31L * realm.ticks() + 7919L * number + 13L * foe;
         War war = new War(number, menace == null ? realm.lords.get(foe).name() : menace.label, foe, menace, odds, most, seed);
-        muster(war, foe, soldiers(foe, odds), arms);
+        muster(war, foe, soldiers, arms);
         place(war, 0);
         place(war, 1);
         new Warfare(war).count();
@@ -214,6 +246,7 @@ final class Campaigns {
         for (Corps corps : war.corps) if (corps.side == 0) bury(war, corps, fallen(corps), isWon);
         if (isWon) win(war);
         else host.lost++;
+        new Conquest(realm, lord).judge(war, part(war.start(0)) >= GREAT_PART);
     }
 
     private static int fallen(Corps corps) {
@@ -260,6 +293,7 @@ final class Campaigns {
 
     /** Who lost needs time for a new army. */
     private void rest(War war) {
+        if (new Conquest(realm, lord).isDefence(war)) return;
         if (war.menace == null) {
             host.rests.put(war.owner, REST_WON);
             return;
@@ -280,8 +314,12 @@ final class Campaigns {
 
     /** The part of the largest army that the town can have. */
     double part(int soldiers) {
-        int level = new Recruits(realm, lord).level();
-        return Math.clamp((double) soldiers / ((long) Recruits.most(level) * Recruits.slots(level)), 0, 1);
+        return Math.clamp(soldiers / largest(), 0, 1);
+    }
+
+    private double largest() {
+        int level = realm.upgrades.town(lord);
+        return (double) Recruits.most(level) * Recruits.slots(level);
     }
 
     Price loot(Odds odds, double part) {

@@ -131,10 +131,12 @@ const Pictures = (() => {
       if (name === "HOARD") { g.translate(17, 0); g.scale(.62, .62); SIGNS.attack(); }
       return;
     }
+    if (type === "banner") { Banners.fill(canvas, name); return; }
+    if (type === "talker" || type === "foe") { Portraits.paint(canvas, g, type, name); return; }
     if (type === "deal") { Deals.paint(g, name, size); return; }
     if (type === "mission") { canvas.width = 288; g.scale(1.5, 1.5); Scenes.paint(g, name); return; }
     if (type === "hero") {
-      const isTall = Realm.rules.heroes[name]?.rarity === "MYTHIC", k = isTall ? 2.75 : 3.35; g.translate(size * (isTall ? .47 : .44), size * .95); g.scale(k, k);
+      const isTall = Realm.rules.heroes[name]?.rarity === "MYTHIC" || name === "HESPER", k = isTall ? 2.75 : 3.35; g.translate(size * (isTall ? .47 : .44), size * .95); g.scale(k, k);
       Figures.draw(g, { kind: "HERO", hero: name, colour: colourOf(more || 0), heading: .6, step: null, act: null, load: null });
       return;
     }
@@ -188,7 +190,7 @@ const Panel = (() => {
         h("button", { "aria-pressed": String(s.speed === speed), onclick: () => Main.order("speed", speed) }, label))),
       h("button", { class: "plain", key: "menu", onclick: () => menu(true) }, "Menu"));
     const goal = $("goal"); goal.hidden = !s.goal;
-    if (s.goal) patch(goal, s.goal.label, s.goal.amount > 1 && h("b", {}, `${s.goal.done}/${s.goal.amount}`));
+    if (s.goal) patch(goal, Story.goal(s.goal));
   }
 
   const squadFace = x => x.leader ? `hero:${x.leader}` : x.face ? `unit:${x.face}` : "sign:squad";
@@ -329,7 +331,7 @@ const Panel = (() => {
       return;
     }
     if (units.length === 1) {
-      if (units[0].kind === "LURKER" || Realm.rules.bosses[units[0].kind]) { patch(box, units[0].kind === "LURKER" ? Lurker.card(units[0]) : boss(units[0].id, units[0].kind, units[0])); return; }
+      if (units[0].kind === "LURKER" || Realm.rules.bosses[units[0].kind]) { patch(box, units[0].kind === "LURKER" ? Lurker.card(units[0]) : Story.card(units[0]) ?? boss(units[0].id, units[0].kind, units[0])); return; }
       const [u] = units, mine = u.owner === 0 && Realm.state.heroes.find(x => x.unit === u.id), kind = mine ? { ...mine, reach: Realm.rules.heroes[u.hero].reach } : Realm.rules.kinds[u.kind];
       patch(box, picture(faceOf(u, u.owner), { class: "face" }), h("div", { class: "facts" }, h("h2", {}, nameOf(u)), owner(u), (u.hero || Realm.isTame(u)) && h("p", {}, `Level ${u.level}`), meter(u.hp / u.maxHp), h("p", {}, `${u.hp}/${u.maxHp}`), kind.attack > 0 && (!u.hero || mine) && facts(kind),
         u.amount > 0 && h("ul", { class: "stats" }, h("li", {}, picture(`stuff:${u.load}`), u.amount))), Voyage.facts(u), Deals.facts(u),
@@ -462,7 +464,7 @@ const Panel = (() => {
   function end(how) {
     const isWon = how === "won", friend = Realm.state.towns.find(t => t.pact === "ALLIANCE"), seconds = Math.floor(Realm.state.tick / Realm.rules.ticksPerSecond), two = n => String(n).padStart(2, "0"); $("menu").hidden = false;
     patch($("menu"), h("div", { class: "end" }, picture(isWon ? "sign:age" : "sign:remove"), h("h1", {}, isWon ? "Victory" : "Your town has fallen"),
-      h("p", {}, `${isWon ? friend ? `Nobody is left against you and ${Realm.rules.names[friend.id]}. The valley is yours` : "All your rivals have fallen. The valley is yours" : "Your last town center is gone"} after ${two(Math.floor(seconds / 3600))}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}.`),
+      h("p", {}, `${isWon ? friend ? `Nobody is left against you and ${Realm.rules.names[friend.id]}. The valley is yours` : "Nobody is left against you. The valley is yours" : "Your last town center is gone"} after ${two(Math.floor(seconds / 3600))}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}.`),
       h("div", { class: "row" }, h("button", { class: "main", onclick: ask }, "New game"), h("button", { onclick: () => menu(false) }, isWon ? "Stay in this valley" : "Look at the map"))));
     $("menu").querySelector(".main").focus();
   }

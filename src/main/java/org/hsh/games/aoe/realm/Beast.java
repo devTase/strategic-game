@@ -25,7 +25,9 @@ public enum Beast {
     SERPENT(Kind.LAND_SERPENT, Rarity.EPIC, "Enemies near it walk %d%% slower", new int[] {20, 30, 40}, "Sea Worm", "Sea Serpent", "Tide Serpent"),
     UNICORN(Kind.TAME_UNICORN, Rarity.LEGENDARY, "Your soldiers near it have %d more armour", new int[] {1, 2, 3}, "Unicorn Foal", "Unicorn", "Silver Unicorn"),
     PHOENIX(Kind.PHOENIX, Rarity.LEGENDARY, "Its hero stands up again with %d%% of the health", new int[] {30, 50, 70}, "Ember Chick", "Phoenix", "Sun Phoenix"),
-    GRUMBLER(Kind.GRUMBLER, Rarity.LEGENDARY, "Its great burp stops enemies near it for %d seconds", new int[] {2, 3, 4}, "Little Grumble", "Grumbler", "Grandfather Grumble");
+    GRUMBLER(Kind.GRUMBLER, Rarity.LEGENDARY, "Its great burp stops enemies near it for %d seconds", new int[] {2, 3, 4}, "Little Grumble", "Grumbler", "Grandfather Grumble"),
+    /** Only the story brings her: see {@link Chapter}. She never comes out of an egg. */
+    SOOT(Kind.HEARTH_CAT, Rarity.EPIC, "Enemies near her hit %d%% softer", new int[] {10, 15, 20}, "Soot Kitten", "Hearth Cat", "Great Hearth Cat");
 
     public final Kind kind;
     public final Rarity rarity;
@@ -43,8 +45,9 @@ public enum Beast {
         this.names = List.of(names);
     }
 
+    /** The ones that an egg of this category can have. */
     static List<Beast> of(Rarity rarity) {
-        return Arrays.stream(values()).filter(b -> b.rarity == rarity).toList();
+        return Arrays.stream(values()).filter(b -> b.rarity == rarity && b != SOOT).toList();
     }
 
     int amount(int stage) {

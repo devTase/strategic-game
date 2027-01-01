@@ -13,7 +13,8 @@ final class HeroView {
     static Map<String, Object> rules() {
         Map<String, Object> heroes = new LinkedHashMap<>();
         for (Champion c : Champion.values()) {
-            heroes.put(c.name(), Map.of("label", c.label, "title", c.title, "rarity", c.rarity, "talent", c.talent.effect, "reach", c.reach, "power", power(c.power)));
+            heroes.put(c.name(), Map.of("label", c.label, "title", c.title, "rarity", c.rarity, "talent", c.talent.effect, "reach", c.reach, "power", power(c.power),
+                "isFromStory", c.isFromStory()));
         }
         return heroes;
     }

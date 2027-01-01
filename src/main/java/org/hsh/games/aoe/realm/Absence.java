@@ -31,7 +31,7 @@ final class Absence {
     private List<Integer> work(long seconds) {
         List<Integer> stock = new ArrayList<>();
         for (Stuff stuff : Stuff.values()) {
-            double gain = lord.isFallen ? 0 : lord.income[stuff.ordinal()] * seconds / WORK_PART * (1 + lord.gain(Research.NIGHT_CLERKS));
+            double gain = lord.isFallen ? 0 : (lord.income[stuff.ordinal()] + new Conquest(realm, lord).perSecond(stuff)) * seconds / WORK_PART * (1 + lord.gain(Research.NIGHT_CLERKS));
             lord.stock[stuff.ordinal()] += gain;
             stock.add((int) Math.round(gain));
         }
@@ -56,5 +56,6 @@ final class Absence {
         realm.quests.check(lord);
         realm.merchant.check(lord);
         new Academy(realm, lord).work(passed);
+        new Clans(realm, lord).rest(passed);
     }
 }
