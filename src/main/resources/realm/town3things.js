@@ -1,7 +1,9 @@
 "use strict";
 /* What stands on the land of the town in 3D: the buildings, the trees, the mines, the bushes and the chests. */
 {
-  const { UNIT, SPAN, V } = Town3, { METRE } = War3, far = new THREE.Matrix4(), tip = new THREE.Matrix4();
+  const { UNIT, SPAN, V } = Town3, { METRE } = War3;
+  /** Two matrices for all things, because there are thousands of them in each picture. */
+  const spot = new THREE.Matrix4(), tilt = new THREE.Matrix4();
   const mixed = (x, y) => { const n = Math.imul(x + 7, 73856093) ^ Math.imul(y + 3, 19349663); return Math.imul(n ^ n >>> 15, 0x45d9f3b) >>> 8; };
   /** The place without the land that came later, so each thing keeps its look. */
   const lookOf = thing => mixed(thing.x - Realm.shift[0] + 9000, thing.y - Realm.shift[1] + 9000);
@@ -23,7 +25,7 @@
     for (let i = 0; i < count; i++) {
       const a = m.random() * 6.3, b = Math.acos(m.random()) - .2, n = V(Math.cos(a) * Math.sin(b + .2), Math.cos(b), Math.sin(a) * Math.sin(b + .2)).normalize(), p = V(n.x * wide, .12 + Math.max(0, n.y) * tall + m.random() * .1, n.z * wide).multiplyScalar(.78 + m.random() * .3), k = (.55 + m.random() * .7) * (.7 + .3 * n.y);
       const x = V(m.random() - .5, m.random() - .5, m.random() - .5).cross(n).normalize().multiplyScalar(s), y = n.clone().cross(x).add(n.clone().multiplyScalar(s * (m.random() - .3))), ids = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => m.point(p.clone().addScaledVector(x, u).addScaledVector(y, v), n, u * .1, v * .1, "THATCH", tone.map(c => c * k)));
-      m.faces.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3], ids[1], ids[0], ids[2], ids[2], ids[0], ids[3]);
+      m.twoSided(ids);
     }
   }
   /** One piece of a stone wall out of so many has a round tower in it. */
@@ -42,7 +44,10 @@
     }
     write() {
       if (this.list.length > this.room) this.grow(); if (!this.mesh) return; this.mesh.count = this.list.length; this.mesh.visible = this.list.length > 0;
-      this.list.forEach(({ x, y, z, turn, built, hurt, seed, team, size = 1, roll = 0 }, i) => { far.makeRotationY(turn).scale(new THREE.Vector3(size, size, size)); if (roll) far.multiply(tip.makeRotationZ(roll)); far.setPosition(x, y, z); this.mesh.setMatrixAt(i, far); this.state.setXYZW(i, built < 1 ? Math.max(.3, this.high * built) : 1e5, 0, hurt, seed); this.cloth.setXYZ(i, team.r, team.g, team.b); });
+      this.list.forEach(({ x, y, z, turn, built, hurt, seed, team, size = 1, roll = 0 }, i) => {
+        spot.makeRotationY(turn).scale(new THREE.Vector3(size, size, size)); if (roll) spot.multiply(tilt.makeRotationZ(roll)); spot.setPosition(x, y, z); this.mesh.setMatrixAt(i, spot);
+        this.state.setXYZW(i, built < 1 ? Math.max(.3, this.high * built) : 1e5, 0, hurt, seed); this.cloth.setXYZ(i, team.r, team.g, team.b);
+      });
       this.mesh.instanceMatrix.needsUpdate = this.state.needsUpdate = this.cloth.needsUpdate = true;
     }
     end() { this.mesh?.removeFromParent(); this.mesh?.dispose(); this.geometry.dispose(); }
@@ -50,7 +55,7 @@
 
   const NO_CLOTH = { r: .5, g: .5, b: .5 };
   class Things {
-    constructor(scene, land) { Object.assign(this, { scene, land, groups: new Map(), teams: new Map(), vents: [], next: 0, sign: null, stumps: new Map(), trees: [], lost: [], hearts: { next: 0, all: [] } }); this.paint = Town3.masonry(land.year.snow > 0); this.dark = Town3.masonryShadow(); this.glass = Object.assign(Town3.masonry(land.year.snow > 0), { transparent: true, opacity: .62, depthWrite: false }); }
+    constructor(scene, land) { Object.assign(this, { scene, land, groups: new Map(), teams: new Map(), vents: [], shapes: [], meat: [], next: 0, sign: null, stumps: new Map(), trees: [], lost: [], hearts: { next: 0, all: [] } }); this.paint = Town3.masonry(land.year.snow > 0); this.dark = Town3.masonryShadow(); this.glass = Object.assign(Town3.masonry(land.year.snow > 0), { transparent: true, opacity: .62, depthWrite: false }); }
     teamOf(owner) { if (!this.teams.has(owner)) this.teams.set(owner, War3.sober(colourOf(owner))); return this.teams.get(owner); }
     group(key, make) { let one = this.groups.get(key); if (!one) { one = new Group(this.scene, make(), this.paint, this.dark); this.groups.set(key, one); } return one; }
 
@@ -108,14 +113,18 @@
     /** The same things on a new piece of land. */
     settle(land) { this.land = land; this.next = 0; this.sign = null; }
     forget() { this.next = 0; this.sign = null; this.stumps.clear(); }
-    /** True if a form is there that was not there before. */
-    hasNew() { const many = this.groups.size, isNew = many !== this.known; this.known = many; return isNew; }
+    /** Counts the forms. Answers true if a new one is there since the last time. */
+    countForms() { const many = this.groups.size, isNew = many !== this.known; this.known = many; return isNew; }
 
     /** Looks at the map now and then. Answers true if the trees changed. */
     advance(now) {
-      if (now < this.next) return false; this.next = now + 250; for (const [key, g] of this.groups) if (!key.startsWith("unit")) g.list.length = 0; this.vents.length = 0; this.meat = []; const before = this.shapes; this.shapes = []; this.isFresh = true;
-      for (const site of Realm.sites.values()) this.addSite(site); const isNew = this.scan(); for (const g of this.groups.values()) g.write(); this.lost.push(...(before ?? []).filter(([site, , one]) => site.structure && one.built === 1 && !Realm.sites.has(site.id) && Realm.visible[site.y * Realm.rules.size + site.x]).map(([site]) => site)); return isNew;
+      if (now < this.next) return false; const before = this.shapes;
+      this.next = now + 250; this.isFresh = true; this.shapes = []; this.meat = []; this.vents.length = 0; for (const [key, g] of this.groups) if (!key.startsWith("unit")) g.list.length = 0;
+      for (const site of Realm.sites.values()) this.addSite(site); const isNew = this.scan(); for (const g of this.groups.values()) g.write();
+      for (const [thing, , one] of before) if (thing.structure && one.built === 1 && this.isGone(thing)) this.lost.push(thing); return isNew;
     }
+    /** The player saw how this building fell. */
+    isGone(site) { return !Realm.sites.has(site.id) && Boolean(Realm.visible[site.y * Realm.rules.size + site.x]); }
     /** All growths of the window. A tree that is gone leaves its stump. */
     scan() {
       const [left, top] = this.land.corner, n = Realm.rules.size, trees = []; let sign = 0;
@@ -128,19 +137,25 @@
     hit(lens, sx, sy, accepts) {
       const { camera } = lens, way = new THREE.Vector3(sx / lens.width * 2 - 1, 1 - sy / lens.height * 2, .5).unproject(camera).sub(camera.position).normalize(), ray = new THREE.Ray(camera.position, way); let best = null, least = lens.now.far * 3;
       for (const [thing, group, one] of this.shapes) { if (!accepts(thing)) continue; const far = meet(ray, group, one); if (far < least) { least = far; best = thing; } }
-      for (const tree of this.trees) { if (!accepts(tree)) continue; const spot = treeSpot(tree), [x, y] = lens.spot(...spot); if (Math.abs(sx - x) > 40 || sy > y + 6) continue; const [, top] = lens.spot(...spot, 13), far = camera.position.distanceTo(new THREE.Vector3(...this.at(spot))); if (sy > top && Math.abs(sx - x) < (y - top) * (sy > y - (y - top) * .25 ? .1 : .24) && far < least) { least = far; best = tree; } }
+      for (const tree of this.trees) { if (!accepts(tree) || !isOnTree(lens, tree, sx, sy)) continue; const { x, y, z } = this.place(...treeSpot(tree)), far = camera.position.distanceTo(new THREE.Vector3(x, y, z)); if (far < least) { least = far; best = tree; } }
       return best;
     }
-    at(spot) { const { x, y, z } = this.place(...spot); return [x, y, z]; }
     end() { for (const g of this.groups.values()) g.end(); this.draft?.group.end(); for (const one of [this.paint, this.dark, this.glass]) one.dispose(); }
   }
 
   /** How far a ray goes until it meets a form. */
   function meet(ray, group, { x, y, z, turn, size = 1, built }) {
-    far.makeRotationY(turn).scale(new THREE.Vector3(size, size, size)).setPosition(x, y, z).invert(); const own = ray.clone().applyMatrix4(far), { geometry } = group, at = geometry.attributes.position, ids = geometry.index.array, spot = new THREE.Vector3(), corners = [0, 1, 2].map(() => new THREE.Vector3()), high = built < 1 ? group.high * built : 1e5;
+    spot.makeRotationY(turn).scale(new THREE.Vector3(size, size, size)).setPosition(x, y, z).invert(); const own = ray.clone().applyMatrix4(spot), { geometry } = group;
+    const at = geometry.attributes.position, ids = geometry.index.array, met = new THREE.Vector3(), corners = [0, 1, 2].map(() => new THREE.Vector3()), high = built < 1 ? group.high * built : 1e5;
     if (!own.intersectsBox(geometry.boundingBox)) return Infinity; let least = Infinity;
-    for (let i = 0; i < ids.length; i += 3) { corners.forEach((c, k) => c.fromBufferAttribute(at, ids[i + k])); if (own.intersectTriangle(...corners, false, spot) && spot.y < high) least = Math.min(least, spot.distanceTo(own.origin) * size); }
+    for (let i = 0; i < ids.length; i += 3) { corners.forEach((c, k) => c.fromBufferAttribute(at, ids[i + k])); if (own.intersectTriangle(...corners, false, met) && met.y < high) least = Math.min(least, met.distanceTo(own.origin) * size); }
     return least;
+  }
+
+  /** A tree is thin at its trunk and wide at its leaves. */
+  function isOnTree(lens, tree, sx, sy) {
+    const at = treeSpot(tree), [x, y] = lens.spot(...at), beside = Math.abs(sx - x); if (beside > 40 || sy > y + 6) return false;
+    const [, top] = lens.spot(...at, 13), high = y - top, isTrunk = sy > y - high * .25; return sy > top && beside < high * (isTrunk ? .1 : .24);
   }
 
   /** Which neighbours of a piece belong to the same wall: the same rule as on the other map. */
@@ -165,7 +180,7 @@
     /** The form of one kind of tree, with room for the ones that the camera sees. */
     kind(form) { const room = Array.from({ length: ROOM }, () => ({ x: 0, y: 0, size: 1, wide: 1, turn: 0, tint: 0 })), first = this.meshes.length; super.kind(form, room); this.kinds.push({ meshes: this.meshes.slice(first), room: ROOM, place: room[0].slot.look, count: 0 }); }
     set(nodes) {
-      this.cells = new Map(); this.isNew = true;
+      this.cells = new Map();
       for (const node of nodes) { const look = lookOf(node), [x, y] = this.land.toUnits(...treeSpot(node)), key = `${x / CELL | 0} ${y / CELL | 0}`; if (!this.cells.has(key)) this.cells.set(key, { x: ((x / CELL | 0) + .5) * CELL, y: ((y / CELL | 0) + .5) * CELL, list: [] }); this.cells.get(key).list.push([look % 3, x, this.land.height(x, y), y, look % 628 / 100, 12.5 + look % 71 / 10, (look >> 5) % 100 / 100, 1 + (look >> 3) % 30 / 100, tileOf(node.x, node.y)]); }
     }
     /** The tiles between the camera and who is chosen. Their trees are thin, so the player sees his people in the forest. */

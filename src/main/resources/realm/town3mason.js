@@ -5,11 +5,20 @@
   const SKINS = ["PLASTER", "PLANKS", "LOGS", "BEAM", "THATCH", "SHINGLES", "SLATE", "STONE", "RUBBLE", "SOIL"], METRES = { PLASTER: 3, PLANKS: 2, LOGS: 1.7, BEAM: 1.2, THATCH: 2.2, SHINGLES: 3.2, SLATE: 3, STONE: 3, RUBBLE: 2.3, SOIL: 3 };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
   const mix = (a, b, t) => a + (b - a) * t;
+  /** The matrix that turns something around the middle and then moves it. */
+  const placed = (degrees, x = 0, y = 0, z = 0) => new THREE.Matrix4().makeRotationY(degrees * Math.PI / 180).setPosition(x, y, z);
 
   class Mason {
-    constructor(seed = 1) { Object.assign(this, { at: [], normal: [], uv: [], skin: [], tint: [], faces: [], random: randomOf(seed * 7919 + 13), colour: [1, 1, 1], cloth: 0, vents: [] }); this.turn(0); }
+    constructor(seed = 1) { Object.assign(this, { at: [], normal: [], uv: [], skin: [], tint: [], faces: [], random: randomOf(seed * 7919 + 13), colour: [1, 1, 1], cloth: 0, vents: [], base: new THREE.Matrix4() }); this.turn(0); }
     /** All that comes next turns around the middle and moves. */
-    turn(degrees, x = 0, y = 0, z = 0) { const a = degrees * Math.PI / 180; this.frame = new THREE.Matrix4().makeRotationY(a).setPosition(x, y, z); return this; }
+    turn(degrees, x = 0, y = 0, z = 0) { this.frame = this.base.clone().multiply(placed(degrees, x, y, z)); return this; }
+    /** All that {@code act} makes has its own middle at {@code place}, and each {@code turn} in it starts from there. */
+    inside(place, act) {
+      const { base, frame } = this;
+      this.base = this.frame = frame.clone().multiply(place);
+      act();
+      return Object.assign(this, { base, frame });
+    }
     /** The colour of all that comes next. 1 is the colour of the picture. */
     dye(r, g = r, b = r) { this.colour = [r, g, b]; return this; }
     /** Colours go a little up and down, so no two boards are the same. */
@@ -34,6 +43,8 @@
       }
       return this;
     }
+    /** A thin piece between four points that are there already, seen from both sides. */
+    twoSided([a, b, c, d]) { this.faces.push(a, b, c, a, c, d, b, a, c, c, a, d); return this; }
     tri(a, b, c, skin, { colour = this.colour, dark = [1, 1] } = {}) {
       const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(), x = b.clone().sub(a).normalize(), y = n.clone().cross(x), size = METRES[skin];
       this.faces.push(...[a, b, c].map((p, i) => { const d = p.clone().sub(a), k = dark[i === 2 ? 1 : 0]; return this.point(p, n, d.dot(x) / size, d.dot(y) / size, skin, colour.map(q => q * k)); }));
@@ -111,5 +122,5 @@
       g.setIndex(this.faces); g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.vents = this.vents; return g;
     }
   }
-  Object.assign(Town3, { Mason, SKINS, V });
+  Object.assign(Town3, { Mason, SKINS, V, placed });
 }

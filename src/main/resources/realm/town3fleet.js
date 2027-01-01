@@ -25,8 +25,7 @@
     }
     for (const out of SIDES) for (let i = 0; i < PARTS; i++) m.beam(side(ship, i / PARTS * 2 - 1, 1, out), side(ship, (i + 1) / PARTS * 2 - 1, 1, out), .1, { rough: .03 });
     for (const end of SIDES) { const top = side(ship, end, 1, 1); m.beam(side(ship, end * .97, .2, 1), top, .16); m.beam(top, V(0, top.y + ship.high * .55, top.z + end * .18), .15, { end: .6 }); }
-    const { wide, long, high } = ship; for (let i = -4; i <= 4; i++) { const z = i / 4 * long * .32, half = side(ship, i / 4 * .64, .55, 1).x; m.box(-half, high * .18, z - long * .045, half, high * .24, z + long * .045, "PLANKS", { colour: m.vary(.15).map(c => c * .8) }); }
-    return wide;
+    const { long, high } = ship; for (let i = -4; i <= 4; i++) { const z = i / 4 * long * .32, half = side(ship, i / 4 * .64, .55, 1).x; m.box(-half, high * .18, z - long * .045, half, high * .24, z + long * .045, "PLANKS", { colour: m.vary(.15).map(c => c * .8) }); }
   }
   /** A square sail with the wind in it. Every second strip has the colour of the town. */
   function rig(m, { mast, sail, high, long, isDark }) {
@@ -83,7 +82,7 @@
       for (const unit of Realm.units.values()) if (Fleet.has(unit)) this.put(unit, seconds, now); for (const g of this.groups) g.write();
     }
     put(unit, seconds, now) {
-      const { things } = this, isShip = unit.kind in SHIPS, at = things.place(unit.x, unit.y); if (!things.isNear(at)) return; const wish = Town3.wayOf(unit.heading), old = this.ways.get(unit.id) ?? wish, turn = old + Math.atan2(Math.sin(wish - old), Math.cos(wish - old)) * Math.min(1, seconds * (isShip ? 2.5 : 6)); this.ways.set(unit.id, turn);
+      const { things } = this, isShip = unit.kind in SHIPS, at = things.place(unit.x, unit.y); if (!things.isNear(at)) return; const wish = Town3.wayOf(unit.heading), old = this.ways.get(unit.id) ?? wish, turn = old + War3.shortTurn(wish - old) * Math.min(1, seconds * (isShip ? 2.5 : 6)); this.ways.set(unit.id, turn);
       const name = unit.kind === "CART" && unit.amount > 0 ? "FULL_CART" : unit.kind, group = things.group(`unit ${name}`, () => { const m = new Town3.Mason(5); FORMS[name](m); return m.geometry(); }), beat = now / 1000 + unit.id; this.groups.add(group); if (isShip) at.y = WATER + Math.sin(beat * 1.1) * .12;
       group.list.push({ ...at, turn: Math.PI / 2 - turn, built: 1, hurt: 0, seed: unit.id % 97 / 97, team: things.teamOf(unit.owner), roll: isShip ? Math.sin(beat * .9) * .035 : 0 });
     }

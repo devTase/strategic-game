@@ -22,6 +22,10 @@
       this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix);
     }
     advance(seconds) { const part = 1 - Math.exp(-seconds * EASE); for (const key of Object.keys(this.goal)) { const gap = this.goal[key] - this.now[key]; this.now[key] = Math.abs(gap) < 1e-4 ? this.goal[key] : this.now[key] + gap * part; } this.place(this.now); }
+    /** The place in the middle of the picture, on the ground. */
+    target() { const { x, y } = this.now; return new THREE.Vector3(x, this.land.height(x, y), y); }
+    /** A place between the middle and the camera. The grass stands around it. */
+    before(target) { return target.clone().lerp(this.camera.position, Math.min(.85, 45 / this.now.far)); }
     hold() { const { goal, land } = this; goal.x = Math.max(0, Math.min(land.W, goal.x)); goal.y = Math.max(0, Math.min(land.H, goal.y)); goal.far = Math.max(this.nearest, Math.min(this.farthest, goal.far)); goal.lift = Math.max(-45, Math.min(60, goal.lift)); }
 
     // --- Between the field and the screen, in pixels

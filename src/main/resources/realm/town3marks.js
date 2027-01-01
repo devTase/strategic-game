@@ -52,7 +52,7 @@
       this.circle(x + size / 2, y + size / 2, range + size / 2); this.g.setLineDash([7, 7]); this.line(isOwn ? "rgb(244 234 208 / .55)" : "rgb(224 96 74 / .55)", 1.4); this.g.setLineDash([]);
     }
 
-    /** The pictures of the 2D map for all that has no model, such as the bosses and the ships. */
+    /** The pictures of the 2D map for all that has no model, such as the bosses. */
     pictures(now) {
       const list = []; for (const unit of Realm.units.values()) if (!Town3.hasModel(unit)) { const [x, y] = this.lens.spot(unit.x, unit.y); if (x > -200 && y > -50 && x < this.lens.width + 200 && y < this.lens.height + 300) list.push([unit, x, y]); }
       const { g } = this; for (const [unit, x, y] of list.sort((a, b) => a[2] - b[2])) {
@@ -100,10 +100,20 @@
       g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(x - wide / 2, y - 28, wide, 24, 4); g.fill(); g.fillStyle = isPoor ? "#ff8a6c" : "#f4ead0"; g.fillText(text, x, y - 15.5);
     }
     rally(now) {
-      const { g } = this; for (const id of Realm.selection) {
-        const site = Realm.sites.get(id); if (!site?.rally) continue; const half = Realm.rules.structures[site.structure].size / 2; this.trace([[site.x + half, site.y + half], site.rally], false); g.setLineDash([5, 5]); g.lineDashOffset = -now / 60; this.line("rgb(244 234 208 / .6)", 1.2); g.setLineDash([]);
-        const [x, y] = this.lens.spot(...site.rally), [, top] = this.lens.spot(...site.rally, 2.6 * METRE); if (x < -1e5) continue; g.beginPath(); g.moveTo(x, y); g.lineTo(x, top); this.line("#4a3320", 2); const tall = (y - top) * .4; g.fillStyle = `#${War3.sober(colourOf(0)).clone().multiplyScalar(1.7).getHexString()}`; g.beginPath(); g.moveTo(x, top); g.quadraticCurveTo(x + tall * .8, top + Math.sin(now / 300) * 3, x + tall * 1.5, top + tall * .3); g.lineTo(x, top + tall); g.fill();
+      const { g } = this;
+      for (const id of Realm.selection) {
+        const site = Realm.sites.get(id); if (!site?.rally) continue;
+        const half = Realm.rules.structures[site.structure].size / 2; this.trace([[site.x + half, site.y + half], site.rally], false);
+        g.setLineDash([5, 5]); g.lineDashOffset = -now / 60; this.line("rgb(244 234 208 / .6)", 1.2); g.setLineDash([]);
+        this.flag(now, site.rally);
       }
+    }
+    /** A flag that moves in the wind. */
+    flag(now, place) {
+      const { g } = this, [x, y] = this.lens.spot(...place), [, top] = this.lens.spot(...place, 2.6 * METRE), tall = (y - top) * .4; if (x < -1e5) return;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x, top); this.line("#4a3320", 2);
+      g.fillStyle = `#${War3.sober(colourOf(0)).clone().multiplyScalar(1.7).getHexString()}`; g.beginPath(); g.moveTo(x, top);
+      g.quadraticCurveTo(x + tall * .8, top + Math.sin(now / 300) * 3, x + tall * 1.5, top + tall * .3); g.lineTo(x, top + tall); g.fill();
     }
   }
   Town3.Marks = Marks;

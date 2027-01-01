@@ -1,7 +1,7 @@
 "use strict";
 /* The places of the town in 3D where people meet, train and keep things: yards, gardens, sheds and the inn. */
 {
-  const { V, STYLES, parts: { roof, shutter, Things, SIDES, OAK, DARK_OAK }, works } = Town3, { hall, shed, stall, target } = works;
+  const { V, STYLES, parts: { walls, roof, shutter, Things, SIDES, OAK, DARK_OAK }, works, placed } = Town3, { hall, shed, stall, target } = works;
   const table = (m, x, z, turn = 0) => { m.turn(turn, x, 0, z); m.dye(...OAK).box(-.8, .7, -.32, .8, .78, .32, "PLANKS"); for (const s of SIDES) { m.beam(V(s * .6, 0, -.2), V(s * .6, .72, .2), .09).beam(V(s * .6, 0, .2), V(s * .6, .72, -.2), .09); m.box(-.8, .4, s * .62 - .12, .8, .46, s * .62 + .12, "PLANKS").log(-.6, s * .62, .05, 0, .42, { n: 5 }).log(.6, s * .62, .05, 0, .42, { n: 5 }); } m.turn(0); };
   /** A round tent with a pointed roof. */
   const tent = (m, x, z, wide, high, tone) => { m.cloth = tone ? 0 : 1; m.dye(...(tone ?? [1, 1, 1])).lathe(x, z, [[wide * .92, 0], [wide, high * .55], [wide * .5, high * .8], [.03, high]], 12, "PLASTER", { dark: y => .6 + .4 * y / high }); m.cloth = 0; m.dye(...OAK).log(x, z, .05, high - .1, high + .7, { n: 5, point: .1 }); };
@@ -48,10 +48,14 @@
     },
     /** The upper floor stands out over the lower one, and there is always a place at a table. */
     TAVERN(m, step) {
-      const x = 1.75, z = 2.3, s = Math.min(2, Math.max(1, step)), at = [-1, -.6]; hall(m, step, { x: x - .2, z: z - .2, at, eave: 2.5, rise: .1, isCrossed: false }); const y = 2.55 + step * .15; m.turn(0, at[0], 0, at[1]);
-      const body = { x, z, eave: y + 2.3, ridge: y + 4.5, style: { ...STYLES[s], baseHigh: 0 } }, old = m.turn, frame = m.frame.clone(); m.turn = function (degrees) { m.frame = frame.clone().multiply(new THREE.Matrix4().makeRotationY(degrees * Math.PI / 180)); return m; };
-      m.box(-x, y - .15, -z, x, y + .1, z, "PLANKS", { colour: [.5, .42, .34] }); Town3.parts.walls(m, { ...body, low: y }); roof(m, { ...body, style: STYLES[Math.max(2, step)] }); for (const a of [-1.3, 0, 1.3]) shutter(m, a, y + .9, x + .02, 90, .6); for (const a of [-.8, .8]) shutter(m, a, y + .9, z + .02, 0, .6);
-      m.turn = old; m.turn(0); m.box(at[0] - .35, y, at[1] - z - .5, at[0] + .35, y + 5.3, at[1] - z + .1, "STONE", { rows: 4, dark: [.9, .6] }).vent(at[0], y + 5.4, at[1] - z - .2, 1.2);
+      const x = 1.75, z = 2.3, s = Math.min(2, Math.max(1, step)), at = [-1, -.6]; hall(m, step, { x: x - .2, z: z - .2, at, eave: 2.5, rise: .1, isCrossed: false });
+      const y = 2.55 + step * .15, body = { x, z, eave: y + 2.3, ridge: y + 4.5, style: { ...STYLES[s], baseHigh: 0 } };
+      m.inside(placed(0, at[0], 0, at[1]), () => {
+        m.box(-x, y - .15, -z, x, y + .1, z, "PLANKS", { colour: [.5, .42, .34] }); walls(m, { ...body, low: y }); roof(m, { ...body, style: STYLES[Math.max(2, step)] });
+        for (const a of [-1.3, 0, 1.3]) shutter(m, a, y + .9, x + .02, 90, .6);
+        for (const a of [-.8, .8]) shutter(m, a, y + .9, z + .02, 0, .6);
+      });
+      m.box(at[0] - .35, y, at[1] - z - .5, at[0] + .35, y + 5.3, at[1] - z + .1, "STONE", { rows: 4, dark: [.9, .6] }).vent(at[0], y + 5.4, at[1] - z - .2, 1.2);
       m.dye(...DARK_OAK).beam(V(.7, 3.1, 1.75), V(1.9, 3.1, 1.75), .09); m.dye(.62, .42, .18).box(1.1, 2.2, 1.72, 1.8, 2.95, 1.78, "PLANKS"); table(m, 2.2, .2, 85); table(m, 1.9, 2.9, 5); table(m, -1.2, 3, -8); for (const a of [-2.6, -1.9]) Things.barrel(m, 2.9, a); Things.barrel(m, 2.55, -2.25, .9, .82);
     },
     /** On feet of stone, so no mouse comes in. */

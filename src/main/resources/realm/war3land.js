@@ -5,7 +5,7 @@
   /** What the season does to the grass, the dry grass and the snow. */
   const YEAR = { SPRING: { tint: [.2, .31, .13], dry: .08, snow: 0 }, SUMMER: { tint: [.235, .305, .135], dry: .2, snow: 0 }, AUTUMN: { tint: [.33, .3, .15], dry: .45, snow: 0 }, WINTER: { tint: [.34, .34, .25], dry: .5, snow: 1 } };
   const PICTURES = ["grass", "dry", "mud", "wood", "rock", "snow", "grass-normal", "mud-normal", "bark"];
-  const part = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   let pictures = null;
 
   async function loadLand() {
@@ -55,10 +55,10 @@
 
     form(x, y) {
       let hill = 0; for (const one of this.field.hills) hill = Math.max(hill, Math.min(1, Land.depth(one, x, y) * 1.6));
-      const gap = this.gap(x, y), { wide } = this.river, away = Math.hypot(Math.max(0, -x, x - this.W), Math.max(0, -y, y - this.H)), calm = part(wide + 6, 170 + away * .55, gap);
-      let high = part(0, 1, hill) * LIFT * (.88 + .24 * this.cloud(x / 60, y / 60)) + ((this.cloud(x / 170, y / 170) - .5) * 9 + (this.cloud(x / 48 + 7, y / 48) - .5) * 1.8) * calm;
-      if (away > 0) high += part(60, 3400, away) * calm * (this.cloud(x / 760 + 3, y / 760) * .8 + this.cloud(x / 260, y / 260 + 5) * .2) * 560 + part(40, 500, away) * calm * 12;
-      if (gap < wide + 16) { const isFord = this.field.river.length && this.isFord(y), edge = Math.min(1, Math.max(0, Math.abs(Math.abs(y - this.H / 2) - (this.field.river[1] ?? 0)) - this.river.ford + 20) / 40), deep = isFord || edge < 1 ? -2.5 - 1.7 * edge : -4.2; high += (deep - high) * part(wide + 16, wide - 7, gap); }
+      const gap = this.gap(x, y), { wide } = this.river, away = Math.hypot(Math.max(0, -x, x - this.W), Math.max(0, -y, y - this.H)), calm = smoothstep(wide + 6, 170 + away * .55, gap);
+      let high = smoothstep(0, 1, hill) * LIFT * (.88 + .24 * this.cloud(x / 60, y / 60)) + ((this.cloud(x / 170, y / 170) - .5) * 9 + (this.cloud(x / 48 + 7, y / 48) - .5) * 1.8) * calm;
+      if (away > 0) high += smoothstep(60, 3400, away) * calm * (this.cloud(x / 760 + 3, y / 760) * .8 + this.cloud(x / 260, y / 260 + 5) * .2) * 560 + smoothstep(40, 500, away) * calm * 12;
+      if (gap < wide + 16) { const isFord = this.field.river.length && this.isFord(y), edge = Math.min(1, Math.max(0, Math.abs(Math.abs(y - this.H / 2) - (this.field.river[1] ?? 0)) - this.river.ford + 20) / 40), deep = isFord || edge < 1 ? -2.5 - 1.7 * edge : -4.2; high += (deep - high) * smoothstep(wide + 16, wide - 7, gap); }
       return high;
     }
     /** Keeps the heights of the field, because each soldier asks for his place in each frame. */
@@ -77,7 +77,7 @@
     lines(size) { const list = []; for (let x = -EDGE; x <= size + EDGE; x += STEP) list.push(x); let gap = STEP; for (let end = list.at(-1); end < size + FAR;) { gap *= GROWTH; end += gap; list.push(end); } gap = STEP; for (let start = -EDGE; start > -FAR;) { gap *= GROWTH; start -= gap; list.unshift(start); } return list; }
     ground() {
       const xs = this.lines(this.W), ys = this.lines(this.H), wide = xs.length, at = new Float32Array(wide * ys.length * 3), look = new Float32Array(wide * ys.length * 4), faces = new Uint32Array((wide - 1) * (ys.length - 1) * 6); let k = 0;
-      ys.forEach((y, j) => xs.forEach((x, i) => { const v = j * wide + i; at.set([x, this.form(x, y), y], v * 3); look.set([Math.max(0, this.shade(x, y) * 1.4 + .25), 1 - part(this.river.wide + 1, this.river.wide + 22, this.gap(x, y)), 0, 0], v * 4); if (i && j) { faces.set([v - wide - 1, v - 1, v - wide, v - wide, v - 1, v], k); k += 6; } }));
+      ys.forEach((y, j) => xs.forEach((x, i) => { const v = j * wide + i; at.set([x, this.form(x, y), y], v * 3); look.set([Math.max(0, this.shade(x, y) * 1.4 + .25), 1 - smoothstep(this.river.wide + 1, this.river.wide + 22, this.gap(x, y)), 0, 0], v * 4); if (i && j) { faces.set([v - wide - 1, v - 1, v - wide, v - wide, v - 1, v], k); k += 6; } }));
       const geometry = new THREE.BufferGeometry(); geometry.setAttribute("position", new THREE.BufferAttribute(at, 3)); geometry.setAttribute("aGround", new THREE.BufferAttribute(look, 4)); geometry.setIndex(new THREE.BufferAttribute(faces, 1)); geometry.computeVertexNormals();
       const mesh = new THREE.Mesh(geometry, this.paint()); mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh;
     }
@@ -116,5 +116,5 @@
   /** A number in 16 bits for the graphics card. */
   function half(value) { floats[0] = value; const x = bits[0], sign = x >> 16 & 0x8000, power = (x >> 23 & 255) - 112; return power <= 0 ? sign : sign | power << 10 | x >> 13 & 0x3ff; }
 
-  Object.defineProperties(War3, Object.getOwnPropertyDescriptors({ Land, loadLand, EDGE, STEP, get pictures() { return pictures; } }));
+  Object.defineProperties(War3, Object.getOwnPropertyDescriptors({ Land, loadLand, smoothstep, EDGE, STEP, get pictures() { return pictures; } }));
 }

@@ -2,7 +2,11 @@
 /* The crowds of a battle in 3D: the file with the models, and one list of soldiers for each kind and each distance. */
 {
   /** A man of 1.8 metres has this height on the field, as in the 2D picture. */
-  const METRE = 3.7 / 1.8, ROOM = 1024, SHADOW = 2;
+  const MAN = 3.7, METRE = MAN / 1.8, ROOM = 1024, SHADOW = 2;
+  /** So many pixels high is a man at the end of each level of detail. */
+  const SHARP = [120, 46, 20, 9], LAST_LEVEL = SHARP.length;
+  /** The level of detail for a man who is so many pixels high. */
+  const levelOf = pixels => { const level = SHARP.findIndex(least => pixels > least); return level < 0 ? LAST_LEVEL : level; };
   let kinds = null, noise = null;
 
   const numbers = { at: [Float32Array, 3, false], normal: [Int8Array, 4, true], colour: [Uint8Array, 4, true], joint: [Uint8Array, 4, false], weight: [Uint8Array, 4, true], look: [Int8Array, 4, false] };
@@ -68,5 +72,5 @@
     end() { this.mesh.removeFromParent(); this.geometry.dispose(); this.dark?.dispose(); this.mesh.material.dispose(); this.mesh.customDepthMaterial.dispose(); }
   }
 
-  Object.defineProperties(War3, Object.getOwnPropertyDescriptors({ METRE, Crowd, loadCrowd: load, get kinds() { return kinds; }, get noise() { return noise; } }));
+  Object.defineProperties(War3, Object.getOwnPropertyDescriptors({ MAN, METRE, LAST_LEVEL, levelOf, Crowd, loadCrowd: load, get kinds() { return kinds; }, get noise() { return noise; } }));
 }

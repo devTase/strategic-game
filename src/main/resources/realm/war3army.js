@@ -6,17 +6,22 @@
   /** Soldiers beside and behind each other in a block of size 1, and the speeds (units in a second) of a walk and a run. */
   const RANKS = { FOOT: [10, 7], SPEARS: [10, 7], ARCHERS: [9, 5], RIDERS: [6, 3], MACHINES: [2, 1] }, SPEED = { FOOT: [2.6, 8], SPEARS: [2.6, 8], ARCHERS: [2.6, 8], RIDERS: [3.6, 17], MACHINES: [3, 7] };
   const WIDE = 20, DEEP = 15, MOST_GAP = 3.4, FADE = .22, MOST_BODIES = 12000, CELL = 100;
-  /** So many pixels high is a man at the end of each level of detail. */
-  const SHARP = [120, 46, 20, 9];
+  /** What a soldier can wear, one bit for each. The numbers of these parts are the same in `tools/war3/shape.mjs`, and the shader knows the last two. */
+  const WEAR = { HELMET: 2, HAIR: 4, CLOAK: 8, BEARD: 16, SWORD: 32, AXE: 64, HOOD: 128, MAIL: 256, DEAD: 512 };
+  const LEADER = WEAR.HELMET + WEAR.CLOAK + WEAR.BEARD + WEAR.SWORD + WEAR.MAIL;
   const SIZES = { TROLL: 1.55, OGRE: 1.5 }, PALE = new Set(["SKELETON", "GHOUL", "BONE_KING", "REGENT"]);
   const WEIGHT = .8, HEAD = { FOOT: [.62, 0], SPEARS: [.55, .04], ARCHERS: [.15, .42], RIDERS: [.82, 0], MACHINES: [.1, .1] }, MAIL = { FOOT: .42, SPEARS: .28, ARCHERS: .06, RIDERS: .6, MACHINES: 0 };
 
   /** A colour of the map, as old dyed wool. */
   function sober(hex) { const c = new THREE.Color(hex), hsl = c.getHSL({}); return c.setHSL(hsl.h, Math.min(.4, hsl.s * .55), Math.max(.13, Math.min(.25, hsl.l * .58))); }
-  /** What a soldier wears, as bits: helmet, hair, cloak, beard, sword, axe, hood, mail, and the skin of the dead. */
+  /** What a soldier wears, as bits of {@code WEAR}. The part behind the point makes his colours a little different. */
   function partsOf(arm, kind, random) {
-    const [helmet, hood] = HEAD[arm], head = random(); let parts = head < helmet ? 2 : head < helmet + hood ? 128 : 4;
-    if (random() < .13) parts |= 8; if (random() < .55) parts |= 16; parts |= random() < .6 ? 32 : 64; if (random() < MAIL[arm]) parts |= 256; if (PALE.has(kind)) parts |= 512;
+    const [helmet, hood] = HEAD[arm], head = random(); let parts = head < helmet ? WEAR.HELMET : head < helmet + hood ? WEAR.HOOD : WEAR.HAIR;
+    if (random() < .13) parts |= WEAR.CLOAK;
+    if (random() < .55) parts |= WEAR.BEARD;
+    parts |= random() < .6 ? WEAR.SWORD : WEAR.AXE;
+    if (random() < MAIL[arm]) parts |= WEAR.MAIL;
+    if (PALE.has(kind)) parts |= WEAR.DEAD;
     return parts + random() * .99;
   }
 
@@ -43,7 +48,7 @@
     advance(seconds, army) {
       const b = this.block; if (Math.hypot(b.x - this.lastX, b.y - this.lastY) > 60 || !army.isBegun) { if (b.x !== this.lastX || b.y !== this.lastY) this.jump(); } this.lastX = b.x; this.lastY = b.y;
       if (seconds <= 0) return;
-      const wish = b.degrees * Math.PI / 180, gap = angle(wish - this.heading); this.heading += Math.max(-2.2 * seconds, Math.min(2.2 * seconds, gap)); while (this.count > this.wish() && this.count > 0) this.fall(army); if (b.state === GONE) return; this.loosen(seconds);
+      const wish = b.degrees * Math.PI / 180, gap = shortTurn(wish - this.heading); this.heading += Math.max(-2.2 * seconds, Math.min(2.2 * seconds, gap)); while (this.count > this.wish() && this.count > 0) this.fall(army); if (b.state === GONE) return; this.loosen(seconds);
       for (let i = 0; i < this.count; i++) this.step(i, seconds);
     }
     /** Who runs away forgets his row. */
@@ -52,7 +57,7 @@
       this.goal(i); const dx = goal.x - this.x[i], dy = goal.y - this.y[i], far = Math.sqrt(dx * dx + dy * dy), [walk, run] = SPEED[this.arm], { state } = this.block, most = (state === FIGHT ? walk * 1.6 : run * 1.7) * (.9 + this.parts[i] % 1 * .25), keen = state === FIGHT ? 1.4 : 3.2;
       const step = far < .12 ? 0 : Math.min(far, Math.min(most, far * keen) * seconds), speed = step / seconds; this.speed[i] += (speed - this.speed[i]) * Math.min(1, seconds * 7);
       if (step) { this.x[i] += dx / far * step; this.y[i] += dy / far * step; }
-      const isGoing = this.speed[i] > walk * .9 && far > 1.2 && state !== FIGHT, to = isGoing ? Math.atan2(dy, dx) : this.heading + (this.parts[i] % 1 - .5) * (state === STAND ? .35 : .18); this.turn[i] += angle(to - this.turn[i]) * Math.min(1, seconds * 6);
+      const isGoing = this.speed[i] > walk * .9 && far > 1.2 && state !== FIGHT, to = isGoing ? Math.atan2(dy, dx) : this.heading + (this.parts[i] % 1 - .5) * (state === STAND ? .35 : .18); this.turn[i] += shortTurn(to - this.turn[i]) * Math.min(1, seconds * 6);
       this.act(i, seconds, walk, run);
     }
     act(i, seconds, walk, run) {
@@ -84,10 +89,12 @@
       }
     }
   }
-  const goal = { x: 0, y: 0 }, angle = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const goal = { x: 0, y: 0 };
+  /** The shortest way to turn by this angle: never more than half a circle. */
+  const shortTurn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   class Army {
-    constructor(scene, land, number) { Object.assign(this, { scene, land, random: randomOf(number * 13 + 1), troops: new Map(), crowds: new Map(), teams: new Map(), dying: [], cells: new Map(), bodies: 0, drawn: 0, sphere: new THREE.Sphere(), isBegun: false }); }
+    constructor(scene, land, number) { Object.assign(this, { scene, land, random: randomOf(number * 13 + 1), troops: new Map(), crowds: new Map(), teams: new Map(), dying: [], cells: new Map(), bodies: 0, sphere: new THREE.Sphere(), isBegun: false }); }
     teamOf(corps) { const { colour } = corps.look; if (!this.teams.has(colour)) this.teams.set(colour, sober(colour)); return this.teams.get(colour); }
     crowd(kind, level) { const list = this.crowds.get(kind) ?? this.crowds.set(kind, []).get(kind); return list[level] ??= new War3.Crowd(this.scene, kind, level); }
 
@@ -110,27 +117,28 @@
     /** The level of detail at this place, or -1 if the camera does not see it. */
     level(x, y, room, lens) {
       const { sphere } = this; sphere.center.set(x, this.land.height(x, y) + 2, y); sphere.radius = room; if (!lens.frustum.intersectsSphere(sphere)) return -1;
-      const far = Math.max(4, sphere.center.distanceTo(lens.camera.position) - room * .7), pixels = 3.7 * lens.focus / far * this.quality; let level = SHARP.findIndex(least => pixels > least); return level < 0 ? SHARP.length : level;
+      const far = Math.max(4, sphere.center.distanceTo(lens.camera.position) - room * .7), pixels = War3.MAN * lens.focus / far * this.quality; return War3.levelOf(pixels);
     }
     write(lens) {
       this.quality = 1.15 / lens.ratio; for (const list of this.crowds.values()) for (const crowd of list) crowd?.clear();
       for (const troop of this.troops.values()) { if (!troop.count) continue; const { x, y } = troop.block, level = this.level(x, y, 14 * troop.size + 12, lens); if (level >= 0) troop.write(this.crowd(troop.kind, level), this.land, this.teamOf(troop.block.corps), level > 1); }
       for (const one of this.dying) { const clip = one.kind.clips[one.clip], at = Math.min(.9999, one.phase) * (clip.count - 1), row = clip.first + (at | 0), level = this.level(one.x, one.y, 4, lens); if (level >= 0) this.crowd(one.kind, level).add(one.x, this.land.height(one.x, one.y), one.y, Math.PI / 2 - one.turn, row, row + 1, at % 1, one.tall, one.team, one.parts); }
-      for (const cell of this.cells.values()) { const level = this.level(cell.x, cell.y, CELL * .75, lens); if (level >= 0) for (const one of cell.list) this.crowd(one.kind, Math.min(SHARP.length, level + (level > 0))).add(one.x, one.high, one.y, Math.PI / 2 - one.turn, one.row, one.row, 0, one.tall, one.team, one.parts); }
-      this.drawn = 0; const near = lens.now.far; for (const list of this.crowds.values()) list.forEach((crowd, level) => { crowd.send(); if (level > 2) crowd.mesh.castShadow = near > (level > 3 ? 300 : 110); this.drawn += crowd.count; });
+      for (const cell of this.cells.values()) { const level = this.level(cell.x, cell.y, CELL * .75, lens); if (level >= 0) for (const one of cell.list) this.crowd(one.kind, Math.min(War3.LAST_LEVEL, level + (level > 0))).add(one.x, one.high, one.y, Math.PI / 2 - one.turn, one.row, one.row, 0, one.tall, one.team, one.parts); }
+      const near = lens.now.far; for (const list of this.crowds.values()) list.forEach((crowd, level) => { crowd.send(); if (level > 2) crowd.mesh.castShadow = near > (level > 3 ? 300 : 110); });
     }
     end() { for (const list of this.crowds.values()) for (const crowd of list) crowd?.end(); this.crowds.clear(); }
   }
   /** A small picture of one soldier of each kind for the cards. A leader has a cloak, a helmet and mail. */
   function portraits(renderer, environment, colour) {
     const scene = new THREE.Scene(), sun = new THREE.DirectionalLight("#ffe6c4", 3.4), camera = new THREE.PerspectiveCamera(24, 1, .1, 200), team = sober(colour), still = renderer.shadowMap.enabled; renderer.shadowMap.enabled = false;
+    const wornBy = { FOOT: WEAR.HELMET + WEAR.AXE, SPEARS: WEAR.HELMET + WEAR.AXE, ARCHERS: WEAR.HOOD + WEAR.BEARD, RIDERS: WEAR.HELMET + WEAR.AXE + WEAR.MAIL, MACHINES: WEAR.HELMET + WEAR.AXE };
     scene.background = new THREE.Color("#2b2720"); scene.environment = environment; scene.environmentIntensity = .5; sun.position.set(-3, 4, 4); scene.add(sun); renderer.setSize(FACE, FACE, false); const list = {};
     for (const arm of Object.keys(KIND)) for (const isLeader of [false, true]) {
-      const kind = War3.kinds.get(KIND[arm]), clip = kind.clips.STAND, crowd = new War3.Crowd(scene, kind, 0), [high, far, side] = VIEW[arm]; crowd.add(0, 0, 0, .35, clip.first, clip.first, 0, 1, team, (isLeader ? 2 + 8 + 16 + 32 + 256 : arm === "ARCHERS" ? 128 + 16 : 2 + 64 + (arm === "RIDERS" ? 256 : 0)) + .37); crowd.send();
+      const kind = War3.kinds.get(KIND[arm]), clip = kind.clips.STAND, crowd = new War3.Crowd(scene, kind, 0), [high, far, side] = VIEW[arm]; crowd.add(0, 0, 0, .35, clip.first, clip.first, 0, 1, team, (isLeader ? LEADER : wornBy[arm]) + .37); crowd.send();
       camera.position.set(side, high + far * .08, far); camera.lookAt(0, high, 0); renderer.render(scene, camera); const face = document.createElement("canvas"); face.width = face.height = FACE; face.getContext("2d").drawImage(renderer.domElement, 0, 0); list[arm + (isLeader ? "1" : "0")] = face; crowd.end();
     }
     renderer.shadowMap.enabled = still; return list;
   }
   const FACE = 128, VIEW = { FOOT: [1.5, 2.1, -.5], SPEARS: [1.5, 2.1, -.5], ARCHERS: [1.5, 2.1, .2], RIDERS: [1.85, 4.3, 1.4], MACHINES: [1.1, 9, 3] };
-  Object.assign(War3, { Army, sober, partsOf, portraits });
+  Object.assign(War3, { Army, WEAR, LEADER, sober, partsOf, portraits, shortTurn });
 }

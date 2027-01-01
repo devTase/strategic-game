@@ -3,11 +3,14 @@
 {
   const ARROWS = 1700, STUCK = 1400, STONES = 60, PUFFS = 420, BANNERS = 120, MARKS = 460, BLOCKS_FOR_BANNER = 6, FLEE = 4;
   const GLOW = { meet: null, RALLY: "#d8b25a", HASTE: "#8fb8a0", BIND: "#8fa9bd", WARD: "#7f97b8", STRIKE: "#c4693c", FURY: "#b8503c" };
-  const up = () => new THREE.Vector3(0, 1, 0);
 
   /** Copies of one form with two lists of four numbers each. */
   class Copies {
-    constructor(scene, form, material, most) { const g = new THREE.InstancedBufferGeometry(); g.setIndex(form.index); for (const name of Object.keys(form.attributes)) g.setAttribute(name, form.attributes[name]); this.lists = ["iOne", "iTwo"].map(name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }); this.mesh = new THREE.Mesh(g, material); this.mesh.frustumCulled = false; this.most = most; this.count = 0; scene.add(this.mesh); }
+    constructor(scene, form, material, most) {
+      const g = new THREE.InstancedBufferGeometry(); g.setIndex(form.index); for (const [name, attribute] of Object.entries(form.attributes)) g.setAttribute(name, attribute);
+      this.lists = ["iOne", "iTwo"].map(name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; });
+      this.mesh = new THREE.Mesh(g, material); this.mesh.frustumCulled = false; this.most = most; this.count = 0; scene.add(this.mesh);
+    }
     add(a, b, c, d, e, f, g, h) { if (this.count >= this.most) return; const i = this.count++; this.lists[0].setXYZW(i, a, b, c, d); this.lists[1].setXYZW(i, e, f, g, h); }
     send() { this.mesh.geometry.instanceCount = this.count; this.mesh.visible = this.count > 0; for (const a of this.lists) a.needsUpdate = true; this.count = 0; }
     end() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
@@ -47,7 +50,7 @@
 
   class Effects {
     constructor(scene, land) {
-      const arrow = new THREE.CylinderGeometry(.03, .03, 1.5, 4); Object.assign(this, { scene, land, clock: { value: 0 }, matrix: new THREE.Matrix4(), turn: new THREE.Quaternion(), way: new THREE.Vector3(), at: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), up: up(), stuck: 0, known: new WeakSet() });
+      const arrow = new THREE.CylinderGeometry(.03, .03, 1.5, 4); Object.assign(this, { scene, land, clock: { value: 0 }, matrix: new THREE.Matrix4(), turn: new THREE.Quaternion(), way: new THREE.Vector3(), at: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), up: new THREE.Vector3(0, 1, 0), stuck: 0, known: new WeakSet() });
       const wood = new THREE.MeshStandardMaterial({ color: "#4a3a28", roughness: .9 }), stone = new THREE.MeshStandardMaterial({ color: "#5b574f", roughness: .95, flatShading: true }); this.arrows = new THREE.InstancedMesh(arrow, wood, ARROWS); this.ground = new THREE.InstancedMesh(arrow, wood, STUCK); this.stones = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.85, 1), stone, STONES);
       for (const mesh of [this.arrows, this.ground, this.stones]) { mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true; scene.add(mesh); }
       this.dust = new Copies(scene, new THREE.PlaneGeometry(2, 2), puffs(scene), PUFFS); this.marks = new Copies(scene, new THREE.PlaneGeometry(2, 2, 8, 8), marks(land), MARKS); this.poles = poles(scene); this.cloths = cloths(scene, this.clock); this.poles.mesh.castShadow = this.cloths.mesh.castShadow = false; this.zone = this.area(); scene.add(this.zone);

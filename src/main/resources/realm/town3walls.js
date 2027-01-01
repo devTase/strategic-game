@@ -1,7 +1,7 @@
 "use strict";
 /* The walls and towers of the town in 3D. From the Age of Guilds they are the walls of a castle: high and thick, with a walk on top for the guards. */
 {
-  const { V, STYLES, parts: { SIDES, DARK_OAK } } = Town3, TILE = 2.5;
+  const { V, STYLES, parts: { SIDES, DARK_OAK }, placed } = Town3, TILE = 2.5;
   /** The neighbours of a piece of a wall, in the order of the bits in its mask. */
   const AROUND = Art.SIDES;
   /** For each of the five looks: how high a wall and a tower are in metres, and the stone. The first two are wood. */
@@ -83,7 +83,7 @@
     m.lathe(0, 0, [[wide + FOOT, DEEP], [wide, FOOT_HIGH], [wide, high - .85], [wide + OUT, high - .35], [wide + OUT, high + .005], [0, high + .01]], 20, skin, { colour, dark });
     const n = Math.max(12, Math.round(rim * 6.283 / .62 / 2) * 2), half = rim * 3.1416 / n + .03;
     for (let i = 0; i < n; i++) {
-      const a = i / n * 2 * Math.PI, isFree = ways.every(w => Math.abs(Math.atan2(Math.sin(a - w), Math.cos(a - w))) * 180 / Math.PI >= gap); if (!isFree) continue;
+      const a = i / n * 2 * Math.PI, isFree = ways.every(w => Math.abs(War3.shortTurn(a - w)) * 180 / Math.PI >= gap); if (!isFree) continue;
       m.turn(a * 180 / Math.PI).box(-half, high - .05, rim - .16, half, high + (i % 2 ? .8 : 1.75), rim + .15, skin, { colour });
     }
     m.turn(0);
@@ -91,10 +91,10 @@
 
   /** A thin round tower. */
   function turret(m, step, x, z, wide, high, [skin, colour] = STONES[step]) {
-    const dark = y => .5 + .5 * Math.min(1, (y + .6) / 2.6), frame = m.frame.clone(), n = 12;
+    const dark = y => .5 + .5 * Math.min(1, (y + .6) / 2.6), n = 12;
     m.lathe(x, z, [[wide + .3, DEEP], [wide, FOOT_HIGH], [wide, high - .7], [wide + .24, high - .3], [wide + .24, high + .3], [wide - .05, high + .3], [wide - .05, high], [0, high]], 16, skin, { colour, dark });
-    for (let i = 0; i < n; i += 2) { const a = i / n * 2 * Math.PI, own = new THREE.Matrix4().makeRotationY(a).setPosition(x, 0, z); m.frame = frame.clone().multiply(own); m.box(-.24, high + .29, wide - .05, .24, high + 1.1, wide + .22, skin, { colour }); }
-    m.frame = frame; for (const y of [high * .4, high * .68]) m.box(x - .06, y, z + wide - .1, x + .06, y + .8, z + wide + .02, "LOGS", { colour: [.04, .04, .04] });
+    for (let i = 0; i < n; i += 2) m.inside(placed(i / n * 360, x, 0, z), () => m.box(-.24, high + .29, wide - .05, .24, high + 1.1, wide + .22, skin, { colour }));
+    for (const y of [high * .4, high * .68]) m.box(x - .06, y, z + wide - .1, x + .06, y + .8, z + wide + .02, "LOGS", { colour: [.04, .04, .04] });
   }
 
   // --- Towers

@@ -2,7 +2,7 @@
 /* Trees and grass of a battle in 3D. A tree is a trunk with many small cards of leaves, and the grass is only near the camera. */
 {
   const LEAVES = { SPRING: ["#4f6131", "#61713a", "#3f5029"], SUMMER: ["#46552b", "#566434", "#394824"], AUTUMN: ["#8a5f2a", "#9c7434", "#6d4322"], WINTER: null };
-  const KINDS = 3, REACH = 115, TUFTS = 120000;
+  const KINDS = 3, REACH = 115, TUFTS = 120000, GONE = 5;
 
   /** One card: a twig with leaves, or only the twig in the winter. */
   function card(season, random) {
@@ -87,7 +87,7 @@
     advance(seconds, now, target, distance, blocks) {
       this.clock.value += seconds; this.middle.value.set(target.x, target.z); this.blades.visible = distance < 420;
       if (now < this.next) return; this.next = now + 250; const busy = new Set(), key = (x, y) => Math.round(x / 22) * 1e4 + Math.round(y / 22);
-      for (const b of blocks) if (b.state < 5 && this.land.isWood(b.x, b.y)) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) busy.add(key(b.x + i * 22, b.y + j * 22));
+      for (const b of blocks) if (b.state < GONE && this.land.isWood(b.x, b.y)) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) busy.add(key(b.x + i * 22, b.y + j * 22));
       for (const t of this.trees) { const net = busy.has(key(t.x, t.y)) ? .3 : 1; if (net !== t.net) { t.net = net; t.slot.look.setZ(t.slot.i, net); t.slot.look.needsUpdate = true; } }
     }
     end() { for (const mesh of this.meshes) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); } this.leaf.dispose(); }

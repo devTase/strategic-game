@@ -1,7 +1,6 @@
 "use strict";
 /* The paint of the soldiers in 3D. The graphics card moves their bones from a film of all clips, and paints mail, iron, wool, wood and shields without pictures. */
 {
-  /** The number of each material is the same as in `tools/war3/shape.mjs`. */
   const MOVE = `
     attribute vec4 aJoint; attribute vec4 aWeight; attribute vec4 aLook; attribute vec4 iPlace; attribute vec4 iFilm; attribute vec4 iTeam;
     uniform sampler2D film;
@@ -29,9 +28,12 @@
   `;
   const PLACE = `mat4 body = bodyOf(); vec3 transformed = isThere() ? turned((body * vec4(position, 1.)).xyz * iFilm.w) + iPlace.xyz : vec3(0., -9999., 0.);`;
 
+  /** The number of each material is the same as in `tools/war3/shape.mjs`, and the bits of what somebody wears as in `WEAR` of `war3army.js`. */
   const PAINT = `
+    const int SKIN = 0, HAIR = 1, WOOL = 2, TEAM = 3, MAIL = 4, IRON = 5, LEATHER = 6, WOOD = 7, SHIELD = 8, COAT = 9, HORN = 10, CHEST = 12, GLOW = 13; const float WEARS_MAIL = 256., IS_DEAD = 512.;
     flat varying vec3 vLook; varying vec2 vForm; varying vec3 vRest; varying vec3 vShade; flat varying vec3 vTeam; flat varying float vSeed;
     uniform sampler2D noise;
+    bool has(float part) { return mod(floor(vLook.z / part), 2.) > .5; }
     float rough, metal; float hash(float x) { return fract(sin(x * 127.1 + 3.7) * 43758.5453); }
     vec3 one(float seed, vec3 a, vec3 b, vec3 c, vec3 d) { return seed < .3 ? a : seed < .55 ? b : seed < .8 ? c : d; }
     vec3 wool(float seed) { return one(seed, vec3(.115, .078, .047), vec3(.17, .145, .105), vec3(.085, .088, .07), vec3(.13, .07, .04)); }
@@ -46,22 +48,24 @@
     vec3 paintOf(vec3 shade) {
       int mat = int(vLook.x + .5); vec2 at = abs(vRest.z) > abs(vRest.x) ? vRest.xy : vRest.zy; float seed = vSeed, near = clamp(1.6 - length(fwidth(vRest)) * 420., 0., 1.);
       float fine = texture2D(noise, at * 5.3 + seed).r, wide = texture2D(noise, at * 1.1 + seed * 3.).r, mud = smoothstep(.55, .0, vRest.y + wide * .35 - .12) * .75; vec3 c; rough = .92; metal = 0.;
-      bool isMail = mat == 4 || mat == 12 && mod(floor(vLook.z / 256.), 2.) > .5;
-      if (mat == 0) { c = shade * vec3(.62, .5, .44); rough = .62; }
-      else if (mat == 1) c = one(hash(seed * 3.), vec3(.05, .03, .018), vec3(.14, .075, .03), vec3(.2, .13, .06), vec3(.022, .018, .016)) * shade * (.7 + fine * .6);
+      bool isMail = mat == MAIL || mat == CHEST && has(WEARS_MAIL);
+      if (mat == SKIN) { c = shade * vec3(.62, .5, .44); rough = .62; }
+      else if (mat == HAIR) c = one(hash(seed * 3.), vec3(.05, .03, .018), vec3(.14, .075, .03), vec3(.2, .13, .06), vec3(.022, .018, .016)) * shade * (.7 + fine * .6);
       else if (isMail) { c = mail(at, near) * shade; rough = .58; metal = .7; }
-      else if (mat == 12) c = wool(hash(seed * 7.)) * 1.25 * shade * (.75 + .5 * fine) * (.82 + .18 * smoothstep(.0, .25, abs(fract(vRest.x * 11.) - .5)));
-      else if (mat == 2) c = wool(hash(seed * 11.)) * shade * (.75 + .5 * fine);
-      else if (mat == 3) c = vTeam * shade * (.52 + .5 * fine) * (.75 + .35 * wide);
-      else if (mat == 5) { float worn = smoothstep(.5, .95, fine * .5 + wide * .6) * .55; c = mix(vec3(.25, .255, .26) * (.8 + .3 * wide), vec3(.1, .07, .05), worn) * shade; rough = .46 + .18 * fine; metal = .85; }
-      else if (mat == 6) { c = vec3(.085, .05, .028) * shade * (.7 + .7 * wide); rough = .7; }
-      else if (mat == 7) c = vec3(.19, .125, .07) * shade * (.65 + .6 * texture2D(noise, at * vec2(9., 1.3)).r);
-      else if (mat == 8) { c = shieldOf(vForm, seed, vTeam, fine * .5 + wide * .5) * (.75 + .4 * wide); rough = .75; }
-      else if (mat == 9) { c = one(hash(seed * 13.), vec3(.13, .062, .03), vec3(.07, .038, .022), vec3(.24, .225, .2), vec3(.028, .023, .02)) * shade * (.8 + .35 * wide); rough = .55; }
-      else if (mat == 10) c = vec3(.05, .042, .035) * shade; else if (mat == 13) c = vec3(3.4, 1.35, .28); else c = vec3(.42, .37, .28) * shade * (.7 + .5 * fine);
-      if (mat == 0 && mod(floor(vLook.z / 512.), 2.) > .5) c = vec3(dot(c, vec3(.4))) * vec3(.95, 1.02, .9);
+      else if (mat == CHEST) c = wool(hash(seed * 7.)) * 1.25 * shade * (.75 + .5 * fine) * (.82 + .18 * smoothstep(.0, .25, abs(fract(vRest.x * 11.) - .5)));
+      else if (mat == WOOL) c = wool(hash(seed * 11.)) * shade * (.75 + .5 * fine);
+      else if (mat == TEAM) c = vTeam * shade * (.52 + .5 * fine) * (.75 + .35 * wide);
+      else if (mat == IRON) { float worn = smoothstep(.5, .95, fine * .5 + wide * .6) * .55; c = mix(vec3(.25, .255, .26) * (.8 + .3 * wide), vec3(.1, .07, .05), worn) * shade; rough = .46 + .18 * fine; metal = .85; }
+      else if (mat == LEATHER) { c = vec3(.085, .05, .028) * shade * (.7 + .7 * wide); rough = .7; }
+      else if (mat == WOOD) c = vec3(.19, .125, .07) * shade * (.65 + .6 * texture2D(noise, at * vec2(9., 1.3)).r);
+      else if (mat == SHIELD) { c = shieldOf(vForm, seed, vTeam, fine * .5 + wide * .5) * (.75 + .4 * wide); rough = .75; }
+      else if (mat == COAT) { c = one(hash(seed * 13.), vec3(.13, .062, .03), vec3(.07, .038, .022), vec3(.24, .225, .2), vec3(.028, .023, .02)) * shade * (.8 + .35 * wide); rough = .55; }
+      else if (mat == HORN) c = vec3(.05, .042, .035) * shade;
+      else if (mat == GLOW) c = vec3(3.4, 1.35, .28);
+      else c = vec3(.42, .37, .28) * shade * (.7 + .5 * fine);
+      if (mat == SKIN && has(IS_DEAD)) c = vec3(dot(c, vec3(.4))) * vec3(.95, 1.02, .9);
       #ifdef FAR
-        if (mat == 2 || mat == 4 || mat == 12) c = mix(c, vTeam * 1.2, .4);
+        if (mat == WOOL || mat == MAIL || mat == CHEST) c = mix(c, vTeam * 1.2, .4);
       #endif
       rough = mix(rough, .95, mud); metal *= 1. - mud; return mix(c, vec3(.075, .056, .036), mud);
     }

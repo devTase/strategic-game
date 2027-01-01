@@ -47,7 +47,8 @@ const Warfield = { isOpen: false };
   }
   /** Shows the battle in 3D, or in 2D if the player wants it or the browser cannot do more. */
   async function show() {
-    isReady = false; WarPlay.paint(false); const mine = war.number, isDeep = War3.isWanted ? await War3.begin(document.getElementById("land3"), war, Realm.state.season.id) : (War3.end(), false);
+    isReady = false; WarPlay.paint(false); const mine = war.number; let isDeep = false;
+    if (War3.isWanted) isDeep = await War3.begin(document.getElementById("land3"), war, Realm.state.season.id); else War3.end();
     if (isDeep === null || !war || war.number !== mine) return;
     if (!isDeep) { WarPaint.clear(); WarLand.paint(war.field, war.number, Realm.state.season.id); WarPlay.paint(true); resize(); WarLens.begin(); }
     isReady = true; box.classList.toggle("deep", isDeep); draw();

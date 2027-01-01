@@ -1,8 +1,8 @@
 "use strict";
 /* The great buildings of the town in 3D: towers, halls and houses of stone that stand for one thing that the town can do. Each one looks like what it is. */
 {
-  const { V, STYLES, parts: { roof, door, Things, SIDES, OAK, DARK_OAK }, walls: { tower, turret, pyramid, STONES, HIGH, TALL }, works } = Town3, { hall } = works;
-  const DARK = [.035, .033, .03], PALE = [.95, .93, .88], GOLD = [1.05, .74, .26], LEAD = [.8, .84, .92], stoneOf = step => STONES[Math.max(2, step)];
+  const { V, STYLES, parts: { roof, door, Things, SIDES, OAK, DARK_OAK, PALE, LEAD, DARK }, walls: { tower, turret, pyramid, STONES, HIGH, TALL }, works } = Town3, { hall } = works;
+  const GOLD = [1.05, .74, .26], stoneOf = step => STONES[Math.max(2, step)];
   const slit = (m, x, y, z, half, high) => m.box(x - half, y, z - .05, x + half, y + high, z + .02, "LOGS", { colour: DARK }).box(x - half - .1, y - .14, z - .03, x + half + .1, y, z + .1, "STONE", { colour: PALE });
   const ring = (n, act) => { for (let i = 0; i < n; i++) act(i / n * 2 * Math.PI, i); };
   const cone = (m, x, z, wide, y, high) => m.lathe(x, z, [[wide - .1, y - .1], [wide, y], [wide * .55, y + high * .42], [.03, y + high]], 16, "SLATE", { colour: LEAD, dark: t => .7 + .3 * (t - y) / high });
@@ -20,7 +20,7 @@
   function heroes(m, step, { straw, isGilt }) {
     const x = 1.95, z = 3.2, eave = 3.1, ridge = eave + step * .15 + 3.6, style = straw ? { roof: "THATCH", straw } : {}; hall(m, step, { x, z, eave, rise: 3.6, style, isCrossed: false, hasSmoke: true });
     for (const e of SIDES) { m.dye(...DARK_OAK); for (const s of SIDES) m.beam(V(0, ridge - .1, e * (z + .55)), V(s * .9, ridge + 1.5, e * (z + 1)), .2, { end: .3 }); }
-    for (const s of SIDES) for (let i = 0; i < 5; i++) { const at = -2.5 + i * 1.25; m.turn(s * 90); const frame = m.frame.clone(); m.frame.multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(-s * at, 2.3, x + .12)); m.cloth = i % 2 ? 1 : 0; m.dye(...(i % 2 ? [1, 1, 1] : [.75, .6, .45])).lathe(0, 0, [[.42, 0], [.4, .08], [.1, .13], [0, .14]], 14, "PLANKS"); m.cloth = 0; m.frame = frame; m.turn(0); }
+    for (const s of SIDES) for (let i = 0; i < 5; i++) { const at = -2.5 + i * 1.25, hung = new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(-s * at, 2.3, x + .12); m.cloth = i % 2; m.dye(...(i % 2 ? [1, 1, 1] : [.75, .6, .45])).turn(s * 90).inside(hung, () => m.lathe(0, 0, [[.42, 0], [.4, .08], [.1, .13], [0, .14]], 14, "PLANKS")); m.cloth = 0; m.turn(0); }
     for (const s of SIDES) { m.dye(.9).box(s * 2.9 - .28, -.2, 3, s * 2.9 + .28, .5, 3.5, "STONE"); m.dye(...(isGilt ? GOLD : [.8, .78, .74])).lathe(s * 2.9, 3.25, [[.2, .5], [.24, 1.1], [.3, 1.7], [.1, 1.95], [.17, 2.15], [0, 2.4]], 10, isGilt ? "PLASTER" : "STONE"); Things.banner(m, s * 1.5, 3.6, 5.2, 0); }
   }
 

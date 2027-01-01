@@ -1,7 +1,7 @@
 "use strict";
 /* The people and the animals of the town in 3D. Each one does what the game says: walks, carries, chops, digs, reaps, builds and fights. */
 {
-  const { UNIT } = Town3, { METRE } = War3;
+  const { UNIT } = Town3, { METRE, WEAR, shortTurn } = War3;
   /** The model and the equipment of each kind. All others are the pictures of the 2D map. */
   const list = (model, arm, ...kinds) => kinds.map(kind => [kind, { model, arm }]);
   const BODIES = new Map([
@@ -10,41 +10,61 @@
   ]);
   /** Who goes with a staff and a lantern, and who is larger than a man of 1.8 metres. */
   const STAFF = new Set(["LURKER", "ASH_PRIEST", "TALLOW", "TALLOW_LAST"]), SIZES = { ASH_PRIEST: 1.15, TALLOW: 1.3, TALLOW_LAST: 1.45, TROLL: 1.6, OGRE: 1.55, OGRE_KING: 2, GRABB: 1.85, BONE_KING: 1.35, REGENT: 1.3 };
-  /** The same numbers are in `tools/war3/village.mjs`. */
-  const bit = n => 2 ** n, TOOL = { axe: bit(6), pick: bit(5), hoe: bit(10), hammer: bit(11) }, LOAD = [bit(3), bit(12), bit(1), bit(1)], HAIR = bit(2), BEARD = bit(4), HOOD = bit(7), JOURNEY = bit(13);
+  /** What only villagers have, one bit for each. The numbers of these parts are the same in `tools/war3/village.mjs`. */
+  const bit = n => 2 ** n, SACK = bit(1), BASKET = bit(3), PICK = bit(5), HOE = bit(10), HAMMER = bit(11), LOGS = bit(12), JOURNEY = bit(13);
+  const TOOL = { axe: WEAR.AXE, pick: PICK, hoe: HOE, hammer: HAMMER };
+  /** How food, wood, gold and stone look on the way home. */
+  const LOAD = [BASKET, LOGS, SACK, SACK];
   /** What somebody does at each growth: the clip, the tool, and the sound when it hits. */
   const WORK = { TREE: ["CHOP", "axe", "chop"], GOLD: ["MINE", "pick", "pick"], STONE: ["MINE", "pick", "pick"], BERRIES: ["SOW", null, null], MEAT: ["SOW", null, null] };
   /** The speed of each clip in units of the field for one second, and the part of a clip at which a tool hits. */
-  const PACE = { WALK: 2.9, CARRY: 2.9, RUN: 8, WANDER: 8 }, HIT = .5, FADE = .22, SHARP = [120, 46, 20, 9], FURS = { DEER: .1, WHITE_STAG: .6, WOLF: .62, TAME_WOLF: .62 };
+  const PACE = { WALK: 2.9, CARRY: 2.9, RUN: 8, WANDER: 8 }, HIT = .5, FADE = .22, FURS = { DEER: .1, WHITE_STAG: .6, WOLF: .62, TAME_WOLF: .62 };
   const seeded = seed => { let x = seed * 9301 + 49297; return () => (x = (x * 9301 + 49297) % 233280) / 233280; };
-  const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
   /** The way of a unit on the map, from its way in the picture of the 2D map. */
   const wayOf = heading => { const a = Math.cos(heading) / 32, b = Math.sin(heading) / 25.6; return Math.atan2(b - a, a + b); };
 
   /** What one person looks like. It never changes. */
   function dress(unit, body) {
-    const random = seeded(unit.id), team = War3.sober(colourOf(unit.owner)); if (body.arm === "BEAST") { const seed = FURS[unit.kind]; return { parts: seedOf(seed), tall: METRE, team, model: body.model }; }
-    if (STAFF.has(unit.kind)) return { parts: HOOD + BEARD + JOURNEY + .25, tall: METRE * (SIZES[unit.kind] ?? 1.04), team, model: "WORKER" };
-    if (body.arm === "WORK") { const isWoman = unit.kind === "VILLAGER" && unit.id % 2 > 0, parts = unit.kind === "MONK" || random() < (isWoman ? .6 : .35) ? HOOD : HAIR; return { parts: parts + (!isWoman && random() < .6 ? BEARD : 0) + random() * .98, tall: METRE * (.96 + random() * .08), team, model: isWoman ? "WOMAN" : "WORKER" }; }
-    if (unit.hero) return { parts: 2 + 8 + 16 + 32 + 256 + random() * .98, tall: METRE * 1.12, team, model: "SWORD" }; return { parts: War3.partsOf(body.arm, unit.kind, random), tall: METRE * (SIZES[unit.kind] ?? 1), team, model: body.model };
+    const random = seeded(unit.id), team = War3.sober(colourOf(unit.owner));
+    if (body.arm === "BEAST") return { parts: seedOf(FURS[unit.kind]), tall: METRE, team, model: body.model };
+    if (STAFF.has(unit.kind)) return { parts: WEAR.HOOD + WEAR.BEARD + JOURNEY + .25, tall: METRE * (SIZES[unit.kind] ?? 1.04), team, model: "WORKER" };
+    if (body.arm === "WORK") return { ...worker(unit, random), team };
+    if (unit.hero) return { parts: War3.LEADER + random() * .98, tall: METRE * 1.12, team, model: "SWORD" };
+    return { parts: War3.partsOf(body.arm, unit.kind, random), tall: METRE * (SIZES[unit.kind] ?? 1), team, model: body.model };
+  }
+  function worker({ kind, id }, random) {
+    const isWoman = kind === "VILLAGER" && id % 2 > 0, head = kind === "MONK" || random() < (isWoman ? .6 : .35) ? WEAR.HOOD : WEAR.HAIR, beard = !isWoman && random() < .6 ? WEAR.BEARD : 0;
+    return { parts: head + beard + random() * .98, tall: METRE * (.96 + random() * .08), model: isWoman ? "WOMAN" : "WORKER" };
   }
   /** The fur of an animal comes from its number, so this finds one with the wished colour. */
   function seedOf(wish) { for (let i = 1; i < 99; i++) { const x = Math.sin(i / 99 * 13 * 127.1 + 3.7) * 43758.5453; if (Math.abs(x - Math.floor(x) - wish) < .06) return i / 99; } return .5; }
 
   /** What somebody does now: the clip, the tool or the load in the hands, and the sound. */
   function deedOf(unit, clips) {
-    if (STAFF.has(unit.kind)) return { clip: unit.isWalking ? "WANDER" : unit.task === "FIGHT" ? "HIT" : "LEAN", extra: 0, sound: unit.task === "FIGHT" && !unit.isWalking ? "clash" : null };
-    const isWorker = "CHOP" in clips, node = Realm.nodes.get(unit.target), site = Realm.sites.get(unit.target), carries = isWorker && unit.kind !== "CART" && unit.amount > 0 && unit.load != null ? LOAD[unit.load] ?? 0 : 0;
-    if (unit.isWalking) { const tool = node ? WORK[node.growth]?.[1] : unit.task === "BUILD" ? "hammer" : unit.task === "FIGHT" ? "axe" : null; return carries && "CARRY" in clips ? { clip: "CARRY", extra: carries } : { clip: "WALK", extra: isWorker ? TOOL[tool] ?? 0 : 0 }; }
-    if (unit.task === "FIGHT") { const reach = unit.hero ? Realm.rules.heroes[unit.hero].reach : Realm.rules.kinds[unit.kind].reach; return { clip: reach > 0 && "SHOOT" in clips ? "SHOOT" : "HIT", extra: isWorker ? TOOL.axe : 0, sound: reach > 0 ? null : "clash" }; }
+    const isWorker = "CHOP" in clips, isFighting = unit.task === "FIGHT";
+    if (STAFF.has(unit.kind)) return unit.isWalking ? { clip: "WANDER", extra: 0 } : isFighting ? { clip: "HIT", extra: 0, sound: "clash" } : { clip: "LEAN", extra: 0 };
+    if (unit.isWalking) return isWorker ? wayOfWorker(unit, clips) : { clip: "WALK", extra: 0 };
+    if (isFighting) { const { reach } = unit.hero ? Realm.rules.heroes[unit.hero] : Realm.rules.kinds[unit.kind]; return { clip: reach > 0 && "SHOOT" in clips ? "SHOOT" : "HIT", extra: isWorker ? TOOL.axe : 0, sound: reach > 0 ? null : "clash" }; }
     if (!isWorker) return { clip: unit.kind === "DEER" && unit.id % 2 ? "EAT" : "STAND", extra: 0 };
     if (unit.task === "BUILD") return { clip: unit.id % 3 ? "BUILD" : "KNEEL", extra: TOOL.hammer, sound: "hammer" };
-    if (unit.task === "GATHER") { if (site) return { clip: "REAP", extra: TOOL.hoe }; const [clip, tool, sound] = WORK[node?.growth] ?? ["STAND"]; return { clip, extra: TOOL[tool] ?? 0, sound }; }
-    return { clip: unit.id % 5 ? "STAND" : "TALK", extra: carries };
+    if (unit.task === "GATHER") return harvest(unit);
+    return { clip: unit.id % 5 ? "STAND" : "TALK", extra: loadOf(unit) };
+  }
+  const loadOf = unit => unit.kind !== "CART" && unit.amount > 0 && unit.load != null ? LOAD[unit.load] ?? 0 : 0;
+  /** Who works carries his load home, or his tool to the work. */
+  function wayOfWorker(unit, clips) {
+    const load = loadOf(unit), node = Realm.nodes.get(unit.target); if (load && "CARRY" in clips) return { clip: "CARRY", extra: load };
+    const tool = node ? WORK[node.growth]?.[1] : unit.task === "BUILD" ? "hammer" : unit.task === "FIGHT" ? "axe" : null;
+    return { clip: "WALK", extra: TOOL[tool] ?? 0 };
+  }
+  /** Corn on a farm, or a growth of the land. */
+  function harvest(unit) {
+    if (Realm.sites.has(unit.target)) return { clip: "REAP", extra: TOOL.hoe };
+    const [clip, tool, sound] = WORK[Realm.nodes.get(unit.target)?.growth] ?? ["STAND"]; return { clip, extra: TOOL[tool] ?? 0, sound };
   }
 
   class Folk {
-    constructor(scene, land) { Object.assign(this, { scene, land, crowds: new Map(), people: new Map(), sphere: new THREE.Sphere(), quality: 1 }); }
+    constructor(scene, land) { Object.assign(this, { scene, land, crowds: new Map(), people: new Map(), sphere: new THREE.Sphere() }); }
     crowd(name, level) { const all = this.crowds.get(name) ?? this.crowds.set(name, []).get(name); if (!all[level]) { all[level] = new War3.Crowd(this.scene, War3.kinds.get(name), level); this.onNew?.(); } return all[level]; }
     static has(unit) { return BODIES.has(unit.kind); }
     /** The height of somebody, as a part of a normal man. */
@@ -59,19 +79,29 @@
       for (const unit of Realm.units.values()) if (BODIES.has(unit.kind)) this.step(unit, this.person(unit), seconds, pace);
     }
     step(unit, one, seconds, pace) {
-      const moved = Math.hypot(unit.x - one.lastX, unit.y - one.lastY) * UNIT, v = seconds > 0 && moved < 40 ? moved / seconds : 0; one.lastX = unit.x; one.lastY = unit.y; one.speed += (v - one.speed) * Math.min(1, seconds * 6); one.turn += angle(wayOf(unit.heading) - one.turn) * Math.min(1, seconds * 12);
-      const deed = deedOf(unit, one.clips); let name = deed.clip; if (name === "WALK" && one.speed > 6.5) name = "RUN"; if (!(name in one.clips)) name = "STAND";
-      if (name !== one.clip) { const clip = one.clips[one.clip]; one.old = clip.first + Math.round(one.phase * (clip.count - 1)); one.fade = 1; one.clip = name; } one.fade = Math.max(0, one.fade - seconds / FADE); one.extra = deed.extra;
-      const rate = PACE[name] ? Math.max(.6, Math.min(1.9, one.speed / PACE[name] / (one.model === "DEER" || one.model === "WOLF" ? 1.5 : 1))) : 1, before = one.phase; one.phase = (one.phase + seconds * pace * rate / one.clips[name].seconds) % 1;
-      const isFast = one.speed > 6 || one.model === "RIDER" && one.speed > 2; if (isFast && pace && (before < HIT) !== (one.phase < HIT)) this.onDust?.(unit.x, unit.y, one.model === "RIDER" ? 1.5 : .8);
-      if (deed.sound && before < HIT && one.phase >= HIT && deed.sound !== "clash") this.onDust?.(unit.x, unit.y, .55);
-      if (deed.sound && before < HIT && one.phase >= HIT) MapView.noise(deed.sound, unit.x, unit.y);
+      Folk.follow(one, unit, seconds); const { clip, extra, sound } = deedOf(unit, one.clips), name = clip === "WALK" && one.speed > 6.5 ? "RUN" : clip, before = one.phase;
+      Folk.change(one, name in one.clips ? name : "STAND"); one.fade = Math.max(0, one.fade - seconds / FADE); one.extra = extra;
+      one.phase = (before + seconds * pace * Folk.rateOf(one) / one.clips[one.clip].seconds) % 1;
+      const isRider = one.model === "RIDER", isFast = one.speed > (isRider ? 2 : 6), isStep = before < HIT !== one.phase < HIT, isHit = before < HIT && one.phase >= HIT;
+      if (isFast && pace && isStep) this.onDust?.(unit.x, unit.y, isRider ? 1.5 : .8);
+      if (!sound || !isHit) return;
+      if (sound !== "clash") this.onDust?.(unit.x, unit.y, .55);
+      MapView.noise(sound, unit.x, unit.y);
     }
+    /** The speed and the turn follow the unit softly. A jump over the map is no speed. */
+    static follow(one, unit, seconds) {
+      const moved = Math.hypot(unit.x - one.lastX, unit.y - one.lastY) * UNIT, speed = seconds > 0 && moved < 40 ? moved / seconds : 0; one.lastX = unit.x; one.lastY = unit.y;
+      one.speed += (speed - one.speed) * Math.min(1, seconds * 6); one.turn += shortTurn(wayOf(unit.heading) - one.turn) * Math.min(1, seconds * 12);
+    }
+    /** Begins another clip while the old one goes away. */
+    static change(one, name) { if (name === one.clip) return; const old = one.clips[one.clip]; one.old = old.first + Math.round(one.phase * (old.count - 1)); one.fade = 1; one.clip = name; }
+    /** Feet go as fast as the ground below them. Animals have longer steps. */
+    static rateOf({ clip, speed, model }) { return PACE[clip] ? Math.max(.6, Math.min(1.9, speed / PACE[clip] / (model === "DEER" || model === "WOLF" ? 1.5 : 1))) : 1; }
 
     /** Somebody who is only in the picture, as a guard on a wall. */
     extra(kind, id, owner) { const look = dress({ id, kind, owner }, BODIES.get(kind)); return { ...look, clips: War3.kinds.get(look.model).clips, clip: "STAND", phase: id * .37 % 1, fade: 0, old: 0, turn: 0, speed: 0 }; }
     /** The level of detail at this place, or -1 if the camera does not see it. */
-    level(x, y, z, lens) { const { sphere } = this; sphere.center.set(x, y + 2, z); sphere.radius = 6; if (!lens.frustum.intersectsSphere(sphere)) return -1; const pixels = 3.7 * lens.focus / Math.max(4, sphere.center.distanceTo(lens.camera.position)) * lens.ratio / 1.15, level = SHARP.findIndex(least => pixels > least); return level < 0 ? SHARP.length : level; }
+    level(x, y, z, lens) { const { sphere } = this; sphere.center.set(x, y + 2, z); sphere.radius = 6; if (!lens.frustum.intersectsSphere(sphere)) return -1; return War3.levelOf(War3.MAN * lens.focus / Math.max(4, sphere.center.distanceTo(lens.camera.position)) * lens.ratio / 1.15); }
     write(lens, now) {
       for (const all of this.crowds.values()) for (const crowd of all) crowd?.clear();
       for (const unit of Realm.units.values()) { const one = this.people.get(unit.id); if (one) this.put(one, unit.x, unit.y, one.phase, lens); } this.writeFallen(lens, now); this.watch?.write(lens);
@@ -84,7 +114,10 @@
     }
     /** Who falls stays on the ground for some seconds, and the venison of a hunter lies there too. */
     writeFallen(lens, now) {
-      for (const f of Realm.fallen.values()) { const t = (now - f.at) / 1000; if (t > 4.5) { Realm.fallen.delete(f.id); continue; } if (!BODIES.has(f.kind)) continue; f.look ??= this.lying(f); this.put(f.look, f.x, f.y, Math.min(.999, t / f.look.clips.DIE.seconds), lens); }
+      for (const f of Realm.fallen.values()) {
+        const t = (now - f.at) / 1000; if (t > 4.5) Realm.fallen.delete(f.id); if (t > 4.5 || !BODIES.has(f.kind)) continue;
+        f.look ??= this.lying(f); this.put(f.look, f.x, f.y, Math.min(.999, t / f.look.clips.DIE.seconds), lens);
+      }
       for (const node of this.meat ?? []) { node.look3 ??= this.lying({ id: node.id, kind: "DEER", owner: -1, heading: node.id }); this.put(node.look3, node.x + .5, node.y + .5, .999, lens); }
     }
     lying(f) { const look = dress(f, BODIES.get(f.kind)); return { ...look, clips: War3.kinds.get(look.model).clips, clip: "DIE", fade: 0, turn: wayOf(f.heading) }; }

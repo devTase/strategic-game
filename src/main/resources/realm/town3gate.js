@@ -1,25 +1,27 @@
 "use strict";
 /* The gates of the town in 3D: two high doors below a pointed arch, between two round towers, as the old castles of Scotland have them. */
 {
-  const { V, STYLES, parts: { roof, SIDES, OAK, DARK_OAK }, walls: { turret, STONES, HIGH } } = Town3, TILE = 2.5;
-  const PALE = [.95, .93, .88], IRON = [.17, .165, .16], DARK = [.035, .033, .03], LEAD = [.8, .84, .92], FLOOR = [.8, .76, .7];
+  const { V, STYLES, parts: { roof, SIDES, OAK, DARK_OAK, PALE, LEAD, DARK }, walls: { turret, STONES, HIGH }, TILE, placed } = Town3;
+  const IRON = [.17, .165, .16], FLOOR = [.8, .76, .7];
   const fromSide = (m, s, x0, y0, z0, x1, y1, z1, skin, about) => m.box(Math.min(s * x0, s * x1), y0, z0, Math.max(s * x0, s * x1), y1, z1, skin, about);
-  /** Moves what follows along the way through the gate, and gives the place from before back. */
-  function at(m, x, y, z, act) { const frame = m.frame; m.frame = frame.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)); act(); m.frame = frame; }
 
   // --- The doors
 
   /** One of the two doors: thick boards, bands of iron with nails, and a ring. An open one stands beside the way. */
   function leaf(m, side, half, high, isOpen) {
-    const frame = m.frame, hinge = new THREE.Matrix4().makeTranslation(side * half, 0, 0); if (isOpen) hinge.multiply(new THREE.Matrix4().makeRotationY(side * 1.42)); m.frame = frame.clone().multiply(hinge);
-    const box = (x0, y0, x1, y1, deep, skin, colour) => fromSide(m, -side, x0, y0, -deep, x1, y1, deep, skin, { colour }), boards = Math.round(half / .26), wide = (half - .02) / boards;
-    for (let i = 0; i < boards; i++) box(i * wide + .008, .05, (i + 1) * wide - .008, high, .075, "PLANKS", [.5, .38, .28].map(c => c * (.82 + m.random() * .34)));
+    const hinge = new THREE.Matrix4().makeTranslation(side * half, 0, 0); if (isOpen) hinge.multiply(new THREE.Matrix4().makeRotationY(side * 1.42));
+    m.inside(hinge, () => boards(m, side, half, high));
+  }
+  function boards(m, side, half, high) {
+    const box = (x0, y0, x1, y1, deep, skin, colour) => fromSide(m, -side, x0, y0, -deep, x1, y1, deep, skin, { colour }), many = Math.round(half / .26), wide = (half - .02) / many;
+    for (let i = 0; i < many; i++) box(i * wide + .008, .05, (i + 1) * wide - .008, high, .075, "PLANKS", [.5, .38, .28].map(c => c * (.82 + m.random() * .34)));
     for (const x of [.07, half - .1]) box(x - .07, .05, x + .07, high, .1, "BEAM", DARK_OAK);
-    const bands = Math.round(high / 1.05); for (let i = 0; i < bands; i++) {
+    const bands = Math.round(high / 1.05);
+    for (let i = 0; i < bands; i++) {
       const y = .42 + i * (high - 1) / (bands - 1); box(0, y, half - .08, y + .15, .115, "LOGS", IRON);
       for (let x = .14; x < half - .1; x += .24) box(x - .035, y + .04, x + .035, y + .11, .145, "LOGS", [.3, .29, .28]);
     }
-    box(half - .3, 1.35, half - .22, 1.75, .16, "LOGS", IRON); box(half - .36, 1.3, half - .16, 1.4, .17, "LOGS", [.3, .29, .28]); m.frame = frame;
+    box(half - .3, 1.35, half - .22, 1.75, .16, "LOGS", IRON); box(half - .36, 1.3, half - .16, 1.4, .17, "LOGS", [.3, .29, .28]);
   }
   /** Iron bars with sharp ends hang below the arch. They fall when an enemy comes. */
   function bars(m, half, low, high, z) {
@@ -60,7 +62,7 @@
   function gatehouse(m, step, arms, isOpen, out, beside = []) {
     const turn = turnOf(arms, out), a = turn * Math.PI / 180, [skin, colour] = STONES[step], top = HIGH[step] + 2.5, ends = SIDES.filter(s => !beside.some(([x, z]) => Math.round(x * Math.cos(a) - z * Math.sin(a)) === s));
     const way = beside.length ? NARROW : WAY, edge = Math.max(TILE / 2 + .01, way + .2);
-    m.turn(turn); portal(m, { half: way, high: DOORS, wide: edge, top, deep: DEEP, skin, colour }); for (const s of SIDES) at(m, 0, 0, .1, () => leaf(m, s, way, DOORS, isOpen)); bars(m, way, DOORS - 1.15, DOORS + .1, DEEP - .35);
+    m.turn(turn); portal(m, { half: way, high: DOORS, wide: edge, top, deep: DEEP, skin, colour }); for (const s of SIDES) m.inside(placed(0, 0, 0, .1), () => leaf(m, s, way, DOORS, isOpen)); bars(m, way, DOORS - 1.15, DOORS + .1, DEEP - .35);
     for (const s of ends) {
       fromSide(m, s, edge, -.6, -DEEP, WIDE, top, DEEP, skin, { colour, rows: 6, dark: [.55, 1] }); fromSide(m, s, WIDE - .05, HIGH[step], -.45, WIDE + .03, HIGH[step] + 1.9, .45, "LOGS", { colour: DARK });
       turret(m, step, s * (WAY + TOWER + .1), AHEAD, TOWER, top + 2.2); cone(m, s * (WAY + TOWER + .1), AHEAD, TOWER + .12, top + 2.35, 3.7); flag(m, s * (WAY + .5), DEEP + .06, top - .6); m.vent(s * (WAY + .32), 2.7, DEEP + .32, .3, 1); m.dye(...IRON).beam(V(s * (WAY + .32), 2.2, DEEP), V(s * (WAY + .32), 2.65, DEEP + .32), .09);
@@ -80,7 +82,7 @@
   /** A small house on the gate. The ends of its roof are steps of stone. */
   function house(m, step, top) {
     const [skin, colour] = STONES[step], x = 1.35, z = .8, eave = top + 2.1, ridge = eave + 1.9, style = { ...STYLES[step], roof: "SLATE", straw: LEAD };
-    at(m, 0, 0, -.72, () => {
+    m.inside(placed(0, 0, 0, -.72), () => {
       m.box(-x, top, -z, x, eave, z, skin, { colour, rows: 2 }); roof(m, { x, z: z - .12, eave, ridge, style, over: .12, out: 0 });
       for (const e of SIDES) { m.tri(...(e > 0 ? [V(-x, eave, z), V(x, eave, z), V(0, ridge, z)] : [V(x, eave, -z), V(-x, eave, -z), V(0, ridge, -z)]), skin, { colour }); for (let i = 0; i < 5; i++) for (const s of SIDES) fromSide(m, s, x - (i + 1) * x / 5 - .02, eave - .1, e * z - .15, x - i * x / 5 + .14, eave + (i + 1) * 1.9 / 5 + .18, e * z + .15, skin, { colour }); m.box(-.14, eave - .5, e * z - .17, .14, eave + .5, e * z + .17, "LOGS", { colour: DARK }); }
     });
@@ -102,10 +104,10 @@
     }
     m.dye(...DARK_OAK).beam(V(-half - .7, doors + .16, 0), V(half + .7, doors + .16, 0), .34); m.box(-wide, floor, -1.05, wide, floor + .12, 1.05, "PLANKS", { colour: [.75, .62, .5] });
     for (const z of SIDES) { m.box(-wide, floor + .1, z * 1 - .05, wide, floor + .95, z * 1 + .05, "PLANKS", { colour: [.7, .58, .46] }); m.dye(...DARK_OAK).beam(V(-wide - .1, floor + .95, z), V(wide + .1, floor + .95, z), .13).beam(V(-wide - .1, floor, z), V(wide + .1, floor, z), .16); }
-    const frame = m.frame; m.frame = frame.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)); roof(m, { x: .95, z: wide - .1, eave: floor + 2, ridge: floor + 3.2, style: STYLES[step], over: .35, out: .3, isCrossed: true }); m.frame = frame; m.turn(0);
+    m.inside(placed(90), () => roof(m, { x: .95, z: wide - .1, eave: floor + 2, ridge: floor + 3.2, style: STYLES[step], over: .35, out: .3, isCrossed: true })); m.turn(0);
   }
 
   /** How high somebody on top of the house of a gate stands, in metres. */
   const roofOf = step => HIGH[step] + 2.52;
-  Object.assign(Town3, { gates: { gatehouse, woodgate, portal, leaf, bars, turnOf, roofOf, at } });
+  Object.assign(Town3, { gates: { gatehouse, woodgate, portal, leaf, bars, turnOf, roofOf } });
 }

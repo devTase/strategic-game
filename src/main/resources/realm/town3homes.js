@@ -3,6 +3,8 @@
 {
   const { V } = Town3, SIDES = [-1, 1];
   const DAUB = [.6, .52, .4], LIME = [.86, .82, .73], OAK = [.55, .46, .37], DARK_OAK = [.4, .33, .27], STRAW = [1.16, .94, .6], OLD_STRAW = [.86, .74, .54];
+  /** Light stone at edges, lead on high roofs, and dark openings. */
+  const PALE = [.95, .93, .88], LEAD = [.8, .84, .92], DARK = [.035, .033, .03];
   /** What people build with. It changes with the five steps of the ten ages. */
   const STYLES = [
     { wall: "PLANKS", paint: [.74, .7, .62], base: "RUBBLE", baseHigh: .3, roof: "THATCH", straw: STRAW },
@@ -20,9 +22,9 @@
     m.dye(.85); m.box(-x - .1, low - .5, -z - .1, x + .1, y, z + .1, base, { dark: [.45, .95], rows: 3, colour: [.85, .83, .78] });
     for (const s of SIDES) {
       m.quad(V(s * x, y, s * z), V(s * x, y, -s * z), V(s * x, eave, -s * z), V(s * x, eave, s * z), wall, about).quad(V(-s * x, y, s * z), V(s * x, y, s * z), V(s * x, eave, s * z), V(-s * x, eave, s * z), wall, { ...about, dark: t => Math.min(1, .5 + t * 1.7) });
-      m.tri(V(-s * x, eave, s * z), V(s * x, eave, s * z), V(0, ridge, s * z), isBoards ? "PLANKS" : wall, { colour: paint, dark: [1, .6] });
+      m.tri(V(-s * x, eave, s * z), V(s * x, eave, s * z), V(0, ridge, s * z), wall, { colour: paint, dark: [1, .6] });
     }
-    if (wall === "PLANKS" || wall === "PLASTER") frame(m, { x, z, eave, ridge, y, isBoards });
+    if (isBoards || wall === "PLASTER") frame(m, { x, z, eave, ridge, y, isBoards });
   }
   /** Posts and beams that people see from outside. */
   function frame(m, { x, z, eave, ridge, y, isBoards }) {
@@ -50,7 +52,7 @@
     m.turn(turn); m.dye(.5, .42, .34).box(x - wide / 2, y, z - .05, x + wide / 2, y + high, z + .09, "PLANKS", { dark: [.6, .9] }); m.dye(...OAK);
     for (const s of SIDES) m.beam(V(x + s * (wide / 2 + .07), y - .1, z + .06), V(x + s * (wide / 2 + .07), y + high + .1, z + .06), .17);
     m.beam(V(x - wide / 2 - .25, y + high + .12, z + .07), V(x + wide / 2 + .25, y + high + .12, z + .07), .2); m.dye(.12, .11, .1);
-    for (const high2 of [.35, 1.4]) m.box(x - wide / 2, y + high2, z + .085, x + wide * .28, y + high2 + .07, z + .11, "LOGS"); m.turn(0);
+    for (const band of [.35, 1.4]) m.box(x - wide / 2, y + band, z + .085, x + wide * .28, y + band + .07, z + .11, "LOGS"); m.turn(0);
   }
   function shutter(m, x, y, z, turn = 0, size = .55) {
     m.turn(turn); m.dye(.06, .055, .05).box(x - size / 2, y, z - .03, x + size / 2, y + size, z + .04, "LOGS"); m.dye(.6, .48, .36);
@@ -71,7 +73,12 @@
     sack(m, x, z, size = .32) { m.dye(.78, .68, .5).lathe(x, z, [[size * .7, 0], [size, size * .5], [size * .85, size * 1.2], [size * .3, size * 1.6], [size * .36, size * 1.85], [0, size * 1.8]], 8, "PLASTER", { rough: .12, dark: y => .6 + y }); },
     basket(m, x, z, fill, size = .34) { m.dye(.85, .66, .42).lathe(x, z, [[size * .7, 0], [size, size], [size * .9, size], [size * .6, size * .8], [0, size * .85]], 9, "THATCH", { dark: y => .5 + y }); if (fill) { m.dye(...fill); for (let i = 0; i < 6; i++) m.rock(x + (m.random() - .5) * size, size * .95, z + (m.random() - .5) * size, size * .24, "PLASTER", 1); } },
     hay(m, x, z, size = 1) { m.dye(1.75, 1.4, .78).lathe(x, z, [[.95, 0], [1.1, .5], [.95, 1.1], [.5, 1.75], [0, 2]].map(([r, y]) => [r * size, y * size]), 12, "THATCH", { rough: .12, dark: y => .5 + .5 * Math.min(1, y) }); },
-    banner(m, x, z, high, turn = 0) { m.dye(.6, .5, .4).log(x, z, .07, 0, high, { n: 6, point: .2 }); m.turn(turn, x, 0, z); m.beam(V(0, high - .5, .05), V(.95, high - .5, .05), .05); m.cloth = 1; for (const s of SIDES) m.quad(...(s > 0 ? [V(.08, high - 2.4, .06), V(.88, high - 2.25, .1), V(.9, high - .52, .05), V(.06, high - .52, .05)] : [V(.88, high - 2.25, .09), V(.08, high - 2.4, .05), V(.06, high - .52, .04), V(.9, high - .52, .04)]), "PLASTER", { dark: [.75, 1], colour: [1, 1, 1], rows: 3 }); m.cloth = 0; m.turn(0); }
+    banner(m, x, z, high, turn = 0) {
+      const white = { dark: [.75, 1], colour: [1, 1, 1], rows: 3 };
+      m.dye(.6, .5, .4).log(x, z, .07, 0, high, { n: 6, point: .2 }); m.turn(turn, x, 0, z); m.beam(V(0, high - .5, .05), V(.95, high - .5, .05), .05); m.cloth = 1;
+      m.quad(V(.88, high - 2.25, .09), V(.08, high - 2.4, .05), V(.06, high - .52, .04), V(.9, high - .52, .04), "PLASTER", white);
+      m.quad(V(.08, high - 2.4, .06), V(.88, high - 2.25, .1), V(.9, high - .52, .05), V(.06, high - .52, .05), "PLASTER", white); m.cloth = 0; m.turn(0);
+    }
   };
 
   // --- The great hall, the houses and the farm
@@ -138,7 +145,7 @@
   function blade(m, x, z, tall, turn, lean, colour) {
     const light = .78 + m.random() * .42, c = Math.cos(turn) * .05, s = Math.sin(turn) * .05, tip = V(x + lean * tall, tall + .1, z + lean * tall * .6), low = colour.map(k => k * .32), top = colour.map(k => k * light), up = V(lean, 1, lean * .6).normalize();
     const ids = [m.point(V(x - c, .08, z - s), up, 0, 0, "THATCH", low), m.point(V(x + c, .08, z + s), up, .1, 0, "THATCH", low), m.point(tip.clone().add(V(c * .3, 0, s * .3)), up, .1, tall / 2, "THATCH", top), m.point(tip.clone().add(V(-c * .3, .04, -s * .3)), up, 0, tall / 2, "THATCH", top)];
-    m.faces.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3], ids[1], ids[0], ids[2], ids[2], ids[0], ids[3]);
+    m.twoSided(ids);
   }
-  Object.assign(Town3, { STYLES, homes: { centre, house, farm }, parts: { walls, roof, door, shutter, frame, Things, SIDES, OAK, DARK_OAK } });
+  Object.assign(Town3, { STYLES, homes: { centre, house, farm }, parts: { walls, roof, door, shutter, Things, SIDES, OAK, DARK_OAK, PALE, LEAD, DARK } });
 }

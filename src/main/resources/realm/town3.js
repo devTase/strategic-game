@@ -9,8 +9,7 @@ const Town3 = { stage: null };
   let files = null, isWanted = read() === "deep", isStarting = false;
   canvas.id = "town3"; canvas.hidden = true; canvas.setAttribute("aria-hidden", "true"); MapView.canvas.before(canvas);
 
-  function read() { try { return localStorage.getItem(KEY); } catch (e) { console.warn(e); return null; } }
-  function keep(wish) { isWanted = wish; try { localStorage.setItem(KEY, wish ? "deep" : "flat"); } catch (e) { console.warn(e); } }
+  function read() { return War3.remembered(KEY); }
 
   async function load() {
     await War3.ready();
@@ -49,7 +48,7 @@ const Town3 = { stage: null };
   function start() { flat.start(); if (isWanted) enter(); }
   MapView.start = start;
 
-  function toggle() { keep(!isWanted); if (isWanted) enter(); else leave(); Panel.draw(); }
+  function toggle() { isWanted = !isWanted; War3.remember(KEY, isWanted); if (isWanted) enter(); else leave(); Panel.draw(); }
   const button = after => War3.isPossible && h("button", { class: "deep", key: "deep", "aria-pressed": String(isWanted), "aria-busy": String(isStarting), title: isWanted ? "Turn the camera: hold the right button, then drag with the left one too" : null, onclick: () => { toggle(); after?.(); } }, "3D");
 
   // --- Both buttons together, the middle button or Option turn and tilt the camera
@@ -73,5 +72,5 @@ const Town3 = { stage: null };
   addEventListener("pointermove", move, true);
   for (const name of ["pointerup", "pointercancel"]) addEventListener(name, e => { if (!drag) return; take(e); drag = null; MapView.canvas.classList.remove("moving"); }, true);
 
-  Object.defineProperties(Town3, Object.getOwnPropertyDescriptors({ PARTS, button, toggle, fail, get isWanted() { return isWanted; } }));
+  Object.defineProperties(Town3, Object.getOwnPropertyDescriptors({ button, fail }));
 }

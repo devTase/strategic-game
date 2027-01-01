@@ -1,13 +1,12 @@
 "use strict";
 /* The guards on the walls of the town in 3D. They walk on the walls of stone and look at the land. Only the picture has them: they do not shoot, and nobody can hit them. The guards of a watch tower are real. */
 {
-  const { UNIT, TILE } = Town3, { METRE } = War3;
+  const { UNIT, TILE } = Town3, { METRE, shortTurn } = War3;
   /** One piece of a wall out of so many is the home of a guard. */
   const HOMES = 4;
   /** Tiles that a guard walks in one second, how far he goes from his home, and how long he looks at the land. */
   const PACE = .5, FAR = 9, LOOK = [2.5, 8], ASIDE = .13, NEXT = 400;
   const AROUND = Art.SIDES, tileOf = (x, y) => y * Realm.rules.size + x;
-  const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   class Watch {
     constructor(folk, things) { Object.assign(this, { folk, things, still: new Map(), guards: new Map(), posts: [], floors: new Map(), next: 0 }); }
@@ -68,8 +67,7 @@
           if (g.part >= 1) { g.from = g.at; g.at = g.to; g.to = null; g.part = 0; }
         }
       }
-      if (name !== one.clip) { const clip = one.clips[one.clip]; one.old = clip.first + Math.round(one.phase * (clip.count - 1)); one.fade = 1; one.clip = name; }
-      one.fade = Math.max(0, one.fade - seconds / .25); one.turn += angle(turn - one.turn) * Math.min(1, seconds * 5); one.phase = (one.phase + seconds / one.clips[name].seconds * (name === "WALK" ? PACE * UNIT / 2.9 : 1)) % 1;
+      Town3.Folk.change(one, name); one.fade = Math.max(0, one.fade - seconds / .25); one.turn += shortTurn(turn - one.turn) * Math.min(1, seconds * 5); one.phase = (one.phase + seconds / one.clips[name].seconds * (name === "WALK" ? PACE * UNIT / 2.9 : 1)) % 1;
     }
     /** The way from the town to the land, as the teeth of the wall. */
     outside(g) { const out = this.things.outside(g.home); return out ? Math.atan2(out[1], out[0]) : g.one.turn; }
