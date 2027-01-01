@@ -72,7 +72,7 @@ const Main = (() => {
     setTimeout(poll, isLost ? 1000 : POLL);
   }
 
-  Books.all.push(Hall, Inventory, Missions, Squads, Admin, Merchant, Council, Dungeon, Arena, Stable, Museum, Research, Saga, Persona, Army, Warfield, CrownPass);
+  Books.all.push(Hall, Inventory, Missions, Squads, Admin, Merchant, Council, Dungeon, Arena, Stable, Museum, Research, Saga, Persona, Army, Warfield, Shop);
   /** The letter that opens and closes a window. */
   const LETTERS = { y: Hall, m: Missions, n: Council, o: Merchant, l: Stable, i: Museum, u: Dungeon, j: Arena };
 

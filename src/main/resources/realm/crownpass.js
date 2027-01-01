@@ -1,16 +1,13 @@
-"use strict";
-/* The Crown Pass: what it gives, its price in gems, and the gems of each day. The engine has the rules (Passes). */
-const CrownPass = { isOpen: false };
+/* The Crown Pass, a tab in the window of the shop: what it gives, its price in gems, and the gems of each day. The engine has the rules (Passes). */
+const CrownPass = {};
 {
-  const box = document.getElementById("crownpass"), pic = (name, props) => Panel.picture(name, props);
+  const pic = (name, props) => Panel.picture(name, props);
   const FACES = { STUDY: "sign:study", RAISE: "site:TOWN_CENTER", SPEED: "sign:tools", WORK: "unit:VILLAGER", AWAY: "sign:moonwork", GEMS: "sign:gem", SAGA: "sign:sagaflag", FRAME: "sign:frameCROWN" };
   const rules = () => Realm.rules.pass, now = () => Realm.state.pass;
 
   const isActive = () => now().days > 0;
   const canBuy = () => now().days <= rules().early;
 
-  function open() { Books.close(); CrownPass.isOpen = true; box.hidden = false; draw(); box.querySelector(".main:enabled, .close")?.focus(); }
-  function close() { CrownPass.isOpen = false; box.hidden = true; }
   async function buy() { if (await Main.order("buypass")) Sound.play("triumph"); }
   async function takeGems() { if (await Main.order("passgems")) Sound.play("coin"); }
 
@@ -21,30 +18,22 @@ const CrownPass = { isOpen: false };
 
   function offer() {
     const { price, days } = rules(), missing = price - Realm.state.gems;
-    return h("footer", {}, missing > 0 && h("p", {}, `You need ${missing} more gems.`),
+    return h("footer", { key: "offer" }, missing > 0 && h("p", {}, `You need ${missing} more gems.`),
       h("button", { class: "main", disabled: missing > 0, onclick: buy }, isActive() ? `Renew for ${days} days` : `Start for ${days} days`, pic("sign:gem"), price));
   }
 
-  function draw() {
-    if (!CrownPass.isOpen || !Realm.state) return;
-    const { days } = now();
-    patch(box, h("div", { class: "book crown" },
-      h("header", {}, pic("sign:crownpass"), h("h1", {}, "Crown Pass"), isActive() && h("span", { class: "soft" }, days === 1 ? "Last day" : `${days} days left`),
-        h("span", { class: "purse" }, pic("sign:gem"), Realm.state.gems.toLocaleString("en-US")), h("button", { class: "plain close", onclick: close }, "Close")),
-      h("ul", {}, rules().gives.map(gift)),
-      canBuy() && offer()));
-  }
-
-  /** The tile in the dock. The gems of the pass call the player. */
-  const dockTile = () => ({ face: "sign:crownpass", act: open, calls: now().gems });
+  const body = () => [
+    isActive() && h("p", { key: "left", class: "soft" }, now().days === 1 ? "Last day" : `${now().days} days left`),
+    h("ul", { key: "gives", class: "gives" }, rules().gives.map(gift)),
+    canBuy() && offer()];
 
   /** A switch for something that the pass gives. Without the pass it has a crown, and a click shows the pass. */
   function automatic(isOn, title, turn) {
-    if (!isActive()) return h("button", { class: "auto", key: "auto", title: "With the Crown Pass", onclick: open }, "Automatic", pic("sign:crownpass"));
+    if (!isActive()) return h("button", { class: "auto", key: "auto", title: "With the Crown Pass", onclick: () => Shop.open("PASS") }, "Automatic", pic("sign:crownpass"));
     return h("button", { class: "auto", key: "auto", role: "switch", "aria-checked": String(isOn), title, onclick: turn }, "Automatic", h("i", {}));
   }
 
-  Object.assign(CrownPass, { open, close, draw, dockTile, isActive, automatic });
+  Object.assign(CrownPass, { body, isActive, automatic });
 
   const { poly, oval, stroke } = Pictures.pen;
   Object.assign(Pictures.SIGNS, {

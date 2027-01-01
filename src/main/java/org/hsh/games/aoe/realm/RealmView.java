@@ -181,6 +181,7 @@ public final class RealmView {
         view.put("powers", powers(realm, player));
         view.put("merchant", merchant(realm, lord));
         view.putAll(RewardView.state(lord));
+        view.put("shop", new Parcels(realm, lord).view());
         view.putAll(DealView.state(realm, lord));
         view.put("study", StudyView.state(realm, lord));
         view.put("host", WarView.of(realm, lord));
@@ -530,7 +531,7 @@ public final class RealmView {
         if (isVisible && s.structure.guards() > 0) one.put("guards", s.guards.stream().map(u -> List.of(u.id, u.kind, u.hp)).toList());
         if (!isOwn) return one;
         if (s.level > 0 && s.isReady && s.level < Upgrades.MOST) one.put("next", price(Upgrades.price(s, realm.lords.get(s.owner).age)));
-        if (s.levelAt > 0) one.put("rise", List.of(Math.max(0, s.levelAt - realm.ticks()), Upgrades.ticks(s, realm.lords.get(s.owner))));
+        if (s.levelAt > 0) one.put("rise", List.of(Math.max(0, s.levelAt - realm.ticks()), Upgrades.ticks(s, realm.lords.get(s.owner), realm.ticks())));
         if (!s.queue.isEmpty()) {
             one.put("queue", s.queue.stream().map(Site.Item::name).toList());
             one.put("progress", round((double) s.progress / s.queue.getFirst().ticks()));

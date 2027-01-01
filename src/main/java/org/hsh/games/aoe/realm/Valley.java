@@ -246,6 +246,7 @@ final class Valley {
         lord.waresUntil += realm.ticks() - old.ticks();
         lord.feastUntil += realm.ticks() - old.ticks();
         lord.drumsUntil += realm.ticks() - old.ticks();
+        lord.shop.masonsUntil += realm.ticks() - old.ticks();
         Set<Integer> seen = new LinkedHashSet<>();
         for (int id : lord.seen) seen.add(id + shift);
         lord.seen = seen;

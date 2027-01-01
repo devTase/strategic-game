@@ -23,7 +23,7 @@ const Dock = {
       tileOf(Merchant, "Merchant", "O"),
       tileOf(Research, "Research"),
       tileOf(Museum, "Museum", "I"),
-      tileOf(CrownPass, "Crown Pass"),
+      tileOf(Shop, "Shop"),
       s.isAdmin && tile("Admin", "sign:CROWN", () => Admin.open()),
     ];
   }

@@ -344,6 +344,7 @@ public final class Realm implements Serializable {
         if (lord.isFallen) return;
         daily.dawn(lord, day);
         new Passes(this, lord).dawn();
+        new Parcels(this, lord).dawn();
         Sagas.dawn(this, lord, day);
         new Clans(this, lord).dawn(day);
         new Fairs(this, lord).dawn(day);
@@ -414,6 +415,7 @@ public final class Realm implements Serializable {
         Sagas.check(lord);
         new Academy(this, lord).check();
         new Passes(this, lord).check();
+        new Parcels(this, lord).check();
         new Campaigns(this, lord).check();
         new Clans(this, lord).check();
         new Ornaments(this, lord).check();

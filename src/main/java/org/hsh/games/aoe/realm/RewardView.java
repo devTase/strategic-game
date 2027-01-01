@@ -16,6 +16,8 @@ final class RewardView {
         Map<String, Object> rules = new LinkedHashMap<>();
         rules.put("errand", Duty.GEMS);
         rules.put("pass", Passes.rules());
+        rules.put("packs", Parcels.rules());
+        rules.put("bundles", Till.rules());
         rules.put("medals", Arrays.stream(Medal.values()).map(m -> Map.of("id", m, "label", m.label, "text", m.text, "amounts", Arrays.stream(m.amounts).boxed().toList())).toList());
         rules.put("medalGems", Arrays.stream(Medal.GEMS).boxed().toList());
         Map<String, Object> sagas = new LinkedHashMap<>();

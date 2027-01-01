@@ -61,8 +61,9 @@ const Topbar = {};
   /** The feast, the drums and the titans: each one is there for some minutes only. */
   function helps(s) {
     const wares = [["feast", "FEAST"], ["drums", "DRUMS"]].map(([key, name]) => s.merchant[key] > 0 && h("span", { key, class: "help", title: Realm.rules.goods[name].text }, pic(`sign:${key}`), clock(s.merchant[key])));
+    const masons = s.shop.masons > 0 && h("span", { key: "masons", class: "help", title: Realm.rules.packs.find(p => p.id === "BUILDER").text }, pic("sign:masons"), clock(s.shop.masons));
     const titans = s.bosses.filter(b => b[4] > 0).map(b => h("button", { key: `titan${b[0]}`, class: "help titan", title: `${Realm.rules.kinds[b[1]].label}. It goes back to sleep after this time`, onclick: () => Main.toBoss(b) }, pic(`unit:${b[1]}`), clock(b[4])));
-    patch($("helps"), !s.lords[0][2] && [wares, titans]);
+    patch($("helps"), !s.lords[0][2] && [wares, masons, titans]);
   }
 
   Object.defineProperty(Topbar, "isPhone", { get: () => phone.matches });

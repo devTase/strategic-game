@@ -88,8 +88,8 @@ final class Upgrades {
     }
 
     /** The same with what the town learned. */
-    static int ticks(Site site, Lord lord) {
-        return (int) Math.round(ticks(site) / (1 + lord.gain(Research.MASTER_MASONS) + lord.atlas.good(Isle.TURTLE) + Passes.speed(lord)));
+    static int ticks(Site site, Lord lord, int tick) {
+        return (int) Math.round(ticks(site) / (1 + lord.gain(Research.MASTER_MASONS) + lord.atlas.good(Isle.TURTLE) + Passes.speed(lord) + Parcels.masons(lord, tick)));
     }
 
     /** Null if the next level can start. The price is not a part of this. */
@@ -102,7 +102,7 @@ final class Upgrades {
     }
 
     void start(Site site) {
-        site.levelAt = realm.ticks() + ticks(site, realm.lords.get(site.owner));
+        site.levelAt = realm.ticks() + ticks(site, realm.lords.get(site.owner), realm.ticks());
     }
 
     /** The work on the next level is complete. */

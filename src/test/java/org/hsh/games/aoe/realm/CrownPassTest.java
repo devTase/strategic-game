@@ -239,11 +239,11 @@ class CrownPassTest {
         put(realm, Structure.UNIVERSITY, 9);
         Site house = put(realm, Structure.HOUSE, 15);
         Unit villager = realm.units.values().stream().filter(u -> u.owner == P && u.kind == Kind.VILLAGER).findFirst().orElseThrow();
-        int ticks = Upgrades.ticks(house, lord);
+        int ticks = Upgrades.ticks(house, lord, realm.ticks());
         double speed = new Academy(realm, lord).speed();
         int pace = realm.might.pace(villager, Stuff.WOOD, 1000);
         buy();
-        assertEquals(ticks / 1.2, Upgrades.ticks(house, lord), 1);
+        assertEquals(ticks / 1.2, Upgrades.ticks(house, lord, realm.ticks()), 1);
         assertEquals(speed + .2, new Academy(realm, lord).speed(), 1e-9);
         assertTrue(realm.might.pace(villager, Stuff.WOOD, 1000) < pace);
     }
