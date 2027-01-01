@@ -17,17 +17,44 @@ const Noise = (() => {
   };
 })();
 
+/** Grass, flowers and small stones. They stay inside their tile, so no part of the ground cuts them. */
+function decorate(g, x, y, { code, season, random }) {
+  if (code === "w" || code === "o") return;
+  const isSnowy = season === "WINTER", count = code === "g" ? isSnowy ? 3 : season === "SPRING" ? 7 : 5 : code === "n" ? 2 : code === "d" ? 3 : 1;
+  for (let i = 0; i < count; i++) {
+    const [px, py] = toPlane(x + .2 + random() * .6, y + .2 + random() * .6), what = random();
+    if (code === "f" || code === "s" || code === "n" || what > .93) {
+      if (random() > .4) continue;
+      const r = .8 + random() * 1.3;
+      g.fillStyle = "rgb(60 50 35 / .3)"; g.beginPath(); g.ellipse(px + .7, py + .5, r * 1.3, r * .7, 0, 0, 7); g.fill();
+      g.fillStyle = `rgb(${150 + random() * 40} ${146 + random() * 30} ${132 + random() * 20})`; g.beginPath(); g.ellipse(px, py, r * 1.2, r * .8, 0, 0, 7); g.fill();
+    } else if (!isSnowy && what > (season === "SPRING" ? .6 : .86) && code === "g") {
+      g.fillStyle = (season === "AUTUMN" ? ["#c8642a", "#d99a34", "#a8432a", "#e0b84a"] : season === "SPRING" ? ["#fff4f8", "#f2d04a", "#f0a0b8", "#c8a8e8"] : ["#e9dfc0", "#d9b74a", "#c9785a", "#b9a3d0"])[random() * 4 | 0];
+      for (let k = 0; k < 4; k++) g.fillRect(px + random() * 7 - 3, py + random() * 4 - 2, .9, .9);
+    } else {
+      g.lineWidth = .6; g.strokeStyle = isSnowy ? "rgb(116 112 84 / .7)" : season === "AUTUMN" && random() > .4 ? "rgb(150 96 40 / .8)" : code === "d" ? "rgb(122 108 52 / .75)" : random() > .5 ? "rgb(62 88 30 / .8)" : "rgb(150 164 84 / .7)";
+      g.beginPath();
+      for (let k = -2; k <= 2; k++) { g.moveTo(px + k * .7, py); g.quadraticCurveTo(px + k * .8, py - 2, px + k * 1.5, py - 2.6 - random() * 2); }
+      g.stroke();
+    }
+  }
+}
+
 const Ground = (() => {
   const PART = 8, FINE = 2, ROUGH = .5, KEPT = 56;
+  /** Milliseconds for the finished parts in each frame: fewer while the map moves, so the picture never stops. */
+  const WHILE_MOVING = 4, WHILE_STILL = 9;
   /** Finished parts, and rough ones that show at once while the map moves. */
   const parts = new Map(), rough = new Map();
   let seenX = 0, seenY = 0;
+  /** The part that gets its details now, some rows in each frame. */
+  let job = null;
   /** The season of the land, and the parts that still show the season before. They change one after the other. */
   let season = "SUMMER", isFrozen = false, look = "SUMMER false";
   let size = 0, land = "", water, sand, dry, ford, snow, sea, shiftX = 0, shiftY = 0;
 
   function start(rules, shift) {
-    parts.clear(); rough.clear(); read(rules, shift);
+    parts.clear(); rough.clear(); job = null; read(rules, shift);
   }
   function read(rules, [x, y]) {
     size = rules.size; land = rules.land; shiftX = x; shiftY = y;
@@ -40,7 +67,7 @@ const Ground = (() => {
   /** The map has more land. The finished parts stay, but not those at the old edge, because they have new neighbours. */
   function stretch(rules, shift) {
     const last = size / PART, dx = (shift[0] - shiftX) / PART, dy = (shift[1] - shiftY) / PART;
-    read(rules, shift);
+    read(rules, shift); job = null;
     for (const map of [parts, rough]) {
       const old = [...map]; map.clear();
       for (const [key, part] of old) { const x = key % last, y = key / last | 0; if (x > 0 && y > 0 && x < last - 1 && y < last - 1) map.set((y + dy) * (size / PART) + x + dx, part); }
@@ -66,14 +93,27 @@ const Ground = (() => {
 
   const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-  function paint(cx, cy, SCALE) {
+  /** A part that has no row yet. */
+  function begin(cx, cy, SCALE) {
     const width = PART * TILE_W * SCALE, height = PART * TILE_H * SCALE;
-    const canvas = document.createElement("canvas"), year = YEAR[season];
-    canvas.look = look;
-    canvas.width = width + 4; canvas.height = height + 4;
-    const g = canvas.getContext("2d"), image = g.createImageData(width + 4, height + 4), data = image.data;
+    return { cx, cy, SCALE, width, height, look, image: new ImageData(width + 4, height + 4), row: 0 };
+  }
+  /** The picture of a part with all its rows. */
+  function finish({ cx, cy, SCALE, width, look, image }) {
+    const canvas = document.createElement("canvas"), [ox, oy] = toPlane(cx * PART, cy * PART);
+    canvas.look = look; canvas.width = image.width; canvas.height = image.height;
+    const g = canvas.getContext("2d"); g.putImageData(image, 0, 0);
+    g.translate(width / 2 + 2 - ox * SCALE, 2 - oy * SCALE);
+    g.scale(SCALE, SCALE);
+    if (SCALE === FINE) for (let y = cy * PART; y < (cy + 1) * PART; y++) for (let x = cx * PART; x < (cx + 1) * PART; x++) decorate(g, x, y, { code: land[y * size + x], season, random: randomOf((y - shiftY) * 4099 + x - shiftX) });
+    return canvas;
+  }
+  /** Paints rows until the time is over. */
+  function paint(job, end) {
+    const { cx, cy, SCALE, width, height, image: { data } } = job, year = YEAR[season];
     const [ox, oy] = toPlane(cx * PART, cy * PART), [mx, my] = toPlane(shiftX, shiftY);
-    for (let py = 0; py < height + 4; py++) {
+    for (; job.row < height + 4 && performance.now() < end; job.row++) {
+      const py = job.row;
       const wy = oy + (py - 2) / SCALE, half = (1 - Math.abs((py - 2) / height * 2 - 1)) * width / 2 + 3;
       const from = Math.max(0, Math.floor(width / 2 + 2 - half)), to = Math.min(width + 4, Math.ceil(width / 2 + 2 + half));
       for (let px = from; px < to; px++) {
@@ -122,65 +162,48 @@ const Ground = (() => {
         data[i] = r; data[i + 1] = gr; data[i + 2] = b; data[i + 3] = 255;
       }
     }
-    g.putImageData(image, 0, 0);
-    g.translate(width / 2 + 2 - ox * SCALE, 2 - oy * SCALE);
-    g.scale(SCALE, SCALE);
-    if (SCALE === FINE) for (let y = cy * PART; y < (cy + 1) * PART; y++) for (let x = cx * PART; x < (cx + 1) * PART; x++) decorate(g, x, y);
-    return canvas;
   }
+  function roughly(cx, cy) { const all = begin(cx, cy, ROUGH); paint(all, Infinity); return finish(all); }
 
-  /** Grass, flowers and small stones. They stay inside their tile, so no part of the ground cuts them. */
-  function decorate(g, x, y) {
-    const code = land[y * size + x], random = randomOf((y - shiftY) * 4099 + x - shiftX);
-    if (code === "w" || code === "o") return;
-    const isSnowy = season === "WINTER", count = code === "g" ? isSnowy ? 3 : season === "SPRING" ? 7 : 5 : code === "n" ? 2 : code === "d" ? 3 : 1;
-    for (let i = 0; i < count; i++) {
-      const [px, py] = toPlane(x + .2 + random() * .6, y + .2 + random() * .6), what = random();
-      if (code === "f" || code === "s" || code === "n" || what > .93) {
-        if (random() > .4) continue;
-        const r = .8 + random() * 1.3;
-        g.fillStyle = "rgb(60 50 35 / .3)"; g.beginPath(); g.ellipse(px + .7, py + .5, r * 1.3, r * .7, 0, 0, 7); g.fill();
-        g.fillStyle = `rgb(${150 + random() * 40} ${146 + random() * 30} ${132 + random() * 20})`; g.beginPath(); g.ellipse(px, py, r * 1.2, r * .8, 0, 0, 7); g.fill();
-      } else if (!isSnowy && what > (season === "SPRING" ? .6 : .86) && code === "g") {
-        g.fillStyle = (season === "AUTUMN" ? ["#c8642a", "#d99a34", "#a8432a", "#e0b84a"] : season === "SPRING" ? ["#fff4f8", "#f2d04a", "#f0a0b8", "#c8a8e8"] : ["#e9dfc0", "#d9b74a", "#c9785a", "#b9a3d0"])[random() * 4 | 0];
-        for (let k = 0; k < 4; k++) g.fillRect(px + random() * 7 - 3, py + random() * 4 - 2, .9, .9);
-      } else {
-        g.lineWidth = .6; g.strokeStyle = isSnowy ? "rgb(116 112 84 / .7)" : season === "AUTUMN" && random() > .4 ? "rgb(150 96 40 / .8)" : code === "d" ? "rgb(122 108 52 / .75)" : random() > .5 ? "rgb(62 88 30 / .8)" : "rgb(150 164 84 / .7)";
-        g.beginPath();
-        for (let k = -2; k <= 2; k++) { g.moveTo(px + k * .7, py); g.quadraticCurveTo(px + k * .8, py - 2, px + k * 1.5, py - 2.6 - random() * 2); }
-        g.stroke();
-      }
+  /** Gives details to the parts that wait, until the time of this frame is over. */
+  function refine(waiting, time) {
+    const end = performance.now() + time, last = size / PART;
+    // A part that is no longer in the view waits until it comes back.
+    if (job && (job.look !== look || !waiting.includes(job.cy * last + job.cx))) job = null;
+    for (const key of waiting) {
+      if (performance.now() >= end) return;
+      if (job && job.cy * last + job.cx !== key) continue;
+      job ??= begin(key % last, key / last | 0, FINE);
+      if (job.row < job.height + 4) { paint(job, end); return; }
+      parts.delete(key); parts.set(key, finish(job)); rough.delete(key); job = null;
     }
   }
 
-  /** Draws all parts in the view. It makes only some new ones for each frame. */
+  /** Draws all parts in the view. Until a part has its details, its rough picture shows, or the one of the season before. */
   function draw(g, view) {
     const last = size / PART;
-    // A finished part takes some time to paint, so none is made while the map moves fast.
-    const isFast = Math.hypot(view.left - seenX, view.top - seenY) > 6; seenX = view.left; seenY = view.top;
-    let budget = parts.size < 12 ? 4 : isFast ? 0 : 1, used = 0;
+    const isMoving = view.left !== seenX || view.top !== seenY, waiting = []; seenX = view.left; seenY = view.top;
+    let used = 0;
     const corners = [[view.left, view.top], [view.right, view.top], [view.left, view.bottom], [view.right, view.bottom]].map(([a, b]) => toTile(a, b));
     const low = i => Math.max(0, Math.floor(Math.min(...corners.map(c => c[i])) / PART)), high = i => Math.min(last - 1, Math.floor(Math.max(...corners.map(c => c[i])) / PART));
-    let missing = 0;
     for (let cy = low(1); cy <= high(1); cy++) {
       for (let cx = low(0); cx <= high(0); cx++) {
         const [px, py] = toPlane(cx * PART, cy * PART), half = PART * TILE_W / 2;
         if (px + half < view.left || px - half > view.right || py > view.bottom || py + PART * TILE_H < view.top) continue;
         const key = cy * last + cx;
         let part = parts.get(key), SCALE = FINE;
-        // A part of the season before stays until there is time for a new one.
-        if ((!part || part.look !== look) && budget-- > 0) part = paint(cx, cy, FINE);
+        if (part?.look !== look) waiting.push(key);
         if (part) { parts.delete(key); parts.set(key, part); used++; rough.delete(key); } // the last used ones are at the end
         else {
-          missing++; SCALE = ROUGH; part = rough.get(key); if (part?.look !== look) part = paint(cx, cy, ROUGH);
+          SCALE = ROUGH; part = rough.get(key); if (part?.look !== look) part = roughly(cx, cy);
           rough.delete(key); rough.set(key, part);
         }
         g.drawImage(part, px - half - 2 / SCALE, py - 2 / SCALE, part.width / SCALE, part.height / SCALE);
       }
     }
+    refine(waiting, isMoving ? WHILE_MOVING : WHILE_STILL);
     while (parts.size > Math.max(KEPT, used + 8)) parts.delete(parts.keys().next().value);
     while (rough.size > 200) rough.delete(rough.keys().next().value);
-    return missing;
   }
 
   /** Light that moves on the water. */

@@ -26,14 +26,14 @@ const Warfield = { isOpen: false };
   /** Nobody fights while the player looks at the town. */
   function close() {
     if (!Warfield.isOpen) return;
-    Warfield.isOpen = false; box.hidden = true; keys.clear(); drag = null;
+    Warfield.isOpen = false; box.hidden = true; keys.clear(); rest();
     if (war && isFight() && war.pace) Main.order("tempo", 0);
   }
 
   function receive(s, isStart) {
     const next = s.host.war, isNew = next && next.number !== war?.number && !isStart;
     war = next;
-    if (!war) { shown = 0; heard = null; if (Warfield.isOpen) { Warfield.isOpen = false; box.hidden = true; Army.open(); } return; }
+    if (!war) { shown = 0; heard = null; if (Warfield.isOpen) { Warfield.isOpen = false; box.hidden = true; rest(); Army.open(); } return; }
     if (isStart && isFight() && war.pace) Main.order("tempo", 0);
     if (isNew && !Warfield.isOpen) { open(); return; }
     if (!Warfield.isOpen) return;
@@ -137,6 +137,54 @@ const Warfield = { isOpen: false };
       if (chosen.size) Sound.play("select"); draw();
     }
   }
+
+  // --- Fingers: one moves the field, a tap chooses or orders, one that holds still is the right button or draws a box, and two zoom
+
+  const HOLD = 420, STILL = 10, ring = document.getElementById("hold"), fingers = new Map();
+  let timer = 0;
+
+  function endHold() { clearTimeout(timer); ring.hidden = true; }
+  /** The browser took the finger, or the window closed. */
+  function rest() { endHold(); fingers.clear(); drag = null; }
+  function held() {
+    if (drag?.type !== "finger") return;
+    drag.isHeld = true; Object.assign(ring.style, { left: `${drag.x}px`, top: `${drag.y}px` }); ring.hidden = false;
+  }
+  function touch(e) {
+    if (!isReady) return;
+    canvas.setPointerCapture(e.pointerId); endHold(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size > 1) { drag = { type: "zoom" }; return; }
+    down(e);
+    // Before the battle an own battalion follows the finger.
+    if (drag.type === "box") { drag.type = "finger"; timer = setTimeout(held, HOLD); }
+  }
+  function slide(e) {
+    const finger = fingers.get(e.pointerId); if (!finger || !drag) return;
+    if (drag.type === "zoom") pinch(finger, e.clientX, e.clientY);
+    if (drag.type === "finger") {
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) <= STILL) return;
+      drag.type = drag.isHeld ? "box" : "pan"; endHold();
+    }
+    finger.x = e.clientX; finger.y = e.clientY;
+    if (drag.type !== "zoom") move(e);
+    hovered = null;
+  }
+  /** Two fingers hold the same two places of the field, and in 3D they turn it. */
+  function pinch(finger, x, y) {
+    const other = [...fingers.values()].find(f => f !== finger); if (!other) return;
+    const gap = (a, b) => Math.max(20, Math.hypot(a - other.x, b - other.y)), newX = (x + other.x) / 2, newY = (y + other.y) / 2;
+    pan((finger.x - x) / 2, (finger.y - y) / 2); zoom(gap(x, y) / gap(finger.x, finger.y), newX, newY); lens().spin(-Fingers.twist(other, finger, { x, y }), 0);
+  }
+  function lift(e) {
+    fingers.delete(e.pointerId); endHold();
+    if (drag?.type === "zoom") { if (!fingers.size) drag = null; return; }
+    if (drag?.type !== "finger") { up(e); return; }
+    const last = drag; drag = null;
+    if (last.isOwn && !last.isHeld) choose(last.id); else if (chosen.size) direct(last.startX, last.startY);
+  }
+  /** A mouse and a finger do different things with the same event. */
+  const by = (mouse, finger) => e => (e.pointerType === "touch" ? finger : mouse)(e);
+
   function wheel(e) {
     e.preventDefault(); if (!isReady) return;
     const isWheel = e.deltaMode !== 0 || e.deltaX === 0 && Math.abs(e.wheelDeltaY) >= 120 && Math.abs(e.wheelDeltaY) % 120 === 0;
@@ -184,7 +232,7 @@ const Warfield = { isOpen: false };
   }
   function bind(element) {
     canvas = element; g = canvas.getContext("2d");
-    Object.assign(canvas, { onpointerdown: down, onpointermove: move, onpointerup: up, onpointercancel: () => { drag = null; }, onpointerleave: () => { hovered = null; } });
+    Object.assign(canvas, { onpointerdown: by(down, touch), onpointermove: by(move, slide), onpointerup: by(up, lift), onpointercancel: rest, onpointerleave: () => { hovered = null; } });
     canvas.addEventListener("wheel", wheel, { passive: false }); resize();
   }
 

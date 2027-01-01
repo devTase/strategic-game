@@ -252,6 +252,8 @@ The level (easy, normal, hard) changes how fast and how well they decide. They n
 
 `mvn package` builds the game and runs the tests. [AGENTS.md](AGENTS.md) has the structure and the rules of the code, for people and for AI agents.
 
+`deploy/homelab.sh` installs the game in the homelab, or one version of it with `deploy/homelab.sh <commit>`. It reads the addresses from `~/.config/hearth/homelab.env` (`deploy/homelab.env.example` shows how). Phones and computers in the home network then play at port 30777 of it, all in the same town. The town stays when you install a different version. There is no login, so do not open this port to the internet.
+
 ## License
 
 MIT

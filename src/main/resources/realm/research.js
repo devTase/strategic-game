@@ -5,7 +5,7 @@ let Research;
   const box = document.getElementById("research"), pic = (name, props) => Panel.picture(name, props);
   let isOpen = false, branch = null, chosen = null, painted = "";
 
-  /** The place of each research in its tree, as a column and a row, and its picture. */
+  /** The place of each research in its tree, as a column and a row, and its picture. On a phone that stands up the tree grows down. */
   const TREE = {
     WAR: { DRILL_BOOKS: [0, 1.5, "sign:sDrill"], FOOTWORK: [1, 0, "unit:SWORDSMAN"], LONG_RANGES: [1, 1, "unit:ARCHER"], GUNNERY: [1, 2, "site:WATCH_TOWER"], MEDICINE: [1, 3, "unit:MONK"], SADDLES: [2, 0, "unit:KNIGHT"], WAR_CHEST: [2, 1, "sign:chest"], SIEGE_CRAFT: [2, 2, "unit:RAM"], REPAIR_CREWS: [2, 3, "sign:sRepair"],
       CHAIN_OF_COMMAND: [3, 0, "sign:squad"], MONSTER_LORE: [3, 1, "unit:TROLL"], NAVAL_GUNS: [3, 2.5, "unit:GALLEON"], PLATE: [4, .5, "sign:coat"], ART_OF_WAR: [5, 1.5, "sign:sLaurel"] },
@@ -17,7 +17,7 @@ let Research;
       PACK_MULES: [3, 1, "sign:sMule"], MARCHING_SONGS: [3, 2, "sign:sSong"], TREASURE_LORE: [3, 3, "sign:sLore"], FOCUS: [4, .5, "sign:sFocus"], WARM_NESTS: [4, 2.5, "sign:sNest"], AGE_OF_LEGENDS: [5, 1.5, "sign:sLegend"] }
   };
   const COLUMNS = 6, ROWS = 4;
-  const faceOf = id => TREE[ruleOf(id).branch][id][2], placeOf = id => { const [column, row] = TREE[ruleOf(id).branch][id]; return [(column + .5) / COLUMNS, (row + .5) / ROWS]; };
+  const faceOf = id => TREE[ruleOf(id).branch][id][2], placeOf = id => { const [column, row] = TREE[ruleOf(id).branch][id], place = [(column + .5) / COLUMNS, (row + .5) / ROWS]; return isUpright() ? place.reverse() : place; };
 
   // --- What the town knows
   const rules = () => Realm.rules.study.researches, ruleOf = id => rules()[id], study = () => Realm.state.study;
@@ -91,9 +91,14 @@ let Research;
     const g = canvas.getContext("2d"); g.scale(2, 2); g.lineWidth = 3; g.lineJoin = "round";
     const links = all.flatMap(id => ruleOf(id).needs.map(([before, steps]) => ({ from: placeOf(before), to: placeOf(id), isOn: stepsOf(before) >= steps })));
     for (const { from, to, isOn } of links.sort((a, b) => a.isOn - b.isOn)) {
-      const y0 = from[1] * tall, y1 = to[1] * tall, middle = (to[0] - .5 / COLUMNS) * wide;
-      g.strokeStyle = isOn ? "#d8b25c" : "#5a4226"; g.beginPath(); g.moveTo(from[0] * wide, y0); g.lineTo(middle, y0); g.lineTo(middle, y1); g.lineTo(to[0] * wide, y1); g.stroke();
+      g.strokeStyle = isOn ? "#d8b25c" : "#5a4226"; g.beginPath(); corners(from, to).forEach(([x, y]) => g.lineTo(x * wide, y * tall)); g.stroke();
     }
+  }
+
+  /** A line turns between two columns, or between two rows when the tree grows down. */
+  function corners(from, to) {
+    if (isUpright()) { const middle = to[1] - .5 / COLUMNS; return [from, [from[0], middle], [to[0], middle], to]; }
+    const middle = to[0] - .5 / COLUMNS; return [from, [middle, from[1]], [middle, to[1]], to];
   }
 
   /** What the chosen research gives, and what it costs. */

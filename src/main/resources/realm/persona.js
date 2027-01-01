@@ -10,7 +10,10 @@ const Persona = { isOpen: false };
   function open() {
     const { me } = Realm.state;
     Books.close(); Persona.isOpen = true; face = me.face; frame = Frames.own(); no = null; box.hidden = false; draw();
-    const field = box.querySelector("input"); field.value = me.name; field.focus(); field.select();
+    const field = box.querySelector("input"); field.value = me.name;
+    // The keyboard of a phone covers half of the window, so it waits for a tap.
+    if (matchMedia("(pointer: coarse)").matches) return;
+    field.focus(); field.select();
   }
   function close() { Persona.isOpen = false; box.hidden = true; }
 

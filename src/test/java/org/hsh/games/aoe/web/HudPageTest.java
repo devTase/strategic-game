@@ -73,6 +73,43 @@ class HudPageTest {
         assertTrue(page("hud.css").contains("env(safe-area-inset-left)"));
     }
 
+    /** A mouse has the shift key and the right button for this. */
+    @Test
+    void aFingerGetsAButtonForMorePeopleAndForTheFlag() throws IOException {
+        String touch = page("touch.js");
+        String panel = page("panel.js");
+        String signs = panel + page("saga.js");
+        List<String> tools = found("\\[\"(?:MORE|FLAG)\", \"sign:(\\w+)\"", touch);
+        assertEquals(2, tools.size());
+        for (String sign : tools) assertTrue(signs.contains(" " + sign + "() {"), "no sign " + sign);
+        assertTrue(panel.contains("Fingers.button()"));
+        assertTrue(page("index.html").indexOf("\"touch.js\"") < page("index.html").indexOf("\"main.js\""));
+    }
+
+    /** A phone that stands up has one line at the top and one bar at the bottom, so the map keeps its sides. */
+    @Test
+    void aPhoneThatStandsUpHasItsGroupsAndItsTimeInOneBarAtTheBottom() throws IOException {
+        String css = page("hud.css");
+        String upright = css.substring(css.indexOf("@media (max-width: 700px) and (orientation: portrait) {"));
+        for (String part : List.of("#top .time { position: fixed; right: 0; bottom: var(--low);", "#base { top: auto; bottom: var(--above);", "#dock { position: fixed; left: 0; right: 0; bottom: 0;"))
+            assertTrue(upright.contains(part), part);
+    }
+
+    /** The event of the window comes before the map has its new size, and then the picture stays stretched. */
+    @Test
+    void theMapAsksItsOwnSizeWhenAPhoneTurns() throws IOException {
+        String map = page("smallmap.js");
+        assertTrue(map.contains("new ResizeObserver(() => MapView.resize()).observe(MapView.canvas)"));
+        assertFalse(map.contains("addEventListener(\"resize\""));
+    }
+
+    @Test
+    void aTapSendsAVillagerToAnUnfinishedOrDamagedBuilding() throws IOException {
+        String touch = page("touch.js");
+        assertTrue(touch.contains("site.built < 1 || site.hp < Realm.hpOf(site)"));
+        assertTrue(touch.contains("needsHands(thing) && units.some(u => u.kind === \"VILLAGER\")"));
+    }
+
     @Test
     void theOldScreenIsGone() throws IOException {
         String index = page("index.html");

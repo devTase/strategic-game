@@ -362,6 +362,8 @@ Words.add({
   "Nobody is left against you. The valley is yours after #.": "Já ninguém está contra ti. O vale é teu ao fim de #.",
   "Your last town center is gone after #.": "O teu último Centro da Vila caiu ao fim de #.",
   "Keep {}": "Manter {}",
+  "Needs {} more step of {}": "Precisa de mais {} passo de {}",
+  "Needs {} more steps of {}": "Precisa de mais {} passos de {}",
   "{} more step of {}": "mais {} passo de {}",
   "{} more steps of {}": "mais {} passos de {}",
   "{}, {} of {} steps": "{}, {} de {} passos",

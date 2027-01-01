@@ -6,6 +6,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -207,5 +210,20 @@ class RealmServerTest {
         assertEquals(400, send("POST", "/api/duel/1/0/NOBODY").statusCode());
         assertEquals(200, send("GET", "/arena.js").statusCode());
         for (String file : java.util.List.of("sky.js", "stable.js", "museum.js")) assertEquals(200, send("GET", "/" + file).statusCode());
+    }
+
+    /** A phone puts the game on its home screen only with a real picture and a manifest. */
+    @Test
+    void aPhoneGetsTheIconAndOpensTheGameWithoutBars() throws Exception {
+        String index = send("GET", "/").body();
+        assertTrue(index.contains("<link rel=\"apple-touch-icon\" href=\"icon.png\">"));
+        assertTrue(index.contains("<link rel=\"manifest\" href=\"app.webmanifest\">"));
+        HttpResponse<String> manifest = send("GET", "/app.webmanifest");
+        assertEquals("application/manifest+json; charset=utf-8", manifest.headers().firstValue("Content-Type").orElse(""));
+        assertTrue(manifest.body().contains("\"display\": \"standalone\""));
+        URI icon = URI.create("http://localhost:" + server.port() + "/icon.png");
+        BufferedImage picture = ImageIO.read(new ByteArrayInputStream(client.send(HttpRequest.newBuilder(icon).build(), HttpResponse.BodyHandlers.ofByteArray()).body()));
+        assertEquals(512, picture.getWidth());
+        assertEquals(512, picture.getHeight());
     }
 }

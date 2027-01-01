@@ -55,7 +55,7 @@
 .begin { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 9px 12px 9px 18px; border: 1px solid var(--line); border-radius: 6px; background: rgb(30 20 12 / .92); white-space: nowrap; } .begin .main, .warend .main { padding: 8px 20px; border-radius: 4px; background: var(--gold); color: #21160c; font-size: 17px; }
 .warend { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(8 5 2 / .45); } .warend > div { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 390px; padding: 22px 34px 26px; border: 2px solid var(--line); border-radius: 8px; background: linear-gradient(#3a2819, #1d130b); box-shadow: 0 8px 40px rgb(0 0 0 / .7); }
 .warend.triumph > div { border-color: var(--gold); } .warend h1 { font-size: 32px; font-weight: 600; color: var(--gold); } .warend.beaten h1 { color: #c9b89a; } .warend h2 { font-size: 20px; font-weight: 600; } .warend > div > canvas { width: 88px; height: 88px; } .warend dl { display: grid; grid-template-columns: auto auto; gap: 3px 22px; } .warend dt { color: var(--soft); } .warend dd { text-align: right; font-weight: 600; } .warend .loot { justify-content: center; max-width: 380px; font-size: 18px; margin-bottom: 8px; }
-body:has(#battle:not([hidden])) #notices { z-index: 4; }
+body:has(#battle:not([hidden])) :is(#notices, #hold) { z-index: 4; }
 
 @media (max-width: 1180px) {
   .host { gap: 12px 14px; padding: 14px 16px 18px; } .fill { width: 96px; } .arms button { grid-template-columns: 40px minmax(0, 1fr) 118px; } .choices .loot { font-size: 13px; }

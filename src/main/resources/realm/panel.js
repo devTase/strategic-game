@@ -290,7 +290,7 @@ const Panel = (() => {
     const inOrder = KEYS.map((_, i) => shown.find(o => o.slot === i)).filter(Boolean), list = inOrder.filter(o => o.slot !== DELETE);
     $("orders").style.setProperty("--columns", columnsFor(list.length)); $("orders").style.setProperty("--half", Math.ceil(list.length / 2));
     patch($("orders"), list.map(orderButton));
-    patch($("rail"), h("button", { key: "end", class: "end", title: "End the selection", "aria-label": "End the selection", onclick: () => Main.back() }, "×"), inOrder.filter(o => o.slot === DELETE).map(orderButton));
+    patch($("rail"), h("button", { key: "end", class: "end", title: "End the selection", "aria-label": "End the selection", onclick: () => Main.back() }, "×"), Fingers.button(), inOrder.filter(o => o.slot === DELETE).map(orderButton));
     drawTip();
   }
 

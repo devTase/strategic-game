@@ -79,7 +79,7 @@ const Sky = (() => {
 
   function showWard() {
     const { ward, gems } = Realm.state, box = $("ward"), more = clock(Realm.rules.ward); box.hidden = Boolean(Realm.state.lords[0][2]);
-    if (ward.isShelter) { box.className = "on"; patch(box, h("div", { key: "shelter", title: "No enemy can attack your town while it is small. If you attack a town, the ring is gone for 10 minutes" }, pic("sign:ward"), h("b", { class: "words" }, `Safe until level ${Realm.rules.levels.safe}`))); return; }
+    if (ward.isShelter) { box.className = "on"; patch(box, h("div", { key: "shelter", tabindex: 0, title: "No enemy can attack your town while it is small. If you attack a town, the ring is gone for 10 minutes" }, pic("sign:ward"), h("b", { class: "words" }, `Safe until level ${Realm.rules.levels.safe}`))); return; }
     const cost = [pic("sign:gem"), h("span", {}, ward.gems)], state = `cost ${gems < ward.gems ? "poor" : ""}`;
     box.className = ward.circle ? "on" : ward.gems ? "rest" : "ready";
     patch(box, ward.circle ? [h("div", { key: "on", class: ward.left < 600 ? "late" : null, title: "Enemies cannot come into the ring of light. It breaks if you attack a town" }, pic("sign:ward"), h("b", {}, clock(ward.left))),

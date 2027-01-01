@@ -5,7 +5,7 @@ const Sea = { rules: null, isTab: false };
   const pic = (name, props) => Panel.picture(name, props), number = n => n.toLocaleString("en-US");
   /** What the player sees of a point where no ship was. */
   const SIGNS = { ISLAND: "An island", EVENT: "Something strange", FIND: "Something floats there", MONSTER: "Something large", CALM: "Calm water" };
-  let marks = [], byId = new Map(), sheet = null, picked = null, ship = { left: -1, at: 0 }, where = "";
+  let marks = [], byId = new Map(), sheet = null, picked = null, ship = { left: -1, at: 0 }, where = "", centred = null;
   const seenAt = new Map(), now = () => Realm.state?.sea, markOf = id => byId.get(id);
 
   function receive(s, isStart) {
@@ -79,8 +79,14 @@ const Sea = { rules: null, isTab: false };
     requestAnimationFrame(frame);
     if (SeaFight.isOn) { SeaFight.frame(time); return; }
     const canvas = document.getElementById("seachart"), s = now(); if (!canvas || !s) return;
+    center(canvas);
     SeaPaper.paint(canvas, { sea: shown(), marks, near: new Set(s.ways.map(w => w[0])), colonies: new Map(s.colonies.map(c => [c.mark, coloured(c)])), ship: s.ship, progress: progress(time), seenAt }, time);
     for (const view of document.querySelectorAll(".seaview")) SeaPanel.paint(view, time);
+  }
+  /** On a small phone the sheet is wider than the screen: it moves to the point that matters, and then the finger moves it. */
+  function center(canvas) {
+    const m = target() ?? markOf(now().ship?.mark), place = `${shown()} ${m?.id}`; if (place === centred?.place && canvas === centred.canvas) return;
+    centred = { place, canvas }; if (m?.sea === shown()) canvas.parentElement.scrollLeft = SeaPaper.spot(m)[0] / SeaPaper.W * canvas.clientWidth - canvas.parentElement.clientWidth / 2;
   }
   /** The engine moves the ship one time each second, and the page moves it all the time. */
   const progress = time => { const own = now().ship; return own?.length ? Brush.clamp(1 - (own.left - Math.min(10, (time - ship.at) / 100 * Realm.state.speed)) / own.length) : 0; };

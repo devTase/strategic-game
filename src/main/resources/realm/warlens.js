@@ -4,7 +4,9 @@ const WarLens = {};
 {
   const MOST_ZOOM = 9, view = { a: 0, b: 0, scale: 1, width: 1, height: 1, ratio: 1 };
 
-  function begin() { view.scale = least(); view.a = WarLand.canvas.width / WarLand.SHARP / 2; view.b = WarLand.toPicture(0, Realm.rules.war.field[1] / 2)[1] + 30 / view.scale; hold(); }
+  function begin() { view.scale = least(); view.a = isUpright() ? ownSide() : WarLand.canvas.width / WarLand.SHARP / 2; view.b = WarLand.toPicture(0, Realm.rules.war.field[1] / 2)[1] + 30 / view.scale; hold(); }
+  /** A phone that stands up shows a part of the field: the camera starts at the own battalions. */
+  function ownSide() { const all = [...WarPlay.corps.values()].filter(c => c.side === 0).map(c => WarLand.toPicture(...c.at)[0]); return all.reduce((sum, x) => sum + x, 0) / Math.max(1, all.length); }
   function resize(width, height, ratio) { Object.assign(view, { width, height, ratio }); }
   /** The complete field is on the screen, between the bars. */
   const least = () => { const { canvas: land, SHARP } = WarLand; return Math.max(view.width / land.width * SHARP, view.height / land.height * SHARP, Math.min(view.width / 1540, (view.height - 190 * view.ratio) / 760)); };
