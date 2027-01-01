@@ -1,0 +1,34 @@
+/* The ornaments in the panel, the clothes in the window of a hero, and the show for a new level of beauty. */
+#chosen .beauty { max-width: 330px; gap: 7px; }
+#chosen .beauty h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 19px; font-weight: 600; color: var(--gold); }
+.beauty :is(h3, p) span { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.beauty h3 canvas { width: 26px; height: 26px; }
+.beauty p canvas { width: 20px; height: 20px; }
+.beauty p span canvas:last-of-type { margin-left: 9px; }
+#chosen .beauty :is(h3, p) { width: 100%; }
+#chosen .beauty p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+#chosen .beauty .meter { width: 100%; height: 10px; }
+
+.clothes { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
+.clothes > div { display: grid; grid-template-columns: 1.6fr repeat(8, 1fr) repeat(8, 1.6fr); align-items: center; gap: 4px; }
+.clothes > div button { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #49331f; overflow: hidden; }
+.clothes > div button:hover { border-color: var(--gold); }
+.clothes > div button[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.clothes > div canvas { width: 100%; height: 100%; display: block; }
+.clothes i { width: 70%; height: 70%; border-radius: 50%; background: var(--ink); box-shadow: inset -3px -3px 5px rgb(0 0 0 / .35), 0 0 0 1px rgb(0 0 0 / .5); }
+.clothes > div .missing { border-style: dashed; background: none; }
+.clothes .missing > :is(i, canvas) { opacity: .4; }
+.clothes p { display: flex; align-items: center; gap: 12px; min-height: 30px; }
+.clothes p b { color: var(--text); font-weight: 600; }
+.book .clothes button.main { display: flex; align-items: center; gap: 6px; padding: 2px 12px; }
+.clothes button.main canvas { width: 20px; height: 20px; }
+.clothes button.main.poor { opacity: .6; }
+
+.joy .petals { position: absolute; left: 60px; top: 50%; }
+.joy .petals i { position: absolute; width: 11px; height: 7px; border-radius: 80% 20% 70% 30%; background: #f4b6c6; animation: petal 2.6s cubic-bezier(.15, .6, .4, 1) both; --far: 190px; }
+.joy .petals i:nth-child(3n) { background: #fbe9a0; }
+.joy .petals i:nth-child(3n + 1) { background: #ffffff; }
+.joy .petals i:nth-child(2n) { animation-delay: .18s; --far: 130px; }
+@keyframes petal { from { transform: rotate(var(--fill)) translateX(20px) scale(.3); opacity: 1; } 60% { opacity: 1; } to { transform: rotate(var(--fill)) translateX(var(--far)) rotate(260deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .joy .petals { display: none; } }
+@media (max-width: 1200px) { .clothes > div { gap: 3px; } }

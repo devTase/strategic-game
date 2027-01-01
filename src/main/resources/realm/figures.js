@@ -43,6 +43,8 @@ const Figures = (() => {
 
   /** The clothes of the heroes, and hats, weapons and wings that only they have. They are in champions.js. */
   const HEROES = {}, HATS = {}, TOOLS = {}, BACKS = {};
+  /** attire.js changes the look of a hero who wears something else. */
+  const fashion = { wear: (o, look) => look };
   const pen = { limb, area, oval, get g() { return g; } };
   const GLOW = { COMMON: "214 200 170", RARE: "126 190 214", EPIC: "190 140 224", LEGENDARY: "246 196 84", MYTHIC: "255 122 140" };
   /** Enemies that do not have the size of a person: the height, half of the width, and how much larger they are drawn. */
@@ -87,7 +89,7 @@ const Figures = (() => {
 
   /** @param o {kind, owner colour, heading, step, act, tool, load} — step and act are phases from 0 to 1, or null */
   function person(o) {
-    const look = HEROES[o.hero] ?? OUTFITS[o.kind] ?? OUTFITS.VILLAGER, isBack = Math.sin(o.heading) < -.3;
+    const look = fashion.wear(o, HEROES[o.hero] ?? OUTFITS[o.kind] ?? OUTFITS.VILLAGER), isBack = Math.sin(o.heading) < -.3;
     const skin = look.skin ?? SKIN, skinDark = look.skinDark ?? SKIN_DARK, legs = look.legs ?? ["#4a3826", "#5d4730"], isCaped = o.hero || look.cape;
     const tunic = look.tunic === "owner" ? o.colour : look.tunic, shade = look.shade ?? "rgb(0 0 0 / .28)";
     const swing = o.step == null ? 0 : Math.sin(o.step * 6.283), bob = o.step == null ? 0 : Math.abs(Math.cos(o.step * 6.283)) * 1.1;
@@ -102,7 +104,7 @@ const Figures = (() => {
     if (o.load != null && !isBack) burden(o.load, -5.4, -15.5);
     // The arm behind the body.
     const free = o.act != null && o.tool !== "bow" ? strike(o.act) * .8 : -swing * .7;
-    limb([[-2.6, -17], [-2.6 + Math.sin(-free) * 5, -17 + Math.cos(free) * 6]], look.sleeves ? "#7f868d" : skinDark, 2);
+    limb([[-2.6, -17], [-2.6 + Math.sin(-free) * 5, -17 + Math.cos(free) * 6]], look.sleeve ?? (look.sleeves ? "#7f868d" : skinDark), 2);
     // Body.
     area([[-3.9, -18.6], [3.9, -18.6], [4.5, -12], [5.1, -7], [-5.1, -7], [-4.5, -12]], tunic);
     area([[.6, -18.6], [3.9, -18.6], [4.5, -12], [5.1, -7], [1.4, -7]], shade);
@@ -111,6 +113,7 @@ const Figures = (() => {
     if (o.kind === "VILLAGER") area([[-3.9, -18.6], [-1.6, -18.6], [2.4, -11.6], [-.2, -11.6]], o.colour); // a sash in the colour of the player
     limb([[-4.5, -11.4], [4.5, -11.4]], "#4a3018", 1.3);
     if (look.trim) { limb([[-4.8, -7.3], [4.8, -7.3]], look.trim, 1.1); limb([[0, -18], [0, -8]], look.trim, .9); }
+    look.coat?.(pen, look);
     if (look.sash) limb([[-3.4, -18], [3.6, -11.6]], look.sash === true ? o.colour : look.sash, 1.8);
     if (isCaped && isBack) cape(look.cape ?? o.colour, swing);
     if (isBack) BACKS[look.back]?.(pen, look, swing);
@@ -135,7 +138,7 @@ const Figures = (() => {
       if (look.hat === "plume") { g.beginPath(); g.moveTo(.6, -27); g.quadraticCurveTo(-3, -34, -7.4, -28); g.quadraticCurveTo(-3.4, -29, .6, -27); g.fillStyle = o.colour; g.fill(); }
       else area([[-3.2, -24], [-3.4, -28.4], [-1.4, -26.4], [.5, -29.4], [2.4, -26.4], [4.4, -28.4], [4, -24]], "#f0c850");
     }
-    else if (look.hat === "feather") { area([[-3, -21.6], [-2.8, -24], [3.4, -24], [3.6, -22.8], [-1, -22.8], [-1.4, -20.4]], look.hair); area([[-4.4, -23.6], [-2, -26.8], [3, -26.6], [5.6, -23.6]], shade); g.beginPath(); g.moveTo(-1, -25); g.quadraticCurveTo(-5, -31, -9, -28.6); g.strokeStyle = "#f0e4c8"; g.lineWidth = 1.7; g.stroke(); }
+    else if (look.hat === "feather") { area([[-3, -21.6], [-2.8, -24], [3.4, -24], [3.6, -22.8], [-1, -22.8], [-1.4, -20.4]], look.hair); area([[-4.4, -23.6], [-2, -26.8], [3, -26.6], [5.6, -23.6]], look.cap ?? shade); g.beginPath(); g.moveTo(-1, -25); g.quadraticCurveTo(-5, -31, -9, -28.6); g.strokeStyle = "#f0e4c8"; g.lineWidth = 1.7; g.stroke(); }
     else if (look.hat === "scarf") { area([[-3.6, -18.6], [-3.4, -23.6], [0, -26], [3.6, -24], [3.6, -22.8], [0, -23.2], [-1.4, -18.6]], "#a8552f"); }
     else if (look.hat === "circlet") { area([[-3.8, -14], [-3.4, -23.4], [0, -26], [3.4, -24.4], [3.2, -22.8], [-.6, -23], [-1.4, -14]], look.hair); limb([[-3, -23.6], [3.6, -23.6]], "#9fd4e0", 1.1); oval(1.8, -23.6, .9, .9, "#e8fbff"); }
     else if (look.hat === "bald") { limb([[-2.9, -21.6], [-2.2, -23.6]], look.hair, 1.9); if (isBack) limb([[-2.6, -21], [3.4, -21]], look.hair, 2); }
@@ -148,7 +151,7 @@ const Figures = (() => {
     const held = o.tool ?? look.weapon;
     let angle = o.act != null ? strike(o.act) : LONG.has(held) ? -.5 : -.3 + swing * .5;
     if (held?.endsWith("bow") && held !== "crossbow") {
-      limb([[2.6, -17], [8, -17]], skin, 2.1); tool(held, 9.6, -17, 0);
+      limb([[2.6, -17], [8, -17]], look.sleeve ?? skin, 2.1); tool(held, 9.6, -17, 0);
       if (o.act != null && o.act < .6) { limb([[-2.4, -17], [1.4 - o.act * 5, -17]], skinDark, 2); limb([[1 - o.act * 5, -17], [12, -17]], "#d9c9a0", .8); }
       return;
     }
@@ -159,7 +162,7 @@ const Figures = (() => {
       return;
     }
     const hx = 2.8 + Math.sin(-angle + .5) * 6, hy = -17 + Math.cos(angle - .5) * 6;
-    limb([[2.8, -17], [hx, hy]], look.sleeves ? "#9aa0a6" : skin, 2.2);
+    limb([[2.8, -17], [hx, hy]], look.sleeve ?? (look.sleeves ? "#9aa0a6" : skin), 2.2);
     if (held) tool(held, hx, hy, LONG.has(held) && o.act == null ? .06 : held === "lance" ? 1.35 : held === "spear" ? 1.4 : angle + 1.2 + (o.act == null ? -.9 : 0));
   }
 
@@ -469,5 +472,5 @@ const Figures = (() => {
     g.restore();
   }
 
-  return { draw, RIDERS, MACHINES, SHIPS, HEROES, HATS, TOOLS, BACKS, BODIES, MONSTERS, TAME, beast, pride, pen };
+  return { draw, fashion, RIDERS, MACHINES, SHIPS, HEROES, HATS, TOOLS, BACKS, BODIES, MONSTERS, TAME, beast, pride, pen };
 })();

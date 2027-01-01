@@ -83,7 +83,7 @@ final class Academy {
     }
 
     private double speed(Site home) {
-        return 1 + Upgrades.bonus(home) + lord.gain(Research.LIBRARIES);
+        return 1 + Upgrades.bonus(home) + lord.gain(Research.LIBRARIES) + lord.atlas.good(Isle.MUSHROOM);
     }
 
     /** The time that is left if nothing changes. */
@@ -95,7 +95,7 @@ final class Academy {
     /** How fast the university works. Without one it is the speed of a new one. */
     double speed() {
         Site home = home();
-        return home == null ? 1 + lord.gain(Research.LIBRARIES) : speed(home);
+        return home == null ? 1 + lord.gain(Research.LIBRARIES) + lord.atlas.good(Isle.MUSHROOM) : speed(home);
     }
 
     private void finish(Site home) {

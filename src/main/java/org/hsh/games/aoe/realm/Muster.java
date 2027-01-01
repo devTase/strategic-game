@@ -54,7 +54,8 @@ final class Muster {
 
     /** Why nobody can change this squad now, or null. */
     String away(Squad squad) {
-        if (squad.journey != null) return "This squad is on a mission.";
+        String away = lord.away(squad.number);
+        if (away != null) return away;
         if (lord.delve != null && lord.delve.people.stream().anyMatch(u -> u.squad == squad.number)) return "This squad is in a dungeon.";
         return realm.voyages.away(lord.id).stream().anyMatch(u -> u.squad == squad.number) ? "This squad is on a galleon." : null;
     }

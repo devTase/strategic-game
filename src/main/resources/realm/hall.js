@@ -33,15 +33,15 @@ const Hall = (() => {
   function details(x, hasHall) {
     const rule = Realm.rules.heroes[x.id], places = Realm.rules.ages[Realm.state.age].heroes;
     return h("section", { class: "details" },
-      pic(`hero:${x.id}`, { class: `portrait ${rule.rarity}` }),
+      Tailoring.portrait(x, rule.rarity),
       h("div", { class: "facts" }, h("h2", {}, `${rule.label} ${rule.title}`), h("p", { class: `rank ${rule.rarity}` }, rarity(rule.rarity), !rule.isFromStory && stars(x)),
         h("p", {}, `Level ${x.level}`), Panel.meter(x.experience, true),
         !rule.isFromStory && h("p", {}, x.cardsNeeded ? `Cards for the next star: ${x.cards}/${x.cardsNeeded}` : "All stars"),
         h("ul", { class: "stats" }, h("li", { title: "Health" }, pic("sign:heart"), x.hp), h("li", { title: "Attack" }, pic("sign:attack"), x.attack), h("li", { title: "Armour" }, pic("sign:armour"), x.armour), rule.reach > 0 && h("li", { title: "Range" }, pic("sign:reach"), rule.reach)),
         h("p", { class: "talent" }, rule.talent),
         h("div", { class: "gift", title: `Again after ${Math.round(Research.sooner("FOCUS", rule.power.rest) / 10)} seconds` }, pic(`sign:p${rule.power.id}`), h("p", {}, h("b", {}, rule.power.label), rule.power.effect))),
-      Things.slots(x),
-      h("div", { class: "do" }, Voyage.shipOf(x.id) ? h("button", { class: "main", onclick: () => { close(); Main.toHero(Voyage.shipOf(x.id)); } }, "On a galleon") : Conquest.placeOf(x.id) ? h("button", { class: "main", onclick: Army.open }, `Governs ${Realm.rules.names[Conquest.placeOf(x.id)]}`) : x.unit < 0 ? h("button", { class: "main", onclick: () => { close(); Missions.open(); } }, "On a mission") : x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
+      Tailoring.choice(x), Things.slots(x),
+      h("div", { class: "do" }, Voyage.shipOf(x.id) ? h("button", { class: "main", onclick: () => { close(); Main.toHero(Voyage.shipOf(x.id)); } }, "On a galleon") : Conquest.placeOf(x.id) ? h("button", { class: "main", onclick: Army.open }, `Governs ${Realm.rules.names[Conquest.placeOf(x.id)]}`) : x.unit < 0 ? h("button", { class: "main", onclick: () => { close(); Missions.open(null, Sea.has(x.id)); } }, Sea.has(x.id) ? "At sea" : "On a mission") : x.unit ? [h("button", { class: "main", onclick: () => { close(); Main.toHero(x.unit); } }, "Show on the map"), h("button", { class: "plain", onclick: () => Main.order("remove", x.unit) }, "Send to the hall")]
         : x.rest > 0 ? h("p", {}, `Rests for ${clock(x.rest)}`)
         : hasHall && h("button", { class: "main", onclick: async () => { if (await Main.order("summon", x.id)) close(); } }, "Call to the map"),
         h("p", {}, `${Realm.state.heroes.filter(y => y.unit && !Conquest.placeOf(y.id)).length} of ${places} on the map`)));
@@ -63,8 +63,12 @@ const Hall = (() => {
     show(waiting.shift());
   }
 
+  /** A show from somewhere else waits for its turn with the prizes. */
+  const celebrate = (joy, paint) => waiting.push({ joy, paint });
+
   function show(p) {
     shown = p; shownAt = performance.now();
+    if (p.paint) { $("prize").hidden = false; p.paint(p.joy, $("prize"), () => { shown = null; $("prize").hidden = true; }); return; }
     if (p.offer) { showMission(p); return; }
     if (p.relic) { showRelic(p); return; }
     if (p.egg || p.beast || p.find) { showNews(p); return; }
@@ -130,5 +134,5 @@ const Hall = (() => {
     Sound.play(boss || isNight || season ? "triumph" : "coin");
   }
 
-  return { open, close, draw, receive, get isOpen() { return isOpen; } };
+  return { open, close, draw, receive, celebrate, get isOpen() { return isOpen; } };
 })();

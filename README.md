@@ -46,6 +46,8 @@ The game opens in your browser and works only on your computer. The card at the 
 | `Control` + `1` to `4` | The selected soldiers and heroes are now this squad |
 | `1` to `4` | Select the squad. Press again to see its place |
 | `M` | Missions |
+| `M`, then Chart, or the button of the dock | The chart of the unknown sea |
+| `1`, `2`, `3` in a fight at sea | Fire, brace, turn |
 | `N` | The other towns: truces, alliances, gifts, tributes and your clan |
 | `1`, `2` | In the fight with the boss of the clan: the great blow and the shields |
 | `U` | The dungeons and your relics |
@@ -119,6 +121,15 @@ The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close th
 - A story in eight chapters, The Last Flame. Somebody steals the fire from all hearths, and only yours still burns. Old Oona, the apprentice Snip and Dame Hesper Rook go with you: free a prisoner, light beacons, hold a toll house, follow a trail of wax and find a cat that does not want to be found. A boss waits at the end of each chapter, and two heroes and a hearth cat come only from here. Click on the mission at the top to see its place, and open the tab "Story" in the window of the saga to read all dialogues again
 - Conquer towns: a win in a great battle takes resistance from a town, more for a harder one. A town without resistance gives up, and you choose: rule it, or take a large loot one time. A ruled town keeps its people, has peace with you, shows you what it sees and sends food, wood, gold and stone all the time. You can rule 1 town from town level 19 and 6 at level 32. Send a hero to govern it: it sends more and stays calm. A town without a hero rebels after some time, and others attack your towns. You have 5 minutes to answer: defend it in a great battle, or let the hero and the guard fight alone with the chance that you see
 - A clan with other towns, from level 5. Join one near you, or make your own with a name and a banner. Its towns have peace with you and help you. Together you fight an enormous boss with health for some days: you attack it three times each day, and the others also attack while you are away. Lift the shields at the correct moment, and then hit. Each town gets a prize for its part
+- Events of the week: From town level 3, a new event begins each 7 days: a feast, a walk past the last milestone, a work of masons, a hunt for the white stag, a market of lanterns and a tournament. Each one asks for different work and gives prizes in six steps. The last step gives a frame for your picture and an ornament for your town
+- Toys on the map: Each event has its own small game near your town: pull a stubborn turnip, turn a crooked signpost, drop a swinging stone, follow silver tracks, find the ring below the cups, or hit the straw knight beside his shield
+- The table of the week: You play against 20 other towns for points. At the end, your place gives gems and a chest
+- The event is a tab in the window of the saga. You choose the frame in your profile (click your name)
+- Ornaments for your town: draw roads, hedges and paths with the mouse, and place fountains, statues, flower beds, trees, lamps and flags. They change with the seasons and the ages: the fountain freezes in the winter, the lamps shine in the red night, and a cat sleeps on the bench. They cost little and stop nobody. Choose a villager and go one page back in the menu to build (X)
+- The beauty of your town has six levels, from Tidy Hamlet to Jewel of the Land. Each one brings gems and clothes. Rare ornaments come only for deeds: a titan leaves its footprint, and five chests bring a cairn with a key
+- Clothes for your heroes: eight colours and eight sets, from the Harvest Dress to the Moonlit Masque. Hold the mouse over one in the window of a hero, and you see the hero in it before you put it on
+- The unknown sea: from the Age of Castles, send a squad away from your dock with your own galleon or a borrowed ship. You uncover an old chart point by point: eight kinds of islands, strange events with two answers, things that float, and six monsters with their own attack. In a fight you fire, brace or turn at the correct moment. Four peoples trade with you and become your friends
+- Colonies on islands that you explored. Each one sends goods, has a special good for the full town and gets four buildings with five levels. Nobody can attack a colony, but a storm can stop its work for some minutes
 - A gift for each day that you play. After seven days the gifts start again, and a missed day loses nothing
 - Three tasks each day for gems, and a chest for all three
 - 40 buildings, from the house to the castle and the monument. Six of them belong to one people each

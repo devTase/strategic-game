@@ -388,7 +388,7 @@ final class Tales {
     private boolean isFree(Lord lord, int x, int y) {
         for (int ty = y - LISTS_WIDE; ty <= y + LISTS_WIDE; ty++) {
             for (int tx = x - LISTS_LONG; tx <= x + LISTS_LONG; tx++) {
-                if (!realm.isInside(tx, ty) || !realm.isOpen(tx, ty) || realm.siteAt(tx, ty) != null || realm.nodeAt(tx, ty) != null || !realm.terrain(tx, ty).canBuild || !lord.known.has(tx, ty)) return false;
+                if (!realm.isInside(tx, ty) || !realm.isOpen(tx, ty) || realm.siteAt(tx, ty) != null || realm.nodeAt(tx, ty) != null || !realm.terrain(tx, ty).canBuild || !lord.known.has(tx, ty) || lord.decor.at(tx, ty) != null) return false;
             }
         }
         return true;

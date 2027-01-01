@@ -18,6 +18,7 @@ final class Rewards {
             case Order.TakeStep o -> step(o);
             case Order.Listen o -> realm.plots.listen(o.talk());
             case Order.Reign o -> realm.thrones.execute(lord, o);
+            case Order.Fete o -> new Fairs(realm, lord).execute((FairOrder) o);
         };
     }
 

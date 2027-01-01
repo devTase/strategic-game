@@ -8,6 +8,10 @@ public sealed interface Order {
     sealed interface Reward extends Order {
     }
 
+    /** What the player does with the event of the week. */
+    sealed interface Fete extends Reward permits FairOrder {
+    }
+
     /** Changes who is in a squad. */
     sealed interface Muster extends Order {
         int squad();
@@ -51,6 +55,14 @@ public sealed interface Order {
 
     /** What the player does with the clan of his town. */
     sealed interface Union extends Order permits ClanOrder {
+    }
+
+    /** What the player does with ornaments and clothes. */
+    sealed interface Adorn extends Order permits DecorOrder {
+    }
+
+    /** Something in the unknown sea. */
+    sealed interface Sail extends Order permits SeaOrder {
     }
 
     /** Something for the university. */

@@ -267,7 +267,7 @@ final class Labour {
         }
         long builders = realm.census.units(site.owner).stream().filter(u -> u.task == Task.BUILD && u.target == site.id && u.way == null).count();
         // Two builders are faster than one, but not two times as fast.
-        double part = 3.0 / (builders + 2) * (1 + realm.lords.get(site.owner).gain(Research.CRANES));
+        double part = 3.0 / (builders + 2) * (1 + realm.lords.get(site.owner).gain(Research.CRANES) + realm.lords.get(site.owner).atlas.good(Isle.TURTLE));
         site.work += part;
         site.hp = Math.min(site.most, site.hp + part * site.most * .9 / site.structure.work);
         if (site.work < site.structure.work) return;

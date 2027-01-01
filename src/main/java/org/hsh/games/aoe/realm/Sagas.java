@@ -91,7 +91,7 @@ final class Sagas {
         give(realm, lord, Step.ALL.get(step - 1), step);
     }
 
-    private static void give(Realm realm, Lord lord, Step step, int number) {
+    static void give(Realm realm, Lord lord, Step step, int number) {
         Saga saga = lord.chronicle.saga;
         switch (step.treat()) {
             case HARVEST, PURSE, CART, GEMS -> goods(realm, lord, step, number);

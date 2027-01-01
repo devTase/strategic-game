@@ -10,6 +10,7 @@ import org.hsh.games.aoe.realm.Choice;
 import org.hsh.games.aoe.realm.ClanView;
 import org.hsh.games.aoe.realm.Craft;
 import org.hsh.games.aoe.realm.Kind;
+import org.hsh.games.aoe.realm.FairView;
 import org.hsh.games.aoe.realm.Folk;
 import org.hsh.games.aoe.realm.Level;
 import org.hsh.games.aoe.realm.LevelView;
@@ -24,6 +25,7 @@ import org.hsh.games.aoe.realm.Realm;
 import org.hsh.games.aoe.realm.RealmView;
 import org.hsh.games.aoe.realm.Reply;
 import org.hsh.games.aoe.realm.Research;
+import org.hsh.games.aoe.realm.SeaView;
 import org.hsh.games.aoe.realm.Slot;
 import org.hsh.games.aoe.realm.Structure;
 import org.hsh.games.aoe.realm.Stuff;
@@ -42,6 +44,9 @@ import java.util.function.LongSupplier;
 /** The medieval game behind the page: its clock, its save and the orders of the player. */
 final class RealmGame implements Page {
     static final List<Integer> SPEEDS = List.of(0, 1, 2, 4);
+    /** The orders with whole tiles, and the ones with a line of them. */
+    private static final List<String> TILES = List.of("build", "wall", "plant", "pave", "sweep", "shift");
+    private static final List<String> LINES = List.of("wall", "pave", "sweep");
     private static final List<Integer> SIZES = List.of(Realm.WORLD, Realm.SIZE, Realm.HUGE);
     /** Without a page that asks for the state, nobody plays. The clock then stops, so a closed window loses nothing. */
     private static final double SECONDS_ALONE = 2;
@@ -99,7 +104,7 @@ final class RealmGame implements Page {
 
     @Override
     public List<String> files() {
-        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "demons.js", "gloom.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "banners.js", "behemoths.js", "clan.js", "clanfight.js", "clan.css", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "portraits.js", "story.js", "storyland.js", "storysounds.js", "storyfoes.js", "storybosses.js", "story.css", "throne.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war.css", "conquest.js", "conquest.css", "townlist.js", "townlist.css", "main.js", "icon.svg");
+        return List.of("index.html", "realm.css", "dom.js", "ground.js", "buildings.js", "plans.js", "figures.js", "champions.js", "monsters.js", "demons.js", "gloom.js", "companions.js", "voices.js", "sound.js", "music.js", "map.js", "smallmap.js", "scenes.js", "panel.js", "persona.js", "ranking.js", "roster.js", "things.js", "recycle.js", "hall.js", "inventory.js", "smithy.js", "missions.js", "squads.js", "admin.js", "merchant.js", "deals.js", "council.js", "banners.js", "behemoths.js", "clan.js", "clanfight.js", "clan.css", "dens.js", "dungeon.js", "arena.js", "sky.js", "tale.js", "levels.js", "works.js", "powers.js", "voyage.js", "spells.js", "powersounds.js", "wonders.js", "beasts.js", "stable.js", "museum.js", "university.js", "research.js", "sagaland.js", "saga.js", "portraits.js", "story.js", "storyland.js", "storysounds.js", "storyfoes.js", "storybosses.js", "story.css", "ornaments.js", "charms.js", "charmstone.js", "charmlife.js", "attire.js", "tailoring.js", "joys.js", "ornaments.css", "throne.js", "lurker.js", "army.js", "warsigns.js", "warland.js", "warpaint.js", "warplay.js", "warfield.js", "war.css", "conquest.js", "conquest.css", "frames.js", "keepsakes.js", "charmfar.js", "toyart.js", "jubilee.js", "toys.js", "toysounds.js", "jubilee.css", "seapen.js", "isles.js", "leviathans.js", "seasigns.js", "seasounds.js", "seapaper.js", "seafight.js", "seahomes.js", "seapanel.js", "seashow.js", "seachart.js", "seachart.css", "townlist.js", "townlist.css", "main.js", "icon.svg");
     }
 
     @Override
@@ -174,7 +179,9 @@ final class RealmGame implements Page {
         view.put("isFresh", since == 0);
         if (since == 0) view.put("rules", RealmView.rules(realm));
         if (since == 0) view.put("clanRules", ClanView.rules());
-        view.putAll(ClanView.add(LurkerView.add(LevelView.with(RealmView.state(realm, Realm.PLAYER, since), realm, Realm.PLAYER), realm), realm));
+        if (since == 0) view.put("fairRules", FairView.rules());
+        if (since == 0) view.put("seaRules", SeaView.rules());
+        view.putAll(SeaView.add(FairView.add(ClanView.add(LurkerView.add(LevelView.with(RealmView.state(realm, Realm.PLAYER, since), realm, Realm.PLAYER), realm), realm), realm), realm, since));
         if (away != null) view.put("away", Map.of("number", absences, "seconds", away.seconds(), "stock", away.stock(), "prize", away.prize()));
         return Json.write(view);
     }
@@ -253,12 +260,13 @@ final class RealmGame implements Page {
         int first = switch (name[0]) {
             case "move", "march", "wall", "land", "lurkto" -> 1;
             case "build", "rally" -> 2;
+            case "plant", "pave", "sweep", "shift" -> Adornment.PLACE;
             default -> order.size();
         };
-        int last = name[0].equals("wall") ? first + 4 : first + 2;
+        int last = LINES.contains(name[0]) ? first + 4 : first + 2;
         for (int i = first; i < Math.min(last, order.size()); i++) {
             int by = (i - first) % 2 == 0 ? dx : dy;
-            boolean isTile = name[0].equals("build") || name[0].equals("wall");
+            boolean isTile = TILES.contains(name[0]);
             order.set(i, isTile ? String.valueOf(number(order, i) + by) : String.valueOf(decimal(order, i) + by));
         }
         return order;
@@ -333,6 +341,9 @@ final class RealmGame implements Page {
             case "appoint" -> new Order.Appoint(number(parts, 1), Champion.valueOf(part(parts, 2)), part(parts, 3).equals("yes"));
             case "pick" -> new Order.PickBest(number(parts, 1), number(parts, 2));
             case "clan" -> Fellows.order(parts);
+            case "plant", "pave", "sweep", "shift", "putaway", "tailor", "wear" -> Adornment.order(parts);
+            case "fair" -> Fairground.order(parts);
+            case "sea" -> Sailing.order(parts);
             default -> Campaign.order(parts);
         };
     }

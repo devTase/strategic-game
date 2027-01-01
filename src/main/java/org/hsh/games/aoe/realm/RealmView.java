@@ -133,6 +133,7 @@ public final class RealmView {
         rules.put("works", WorksView.rules());
         rules.put("throne", ThroneView.rules());
         rules.put("story", PlotView.rules(realm));
+        rules.put("decor", DecorView.rules());
         rules.put("land", land(realm));
         return rules;
     }
@@ -167,6 +168,7 @@ public final class RealmView {
         view.put("crafts", Arrays.stream(lord.crafts).boxed().toList());
         view.put("rates", Arrays.stream(Stuff.values()).map(s -> s == Stuff.GOLD ? List.of(0, 0) : List.of(Rates.purchase(lord, s), Rates.sale(lord, s))).toList());
         HeroView.put(view, realm, lord);
+        DecorView.put(view, realm, lord, since);
         BagView.put(view, lord);
         view.put("prizes", lord.prizes.stream().map(RealmView::prize).toList());
         view.put("crews", VoyageView.crews(realm, lord));

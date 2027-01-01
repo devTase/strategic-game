@@ -55,6 +55,7 @@ final class Daily {
         lord.errands.set(index, new Errand(errand.duty(), errand.from(), errand.amount(), true));
         lord.gems += Duty.GEMS;
         Sagas.earn(lord, Sagas.ERRAND);
+        Fairs.earn(lord, Fairs.ERRAND);
         if (lord.errands.stream().allMatch(Errand::isPaid)) realm.fortune.open(lord, false, -1, -1);
     }
 

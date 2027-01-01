@@ -37,19 +37,22 @@ final class Voyages {
         return ships;
     }
 
+    /** Who is on a ship of a town, on the map or in the unknown sea. */
     List<Unit> aboard(int owner) {
         List<Unit> people = new ArrayList<>();
         for (Unit ship : ships(owner)) people.addAll(ship.crew.people);
+        if (owner >= 0) people.addAll(realm.lords.get(owner).atlas.people());
         return people;
     }
 
-    /** Everybody of a town who is on a mission, in a dungeon or on a ship. */
+    /** Everybody of a town who is on a mission, in a dungeon or on a ship, and the ship in the unknown sea. */
     List<Unit> away(int owner) {
         List<Unit> people = aboard(owner);
         if (owner < 0) return people;
         Lord lord = realm.lords.get(owner);
         for (Squad squad : lord.squads) if (squad.journey != null) people.addAll(squad.journey.people());
         if (lord.delve != null) people.addAll(lord.delve.people);
+        people.addAll(lord.atlas.ship());
         return people;
     }
 

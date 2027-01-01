@@ -156,13 +156,56 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] Decided: the prizes are gems, chests, things, and at three points a hero or a companion that only the story gives.
 - [x] Decided: no new button on the map. The story is a tab in the window of the saga, and its mission has the place of the next goal at the top when the first goals are done.
 
+## 16. Events of the week — done
+
+> Eventos da semana: cada semana há uma festa ou um desafio diferente, com pontos, uma tabela com as outras aldeias e prémios que só existem nesses dias. (an idea from Claude that Tiago chose on 2027-01-01)
+
+- [x] Each real week brings a different festival or challenge.
+- [x] What the player does gives points, and steps of points give prizes.
+- [x] A table compares the player with other towns, and the place at the end gives a prize.
+- [x] Each event has prizes that only it gives.
+- [x] Decided: an event takes 7 real days of the player's own calendar. The first one starts when the town has level 3, and the next one starts immediately after the last one. Thus nobody comes too late.
+- [x] Decided: 6 events, one after the other, and then from the start again. Each one counts different things (for example trade, hunt, harvest, building, exploration, battle) and brings one small thing of its own to the map that the player can touch.
+- [x] Decided: the table has 20 towns that the player knows or that are near. Their points grow slowly with the real days and come from an own seeded chance. They do not change the towns themselves.
+- [x] Decided: a player who comes for half an hour on 4 of the 7 days gets all prizes of the steps. Prizes that he forgets go to him at the end of the event.
+- [x] Decided: the prize that only an event gives is for the eye: a frame for the picture of the player, and an ornament for the town (see 18). If the player has it, he gets gems.
+- [x] Decided: no new button on the map. The event is a tab in the window of the saga, and prizes that wait show on the present button.
+
+## 17. Islands to discover — done
+
+> Ilhas por descobrir: os teus navios partem para mares desconhecidos e encontram ilhas com tesouros, monstros do mar e povos novos. Podes fazer lá uma pequena colónia. (an idea from Claude that Tiago chose on 2027-01-01)
+
+- [x] Ships of the player leave for unknown seas and find islands.
+- [x] Treasures, monsters of the sea and new peoples are there.
+- [x] The player can make a small colony on an island.
+- [x] Decided: the unknown sea is a place of its own with a chart, as a dungeon or a great battle. It is not a part of the map, so the map, the rivals and the speed of the game do not change.
+- [x] Decided: an expedition is one galleon with people and food. It needs a dock. The player chooses the next point on the chart, and the ship needs some minutes. He can call it home.
+- [x] Decided: on the way there are events with a choice, and monsters with a short fight that the player plays himself. Nobody loses a hero. A ship that loses comes home damaged and without a part of its load.
+- [x] Decided: an island has some places to explore. Each game has its own islands from its seed. New peoples are our own, they trade, and their trust grows.
+- [x] Decided: a colony has a few buildings with levels. It sends goods, also while the player is away, and one good that only its island has, with a small bonus. The number of colonies has a limit. Nobody takes a colony away; a storm or a monster can only stop its work for some time.
+- [x] Decided: an old town without a sea can go too: then the ship starts from a river or a lake, or the harbour master lends one for a price.
+- [x] Decided: no new button on the map. The chart opens from the dock, and it is a tab in the window of the missions.
+
+## 18. Ornaments for the town and clothes for the heroes — done
+
+> Decorar aldeia e heróis: jardins, estátuas, bandeiras e estradas para a aldeia, e roupas raras para os heróis. Ganhas tudo a jogar. (an idea from Claude that Tiago chose on 2027-01-01)
+
+- [x] Gardens, statues, flags and roads for the town.
+- [x] Rare clothes for the heroes.
+- [x] The player gets all of it in the game.
+- [x] Decided: an ornament is no building. It stops nobody, nobody attacks it, and it is free to move and to take away. Roads go along a line with drag and drop, as the walls. A building can replace an ornament, and then the ornament is back in the store.
+- [x] Decided: ornaments do not make a town stronger in a fight. Together they give beauty, with some levels. Each level gives one prize, one time.
+- [x] Decided: simple ones cost resources. Rare ones come from chests, bosses, dungeons, the museum and other things of the game, and some cost gems. Events (see 16) and islands (see 17) can give some that nobody else gives.
+- [x] Decided: clothes of a hero are only for the eye: on the map, in the hall and in the arena. The strength comes only from the things, as before. All heroes can wear a colour, and there are some complete rare sets.
+- [x] Decided: the rivals have no ornaments. No new button on the map: ornaments are a page of the menu to build, and clothes are in the window of the hero.
+
 ## Later
 
 - [ ] Play online with a friend, first against the enemies of the map ("Nao tanto ofensivo entre players, mas mais para PvE"), on the homelab and on a phone. Tiago set this aside: "podes avancar por agora com outras features, maturar mais o jogo, e depois pensamos nisso".
 
 # Rules for who does one of these
 
-1. Work only in your own worktree. Start from commit `7171aea`. Do not commit, push, stash, or change a branch.
+1. Work only in your own worktree. Start from commit `b2dc8c5`. Do not commit, push, stash, or change a branch.
 2. Read `AGENTS.md` first. The parts about saves, chance, `Realm.execute` and the page are strict: a save from before must open, and rivals must not change.
 3. Others work at the same time. In shared files (`Order.java`, `Orders.java`, `Realm.java`, `RealmView.java`, `RealmGame.java`, `Lord.java`, `Structure.java`, `main.js`, `panel.js`, `merchant.js`, `index.html`, `realm.css`) change as few lines as you can. Put new code in new files. Do not format or move old code.
 4. `wb shape` stops files of more than 500 lines, functions of more than 30 lines (Java 20), and old ones that get longer. `Orders.java`, `RealmView.java`, `Realm.java`, `RealmGame.java`, `panel.js` and `main.js` are near or above the limit. Group new orders in one sealed interface below `Order` (as `Order.Descent` does), so the large `switch` gets one line. Do not add `NOSONAR` or `@SuppressWarnings`.

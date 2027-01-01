@@ -19,7 +19,7 @@ const Story = { isTab: false, isBusy: false };
     StoryLand.receive(s, isStart);
     if (isStart) { at = s.story.heard; line = 0; spent = 0; seen = s.story.chapter; ended = null; picked = null; hide(); return; }
     if (s.story.chapter > seen) endChapter(s.story, time);
-    Story.isBusy = ended != null || Show.isOpen;
+    Story.isBusy = ended != null || Show.isOpen || Jubilee.isBusy;
     if (!isFree()) { hide(); return; }
     if (ended != null) { hide(); if (time - endedAt > SHOW_AFTER) Show.open(ended); return; }
     const talk = s.story.talks[at]; if (!talk) { hide(); return; }
@@ -107,8 +107,8 @@ const Story = { isTab: false, isBusy: false };
 
   // --- The tab in the window of the saga
 
-  function open() { Story.isTab = true; Saga.open(); }
-  const tabs = () => h("div", { class: "tabs", role: "tablist" }, [["Saga", false], ["Story", true]].map(([label, isStory]) => h("button", { key: label, role: "tab", "aria-selected": String(Story.isTab === isStory), onclick: () => { Story.isTab = isStory; Saga.draw(); } }, label)));
+  function open() { Story.isTab = true; Jubilee.isTab = false; Saga.open(); }
+  const tabs = () => h("div", { class: "tabs", role: "tablist" }, ["Saga", "Story", "Event"].map((label, i) => h("button", { key: label, role: "tab", "aria-selected": String(i === (Jubilee.isTab ? 2 : Story.isTab ? 1 : 0)), onclick: () => { Story.isTab = i === 1; Jubilee.isTab = i === 2; Saga.draw(); if (i === 2) Jubilee.center(); } }, label, i === 2 && Jubilee.waiting() > 0 && h("b", {}, Jubilee.waiting()))));
 
   function page() {
     const present = Math.min(now().chapter, chapters().length - 1), i = Math.min(picked ?? present, present);

@@ -116,7 +116,7 @@ const Pictures = (() => {
   }
 
   function paint(canvas, picture) {
-    const [type, name, more] = picture.split(":"), size = 128;
+    const [type, name, more, attire] = picture.split(":"), size = 128;
     canvas.width = canvas.height = size;
     g = canvas.getContext("2d");
     if (type === "sign") { g.scale(size / 32, size / 32); SIGNS[name](); return; }
@@ -134,10 +134,12 @@ const Pictures = (() => {
     if (type === "banner") { Banners.fill(canvas, name); return; }
     if (type === "talker" || type === "foe") { Portraits.paint(canvas, g, type, name); return; }
     if (type === "deal") { Deals.paint(g, name, size); return; }
+    if (type === "attire") { Tailoring.paint(g, name, more, size); return; }
+    if (type === "ornament") { Ornaments.icon(g, name, size); return; }
     if (type === "mission") { canvas.width = 288; g.scale(1.5, 1.5); Scenes.paint(g, name); return; }
     if (type === "hero") {
       const isTall = Realm.rules.heroes[name]?.rarity === "MYTHIC" || name === "HESPER", k = isTall ? 2.75 : 3.35; g.translate(size * (isTall ? .47 : .44), size * .95); g.scale(k, k);
-      Figures.draw(g, { kind: "HERO", hero: name, colour: colourOf(more || 0), heading: .6, step: null, act: null, load: null });
+      Figures.draw(g, { kind: "HERO", hero: name, attire, colour: colourOf(more || 0), heading: .6, step: null, act: null, load: null });
       return;
     }
     if (type === "pet") {
@@ -163,7 +165,7 @@ const Panel = (() => {
   const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"];
   /** The buildings have four pages. */
   const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"], ["WELL", "SPIKES", "OIL_CAULDRON", "BALLISTA", "LIGHTHOUSE", "INFIRMARY", "BEACON"], ["GRANARY", "MUSEUM", "UNIVERSITY", "TAVERN", "TRAINING_YARD", "MENAGERIE", "TREASURY"]];
-  const PAGES = [["site:HOUSE", "Buildings for the town"], ["site:BARRACKS", "Buildings for war and sea"], ["site:WELL", "Buildings to protect the town"], ["site:GRANARY", "Buildings for stores, heroes and animals"]];
+  const PAGES = [["site:HOUSE", "Buildings for the town"], ["site:BARRACKS", "Buildings for war and sea"], ["site:WELL", "Buildings to protect the town"], ["site:GRANARY", "Buildings for stores, heroes and animals"], ["ornament:BLOSSOM_TREE", "Ornaments"]];
   const CRAFTS = { BLADES: "attack", POINTS: "reach", MAIL: "armour", TOOLS: "tools", CARTS: "cart", WALLS: "walls" };
   const STUFF = ["food", "wood", "gold", "stone"];
   /** What the new kinds are for. */
@@ -197,7 +199,7 @@ const Panel = (() => {
 
   function squad(x) {
     return h("li", { key: `squad${x.number}`, class: "team" }, h("button", { class: `hero ${x.leader ? Realm.rules.heroes[x.leader].rarity : "COMMON"} ${x.mission ? "resting" : ""}`, "aria-label": `Squad ${x.number}`, "aria-pressed": String(!x.mission && x.count > 0 && Main.isChosen(x)), title: x.mission ? Realm.rules.missions[x.mission].label : `Squad ${x.number}: ${x.count} units. Two clicks show the place`, onclick: () => Main.toSquad(x.number) },
-      picture(squadFace(x)), h("b", { class: "number" }, x.number), h("em", {}, x.count), x.mission ? h("small", {}, clock(x.left)) : h("i", { fill: `${x.hp * 100}%` })),
+      picture(squadFace(x)), h("b", { class: "number" }, x.number), h("em", {}, x.count), x.mission ? h("small", {}, x.left ? clock(x.left) : "Waits") : h("i", { fill: `${x.hp * 100}%` })),
       h("button", { class: "more edit", title: `Change squad ${x.number}`, "aria-label": `Change squad ${x.number}`, onclick: () => Squads.open(x.number) }, "✎"),
       x.missing > 0 && h("button", { class: `more ${canPay(x.price) ? "" : "poor"}`, title: `Train ${x.missing} missing`, onclick: () => Main.order("refill", x.number) }, `+${x.missing}`),
       Realm.state.heroes.filter(y => x.units.includes(y.unit)).map(Powers.button));
@@ -222,16 +224,16 @@ const Panel = (() => {
     const units = Main.chosenUnits(), site = Main.chosenSite(), age = Realm.state.age, list = [], pet = [...Realm.selection].map(id => Realm.units.get(id)).find(u => u && Realm.isTame(u));
     const put = (slot, order) => list.push({ slot, ...order });
     if (units.some(u => u.kind === "VILLAGER")) {
-      [...HOMES[page].map((name, i) => [name, i]), [ownFolk().seat, 13]].forEach(([name, i]) => {
+      if (!HOMES[page]) Ornaments.orders(put); else [...HOMES[page].map((name, i) => [name, i]), [ownFolk().seat, 13]].forEach(([name, i]) => {
         const rule = Realm.rules.structures[name], made = Realm.madeOf(name, age);
         put(i, { picture: `site:${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, needs: Works.full(name), isOn: Realm.ghost?.structure === name, act: () => Works.place(name) });
       });
-      for (const [slot, by] of units.some(Main.isSoldier) ? [[12, 1]] : [[12, 1], [11, 3]]) { const next = (page + by) % HOMES.length; put(slot, { picture: PAGES[next][0], label: PAGES[next][1], mark: by > 1 ? "‹" : "›", act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } }); }
+      for (const [slot, by] of units.some(Main.isSoldier) ? [[12, 1]] : [[12, 1], [11, PAGES.length - 1]]) { const next = (page + by) % PAGES.length; put(slot, { picture: PAGES[next][0], label: PAGES[next][1], mark: by > 1 ? "‹" : "›", act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } }); }
     }
     if (!units.some(u => u.kind === "VILLAGER")) Powers.orders(units, put);
     Throne.orders(put);
     Voyage.orders(units, put);
-    Deals.orders(units, put);
+    Deals.orders(units, put); Ornaments.choices(put);
     if (pet?.owner === 0) put(0, { picture: "sign:egg1", label: "Companions", act: () => Stable.open() });
     if (units.length) put(10, { picture: "sign:stop", label: "Stop", act: () => Main.command("stop") });
     if (units.some(Main.isSoldier)) put(11, { picture: "sign:march", label: "March", text: "Walk to a place and fight every enemy on the way", isOn: Realm.isAiming, act: () => Main.aim() });
@@ -268,6 +270,7 @@ const Panel = (() => {
       put(2, { picture: "sign:royal", label: "Royal chest", text: "Always rare or better", gems: Realm.rules.chest.gems, act: () => Main.order("chest", "royal") });
       put(3, { picture: "sign:board", label: "Missions", text: "Work for a squad with a hero", act: () => Missions.open() });
     }
+    if (site?.built === 1 && site.structure === "DOCK") put(4, { picture: "sign:seachart", label: "Chart", text: "Islands to discover", act: Sea.open });
     if (site?.built === 1 && site.structure === "MUSEUM") put(0, { picture: "sign:museum", label: "Museum", text: "Maps, collections and medals", act: () => Museum.open() });
     if (site?.built === 1 && site.structure === "UNIVERSITY") put(0, Research.order());
     if (!units.length) { if (site) { Works.orders(site, put); Levels.orders(site, put); } Lurker.orders(site, put); }
@@ -470,7 +473,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { top(); heroes(); Ranking.draw(); drawOrders(); chosen(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Research.draw(); Saga.draw(); Persona.draw(); Army.draw(); Warfield.draw(); Sky.show(); Throne.button(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
+    draw() { top(); heroes(); Ranking.draw(); drawOrders(); if (!Ornaments.card(!HOMES[page])) chosen(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Research.draw(); Saga.draw(); Persona.draw(); Army.draw(); Warfield.draw(); Sky.show(); Throne.button(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace, bosses,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

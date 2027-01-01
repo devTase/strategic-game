@@ -50,7 +50,7 @@ const Realm = {
 const Main = (() => {
   const POLL = 100, NOTICE_TIME = 7000;
   /** Orders with a place on the map. */
-  const PLACED = new Set(["move", "march", "build", "wall", "rally", "land", "lurkto"]);
+  const PLACED = new Set(["move", "march", "build", "wall", "rally", "land", "lurkto", "plant", "pave", "sweep", "shift"]);
   /** The end of a wall goes to a tower or a wall in this distance. */
   const GLUE = 1.7;
   /** A mouse that moves less than this many pixels made a click. */
@@ -114,7 +114,7 @@ const Main = (() => {
     if (!isStart) { hearSites(oldSites); Levels.receive(oldSites); }
     Realm.towns = s.sites.filter(x => x.structure === "TOWN_CENTER");
     for (const [tick, fromX, fromY, toX, toY, by] of s.shots) { const key = `${tick} ${fromX} ${fromY}`; if (!Realm.shots.has(key) && s.tick - tick < 6) Realm.shots.set(key, { key, fromX, fromY, toX, toY, by, at: now }); }
-    for (const id of Realm.selection) if (!Realm.units.has(id) && !Realm.sites.has(id) && !Realm.nodes.has(id) && !Deals.has(id)) Realm.selection.delete(id);
+    for (const id of Realm.selection) if (!Realm.units.has(id) && !Realm.sites.has(id) && !Realm.nodes.has(id) && !Deals.has(id) && !Ornaments.has(id)) Realm.selection.delete(id);
     look();
     for (const [number, tone, text, x, y] of s.notices) {
       if (number <= lastNotice) continue;
@@ -127,7 +127,7 @@ const Main = (() => {
     if (oldAge != null && !isStart && s.age > oldAge) Sound.play("age");
     const newBoss = !isStart && s.bosses.find(b => !oldBosses.has(b[0])); if (newBoss) Sound.play(Realm.rules.bosses[newBoss[1]].isTitan ? "wake" : "roar");
     if (isStart) home();
-    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Throne.receive(s, isStart); Conquest.receive(s, isStart); Deals.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Clan.receive(s, isStart); Warfield.receive(s, isStart); Story.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
+    showNotices(); Sky.receive(s, isStart); Tale.receive(s, isStart); Powers.receive(s, isStart); Throne.receive(s, isStart); Conquest.receive(s, isStart); Deals.receive(s, isStart); Ornaments.receive(s, isStart); Dungeon.receive(s, isStart); Arena.receive(s, isStart); Clan.receive(s, isStart); Sea.receive(s, isStart); Warfield.receive(s, isStart); Toys.receive(s, isStart); Jubilee.receive(s, isStart); Story.receive(s, isStart); Panel.draw(); TownList.draw(); Hall.receive(s.prizes, isStart, s.away);
     if (s.away && `${game} ${s.away.number} ${s.away.seconds}` !== told) { told = `${game} ${s.away.number} ${s.away.seconds}`; Panel.welcome(s.away); }
     else if (isStart && Panel.isAsked()) Panel.offer();
     else if (isStart) Panel.first();
@@ -157,7 +157,7 @@ const Main = (() => {
     for (const shot of Realm.shots.values()) { shot.fromX += dx; shot.fromY += dy; shot.toX += dx; shot.toY += dy; }
     for (const list of [Realm.fallen.values(), Realm.dust, Realm.gains, Realm.pings, notices.filter(x => x.x >= 0)]) for (const thing of list) move(thing);
     if (Realm.ghost?.x != null) { move(Realm.ghost); if (Realm.ghost.from) Realm.ghost.from = [Realm.ghost.from[0] + dx, Realm.ghost.from[1] + dy]; }
-    MapView.stretch(dx, dy); Tale.stretch(dx, dy); Levels.stretch(dx, dy); Powers.stretch(dx, dy);
+    MapView.stretch(dx, dy); Tale.stretch(dx, dy); Levels.stretch(dx, dy); Powers.stretch(dx, dy); Toys.stretch(dx, dy);
   }
 
   /** True if the player saw this place and the ground around it already, so who is new here did not walk in. */
@@ -230,7 +230,7 @@ const Main = (() => {
   /** Selects a squad. A second time shows its place. */
   function toSquad(number) {
     const squad = squadOf(number), isSame = squad.units.length > 0 && isChosen(squad);
-    if (squad.mission) { Missions.open(); return; }
+    if (squad.mission) { Missions.open(null, squad.mission === "SEA"); return; }
     choose(squad.units);
     const unit = Realm.units.get(squad.units.find(id => Realm.units.get(id)?.hero) ?? squad.units[0]);
     if (unit && isSame) MapView.look(unit.x, unit.y);
@@ -272,7 +272,7 @@ const Main = (() => {
 
   function remove() {
     const units = chosenUnits(), site = chosenSite();
-    if (units.length) units.forEach(u => order("remove", u.id)); else if (site) order("remove", site.id);
+    if (units.length) units.forEach(u => order("remove", u.id)); else if (site) order("remove", site.id); else Ornaments.putAway();
   }
 
   function place(structure) {
@@ -320,7 +320,7 @@ const Main = (() => {
     if (Realm.ghost?.from) { Realm.ghost.from = null; return; }
     if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); return; }
     const units = chosenUnits(), site = chosenSite(), [x, y] = MapView.toMap(sx, sy);
-    const thing = MapView.pick(sx, sy, t => !Realm.selection.has(t.id));
+    const thing = MapView.pick(sx, sy, t => !t.charm && !Realm.selection.has(t.id));
     if (!units.length) {
       if (!site || site.built < 1) return Lurker.direct(x, y);
       const isWork = thing?.growth && Realm.rules.growths[thing.growth].stuff >= 0 || thing?.structure === "FARM" && thing.built === 1;
@@ -402,7 +402,7 @@ const Main = (() => {
   });
   canvas.addEventListener("pointermove", e => {
     mouse = { x: e.clientX, y: e.clientY };
-    if (Realm.ghost) moveGhost(e.clientX, e.clientY);
+    if (Realm.ghost?.structure) moveGhost(e.clientX, e.clientY);
     if (!drag) return;
     if (drag.type === "order") { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= DRAG) return; drag.type = "pan"; canvas.classList.add("moving"); }
     if (drag.type === "pan") MapView.pan(drag.x - e.clientX, drag.y - e.clientY);
