@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The main screen: its files fit together, and a phone gets what a laptop gets. */
 class HudPageTest {
-    private static final List<String> SCRIPTS = List.of("topbar.js", "help.js", "dock.js", "touch.js", "panel.js", "townlist.js", "ranking.js");
+    private static final List<String> SCRIPTS = List.of("topbar.js", "help.js", "dock.js", "touch.js", "panel.js", "townlist.js", "studylist.js", "ranking.js");
 
     private static String page(String file) throws IOException {
         try (InputStream in = RealmGame.class.getResourceAsStream("/realm/" + file)) {
@@ -78,5 +78,25 @@ class HudPageTest {
         String index = page("index.html");
         assertFalse(index.contains("<footer"));
         assertFalse(index.contains("id=\"visit\""));
+    }
+
+    /** The windows use short class names too, and such a rule once hid the small buttons of the bar. */
+    @Test
+    void noOtherWindowChangesTheLooksOfTheBar() throws IOException {
+        List<String> names = Stream.of(page("townlist.js"), page("studylist.js")).flatMap(text -> found("class: \"(\\w+)\"", text).stream()).distinct()
+                .filter(name -> !List.of("tabs", "cost").contains(name)).toList();
+        assertTrue(names.contains("raise"), names.toString());
+        for (String file : found("href=\"(\\w+\\.css)\"", page("index.html"))) {
+            if (file.equals("townlist.css")) continue;
+            // A list of names after the id of a part is only for this part.
+            String rules = page(file).replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(#\\w+ ):is\\([^)]*\\)", "$1");
+            for (String name : names) assertFalse(Pattern.compile("(?m)(^|[},])\\s*\\." + name + "\\s*[,{]").matcher(rules).find(), file + " changes ." + name);
+        }
+    }
+
+    @Test
+    void theBarIsAlwaysThere() throws IOException {
+        assertFalse(page("dock.js").contains("buildings"));
+        assertFalse(page("townlist.js").contains("Dock.list"));
     }
 }

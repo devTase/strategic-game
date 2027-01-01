@@ -1,11 +1,26 @@
-/* The list of all buildings, at the right side between the top bar and the footer. */
-#townlist .all { flex: none; height: 42px; border: 0; border-radius: 10px; font-size: 17px; font-weight: 600; color: #21160c; background: linear-gradient(#f0cf7a, #c9983f); }
+/* The bar at the right side: a heading for each section, and below it the list. Its place on the screen is in hud.css. */
+#townlist section { flex: none; display: flex; flex-direction: column; gap: 6px; }
+/* An open list gets shorter down to one line, and then the complete bar scrolls. */
+#townlist { overflow: hidden auto; scrollbar-width: none; } #townlist section:has(ul) { flex: 0 1 auto; min-height: 148px; }
+#townlist section + section { padding-top: 6px; border-top: 1px solid var(--line); }
+#townlist .top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+#townlist .fold { display: flex; align-items: center; gap: 6px; min-width: 0; height: 34px; padding-right: 6px; font-size: 17px; font-weight: 600; color: var(--gold); }
+#townlist .fold::before { content: "▾"; width: 12px; font-size: 14px; color: var(--soft); } #townlist .fold[aria-expanded=false]::before { content: "▸"; }
+#townlist .fold canvas { width: 26px; height: 26px; }
+#townlist .fold i { min-width: 21px; padding: 0 5px; border-radius: 10px; background: rgb(255 226 160 / .12); color: var(--soft); font: 700 12.5px/20px system-ui, sans-serif; text-align: center; } #townlist .fold i.some { background: #4c9433; color: #fff; }
+#townlist .tabs { gap: 0; } #townlist .tabs button, #townlist .whole { height: 32px; padding: 0 7px; font-size: 14.5px; color: var(--soft); white-space: nowrap; } #townlist .tabs button[aria-selected=true] { color: var(--gold); } #townlist .whole:hover { color: var(--text); }
+#townlist .raiseall { flex: none; height: 38px; border: 0; border-radius: 9px; font-size: 16px; font-weight: 600; color: #21160c; background: linear-gradient(#f0cf7a, #c9983f); }
+#townlist .auto { flex: none; display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 9px; font-size: 15.5px; }
+#townlist .auto canvas { width: 24px; height: 24px; }
+#townlist .auto i { position: relative; width: 38px; height: 20px; border-radius: 10px; background: #1d130b; box-shadow: inset 0 0 0 1px var(--line); } #townlist .auto i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--soft); transition: transform .14s; }
+#townlist .auto[aria-checked=true] i { background: #4c9433; } #townlist .auto[aria-checked=true] i::after { background: #fff; transform: translateX(18px); }
 #townlist button:hover:enabled { border-color: var(--gold); }
 #townlist button:disabled { cursor: default; }
-#townlist .all:disabled { opacity: .4; }
-#townlist ul { min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; display: flex; flex-direction: column; gap: 3px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#townlist .raiseall:disabled { opacity: .4; }
+#townlist ul { flex: 0 1 auto; min-height: 56px; overflow-y: auto; overscroll-behavior: contain; list-style: none; display: flex; flex-direction: column; gap: 3px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 #townlist li { flex: none; display: flex; background: rgb(30 20 12 / .9); border: 1px solid var(--line); border-radius: 9px; }
 #townlist li.ready { border-color: #6fbf44; background: rgb(38 52 22 / .94); }
+#townlist li.age { border-color: var(--gold); }
 #townlist li.member { margin-left: 16px; }
 #townlist .raise { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 6px; text-align: left; border: 1px solid transparent; border-radius: 3px; }
 #townlist .face { position: relative; flex: none; width: 42px; height: 42px; }
@@ -21,5 +36,5 @@
 #townlist .why { font-size: 12.5px; line-height: 1.2; color: var(--soft); }
 #townlist .work { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); }
 #townlist .work .meter { width: 70px; }
-#townlist .side { flex: none; display: flex; flex-direction: column; width: 28px; border-left: 1px solid var(--line); }
-#townlist .side button { flex: 1; min-height: 26px; border: 1px solid transparent; color: var(--soft); }
+#townlist .aside { flex: none; display: flex; flex-direction: column; width: 28px; border-left: 1px solid var(--line); }
+#townlist .aside button { flex: 1; min-height: 26px; border: 1px solid transparent; color: var(--soft); }

@@ -17,7 +17,7 @@ const Persona = { isOpen: false };
   const nameOf = () => Realm.state.me.name ? Words.keep(Realm.state.me.name) : "You";
   const isPerson = picture => { const [type, name] = picture.split(":"); return type === "hero" || type === "unit" && !Figures.RIDERS.has(name) && !Figures.BODIES[name]; };
   /** The picture of a town in a frame with its colour. A person comes near, because the frame is small. */
-  function badge(id, frame = id ? null : Frames.own()) {
+  function badge(id, frame = id ? null : Frames.worn(Frames.own())) {
     const picture = id ? `unit:${RIVALS[id % RIVALS.length]}:${id}` : Realm.state.me.face;
     return h("span", { class: `badge ${isPerson(picture) ? "near" : ""} ${Frames.classOf(frame)}`, ink: colourOf(id) }, pic(picture), Frames.around(frame));
   }
@@ -48,7 +48,7 @@ const Persona = { isOpen: false };
     if (!Persona.isOpen || !Realm.state) return;
     patch(box, h("form", { class: "book persona", onsubmit: save },
       h("header", {}, h("h1", {}, "Your profile"), h("button", { type: "button", class: "plain close", onclick: close }, "Close")),
-      h("div", { class: "self" }, h("span", { class: `badge ${Frames.classOf(frame)}`, ink: colourOf(0) }, pic(face), Frames.around(frame)),
+      h("div", { class: "self" }, h("span", { class: `badge ${Frames.classOf(Frames.worn(frame))}`, ink: colourOf(0) }, pic(face), Frames.around(Frames.worn(frame))),
         h("label", {}, no ? h("strong", { role: "alert" }, no) : h("span", {}, "Name"), h("input", { "aria-label": "Name", type: "text", maxlength: Realm.rules.persona.longest, autocomplete: "off", spellcheck: "false" })), h("button", { class: "main" }, "Save")),
       Frames.section(frame, id => { frame = id; draw(); }), groups().map(([label, list]) => h("section", { key: label }, h("h2", {}, label), h("div", { class: "faces", role: "group", "aria-label": label }, list.map(choice))))));
   }

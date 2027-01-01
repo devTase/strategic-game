@@ -64,6 +64,7 @@ const Topbar = {};
     patch($("helps"), !s.lords[0][2] && [wares, titans]);
   }
 
+  Object.defineProperty(Topbar, "isPhone", { get: () => phone.matches });
   Topbar.draw = () => {
     const s = Realm.state; count(s);
     patch($("top"), h("div", { class: "plate me", key: "me" }, Persona.button(), Levels.town(), h("span", { class: "age", title: `Age ${s.age + 1} of ${Realm.rules.ages.length}` }, Realm.rules.ages[s.age].label)), stock(s), time(s));

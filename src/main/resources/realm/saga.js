@@ -61,10 +61,13 @@ const Saga = { isOpen: false };
   }
   const nameOf = friend => friend.hero ? Realm.rules.heroes[friend.hero].label : Realm.rules.beasts[friend.beast].names[1];
 
+  /** The pass gives most prizes more than one time. */
+  const timesOf = s => s.repeats && CrownPass.isActive() ? Realm.rules.pass.prizes : 1;
   function goods(s) {
+    const times = timesOf(s);
     const loot = now().loot[s.treat]?.map((amount, i) => [amount, i]).filter(([amount]) => amount > 0);
-    if (!loot) return [pic(SIGNS[s.treat]), s.gems > 0 && h("small", {}, s.gems)];
-    return [h("span", { class: "pair" }, loot.map(([, i]) => pic(`stuff:${i}`))), h("small", {}, loot[0][0])];
+    if (!loot) return [pic(SIGNS[s.treat]), s.gems > 0 ? h("small", {}, s.gems * times) : times > 1 && h("small", {}, `×${times}`)];
+    return [h("span", { class: "pair" }, loot.map(([, i]) => pic(`stuff:${i}`))), h("small", {}, loot[0][0] * times)];
   }
 
   /** What gives fame. The tasks of the day are with the merchant. */

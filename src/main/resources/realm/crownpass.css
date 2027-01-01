@@ -1,0 +1,15 @@
+/* The window of the Crown Pass. */
+#crownpass { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(8 5 2 / .6); z-index: 3; } #crownpass[hidden] { display: none; }
+.book.crown { display: flex; flex-direction: column; gap: 14px; width: min(660px, 96vw); border-color: #c8952c; font-variant-numeric: tabular-nums; }
+.book.crown header { display: flex; align-items: center; gap: 12px; } .book.crown header > canvas { width: 46px; height: 46px; margin-right: -4px; }
+.book.crown .purse { display: flex; align-items: center; gap: 5px; margin-left: auto; } .book.crown .purse canvas { width: 20px; height: 20px; } .book.crown header .close { margin-left: 0; }
+.book.crown ul { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.book.crown li { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: rgb(20 13 8 / .5); font-size: 16.5px; line-height: 1.25; }
+.book.crown li canvas { flex: none; width: 42px; height: 42px; } .book.crown li span { flex: 1; }
+.book.crown .main { display: flex; align-items: center; justify-content: center; gap: 6px; } .book.crown .main canvas { width: 20px; height: 20px; }
+.book.crown footer { display: flex; align-items: center; justify-content: flex-end; gap: 14px; } .book.crown footer .main { min-height: 44px; padding: 7px 22px; border-radius: 9px; font-size: 18px; font-weight: 600; } .book.crown .main:disabled { opacity: .45; cursor: default; }
+@media (max-width: 700px), (max-height: 500px) {
+  .book.crown { gap: 8px; padding: 10px 12px 12px; } .book.crown :is(.main, .close) { min-height: 44px; } .book.crown h1 { font-size: 22px; } .book.crown header { gap: 8px; } .book.crown header > canvas { width: 32px; height: 32px; }
+  .book.crown ul { gap: 5px; } .book.crown li { min-height: 50px; padding: 3px 8px; gap: 8px; font-size: 14.5px; line-height: 1.15; } .book.crown li canvas { width: 32px; height: 32px; } .book.crown footer .main { font-size: 16px; }
+}
+@media (max-width: 500px) { .book.crown h1 { font-size: 20px; white-space: nowrap; } .book.crown header .soft { white-space: nowrap; font-size: 14px; } .book.crown .purse { display: none; } .book.crown header .close { margin-left: auto; } .book.crown ul { grid-template-columns: 1fr; } .book.crown footer { flex-direction: column; align-items: stretch; text-align: center; gap: 6px; } }

@@ -156,7 +156,7 @@ final class Might {
     /** Ticks for one piece of work. */
     int pace(Unit unit, Stuff stuff, int pace) {
         Lord lord = realm.lords.get(unit.owner);
-        return (int) Math.round(pace / (1 + bonus(lord) + TOOLS * lord.craft(Craft.TOOLS) + (has(lord, Talent.STEWARD, unit) ? STEWARD : 0) + (realm.powers.has(Power.HARVEST, unit) ? Powers.HARVEST_WORK : 0) + (lord.feastUntil > realm.ticks() ? Goods.FEAST_BONUS : 0) + skill(lord, stuff) + learned(lord, unit, stuff) + realm.stable.knacks.work(unit)) / (realm.tales.isSick(unit) ? Tales.SICK_WORK : 1));
+        return (int) Math.round(pace / (1 + bonus(lord) + TOOLS * lord.craft(Craft.TOOLS) + (has(lord, Talent.STEWARD, unit) ? STEWARD : 0) + (realm.powers.has(Power.HARVEST, unit) ? Powers.HARVEST_WORK : 0) + (lord.feastUntil > realm.ticks() ? Goods.FEAST_BONUS : 0) + skill(lord, stuff) + learned(lord, unit, stuff) + Passes.work(lord) + realm.stable.knacks.work(unit)) / (realm.tales.isSick(unit) ? Tales.SICK_WORK : 1));
     }
 
     private static double skill(Lord lord, Stuff stuff) {

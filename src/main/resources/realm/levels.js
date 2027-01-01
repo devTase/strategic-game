@@ -72,7 +72,7 @@ const Levels = (() => {
     for (const site of own()) {
       const { size } = ruleOf(site), isTown = site === main, isChosen = Realm.selection.has(site.id); if (!isTown && !isChosen && !site.rise && (zoom < FAR || site.structure === "FARM")) continue;
       const [x, py] = toPlane(site.x + size / 2, site.y + size / 2), y = isTown ? py - 116 : py + (site.structure === "FARM" ? 0 : size * 16 - 3); if (!isNear(x, y, 60)) continue;
-      if (site.rise) { const part = 1 - site.rise[0] / site.rise[1], wide = size * 15; g.fillStyle = "rgb(18 11 6 / .9)"; g.fillRect(x - wide / 2 - 1, y + 9 * k, wide + 2, 6); g.fillStyle = "#f0c85a"; g.fillRect(x - wide / 2, y + 9 * k + 1, wide * Math.max(0, Math.min(1, part)), 4); }
+      if (site.rise) { const part = Math.max(0, 1 - site.rise[0] / site.rise[1]), wide = size * 15; g.fillStyle = "rgb(18 11 6 / .9)"; g.fillRect(x - wide / 2 - 1, y + 9 * k, wide + 2, 6); g.fillStyle = "#f0c85a"; g.fillRect(x - wide / 2, y + 9 * k + 1, wide * Math.max(0, Math.min(1, part)), 4); }
       const isReady = isTown && canRise(site) && canPay(site.next);
       plaque(g, x, y - (isReady ? Math.abs(Math.sin(now / 420)) * 4 : 0), (isTown ? 13 : 8.4) * k, site.level, isReady);
     }

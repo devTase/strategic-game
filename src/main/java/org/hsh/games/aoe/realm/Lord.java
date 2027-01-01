@@ -128,6 +128,11 @@ final class Lord implements Serializable {
     /** The steps of each {@link Research} that are complete, and the one that goes on now, or null. */
     int[] studies = new int[Research.values().length];
     Study study;
+    /** The university starts the next research itself when it has no work. */
+    boolean isAutoStudy;
+
+    /** The monthly pass. Only the player can have an active one. */
+    CrownPass pass = new CrownPass();
 
     /** The eggs and the animals from them. */
     List<Egg> eggs = new ArrayList<>();
@@ -231,6 +236,7 @@ final class Lord implements Serializable {
         if (plot == null) plot = new Plot();
         if (decor == null) decor = new Decor();
         if (fair == null) fair = new Fair();
+        if (pass == null) pass = new CrownPass();
         fair.update();
     }
 

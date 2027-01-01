@@ -72,4 +72,62 @@ class LevelViewTest {
         assertTrue(low.levelAt > 0);
         assertEquals(0, high.levelAt);
     }
+
+    private Site building(Structure structure, int dx) {
+        Site site = realm.raise(P, structure, centre.x + dx, centre.y + 12);
+        site.level = 1;
+        return site;
+    }
+
+    private void wood(int amount) {
+        centre.level = 3;
+        Arrays.fill(lord.stock, 0);
+        lord.stock[Stuff.WOOD.ordinal()] = amount;
+    }
+
+    @Test
+    void raiseAllSkipsABuildingThatIsTooExpensive() {
+        Site mill = building(Structure.MILL, 0);
+        Site house = building(Structure.HOUSE, 5);
+        wood(10);
+        assertTrue(realm.execute(P, new Order.Improve(List.of(mill.id, house.id))).ok());
+        assertEquals(0, mill.levelAt);
+        assertTrue(house.levelAt > 0);
+        assertEquals(0, lord.stock[Stuff.WOOD.ordinal()]);
+    }
+
+    @Test
+    void raiseAllIsRefusedWhenTheTownCanPayNothing() {
+        Site mill = building(Structure.MILL, 0);
+        Site camp = building(Structure.LUMBER_CAMP, 5);
+        wood(5);
+        Reply reply = realm.execute(P, new Order.Improve(List.of(mill.id, camp.id)));
+        assertFalse(reply.ok());
+        assertEquals("You need 25 more wood.", reply.text());
+        assertEquals(0, mill.levelAt + camp.levelAt);
+        assertEquals(5, lord.stock[Stuff.WOOD.ordinal()]);
+    }
+
+    @Test
+    void thePriceIsTheReasonAlsoAfterABuildingThatARuleStops() {
+        Site mill = building(Structure.MILL, 0);
+        Site high = building(Structure.HOUSE, 5);
+        high.level = 3;
+        wood(5);
+        assertEquals("You need 25 more wood.", realm.execute(P, new Order.Improve(List.of(mill.id, high.id))).text());
+        assertEquals("Raise the level of your town center first.", realm.execute(P, new Order.Improve(List.of(high.id))).text());
+    }
+
+    @Test
+    void theTownPaysOneTimeForABuildingThatIsTwoTimesInTheOrder() {
+        Site house = building(Structure.HOUSE, 5);
+        wood(100);
+        assertTrue(realm.execute(P, new Order.Improve(List.of(house.id, house.id))).ok());
+        assertEquals(90, lord.stock[Stuff.WOOD.ordinal()]);
+    }
+
+    @Test
+    void anOrderWithoutABuildingIsRefused() {
+        assertEquals("This has no levels.", realm.execute(P, new Order.Improve(List.of())).text());
+    }
 }

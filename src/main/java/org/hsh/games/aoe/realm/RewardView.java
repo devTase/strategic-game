@@ -15,13 +15,14 @@ final class RewardView {
     static Map<String, Object> rules() {
         Map<String, Object> rules = new LinkedHashMap<>();
         rules.put("errand", Duty.GEMS);
+        rules.put("pass", Passes.rules());
         rules.put("medals", Arrays.stream(Medal.values()).map(m -> Map.of("id", m, "label", m.label, "text", m.text, "amounts", Arrays.stream(m.amounts).boxed().toList())).toList());
         rules.put("medalGems", Arrays.stream(Medal.GEMS).boxed().toList());
         Map<String, Object> sagas = new LinkedHashMap<>();
         for (Saga s : Saga.values()) sagas.put(s.name(), Map.of("label", s.label, "text", s.text, "friend", friend(s.friend, s.animal), "last", friend(s.lastFriend, s.lastAnimal)));
         rules.put("sagas", sagas);
         List<Object> steps = new ArrayList<>();
-        for (Step s : Step.ALL) steps.add(Map.of("treat", s.treat(), "label", s.treat().label, "gems", s.gems(), "fame", Step.fame(steps.size() + 1)));
+        for (Step s : Step.ALL) steps.add(Map.of("treat", s.treat(), "label", s.treat().label, "gems", s.gems(), "repeats", s.treat().repeats(), "fame", Step.fame(steps.size() + 1)));
         rules.put("steps", steps);
         rules.put("fame", Map.of("errand", Sagas.ERRAND, "gift", Sagas.GIFT, "more", Step.MORE));
         return rules;
@@ -34,6 +35,7 @@ final class RewardView {
     static Map<String, Object> state(Lord lord) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("daily", daily(lord));
+        view.put("pass", Passes.view(lord));
         view.put("medals", Arrays.stream(Medal.values()).map(m -> List.of(lord.medals[m.ordinal()], m.done(lord))).toList());
         view.put("saga", lord.chronicle == null ? null : saga(lord));
         return view;
