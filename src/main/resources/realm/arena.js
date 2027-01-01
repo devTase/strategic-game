@@ -37,10 +37,10 @@ const Arena = (() => {
     heard = sign;
   }
 
-  function button() {
+  function dockTile() {
     const s = Realm.state, { towns } = s.arena;
-    if (!s.duel && !towns.some(t => t.hero)) return false;
-    return h("button", { key: "arena", class: `hero ${s.duel ? "calls" : ""}`, title: "Arena (J)", "aria-label": s.duel ? "Arena, your people are inside" : "Arena", onclick: open }, pic("sign:arena"));
+    if (!s.duel && !towns.some(t => t.hero)) return null;
+    return { face: "sign:arena", act: open, calls: Boolean(s.duel), note: s.duel ? "Arena, your people are inside" : "Arena" };
   }
 
   function draw() {
@@ -214,5 +214,5 @@ const Arena = (() => {
     requestAnimationFrame(frame);
   }
 
-  return { open, close, draw, receive, button, key, get isOpen() { return isOpen; } };
+  return { open, close, draw, receive, dockTile, key, get isOpen() { return isOpen; } };
 })();

@@ -16,7 +16,7 @@ header { display: flex; align-items: center; font-variant-numeric: tabular-nums;
 .speeds button + button { border-left: 1px solid var(--line); }
 .speeds button[aria-pressed=true] { background: var(--gold); color: #21160c; }
 .plain { border: 1px solid var(--line); border-radius: 4px; }
-.speeds button:hover:not([aria-pressed=true]), .plain:hover, #top .idle:hover { background: var(--wood-light); }
+.speeds button:hover:not([aria-pressed=true]), .plain:hover { background: var(--wood-light); }
 
 .owner i { flex: none; width: 11px; height: 11px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
 .owner { display: flex; align-items: center; gap: 7px; }
@@ -63,8 +63,6 @@ header { display: flex; align-items: center; font-variant-numeric: tabular-nums;
 .hero small { position: absolute; inset: auto 0 2px; text-align: center; font-size: 14px; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 .hero.resting canvas { opacity: .35; filter: grayscale(1); }
 .hero:hover { filter: brightness(1.15); }
-.call { padding: 7px 12px; border: 1px solid var(--gold); border-radius: 4px; background: rgb(30 20 12 / .9); color: var(--gold); }
-.call:hover { background: var(--wood-light); }
 #chosen .wide { flex: 1; min-width: 0; align-items: flex-start; }
 .worn { display: flex; gap: 5px; list-style: none; }
 .worn li { border: 1px solid var(--rare); border-radius: 3px; background: #38271a; }

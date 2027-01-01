@@ -15,20 +15,15 @@ const Dock = {
 
   /** A tile for a window. A number in calls is what waits there, and true calls the player without a number. */
   const tile = (label, face, act, { calls = 0, letter, note } = {}) => ({ label, face, act, calls, letter, note });
-  /** The same from the button of a window, or nothing while this town has no use for the window. */
-  function from(label, button, letter) {
-    if (!button) return null;
-    const parts = button.children.flat(9).filter(Boolean), face = parts.find(x => x.tag === "canvas").props.picture;
-    const count = parts.find(x => x.tag === "b")?.children[0], isCalling = button.props.class.includes("calls");
-    return tile(label, face, button.props.onclick, { calls: typeof count === "number" ? count : isCalling, letter, note: button.props["aria-label"] });
-  }
+  /** The tile of a window that knows itself what waits there, or null while this town has no use for the window. */
+  function tileOf(book, label, letter) { const own = book.dockTile(); return own && { label, letter, ...own }; }
 
   function town(s) {
     return [
-      TownList.own().length > 0 && tile("Buildings", "site:HOUSE", () => turn("buildings"), { calls: TownList.ready().length }),
-      from("Merchant", Merchant.button(), "O"),
-      from("Research", Research.button()),
-      from("Museum", Museum.button(), "I"),
+      TownList.own().length > 0 && tile("Buildings", "site:HOUSE", () => toggleList("buildings"), { calls: TownList.ready().length }),
+      tileOf(Merchant, "Merchant", "O"),
+      tileOf(Research, "Research"),
+      tileOf(Museum, "Museum", "I"),
       s.isAdmin && tile("Admin", "sign:CROWN", () => Admin.open()),
     ];
   }
@@ -45,39 +40,37 @@ const Dock = {
       tile("Heroes", `hero:${s.heroes[0]?.id ?? "ODO"}`, () => Hall.open(ready[0]?.id), { calls: ready.length, letter: "Y" }),
       hasArmy && tile("Squads", "sign:squad", () => Squads.open()),
       hasHall && tile("Missions", "sign:board", () => Missions.open(), { letter: "M" }),
-      from("Inventory", Inventory.button()),
-      from("Companions", Stable.button(), "L"),
+      tileOf(Inventory, "Inventory"),
+      tileOf(Stable, "Companions", "L"),
     ];
   }
 
   function war(s) {
     const bosses = s.bosses.filter(b => b[1] !== "GNASH");
     return [
-      from("Army", Army.button()),
-      from("Arena", Arena.button(), "J"),
-      from("Dungeons", Dungeon.button(), "U"),
+      tileOf(Army, "Army"),
+      tileOf(Arena, "Arena", "J"),
+      tileOf(Dungeon, "Dungeons", "U"),
       s.throne && tile("Black Tower", "sign:throne", () => Throne.select()),
       ...bosses.map(b => tile(Realm.rules.kinds[b[1]].label.split(",")[0], `unit:${b[1]}`, () => Main.toBoss(b))),
     ];
   }
 
-  /** The other towns and the clan are two tiles for one window. Its button counts both, so the towns get what is left. */
+  /** The other towns and the clan are two tiles for one window. */
   function neighbours() {
-    const towns = from("Towns", Council.button(), "N"); if (!towns) return [];
-    const news = Clan.waiting(), show = isClan => { Council.open(); Council.turn(isClan); };
-    return [{ ...towns, act: () => show(false), calls: Math.max(0, towns.calls - news) }, tile("Clan", "sign:sagaflag", () => show(true), { calls: news })];
+    const towns = tileOf(Council, "Towns", "N"); if (!towns) return [];
+    return [towns, tile("Clan", "sign:sagaflag", () => { Council.open(); Council.turn(true); }, { calls: Clan.waiting() })];
   }
-  /** The saga, the story and the event of the week are three tiles for one window. The button of the saga counts the event too. */
+  /** The saga, the story and the event of the week are three tiles for one window. */
   function tales(s) {
-    const saga = from("Saga", Saga.button()), prizes = Jubilee.waiting();
     return [
-      { ...saga, act: () => { Story.isTab = Jubilee.isTab = false; Saga.open(); }, calls: Math.max(0, saga.calls - prizes), note: null },
+      tile("Saga", "sign:saga", () => { Story.isTab = Jubilee.isTab = false; Saga.open(); }, { calls: Saga.waiting() }),
       tile("Story", "talker:OONA", () => Story.open()),
-      s.fair.event && tile("Event", `sign:toy${s.fair.event}`, () => { Jubilee.open(); Jubilee.center(); }, { calls: prizes }),
+      s.fair.event && tile("Event", `sign:toy${s.fair.event}`, () => { Jubilee.open(); Jubilee.center(); }, { calls: Jubilee.waiting() }),
     ];
   }
   const chart = s => s.sea && tile("Chart", "sign:seachart", () => Sea.open(), { calls: Sea.waits() });
-  const ranking = s => s.lords.length > 1 && tile("Ranking", "sign:star", () => turn("ranking"));
+  const ranking = s => s.lords.length > 1 && tile("Ranking", "sign:star", () => toggleList("ranking"));
   const world = s => [...neighbours(), ...tales(s), chart(s), ranking(s)];
 
   /** The groups with at least one tile. A town that has fallen can only look at the others. */
@@ -112,15 +105,15 @@ const Dock = {
   // --- What opens and closes
 
   /** Opens one of the lists at the right, or closes it. */
-  function turn(name) { Dock.list = Dock.list === name ? null : name; close(); TownList.start(); Panel.draw(); TownList.draw(); }
+  function toggleList(name) { Dock.list = Dock.list === name ? null : name; close(); TownList.start(); Panel.draw(); TownList.draw(); }
   function close() { group = null; if (Realm.state) draw(); }
   /** For Escape: closes the last thing that is open here, or returns false. */
   function back() {
-    if (group) close(); else if (Dock.list) turn(Dock.list); else return false;
+    if (group) close(); else if (Dock.list) toggleList(Dock.list); else return false;
     return true;
   }
   /** The first line of a list at the right side: what it shows, and the button that closes it. */
-  const head = (...parts) => h("div", { class: "head", key: "head" }, parts, h("button", { class: "shut", "aria-label": "Close the list", onclick: () => turn(Dock.list) }, "×"));
+  const head = (...parts) => h("div", { class: "head", key: "head" }, parts, h("button", { class: "shut", "aria-label": "Close the list", onclick: () => toggleList(Dock.list) }, "×"));
 
   /** The styles move the other parts of the main screen by what is open now. */
   function arrange() {
@@ -138,5 +131,5 @@ const Dock = {
   }
 
   MapView.canvas.addEventListener("pointerdown", close, { capture: true });
-  Object.assign(Dock, { draw, close, back, turn, head });
+  Object.assign(Dock, { draw, close, back, toggleList, head });
 }

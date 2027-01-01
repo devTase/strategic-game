@@ -8,12 +8,12 @@ const Stable = (() => {
   function close() { isOpen = false; Beasts.forget(); box.hidden = true; }
   const eggOf = rarity => `sign:egg${LEVELS.indexOf(rarity)}`, isReady = egg => egg[2] === 0;
 
-  /** The button on the map. It calls when an egg can hatch. */
-  function button() {
+  /** The tile in the dock. It calls when an egg can hatch. */
+  function dockTile() {
     const { eggs, pets } = Realm.state, count = eggs.filter(isReady).length, next = eggs.find(isReady) ?? eggs[0];
-    if (!eggs.length && !pets.length) return false;
+    if (!eggs.length && !pets.length) return null;
     const pet = pets.find(p => p.unit) ?? pets[0];
-    return h("button", { key: "stable", class: `hero ${count ? "calls" : ""}`, title: "Companions (L)", "aria-label": count ? `Companions, ${count} eggs can hatch` : "Companions", onclick: open }, pic(count || !pet ? eggOf(next[1]) : `pet:${Realm.rules.beasts[pet.beast].kind}:${pet.stage}`), count > 0 && h("b", {}, count));
+    return { face: count || !pet ? eggOf(next[1]) : `pet:${Realm.rules.beasts[pet.beast].kind}:${pet.stage}`, act: open, calls: count, note: count ? `Companions, ${count} eggs can hatch` : "Companions" };
   }
 
   function draw() {
@@ -33,5 +33,5 @@ const Stable = (() => {
       h("button", { class: left ? isPoor ? "poor" : null : "main", onclick: () => Main.order("hatch", id) }, "Hatch", left > 0 && [pic("sign:gem"), gems]));
   }
 
-  return { open, close, draw, button, get isOpen() { return isOpen; } };
+  return { open, close, draw, dockTile, get isOpen() { return isOpen; } };
 })();

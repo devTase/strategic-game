@@ -12,10 +12,10 @@ const Merchant = (() => {
   const isDone = e => !e.isPaid && e.done >= e.amount;
   const number = n => n.toLocaleString("en-US");
 
-  /** The button on the map: how much waits there. */
-  function button() {
+  /** The tile in the dock: how much waits there. */
+  function dockTile() {
     const s = Realm.state, count = s.daily.isGiftReady + s.daily.errands.filter(isDone).length;
-    return h("button", { key: "merchant", class: `hero ${count ? "calls" : ""}`, title: "Merchant (O)", "aria-label": count ? `Merchant, ${count} for you` : "Merchant", onclick: open }, pic("sign:merchant"), count > 0 && h("b", {}, count));
+    return { face: "sign:merchant", act: open, calls: count, note: count ? `Merchant, ${count} for you` : "Merchant" };
   }
 
   function draw() {
@@ -59,5 +59,5 @@ const Merchant = (() => {
       h("span", { class: "cost" }, w.isSold ? "Sold" : [pic(w.gems ? "sign:gem" : "stuff:2"), w.sale > 0 && h("s", {}, number(w.full)), h("strong", {}, number(w.gems || w.gold))])));
   }
 
-  return { open, close, draw, button, get isOpen() { return isOpen; } };
+  return { open, close, draw, dockTile, get isOpen() { return isOpen; } };
 })();

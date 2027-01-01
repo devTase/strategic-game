@@ -9,8 +9,8 @@ const Topbar = {};
   /** The same rule as in hud.css. */
   const phone = matchMedia("(max-width: 700px), (max-height: 500px)");
   const $ = id => document.getElementById(id), pic = (name, props) => Panel.picture(name, props);
-  /** The stock at the last answer, what came in since the last signs, and the signs that the page shows now. */
-  let before = null, won = [0, 0, 0, 0], signs = [], turn = 0, signsAt = 0;
+  /** The stock at the last answer, what came in since the last signs, and the signs that the page shows now. Each round of signs has its number. */
+  let before = null, won = [0, 0, 0, 0], signs = [], round = 0, signsAt = 0;
 
   /** A phone has no room for 12,340, so it shows 12.3k. */
   const number = n => phone.matches && n >= 10000 ? `${(n / 1000).toFixed(n < 100000 ? 1 : 0)}k` : n.toLocaleString("en-US");
@@ -20,13 +20,13 @@ const Topbar = {};
     if (!before || s.isFresh) { before = s.stock; won = [0, 0, 0, 0]; signs = []; return; }
     won = won.map((sum, i) => sum + Math.max(0, s.stock[i] - before[i])); before = s.stock;
     const now = performance.now(); if (now - signsAt < RISE) return;
-    signsAt = now; turn++; signs = won; won = [0, 0, 0, 0];
+    signsAt = now; round++; signs = won; won = [0, 0, 0, 0];
   }
 
   function good(s, amount, i) {
     const name = STUFF[i][0].toUpperCase() + STUFF[i].slice(1);
     return h("div", { class: "stuff", title: `${name}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, pic(`stuff:${i}`), h("b", {}, s.isAdmin ? "∞" : number(amount)), h("small", {}, s.workers[i] || ""),
-      !s.isAdmin && signs[i] > 0 && h("em", { key: turn, "aria-hidden": "true" }, `+${number(signs[i])}`));
+      !s.isAdmin && signs[i] > 0 && h("em", { key: round, "aria-hidden": "true" }, `+${number(signs[i])}`));
   }
   function stock(s) {
     return h("div", { class: "plate stock", key: "stock" }, s.stock.map((amount, i) => good(s, amount, i)),

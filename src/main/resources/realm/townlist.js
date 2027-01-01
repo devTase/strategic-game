@@ -102,7 +102,7 @@ const TownList = {
 
   /** The short list is at its end: it closes after the last work, or shows why the others wait. */
   finish() {
-    if (this.hasRaised) Dock.turn("buildings"); else this.isAll = true;
+    if (this.hasRaised) Dock.toggleList("buildings"); else this.isAll = true;
   },
 
   draw() {
