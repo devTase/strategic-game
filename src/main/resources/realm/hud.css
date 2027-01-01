@@ -114,7 +114,7 @@ body { touch-action: manipulation; -webkit-touch-callout: none; }
 @media (max-width: 1280px) {
   #top { gap: 8px; } #top .me { min-width: 0; padding-right: 12px; } .stuff { padding: 0 6px; gap: 4px; } .stuff canvas { width: 24px; height: 24px; } .stuff b { font-size: 16px; } .stuff small { font-size: 12px; } #top .time button { min-width: 36px; padding: 0 5px; }
 }
-/* The window of the army has its own choices, always in three columns. */
+/* The window of the army gives .choices three columns, and a tale does not want them. */
 #tale .choices { grid-template-columns: none; }
 /* The question of a tale has the place of the small map, so the goal and the season stay free. */
 @media (max-width: 1280px) { #tale.open { left: auto; right: var(--right); transform: none; animation-name: come; } .told #frame { visibility: hidden; } }

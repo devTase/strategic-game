@@ -74,7 +74,7 @@ class HudPageTest {
     }
 
     @Test
-    void theStylesOfTheOldScreenAreGone() throws IOException {
+    void theOldScreenIsGone() throws IOException {
         String index = page("index.html");
         assertFalse(index.contains("<footer"));
         assertFalse(index.contains("id=\"visit\""));

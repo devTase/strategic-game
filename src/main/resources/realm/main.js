@@ -53,8 +53,6 @@ const Main = (() => {
   const PLACED = new Set(["move", "march", "build", "wall", "rally", "land", "lurkto"]);
   /** The end of a wall goes to a tower or a wall in this distance. */
   const GLUE = 1.7;
-  /** A mouse that moves less than this many pixels made a click. */
-  const DRAG = Lasso.LEAST;
   const canvas = MapView.canvas;
   const groups = {}, keys = new Set();
   let game = 0, revision = 0, notices = [], lastNotice = 0, isLost = false, drag = null, lastClick = { at: 0 }, before = performance.now(), refusals = 0, lastIdle = 0, ended = null, told = null;
@@ -207,10 +205,17 @@ const Main = (() => {
   const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0 && !Realm.isTame(u) && u.kind !== "LURKER");
   const chosenSite = () => { const site = Realm.sites.get([...Realm.selection][0]); return site?.owner === 0 ? site : null; };
   function choose(ids) { Realm.selection = new Set(ids); Realm.lair = null; Realm.ghost = null; Realm.isAiming = false; Panel.draw(); }
-  /** Ends the last thing that began: a line, a building on the mouse, a march, or the selection. False if there is nothing. */
+  /** Ends a line that began, or else the building on the mouse or the march. False if there is nothing. */
+  function dropPlan() {
+    if (Realm.ghost?.from) { Realm.ghost.from = null; return true; }
+    if (!Realm.ghost && !Realm.isAiming) return false;
+    Realm.ghost = null; Realm.isAiming = false; Panel.draw(); return true;
+  }
+  /** Ends the last thing that began: a plan, or else the selection. False if there is nothing. */
   function back() {
-    if (Realm.ghost?.from) Realm.ghost.from = null; else if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); } else if (Realm.selection.size || Realm.state.bosses.some(b => b[0] === Realm.lair)) choose([]); else return false;
-    return true;
+    const isPlan = dropPlan(), hasSelection = Realm.selection.size > 0 || Realm.state.bosses.some(b => b[0] === Realm.lair);
+    if (!isPlan && hasSelection) choose([]);
+    return isPlan || hasSelection;
   }
   const ruleOf = u => Realm.rules.kinds[u.kind], isSoldier = u => Boolean(u.hero) || ruleOf(u).isSoldier, canJoin = u => !ruleOf(u).isShip && !ruleOf(u).isTrader && !ruleOf(u).isWorker && u.kind !== "LURKER";
   function aim() { Realm.isAiming = !Realm.isAiming; Realm.ghost = null; Panel.draw(); }
@@ -299,9 +304,10 @@ const Main = (() => {
     }
     if (best) { Realm.ghost.x = best.x; Realm.ghost.y = best.y; }
   }
-  /** The end of a line. With a drag the next wall can start everywhere, and with two clicks it starts where this one ended. */
-  async function endWall(isDrag) {
-    const { from, x, y, structure } = Realm.ghost, builders = chosenUnits().filter(u => u.kind === "VILLAGER");
+  /** The end of a line. With a drag the next wall can start everywhere, and with two clicks it starts where this one ended. A drag that stays on its first tile is only the first click. */
+  async function endLine(isDrag) {
+    const { from, x, y, structure } = Realm.ghost ?? {}; if (!from || isDrag && from[0] === x && from[1] === y) return;
+    const builders = chosenUnits().filter(u => u.kind === "VILLAGER");
     Realm.ghost.from = isDrag ? null : [x, y];
     if (await order("wall", ...from, x, y, list(builders), structure)) Sound.play("order");
   }
@@ -322,8 +328,7 @@ const Main = (() => {
 
   /** The right button: the thing below the mouse decides what the order is. */
   function direct(sx, sy) {
-    if (Realm.ghost?.from) { Realm.ghost.from = null; return; }
-    if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); return; }
+    if (dropPlan()) return;
     const units = chosenUnits(), site = chosenSite(), [x, y] = MapView.toMap(sx, sy);
     const thing = MapView.pick(sx, sy, t => !Realm.selection.has(t.id));
     if (!units.length) {
@@ -409,7 +414,7 @@ const Main = (() => {
     mouse = { x: e.clientX, y: e.clientY };
     if (Realm.ghost) moveGhost(e.clientX, e.clientY);
     if (!drag) return;
-    if (drag.type === "order") { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= DRAG) return; drag.type = "pan"; canvas.classList.add("moving"); }
+    if (drag.type === "order") { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= Lasso.LEAST) return; drag.type = "pan"; canvas.classList.add("moving"); }
     if (drag.type === "pan") MapView.pan(drag.x - e.clientX, drag.y - e.clientY);
     drag.x = e.clientX; drag.y = e.clientY;
     if (drag.type === "box") Lasso.draw(drag);
@@ -417,12 +422,7 @@ const Main = (() => {
   canvas.addEventListener("pointerup", e => {
     const last = drag; drag = null; canvas.classList.remove("moving");
     if (last?.type === "order") { direct(last.x, last.y); return; }
-    if (last?.type === "wall") {
-      const from = Realm.ghost?.from;
-      // One click is only the start of a line.
-      if (from && !(last.isStart && from[0] === Realm.ghost.x && from[1] === Realm.ghost.y)) endWall(last.isStart);
-      return;
-    }
+    if (last?.type === "wall") { endLine(last.isStart); return; }
     if (last?.type === "box" && !Lasso.end(last, e.shiftKey)) click(last.startX, last.startY, e.shiftKey);
   });
   canvas.addEventListener("pointercancel", () => { drag = null; Lasso.box.hidden = true; canvas.classList.remove("moving"); });
@@ -504,5 +504,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { click, direct, moveGhost, build, endWall, march, back, /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
+  return { click, direct, moveGhost, build, endLine, march, back, /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
 })();

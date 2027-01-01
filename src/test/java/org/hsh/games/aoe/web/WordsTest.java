@@ -34,6 +34,7 @@ class WordsTest {
     private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,:]\\d+)*");
     /** A text in the data: a name of a field has a colon after it. */
     private static final Pattern TEXT = Pattern.compile("\"((?:[^\"\\\\]++|\\\\.)*+)\"(:?)");
+    /** The fields with a text that can be one word. */
     private static final Set<String> SHOWN = Set.of("label", "title", "feast", "source");
     private static final Pattern ANSWER = Pattern.compile("(?:Reply\\.no\\(|Tone\\.\\w+, )\"([^\"]+)\"[,)]");
 
@@ -67,6 +68,11 @@ class WordsTest {
         return KEYS.contains(NUMBER.matcher(text).replaceAll("#").toLowerCase().trim());
     }
 
+    /** The other values of the rules are ids and numbers. */
+    private static boolean isForThePlayer(String field, String value) {
+        return (value.contains(" ") || SHOWN.contains(field)) && value.matches(".*[a-z]{2}.*");
+    }
+
     private static long count(String text, String sign) {
         return Pattern.compile(sign).matcher(text).results().count();
     }
@@ -89,8 +95,9 @@ class WordsTest {
         String field = "";
         for (MatchResult found : TEXT.matcher(rules).results().toList()) {
             String text = found.group(1).replace("\\\"", "\"");
-            if (!found.group(2).isEmpty()) field = text;
-            else if ((text.contains(" ") || SHOWN.contains(field)) && text.matches(".*[a-z]{2}.*") && !names.contains(text) && !isKnown(text)) left.add(text);
+            boolean isField = !found.group(2).isEmpty();
+            if (isField) field = text;
+            else if (isForThePlayer(field, text) && !names.contains(text) && !isKnown(text)) left.add(text);
         }
         assertEquals(Set.of(), left);
     }

@@ -96,8 +96,6 @@ const TownList = {
     return h("button", { class: "all", disabled: !all.length || Boolean(this.holdOf(all[0])), onclick: () => this.raise(all) }, "Raise all that you can pay");
   },
 
-  /** The first line of a list at the right side: what it shows, and the button that closes it. */
-  head: (...parts) => h("div", { class: "head", key: "head" }, parts, h("button", { class: "shut", "aria-label": "Close the list", onclick: () => Dock.back() }, "×")),
   tabs() {
     return h("div", { class: "tabs", role: "tablist" }, [["Ready", false], ["All", true]].map(([label, isAll]) => h("button", { key: label, role: "tab", "aria-selected": String(this.isAll === isAll), disabled: !isAll && !this.ready().length, onclick: () => this.turn(isAll) }, label)));
   },
@@ -111,6 +109,6 @@ const TownList = {
     const box = document.getElementById("townlist"), isGone = !this.own().length || Boolean(Realm.state.lords[0][2]);
     if (Dock.list === "buildings" && !isGone && !this.isAll && !this.ready().length) this.finish();
     box.hidden = Dock.list !== "buildings" || isGone; if (box.hidden) return;
-    patch(box, this.head(this.tabs()), h("ul", { key: `list${this.isAll}` }, this.lines()), this.ready().length > 0 && this.raiseAll());
+    patch(box, Dock.head(this.tabs()), h("ul", { key: `list${this.isAll}` }, this.lines()), this.ready().length > 0 && this.raiseAll());
   },
 };

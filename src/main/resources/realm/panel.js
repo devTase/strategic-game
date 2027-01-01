@@ -160,7 +160,7 @@ const Pictures = (() => {
 
 const Panel = (() => {
   const $ = id => document.getElementById(id);
-  const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"], LAST = 14;
+  const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"], DELETE = 14;
   /** The buildings have four pages. */
   const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"], ["WELL", "SPIKES", "OIL_CAULDRON", "BALLISTA", "LIGHTHOUSE", "INFIRMARY", "BEACON"], ["GRANARY", "MUSEUM", "UNIVERSITY", "TAVERN", "TRAINING_YARD", "MENAGERIE", "TREASURY"]];
   const PAGES = [["site:HOUSE", "Buildings for the town"], ["site:BARRACKS", "Buildings for war and sea"], ["site:WELL", "Buildings to protect the town"], ["site:GRANARY", "Buildings for stores, heroes and animals"]];
@@ -249,7 +249,7 @@ const Panel = (() => {
     if (site?.built === 1 && site.structure === "MUSEUM") put(0, { picture: "sign:museum", label: "Museum", text: "Maps, collections and medals", act: () => Museum.open() });
     if (site?.built === 1 && site.structure === "UNIVERSITY") put(0, Research.order());
     if (!units.length) { if (site) { Works.orders(site, put); Levels.orders(site, put); } Lurker.orders(site, put); }
-    if (units.length || site) put(14, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
+    if (units.length || site) put(DELETE, { picture: "sign:remove", label: units.length && units.every(u => u.hero) ? "Send to the hall" : "Delete", act: () => Main.remove() });
     return list;
   }
 
@@ -271,23 +271,23 @@ const Panel = (() => {
   }
 
   /** A look for an order that the player cannot give now. */
-  function moodOf(order) {
-    if (order.lock || order.isDone) return order.lock ? "locked" : "done";
-    return order.price && !order.isPart && !canPay(order.price) || order.gems > Realm.state.gems || order.needs || order.isWaiting ? "poor" : "";
-  }
+  const moodOf = order => order.lock ? "locked" : order.isDone ? "done" : isTooDear(order) || order.needs || order.isWaiting ? "poor" : "";
+  const isTooDear = order => order.price && !order.isPart && !canPay(order.price) || order.gems > Realm.state.gems;
+  const pips = ([done, all]) => h("span", { class: "pips" }, Array.from({ length: all }, (_, i) => h("i", { class: i < done ? "on" : null })));
   function orderButton(order) {
     return h("button", { key: order.picture + order.label, class: `order ${moodOf(order)}`, "aria-label": order.label, "aria-pressed": order.isOn == null ? null : String(order.isOn),
       onclick: e => run(order, e.shiftKey), onpointerenter: () => { tip = order.slot; drawTip(); }, onpointerleave: () => { tip = null; drawTip(); } },
-      picture(order.picture + (order.picture.startsWith("site") ? `:${Realm.state.age}` : "")), h("kbd", {}, KEYS[order.slot]), order.mark && h("em", {}, order.mark), order.pips && h("span", { class: "pips" }, Array.from({ length: order.pips[1] }, (_, k) => h("i", { class: k < order.pips[0] ? "on" : null }))));
+      picture(order.picture + (order.picture.startsWith("site") ? `:${Realm.state.age}` : "")), h("kbd", {}, KEYS[order.slot]), order.mark && h("em", {}, order.mark), order.pips && pips(order.pips));
   }
+  const columnsFor = count => count < 5 ? 2 : count < 7 ? 3 : count < 9 ? 4 : 5;
 
   /** Delete stands apart, so it never comes below the mouse when another order goes away. */
   function drawOrders() {
     shown = orders();
-    const slots = KEYS.map((_, i) => shown.find(o => o.slot === i)).filter(Boolean), list = slots.filter(o => o.slot !== LAST), columns = [2, 2, 2, 2, 2, 3, 3, 4, 4][list.length] ?? 5;
-    $("orders").style.setProperty("--columns", columns); $("orders").style.setProperty("--half", Math.ceil(list.length / 2));
+    const inOrder = KEYS.map((_, i) => shown.find(o => o.slot === i)).filter(Boolean), list = inOrder.filter(o => o.slot !== DELETE);
+    $("orders").style.setProperty("--columns", columnsFor(list.length)); $("orders").style.setProperty("--half", Math.ceil(list.length / 2));
     patch($("orders"), list.map(orderButton));
-    patch($("rail"), h("button", { key: "end", class: "end", title: "End the selection", "aria-label": "End the selection", onclick: () => Main.back() }, "×"), slots.filter(o => o.slot === LAST).map(orderButton));
+    patch($("rail"), h("button", { key: "end", class: "end", title: "End the selection", "aria-label": "End the selection", onclick: () => Main.back() }, "×"), inOrder.filter(o => o.slot === DELETE).map(orderButton));
     drawTip();
   }
 

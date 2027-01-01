@@ -28,67 +28,109 @@ const Lasso = {
   let mode = null, first = null, timer = 0, isLineStart = false;
 
   const isHeld = () => !ring.hidden;
-  function wait(finger) {
-    mode = "wait"; clearTimeout(timer);
-    timer = setTimeout(() => { if (mode !== "wait") return; Object.assign(ring.style, { left: `${finger.x}px`, top: `${finger.y}px` }); ring.hidden = false; navigator.vibrate?.(12); }, HOLD);
+  function hold({ x, y }) {
+    if (mode !== "wait") return;
+    Object.assign(ring.style, { left: `${x}px`, top: `${y}px` }); ring.hidden = false;
+    navigator.vibrate?.(12);
   }
-  function stop() { clearTimeout(timer); ring.hidden = true; Lasso.box.hidden = true; }
+  function endHold() { clearTimeout(timer); ring.hidden = true; }
+  function stop() { endHold(); Lasso.box.hidden = true; }
+
+  // --- A finger comes
 
   function down(e) {
     if (!Realm.state) return;
     canvas.setPointerCapture(e.pointerId);
-    const finger = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }; fingers.set(e.pointerId, finger);
-    if (fingers.size > 1) { if (mode === "line" && isLineStart) Realm.ghost.from = null; stop(); mode = fingers.size === 2 ? "zoom" : "rest"; return; }
+    const finger = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
+    fingers.set(e.pointerId, finger);
+    if (fingers.size > 1) { interrupt(); return; }
     first = finger;
-    if (!Realm.ghost) { wait(finger); return; }
-    Main.moveGhost(finger.x, finger.y); mode = "place";
-    if (!Realm.isLine(Realm.ghost.structure)) return;
-    mode = "line"; isLineStart = !Realm.ghost.from; if (isLineStart) Realm.ghost.from = [Realm.ghost.x, Realm.ghost.y];
+    if (Realm.ghost) startBuilding(finger); else wait(finger);
   }
+  /** One more finger ends what the first one did. */
+  function interrupt() {
+    if (mode === "line" && isLineStart) Realm.ghost.from = null;
+    stop(); mode = fingers.size === 2 ? "zoom" : "rest";
+  }
+  function startBuilding({ x, y }) {
+    Main.moveGhost(x, y);
+    if (!Realm.isLine(Realm.ghost.structure)) { mode = "place"; return; }
+    mode = "line"; isLineStart = !Realm.ghost.from;
+    if (isLineStart) Realm.ghost.from = [Realm.ghost.x, Realm.ghost.y];
+  }
+  function wait(finger) {
+    mode = "wait"; clearTimeout(timer);
+    timer = setTimeout(() => hold(finger), HOLD);
+  }
+
+  // --- A finger moves
 
   /** Two fingers hold the same two places of the map. */
   function zoom(finger, x, y) {
     const other = [...fingers.values()].find(f => f !== finger), gap = (a, b) => Math.max(20, Math.hypot(a - other.x, b - other.y));
-    const midX = (finger.x + other.x) / 2, midY = (finger.y + other.y) / 2, factor = gap(x, y) / gap(finger.x, finger.y);
-    MapView.pan(midX - (x + other.x) / 2, midY - (y + other.y) / 2); MapView.zoom(factor, (x + other.x) / 2, (y + other.y) / 2);
+    const oldX = (finger.x + other.x) / 2, oldY = (finger.y + other.y) / 2, newX = (x + other.x) / 2, newY = (y + other.y) / 2;
+    const factor = gap(x, y) / gap(finger.x, finger.y);
+    MapView.pan(oldX - newX, oldY - newY); MapView.zoom(factor, newX, newY);
+  }
+
+  /** The finger no longer waits. What it does now begins at the place where it came down. */
+  function startMoving(finger) {
+    mode = isHeld() ? "box" : "move"; endHold();
+    finger.x = finger.startX; finger.y = finger.startY;
   }
 
   function move(e) {
     const finger = fingers.get(e.pointerId); if (!finger) return;
     const { clientX: x, clientY: y } = e;
     if (mode === "zoom") zoom(finger, x, y);
-    if (mode === "wait" && Math.hypot(x - finger.startX, y - finger.startY) > STILL) { mode = isHeld() ? "box" : "move"; clearTimeout(timer); ring.hidden = true; finger.x = finger.startX; finger.y = finger.startY; }
+    if (mode === "wait" && Math.hypot(x - finger.startX, y - finger.startY) > STILL) startMoving(finger);
     if (mode === "move") MapView.pan(finger.x - x, finger.y - y);
     finger.x = x; finger.y = y;
     if (mode === "box") Lasso.draw(finger);
     if ((mode === "place" || mode === "line") && Realm.ghost) Main.moveGhost(x, y);
   }
 
+  // --- A finger goes
+
+  function lift(e) { fingers.delete(e.pointerId); mode = fingers.size ? "rest" : null; }
+  function cancel(e) { lift(e); stop(); }
+
   function up(e) {
-    const finger = fingers.get(e.pointerId), last = mode, held = isHeld(); if (!finger) return;
-    fingers.delete(e.pointerId); mode = fingers.size ? "rest" : null;
-    if (finger !== first || last === "zoom" || last === "rest") { stop(); return; }
-    clearTimeout(timer); ring.hidden = true;
+    const finger = fingers.get(e.pointerId); if (!finger) return;
+    const last = mode, wasHeld = isHeld();
+    if (finger !== first || last === "zoom" || last === "rest") { cancel(e); return; }
+    lift(e); endHold();
     if (last === "box") Lasso.end(finger, false);
-    else if (last === "wait") held ? Main.direct(finger.x, finger.y) : tap(finger.x, finger.y);
+    else if (last === "line") Main.endLine(isLineStart);
     else if (last === "place" && Realm.ghost) Main.build(false);
-    else if (last === "line" && Realm.ghost?.from && !(isLineStart && Realm.ghost.from[0] === Realm.ghost.x && Realm.ghost.from[1] === Realm.ghost.y)) Main.endWall(isLineStart);
+    else if (last === "wait" && wasHeld) Main.direct(finger.x, finger.y);
+    else if (last === "wait") tap(finger.x, finger.y);
   }
-  function cancel(e) { fingers.delete(e.pointerId); mode = fingers.size ? "rest" : null; stop(); }
 
   /** With own people selected a tap on the ground, on an enemy or on something to gather is an order. All other things are selected. */
   function tap(x, y) {
     if (Realm.isAiming) { Main.march(x, y, false); return; }
-    const thing = MapView.pick(x, y), units = Main.chosenUnits(), isFood = thing?.growth || thing?.structure === "FARM" && thing.owner === 0 && units.some(u => u.kind === "VILLAGER");
-    const isEnemy = thing && thing.owner !== undefined && thing.structure !== "RUIN" && Realm.isEnemy(0, thing.owner), isLurker = [...Realm.selection].some(id => Realm.units.get(id)?.kind === "LURKER");
-    if (units.length && (!thing || isFood || isEnemy) || isLurker && !thing) Main.direct(x, y); else Main.click(x, y, false);
+    const thing = MapView.pick(x, y), units = Main.chosenUnits();
+    const isOrder = thing ? units.length && (isWork(thing, units) || isFoe(thing)) : units.length || isLurkerChosen();
+    if (isOrder) Main.direct(x, y); else Main.click(x, y, false);
   }
+  const isWork = (thing, units) => thing.growth || thing.structure === "FARM" && thing.owner === 0 && units.some(u => u.kind === "VILLAGER");
+  const isFoe = thing => thing.owner !== undefined && thing.structure !== "RUIN" && Realm.isEnemy(0, thing.owner);
+  const isLurkerChosen = () => [...Realm.selection].some(id => Realm.units.get(id)?.kind === "LURKER");
 
   // These listeners come before the ones of the mouse, and a finger never gets to them.
-  for (const [name, act] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", cancel]]) canvas.addEventListener(name, e => { if (e.pointerType !== "touch") return; e.stopImmediatePropagation(); act(e); }, { capture: true });
+  for (const [name, act] of [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", cancel]]) {
+    canvas.addEventListener(name, e => {
+      if (e.pointerType !== "touch") return;
+      e.stopImmediatePropagation(); act(e);
+    }, { capture: true });
+  }
 
   /** A finger that holds still on an order shows its price, and it does not give the order. */
   const orders = document.getElementById("orders"); let pressedAt = 0;
   orders.addEventListener("pointerdown", e => { pressedAt = e.pointerType === "touch" ? performance.now() : 0; }, { capture: true });
-  orders.addEventListener("click", e => { if (pressedAt && performance.now() - pressedAt > HOLD) { e.stopPropagation(); e.preventDefault(); } pressedAt = 0; }, { capture: true });
+  orders.addEventListener("click", e => {
+    if (pressedAt && performance.now() - pressedAt > HOLD) { e.stopPropagation(); e.preventDefault(); }
+    pressedAt = 0;
+  }, { capture: true });
 }
