@@ -120,6 +120,7 @@ Words.add({
   "Lofi": "Lofi",
   "Medieval": "Medieval",
   "Continue": "Continuar",
+  "Help": "Ajuda",
   "Sound off": "Som desligado",
   "Move to the world": "Mudar para o mundo",
   "New game": "Novo jogo",

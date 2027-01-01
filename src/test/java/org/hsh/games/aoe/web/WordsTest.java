@@ -137,8 +137,8 @@ class WordsTest {
 
     @Test
     void theMenuChangesTheLanguage() throws IOException {
-        String panel = text(PAGE.resolve("panel.js"));
-        assertTrue(panel.contains("[\"pt\", \"Português\"], [\"en\", \"English\"]"));
+        String settings = text(PAGE.resolve("help.js"));
+        assertTrue(settings.contains("[\"pt\", \"Português\"], [\"en\", \"English\"]"));
         assertTrue(text(PAGE.resolve("words.js")).contains("localStorage.getItem(\"language\") ?? \"pt\""));
     }
 }

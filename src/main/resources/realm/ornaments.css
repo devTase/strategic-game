@@ -11,7 +11,7 @@
 
 .clothes { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
 .clothes > div { display: grid; grid-template-columns: 1.6fr repeat(8, 1fr) repeat(8, 1.6fr); align-items: center; gap: 4px; }
-.clothes > div button { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #49331f; overflow: hidden; }
+.clothes > div button { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #353637; overflow: hidden; }
 .clothes > div button:hover { border-color: var(--gold); }
 .clothes > div button[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .clothes > div canvas { width: 100%; height: 100%; display: block; }

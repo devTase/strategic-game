@@ -111,14 +111,14 @@ const Hall = (() => {
       h("span", { class: "words" }, h("small", {}, small), h("b", {}, big), h("span", {}, text), p.find && h("ul", { class: "loot" }, goodsOf(p)))));
     Sound.play(beast ? "hatch" : p.find ? "chest3" : `chest${number}`);
   }
-  const goodsOf = p => p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0).map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`));
+  const goodsOf = p => p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0).map(([amount, picture]) => h("li", {}, pic(picture), `+${amount.toLocaleString("en-US")}`));
 
   /** What a group brings home from a dungeon. */
   function showDen(p, den) {
     const goods = p.loot.map((amount, i) => [amount, `stuff:${i}`]).concat([[p.gems, "sign:gem"]]).filter(([amount]) => amount > 0);
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: `find ${p.isLost ? "COMMON lost" : "EPIC"}`, onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(`growth:${den}`),
-      h("span", { class: "words" }, h("small", {}, p.isLost ? "Nobody comes back" : p.fallen ? `${p.fallen} fallen` : "Everybody is back"), h("b", {}, p.title), !p.isLost && h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`))))));
+      h("span", { class: "words" }, h("small", {}, p.isLost ? "Nobody comes back" : p.fallen ? `${p.fallen} fallen` : "Everybody is back"), h("b", {}, p.title), !p.isLost && h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount.toLocaleString("en-US")}`))))));
     Sound.play(p.isLost ? "warn" : "chest1");
   }
 
@@ -130,7 +130,7 @@ const Hall = (() => {
     const season = Realm.rules.seasons.find(s => s.feast === p.title), isNight = / waves$/.test(p.title), large = boss ? `unit:${boss}` : season ? `sign:${season.id}` : isNight ? "sign:moon" : goods[0][1];
     $("prize").hidden = false;
     patch($("prize"), h("button", { key: p.number, class: `find ${boss || isNight ? "LEGENDARY" : "RARE"}`, onclick: () => { shown = null; $("prize").hidden = true; } }, h("span", { class: "rays" }), pic(large),
-      h("span", { class: "words" }, h("b", {}, p.title), h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount}`))))));
+      h("span", { class: "words" }, h("b", {}, p.title), h("ul", { class: "loot" }, goods.map(([amount, picture]) => h("li", {}, pic(picture), `+${amount.toLocaleString("en-US")}`))))));
     Sound.play(boss || isNight || season ? "triumph" : "coin");
   }
 

@@ -395,16 +395,17 @@ const Panel = (() => {
     patch($("notices"), list.map(n => h("li", { key: n.key, class: n.tone }, n.x >= 0 ? h("button", { onclick: () => MapView.look(n.x, n.y) }, n.text) : n.text)));
   }
 
+  /** It starts short each time. The keys begin at the button to go on, and a choice does not take them away. */
   function menu(isOpen) {
-    const box = $("menu"); box.hidden = !isOpen;
+    const box = $("menu"), isFresh = box.hidden, again = () => menu(true);
+    box.hidden = !isOpen;
     if (!isOpen) return;
-    patch(box, h("div", {}, h("h1", {}, "Hearth and Crown"), h("dl", {}, Help.lines().flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
-      h("div", { class: "volumes" }, [["effects", "Sounds"], ["music", "Music"]].map(([name, label]) => h("label", {}, label, h("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round(Sound.volume[name] * 100), oninput: e => { Sound.set(name, e.target.value / 100); $("menu").querySelector(".mute").textContent = Words.say("Sound on"); }, onchange: () => name === "effects" && Sound.play("coin") }))),
-        h("div", { class: "speeds", role: "group", "aria-label": "Style of the music" }, [["LOFI", "Lofi"], ["FOLK", "Medieval"]].map(([style, label]) => h("button", { "aria-pressed": String(Music.style === style), onclick: () => { Music.style = style; menu(true); } }, label))),
-        h("div", { class: "speeds", role: "group", "aria-label": "Language" }, [["pt", "Português"], ["en", "English"]].map(([id, label]) => h("button", { lang: id, "aria-pressed": String(Words.language === id), onclick: () => Words.language !== id && Words.turn(id) }, Words.keep(label))))),
-      h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { class: "mute", onclick: () => { Sound.toggle(); menu(true); } }, Sound.isOn ? "Sound on" : "Sound off"),
-        Topbar.isPhone && Town3.button(() => menu(true)), Realm.state.canMove && h("button", { onclick: offer }, "Move to the world"), h("button", { onclick: ask }, "New game"))));
-    box.querySelector(".main").focus();
+    if (isFresh) Help.isOpen = false;
+    patch(box, h("div", { class: "start" }, h("h1", {}, "Hearth and Crown"),
+      h("div", { class: "row" }, h("button", { class: "main", onclick: () => menu(false) }, "Continue"), h("button", { onclick: ask }, "New game"),
+        Realm.state.canMove && h("button", { onclick: offer }, "Move to the world"), Topbar.isPhone && Town3.button(again)),
+      Help.settings(again), Help.part(again)));
+    if (isFresh) box.querySelector(".main").focus();
   }
   /** A town from the first version can go to the large map with everything that it has. */
   /** The town can go to the world, and the player did not say no before. */
@@ -418,7 +419,7 @@ const Panel = (() => {
 
   /** After some time without the player. */
   function welcome(away) {
-    const gains = away.stock.map((amount, i) => amount > 0 && h("li", {}, picture(`stuff:${i}`), `+${amount}`));
+    const gains = away.stock.map((amount, i) => amount > 0 && h("li", {}, picture(`stuff:${i}`), `+${amount.toLocaleString("en-US")}`));
     $("menu").hidden = false;
     patch($("menu"), h("div", { class: "end" }, picture("site:TOWN_CENTER:" + Realm.state.age), h("h1", {}, "Welcome back"), h("p", {}, `You were away for ${span(away.seconds * Realm.rules.ticksPerSecond)}. ${gains.some(Boolean) ? "Your villagers brought this home:" : "Your town was quiet."}`),
       gains.some(Boolean) && h("ul", { class: "gains" }, gains),
