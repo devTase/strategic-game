@@ -74,7 +74,7 @@ class DeepBattlePageTest {
     @DisplayName("The first great battle opens in 3D without the internet")
     void theFirstGreatBattleOpensWithoutTheInternet() throws IOException {
         for (String file : deepScripts()) assertFalse(text(file).contains("://"), file);
-        String users = text("war3land.js") + text("war3crowd.js") + text("town3paint.js");
+        String users = text("war3land.js") + text("war3crowd.js") + text("town3paint.js") + text("town3beasts.js");
         for (String file : assets()) {
             String name = file.substring(file.lastIndexOf('/') + 1).replace(".webp", "");
             assertTrue(users.contains("\"" + name + "\"") || users.contains(file), "nobody uses " + file);

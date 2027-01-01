@@ -1,6 +1,7 @@
 package org.hsh.games.aoe.web;
 
 import org.hsh.games.aoe.Storage;
+import org.hsh.games.aoe.realm.Kind;
 import org.hsh.games.aoe.realm.Structure;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -9,6 +10,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.EnumSet;
@@ -103,6 +106,50 @@ class DeepTownPageTest {
     }
 
     @Test
+    @DisplayName("Each person, animal and monster has a body in 3D and is not a flat picture")
+    void eachKindHasABody() throws IOException {
+        String bodies = line("town3folk.js", "list(\"WORKER\"") + line("town3folk.js", "list(\"BOW\"") + line("town3folk.js", "STAFF = new Set(");
+        String beasts = text("town3beasts.js");
+        String fleet = text("town3fleet.js");
+        for (Kind kind : Kind.values()) {
+            boolean isBeast = beasts.contains(" " + kind + ": beast(");
+            assertTrue(isBeast || bodies.contains("\"" + kind + "\"") || fleet.contains(kind + ":"), "no body for " + kind);
+        }
+    }
+
+    @Test
+    @DisplayName("Each animal and monster has its model with all movements")
+    void eachBeastHasItsModel() throws IOException {
+        assertTrue(files.contains("war3/beasts.bin"));
+        String models = head("war3/beasts.bin");
+        List<String> used = find("beast\\(\"([A-Z_]+)\"", text("town3beasts.js"));
+        assertTrue(used.size() > 30, "the animals, giants, bosses and birds have their own models");
+        for (String model : used) assertTrue(models.contains("\"" + model + "\":{\"bones\""), "no model " + model);
+        for (String clip : List.of("STAND", "WALK", "HIT", "DIE")) assertEquals(used.size(), countOf(clip, models), "each model can " + clip);
+        assertEquals(used.size() - 1, countOf("RUN", models), "only the great dragon flies and does not run");
+    }
+
+    private static int countOf(String clip, String models) {
+        return models.split("\"name\":\"" + clip + "\"", -1).length - 1;
+    }
+
+    @Test
+    @DisplayName("The great dragon flies from place to place, and its fire comes from its mouth")
+    void theGreatDragonFliesAndBreathesFire() throws IOException {
+        String dragon = line("town3beasts.js", "DRAGON: beast(");
+        assertTrue(dragon.contains("leap:") && dragon.contains("mouth:"));
+        assertTrue(line("town3marks.js", "isFire(s.by)").contains("this.stage.breathe("));
+        assertTrue(line("town3stage.js", "this.breaths) for").contains("this.air.blow("));
+    }
+
+    @Test
+    @DisplayName("A tame animal of 3D grows with its stage")
+    void aTameAnimalGrows() throws IOException {
+        assertTrue(line("town3beasts.js", "const sizeOf").contains("GROWN[unit.stage]"));
+        assertTrue(line("town3folk.js", "let one = this.people.get").contains("one.stage === unit.stage"), "a new stage gives a new look");
+    }
+
+    @Test
     @DisplayName("Both buttons of the mouse together turn the camera in the town and in the battle")
     void bothButtonsTurnTheCamera() throws IOException {
         String town = text("town3.js");
@@ -157,6 +204,13 @@ class DeepTownPageTest {
 
     private static String text(String file) throws IOException {
         return new String(bytes(file), StandardCharsets.UTF_8);
+    }
+
+    /** The text at the start of a file with models: the names of the models, their movements and the places of the numbers. */
+    private static String head(String file) throws IOException {
+        byte[] all = bytes(file);
+        int length = ByteBuffer.wrap(all).order(ByteOrder.LITTLE_ENDIAN).getInt();
+        return new String(all, Integer.BYTES, length, StandardCharsets.UTF_8);
     }
 
     private static byte[] bytes(String file) throws IOException {

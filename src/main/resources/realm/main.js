@@ -93,7 +93,7 @@ const Main = (() => {
     for (const [tick, id, kind, owner, x, y, gold] of s.fallen) if (!Realm.fallen.has(id) && s.tick - tick < 8 && kind !== "DEER") {
       if (gold) Realm.gains.push({ x, y, gold, at: now });
       MapView.noise(Figures.SHIPS.has(kind) ? "splash" : "fall", x, y); if (gold) MapView.noise("coin", x, y);
-      Realm.fallen.set(id, { id, kind, hero: Realm.units.get(id)?.hero, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
+      Realm.fallen.set(id, { id, kind, hero: Realm.units.get(id)?.hero, stage: Realm.units.get(id)?.stage, owner, x, y, heading: Realm.units.get(id)?.heading ?? 0, at: now });
     }
     const seen = new Set();
     for (const [id, owner, kind, x, y, hp, task, walks, target, load, amount, hero, level, maxHp, stage] of s.units) {

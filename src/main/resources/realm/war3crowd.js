@@ -12,7 +12,7 @@
   const numbers = { at: [Float32Array, 3, false], normal: [Int8Array, 4, true], colour: [Uint8Array, 4, true], joint: [Uint8Array, 4, false], weight: [Uint8Array, 4, true], look: [Int8Array, 4, false] };
   const NAMES = { at: "position", normal: "normal", colour: "aShade", joint: "aJoint", weight: "aWeight", look: "aLook" };
 
-  /** Reads `figures.bin`: the length of a text, the text with all places, and the numbers. */
+  /** Reads a file with models: the length of a text, the text with all places, and the numbers. */
   function read(buffer) {
     const length = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))), first = 4 + length, part = (Type, [at, count]) => new Type(buffer, first + at, count);
     return new Map(Object.entries(head.kinds).map(([name, kind]) => {
@@ -34,9 +34,10 @@
     return texture;
   }
 
-  async function load() {
-    const answer = await fetch("war3/figures.bin"); if (!answer.ok) throw new Error(`figures.bin: ${answer.status}`);
-    kinds = read(await answer.arrayBuffer()); noise = spots();
+  /** Adds the models of one file. The soldiers are there first, and the town brings its animals later. */
+  async function load(file = "war3/figures.bin") {
+    const answer = await fetch(file); if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
+    kinds = new Map([...kinds ?? [], ...read(await answer.arrayBuffer())]); noise ??= spots();
   }
 
   /** A list of soldiers of one kind at one distance. It grows when more of them come. */

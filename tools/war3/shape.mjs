@@ -3,7 +3,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { V } from './rig.mjs';
 
 /** What the shader paints. The same numbers are in `war3shader.js`. */
-export const SKIN = 0, HAIR = 1, WOOL = 2, TEAM = 3, MAIL = 4, IRON = 5, LEATHER = 6, WOOD = 7, SHIELD = 8, COAT = 9, HORN = 10, LINEN = 11, CHEST = 12, GLOW = 13;
+export const SKIN = 0, HAIR = 1, WOOL = 2, TEAM = 3, MAIL = 4, IRON = 5, LEATHER = 6, WOOD = 7, SHIELD = 8, COAT = 9, HORN = 10, LINEN = 11, CHEST = 12, GLOW = 13, FUR = 14, SCALE = 15, ROCK = 16, PLAIN = 17, EMBER = 18, LAVA = 19, HIDE = 20;
 /** Parts that only some of the soldiers have. Group 0 is always there. */
 export const HELMET = 1, BARE = 2, CLOAK = 3, BEARD = 4, SWORD = 5, AXE = 6, HOOD = 7;
 
@@ -29,7 +29,7 @@ export class Shape {
     for (let j = 0; j <= high; j++) for (let i = 0; i <= wide; i++) shape.vertices.push(vertex(place(i / wide, j / high), look, i / wide, j / high));
     for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) { const a = j * (wide + 1) + i, b = a + wide + 1; shape.faces.push(a, b, a + 1, a + 1, b, b + 1); }
     shape.smooth();
-    if (isTwoSided) shape.add(shape.back());
+    if (isTwoSided) { shape.add(shape.back()); shape.isSheet = true; }
     return shape;
   }
   /** Turns a line of [radius, height] around the axis Y. The line goes down, so the outside is what people see. */
@@ -59,7 +59,7 @@ export class Shape {
   }
   turn(q) { for (const v of this.vertices) { v.at.applyQuaternion(q); v.normal.applyQuaternion(q); } return this; }
   move(x, y, z) { for (const v of this.vertices) v.at.add(V(x, y, z)); return this; }
-  each(change) { for (const v of this.vertices) Object.assign(v, change(v)); return this; }
+  each(change) { this.vertices.forEach((v, i) => Object.assign(v, change(v, i))); return this; }
 
   /** Normals from the faces. Vertices at the same place share one, if {@code isRound}. */
   smooth(isRound = true) {
@@ -85,6 +85,12 @@ export class Shape {
     const shape = new Shape(), places = new Map();
     for (const f of faces) { if (!places.has(f)) { places.set(f, shape.vertices.length); shape.vertices.push(this.vertices[f]); } shape.faces.push(places.get(f)); }
     return shape;
+  }
+  /** As {@code simpler}, but a sheet gets simpler on one side, and the other side is its copy. Together they would fall into holes. */
+  thinner(count) {
+    if (!this.isSheet || this.faces.length / 3 <= count) return this.simpler(count);
+    const front = new Shape(); front.vertices = this.vertices.slice(0, this.vertices.length / 2); front.faces = this.faces.slice(0, this.faces.length / 2);
+    const shape = new Shape(); shape.add(front.simpler(Math.max(2, count / 2))); return shape.add(shape.back());
   }
 }
 

@@ -10,6 +10,7 @@ All models and pictures have the licence CC0 1.0 (public domain, <https://creati
 | `figures.bin`: deer | Quaternius (<https://poly.pizza/m/T6Cs7tmMHJ>) |
 | `figures.bin`: wolf | Quaternius (<https://poly.pizza/m/P1gU3Qkr9r>) |
 | `figures.bin`: helmets, shields, weapons, cloaks, tools, loads and machines | our own code (`gear.mjs`, `village.mjs`, `engine.mjs`) |
+| `beasts.bin`: animals, giants, monsters, dragons and birds | our own code (`beasts.mjs` and its files). Only the movements of giants come from the library of `figures.bin` |
 | `grass.webp`, `grass-normal.webp` | Poly Haven: Leafy Grass (<https://polyhaven.com/a/leafy_grass>) |
 | `dry.webp` | Poly Haven: Withered Grass (<https://polyhaven.com/a/withered_grass>) |
 | `mud.webp`, `mud-normal.webp` | Poly Haven: Brown Mud 03 (<https://polyhaven.com/a/brown_mud_03>) |

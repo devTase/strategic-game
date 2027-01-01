@@ -62,10 +62,19 @@
       }
     }
 
+    /** Who hits the ground throws up dust around the place. */
+    quake({ toX, toY }) { for (let i = 0; i < 9; i++) this.stage.kick(toX + Math.cos(i * .7) * (.4 + i % 3 * .4), toY + Math.sin(i * .7) * (.4 + i % 3 * .4), 3); }
+    /** The rays of monsters start at the head, which is in front of the body. */
+    beastly(s, t) {
+      const { lens } = this, { high, ahead } = Town3.Beasts.mouthOf(s.by), dx = s.toX - s.fromX, dy = s.toY - s.fromY, first = Math.min(.6, ahead / Math.max(.1, Math.hypot(dx, dy)));
+      const size = lens.scaleAt(...lens.land.toUnits(s.toX, s.toY)) * METRE;
+      return Town3.Beasts.shot(this.g, s, t, q => { const way = first + (1 - first) * q; return [...lens.spot(s.fromX + dx * way, s.fromY + dy * way, (high * (1 - q) + q) * METRE), size]; });
+    }
     arrows(now) {
       const { g, lens } = this; for (const s of Realm.shots.values()) {
         const t = (now - s.at) / SHOT_TIME; if (t < 0) continue; if (t > 1.4) { Realm.shots.delete(s.key); continue; }
-        if (!s.isHeard) { s.isHeard = true; MapView.noise(MapView.soundOf(s.by), s.fromX, s.fromY); } if (t > 1) continue;
+        if (!s.isHeard) { s.isHeard = true; MapView.noise(MapView.soundOf(s.by), s.fromX, s.fromY); if (Town3.Beasts.isQuake(s.by)) this.quake(s); if (Town3.Beasts.isFire(s.by)) this.stage.breathe(s, now, this.stage.folk.strike(s)); } if (t > 1) continue;
+        if (this.beastly(s, t)) continue;
         const isStone = ["CATAPULT", "CANNON", "GALLEON"].includes(s.by), isHouse = s.by in Realm.rules.structures, start = (isHouse ? 5.5 : 1.5) * METRE;
         const place = q => lens.spot(s.fromX + (s.toX - s.fromX) * q, s.fromY + (s.toY - s.fromY) * q, start * (1 - q) + METRE * q + Math.sin(q * Math.PI) * (isStone ? 12 : 4)), [x, y] = place(t), [px, py] = place(Math.max(0, t - .09)); if (x < -1e5 || px < -1e5) continue;
         if (isStone) { g.fillStyle = "#4c4a46"; g.beginPath(); g.arc(x, y, Math.max(1.5, .3 * lens.scaleAt(...lens.land.toUnits(s.toX, s.toY))), 0, 7); g.fill(); } else { g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); this.line("rgb(38 28 18 / .9)", 1.4); }
@@ -75,7 +84,7 @@
     bars() {
       for (const unit of Realm.units.values()) {
         const isChosen = Realm.selection.has(unit.id); if (!isChosen && (unit.hp >= unit.maxHp || unit.kind === "DEER")) continue;
-        const tall = Town3.hasModel(unit) ? (Figures.SHIPS.has(unit.kind) ? 5 : Figures.RIDERS.has(unit.kind) ? 2.9 : 2.2 * Town3.Folk.sizeOf(unit)) * METRE : Figures.BODIES[unit.kind]?.tall / TILE * UNIT || 4, [x, y] = this.lens.spot(unit.x, unit.y, tall); if (x > -50) this.bar(x, y, unit.hero ? 30 : 22, unit.hp / unit.maxHp);
+        const tall = Town3.hasModel(unit) ? (Figures.SHIPS.has(unit.kind) ? 5 : Figures.RIDERS.has(unit.kind) ? 2.9 : this.stage.folk.topOf(unit) + .3) * METRE : Figures.BODIES[unit.kind]?.tall / TILE * UNIT || 4, [x, y] = this.lens.spot(unit.x, unit.y, tall); if (x > -50) this.bar(x, y, unit.hero ? 30 : 22, unit.hp / unit.maxHp);
       }
       for (const site of Realm.sites.values()) {
         const rule = Realm.rules.structures[site.structure], isWork = site.built < 1, most = Realm.hpOf(site); if (!isWork && !Realm.selection.has(site.id) && site.hp >= most || rule.isBarrier && isWork && !site.built) continue;

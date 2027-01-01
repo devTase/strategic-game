@@ -1,7 +1,7 @@
 "use strict";
 /* One picture of the town in 3D: the land around the camera, all that stands on it, the people, the smoke and the marks. It has the same functions for the page as the 2D map. */
 {
-  const { UNIT, SPAN } = Town3, { METRE } = War3;
+  const { UNIT, SPAN } = Town3, { METRE } = War3, FLAMES = 130;
   /** The sun stands behind the left shoulder of the camera. */
   const SUN = [-.3, .72, .7], HAZE = .0017;
   /** The camera can go so many tiles from the middle before there is new land. */
@@ -24,7 +24,7 @@
       const season = Realm.state.season.id, scene = new THREE.Scene(); Object.assign(this, { season, scene, isNew: true });
       this.sky = new War3.Sky(scene, this.renderer, season, SUN); scene.fog.density = HAZE; this.land = new Town3.Land(scene, corner, season); this.woods = new Town3.Woods(scene, this.land); this.things = new Town3.Things(scene, this.land);
       this.folk = new Town3.Folk(scene, this.land); this.folk.onNew = () => { this.isNew = true; }; this.folk.onDust = (x, y, size) => this.kick(x, y, size);
-      this.watch = this.folk.watch = new Town3.Watch(this.folk, this.things); this.fleet = new Town3.Fleet(this.things); this.air = new Town3.Air(scene); this.veil = new Town3.Veil();
+      this.watch = this.folk.watch = new Town3.Watch(this.folk, this.things); this.fleet = new Town3.Fleet(this.things); this.air = new Town3.Air(scene); this.veil = new Town3.Veil(); this.breaths = [];
     }
     /** New land when the camera leaves the middle. The old land goes away last, so the graphics card keeps its programs. */
     move(corner) {
@@ -59,6 +59,16 @@
     /** Dust from feet and wheels. Wet or frozen ground has none. */
     kick(x, y, size) { if (this.season !== "WINTER" && !["RAIN", "STORM"].includes(Realm.state.season.weather)) this.puff(x, y, size); }
     puff(x, y, size) { const { land } = this, [u, v] = land.toUnits(x, y); this.air.kick(u, land.height(u, v), v, size); }
+    /** A monster breathes fire to a place. The fire goes a little too far, and comes for a moment as long as the breath. */
+    breathe({ by, fromX, fromY, toX, toY }, now, rise) {
+      const { land } = this, { high, ahead, size } = Town3.Beasts.mouthOf(by), far = Math.max(.1, Math.hypot(toX - fromX, toY - fromY)), [dx, dy] = [(toX - fromX) / far, (toY - fromY) / far], first = Math.min(far * .7, ahead), past = far + size * .35;
+      const [x, z] = land.toUnits(fromX + dx * first, fromY + dy * first), [u, v] = land.toUnits(fromX + dx * past, fromY + dy * past), y = land.height(...land.toUnits(fromX, fromY)) + high * METRE + rise;
+      this.breaths.push({ from: [x, y, z], go: [u - x, land.height(u, v) + .4 * size - y, v - z], size, until: now + 350 + size * 210 });
+    }
+    flames(now, seconds) {
+      this.breaths = this.breaths.filter(b => now < b.until);
+      for (const b of this.breaths) for (let i = Math.ceil(seconds * FLAMES); i > 0; i--) this.air.blow(b.from, b.go, b.size);
+    }
     /** Who comes out of the wild, and a house that falls. */
     clouds(now) {
       for (const site of this.things.lost.splice(0)) { const { size } = Realm.rules.structures[site.structure]; for (let i = 0; i < 10 + size * 7; i++) this.puff(site.x + Math.random() * size, site.y + Math.random() * size, 3.5 + Math.random() * 3.5); }
@@ -69,7 +79,7 @@
       if (things.advance(now)) this.woods.set(things.trees); if (things.isFresh) { things.isFresh = false; this.air.set(things.vents); this.folk.meat = things.meat; }
       this.fleet.advance(seconds, now); things.sketch(Realm.ghost); this.isNew ||= things.countForms(); this.clouds(now);
       this.sky.advance(seconds, target, Math.max(70, Math.min(420, far * 1.3))); land.advance(seconds, now); this.veil.advance(seconds, land.corner); this.woods.advance(seconds, now, lens.before(target), far, lens);
-      this.air.advance(Realm.state.speed ? seconds : 0); this.folk.advance(seconds); this.watch.advance(seconds, now); this.folk.write(lens, now);
+      this.flames(now, Realm.state.speed ? seconds : 0); this.air.advance(Realm.state.speed ? seconds : 0); this.folk.advance(seconds); this.watch.advance(seconds, now); this.folk.write(lens, now);
     }
 
     // --- What is below the mouse
@@ -82,8 +92,8 @@
     }
     pickUnit(sx, sy, accepts) {
       let best = null, least = 1e9; for (const unit of Realm.units.values()) {
-        if (!accepts(unit)) continue; const body = Figures.BODIES[unit.kind], isLarge = Figures.RIDERS.has(unit.kind) || Town3.Fleet.has(unit) || unit.kind === "CATAPULT", tall = Town3.hasModel(unit) ? (isLarge ? 2.7 : 1.9 * Town3.Folk.sizeOf(unit)) * METRE : (body?.tall ?? 30) / 45 * UNIT, [x, y] = this.lens.spot(unit.x, unit.y), [, top] = this.lens.spot(unit.x, unit.y, tall); if (Math.min(x, top) < -1e5) continue;
-        const half = Math.max(8, (y - top) * (isLarge ? .5 : .3)), gap = Math.abs(sx - x) + Math.abs(sy - (y + top) / 2) * .5; if (Math.abs(sx - x) < half && sy < y + 5 && sy > Math.min(top, y - 14) - 3 && gap < least) { best = unit; least = gap; }
+        if (!accepts(unit)) continue; const body = Figures.BODIES[unit.kind], isLarge = Figures.RIDERS.has(unit.kind) || Town3.Fleet.has(unit) || unit.kind === "CATAPULT", tall = Town3.hasModel(unit) ? (isLarge ? 2.7 : this.folk.topOf(unit)) * METRE : (body?.tall ?? 30) / 45 * UNIT, [x, y] = this.lens.spot(unit.x, unit.y), [, top] = this.lens.spot(unit.x, unit.y, tall); if (Math.min(x, top) < -1e5) continue;
+        const half = Math.max(8, (y - top) * (isLarge || Town3.Beasts.has(unit.kind) ? .5 : .3)), gap = Math.abs(sx - x) + Math.abs(sy - (y + top) / 2) * .5; if (Math.abs(sx - x) < half && sy < y + 5 && sy > Math.min(top, y - 14) - 3 && gap < least) { best = unit; least = gap; }
       } return best;
     }
     inBox(x0, y0, x1, y1) { return [...Realm.units.values()].filter(u => { if (u.owner !== 0) return false; const [x, y] = this.lens.spot(u.x, u.y, METRE); return x >= x0 && x <= x1 && y >= y0 - 6 && y <= y1 + 6; }); }

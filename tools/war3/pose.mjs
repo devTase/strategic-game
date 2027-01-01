@@ -26,8 +26,9 @@ export class Pose {
   children(name) { return [...this.bones].filter(([, b]) => b.parent === name).map(([child]) => child); }
   /** Puts all bones below this one at its end again. */
   join(name) { for (const child of this.children(name)) { this.at.set(child, this.bones.get(child).at.clone().sub(this.bones.get(name).at).applyQuaternion(this.turn.get(name)).add(this.at.get(name))); this.join(child); } return this; }
-  /** Turns a bone and all that hangs on it. */
+  /** Turns a bone and all that hangs on it. A body without this bone stays as it is. */
   bend(name, axis, degrees) {
+    if (!this.bones.has(name)) return this;
     const q = new Quaternion().setFromAxisAngle(axis, degrees * Math.PI / 180), each = one => { this.turn.get(one).premultiply(q); this.children(one).forEach(each); };
     each(name); return this.join(name);
   }

@@ -2,7 +2,7 @@
 /* The town in 3D. This small file is always there. It loads the other files only when the player wants the 3D view, and the 2D map goes on if something does not work. */
 const Town3 = { stage: null };
 {
-  const PARTS = ["town3mason.js", "town3paint.js", "town3homes.js", "town3walls.js", "town3gate.js", "town3castle.js", "town3works.js", "town3great.js", "town3yards.js", "town3land.js", "town3things.js", "town3air.js", "town3folk.js", "town3watch.js", "town3fleet.js", "town3lens.js", "town3marks.js", "town3stage.js"], KEY = "realm-town-view";
+  const PARTS = ["town3mason.js", "town3paint.js", "town3homes.js", "town3walls.js", "town3gate.js", "town3castle.js", "town3works.js", "town3great.js", "town3yards.js", "town3land.js", "town3things.js", "town3air.js", "town3beasts.js", "town3folk.js", "town3watch.js", "town3fleet.js", "town3lens.js", "town3marks.js", "town3stage.js"], KEY = "realm-town-view";
   /** A drag of this many pixels turns the camera by one radian, and a tilt is in degrees for each pixel. */
   const TURN = 260, TILT = .22;
   const flat = { ...MapView }, canvas = document.createElement("canvas"), loaded = new Set();
@@ -14,7 +14,7 @@ const Town3 = { stage: null };
   async function load() {
     await War3.ready();
     for (const name of PARTS) if (!loaded.has(name)) { await War3.script(name); loaded.add(name); }
-    await Town3.loadPaint();
+    await Promise.all([Town3.loadPaint(), Town3.Beasts.load()]);
   }
 
   /** The functions of the map in 3D. All others stay the ones of the 2D map. */

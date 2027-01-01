@@ -6,6 +6,7 @@ These tools make the files that the page loads. They are not in the jar, and the
 |---|---|
 | Install | `npm install` |
 | Soldiers, villagers, animals and machines | `node bake.mjs <folder with the models> ../../src/main/resources/realm/war3/figures.bin` |
+| Animals and monsters of the town | `node beasts.mjs <folder with the models> ../../src/main/resources/realm/war3/beasts.bin` |
 | Pictures of the ground and of the walls and roofs | `node pictures.mjs <folder with the JPG files> ../../src/main/resources/realm/war3` |
 | Three.js, only the parts that the page uses | `node three.mjs ../../src/main/resources/realm/three.min.js` |
 
@@ -21,4 +22,15 @@ These tools make the files that the page loads. They are not in the jar, and the
 | `village.mjs` | Villagers with their tools and loads, deer and wolves |
 | `gear.mjs`, `engine.mjs` | Helmets, shields, weapons, cloaks and machines |
 | `shape.mjs` | Tools for forms, and fewer triangles for soldiers that are far away |
-| `bake.mjs` | Puts all in one file |
+| `bake.mjs` | Makes `figures.bin` |
+| `clay.mjs` | Bodies of animals: balls and limbs that melt together, and the skin around them |
+| `gait.mjs` | How animals stand, walk, run, hit and die |
+| `wildlife.mjs`, `slender.mjs` | Bear and boar with the tools for fur, eyes and claws, and the slim animals |
+| `giants.mjs`, `stones.mjs`, `demons.mjs` | Giants with the movements of a person, giants of stone, wood and mud, and demons |
+| `flyers.mjs`, `wings.mjs` | Birds, griffin and the small dragon, and wings of skin |
+| `dragon.mjs`, `pinions.mjs` | The great dragon, and its wings that fold |
+| `crawlers.mjs`, `wax.mjs` | Spider, toad, serpents, hydra, tortoise and the wax of the story |
+| `beasts.mjs` | Makes `beasts.bin` |
+| `pack.mjs` | Writes a file with models |
+
+A new animal is a function that gives `names`, `clips` and `make(level)`, and a line in `MAKERS` of `beasts.mjs`. Its model looks to +Z, one unit is one metre, and its feet stand on y = 0. Then give it a line in `BEASTS` of `town3beasts.js`.

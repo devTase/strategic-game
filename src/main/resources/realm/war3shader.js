@@ -30,7 +30,7 @@
 
   /** The number of each material is the same as in `tools/war3/shape.mjs`, and the bits of what somebody wears as in `WEAR` of `war3army.js`. */
   const PAINT = `
-    const int SKIN = 0, HAIR = 1, WOOL = 2, TEAM = 3, MAIL = 4, IRON = 5, LEATHER = 6, WOOD = 7, SHIELD = 8, COAT = 9, HORN = 10, CHEST = 12, GLOW = 13; const float WEARS_MAIL = 256., IS_DEAD = 512.;
+    const int SKIN = 0, HAIR = 1, WOOL = 2, TEAM = 3, MAIL = 4, IRON = 5, LEATHER = 6, WOOD = 7, SHIELD = 8, COAT = 9, HORN = 10, CHEST = 12, GLOW = 13, FUR = 14, SCALE = 15, ROCK = 16, PLAIN = 17, EMBER = 18, LAVA = 19, HIDE = 20; const float WEARS_MAIL = 256., IS_DEAD = 512.;
     flat varying vec3 vLook; varying vec2 vForm; varying vec3 vRest; varying vec3 vShade; flat varying vec3 vTeam; flat varying float vSeed;
     uniform sampler2D noise;
     bool has(float part) { return mod(floor(vLook.z / part), 2.) > .5; }
@@ -45,8 +45,28 @@
       vec3 paint = mix(team, hash(seed * 9.) < .7 ? light : dark, clamp(on, 0., 1.)), boards = vec3(.2, .135, .078);
       float plank = smoothstep(.0, .05, abs(fract(at.x * 3.5) - .5) * 2. - .02); return mix(boards, paint, smoothstep(.26, .5, dirt + .12)) * (.62 + .38 * plank);
     }
+    /* Animals and monsters: fur, scales, rock, smooth things such as horns, and embers. Their colours are in the model. */
+    vec2 slant(vec3 p) { return vec2(p.x * .8 + p.z * .9, p.y * .9 + p.x * .45 - p.z * .35); }
+    vec3 wildOf(int mat, vec2 at, vec3 paint, float fine, float wide, float near) {
+      if (mat == EMBER) return paint * 2.6;
+      if (mat == HIDE) { rough = .62; return paint * (.62 + .76 * mix(wide, fine, .5 * near)); }
+      if (mat == LAVA) { rough = .9; float vein = abs(texture2D(noise, at * .55 + .3).r - .5);
+        float heat = smoothstep(.45, .62, texture2D(noise, at * .31 + .7).r); return mix(vec3(3.2, .62, .05) * (.25 + heat), paint * (.5 + .8 * fine), smoothstep(.002, .016 + .008 * heat, vein)); }
+      if (mat == PLAIN) { rough = .42; return paint * (.8 + .4 * wide); }
+      if (mat == ROCK) { rough = .95; float crack = smoothstep(.02, .1, abs(texture2D(noise, at * .9 + .3).r - .5)); return paint * (.45 + .55 * crack) * (.6 + .8 * fine); }
+      if (mat == SCALE) { rough = .68;
+        vec2 cell = at * vec2(26., 34.); cell.x += step(1., mod(cell.y, 2.)) * .5; float gap = length((fract(cell) - .5) * vec2(1., .9)); return paint * mix(.85, 1.15 - .75 * smoothstep(.28, .56, gap), near) * (.75 + .5 * wide); }
+      rough = .88; float hair = texture2D(noise, at * vec2(34., 9.)).r; return paint * mix(1., .45 + 1.1 * hair, near * .8) * (.7 + .6 * wide);
+    }
+    /* Small hills and folds of the skin, from the same soft spots. */
+    vec3 bumped(vec3 n, vec3 eye) {
+      int mat = int(vLook.x + .5); if (mat < FUR || mat == PLAIN || mat == EMBER) return n; vec2 at = slant(vRest); bool isRock = mat == ROCK || mat == LAVA, isFur = mat == FUR;
+      float h = texture2D(noise, at * (isRock ? vec2(2.2) : isFur ? vec2(16., 5.) : vec2(9.))).r * (isRock ? .09 : isFur ? .022 : .016);
+      /* The same way as the bumps of the library: the height changes along the picture, and the normal turns against it. */
+      vec3 dx = dFdx(eye), dy = dFdy(eye), a = cross(dy, n), b = cross(n, dx); float k = dot(dx, a); return normalize(abs(k) * n - sign(k) * (dFdx(h) * a + dFdy(h) * b) * .9);
+    }
     vec3 paintOf(vec3 shade) {
-      int mat = int(vLook.x + .5); vec2 at = abs(vRest.z) > abs(vRest.x) ? vRest.xy : vRest.zy; float seed = vSeed, near = clamp(1.6 - length(fwidth(vRest)) * 420., 0., 1.);
+      int mat = int(vLook.x + .5); vec2 at = abs(vRest.z) > abs(vRest.x) ? vRest.xy : vRest.zy; if (mat >= FUR) at = slant(vRest); float seed = vSeed, near = clamp(1.6 - length(fwidth(vRest)) * 420., 0., 1.);
       float fine = texture2D(noise, at * 5.3 + seed).r, wide = texture2D(noise, at * 1.1 + seed * 3.).r, mud = smoothstep(.55, .0, vRest.y + wide * .35 - .12) * .75; vec3 c; rough = .92; metal = 0.;
       bool isMail = mat == MAIL || mat == CHEST && has(WEARS_MAIL);
       if (mat == SKIN) { c = shade * vec3(.62, .5, .44); rough = .62; }
@@ -62,6 +82,7 @@
       else if (mat == COAT) { c = one(hash(seed * 13.), vec3(.13, .062, .03), vec3(.07, .038, .022), vec3(.24, .225, .2), vec3(.028, .023, .02)) * shade * (.8 + .35 * wide); rough = .55; }
       else if (mat == HORN) c = vec3(.05, .042, .035) * shade;
       else if (mat == GLOW) c = vec3(3.4, 1.35, .28);
+      else if (mat >= FUR) c = wildOf(mat, at, shade * shade, fine, wide, near);
       else c = vec3(.42, .37, .28) * shade * (.7 + .5 * fine);
       if (mat == SKIN && has(IS_DEAD)) c = vec3(dot(c, vec3(.4))) * vec3(.95, 1.02, .9);
       #ifdef FAR
@@ -81,7 +102,7 @@
         .replace("#include <beginnormal_vertex>", "vec3 objectNormal = turned(mat3(bodyOf()) * normal);")
         .replace("#include <begin_vertex>", `${PLACE} vLook = vec3(aLook.x, aLook.y, floor(iTeam.w)); vForm = aLook.zw / 127.; vRest = position; vShade = aShade.rgb; vTeam = iTeam.rgb; vSeed = fract(iTeam.w);`);
       shader.fragmentShader = `${PAINT}\n${shader.fragmentShader}`
-        .replace("#include <color_fragment>", "diffuseColor.rgb = paintOf(vShade);").replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = metal;");
+        .replace("#include <color_fragment>", "diffuseColor.rgb = paintOf(vShade);").replace("#include <normal_fragment_maps>", "normal = bumped(normal, -vViewPosition);").replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = metal;");
     };
     material.customProgramCacheKey = () => `crowd${isFar}`;
     return material;
