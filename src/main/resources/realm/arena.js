@@ -37,10 +37,10 @@ const Arena = (() => {
     heard = sign;
   }
 
-  function button() {
+  function dockTile() {
     const s = Realm.state, { towns } = s.arena;
-    if (!s.duel && !towns.some(t => t.hero)) return false;
-    return h("button", { key: "arena", class: `hero ${s.duel ? "calls" : ""}`, title: "Arena (J)", "aria-label": s.duel ? "Arena, your people are inside" : "Arena", onclick: open }, pic("sign:arena"));
+    if (!s.duel && !towns.some(t => t.hero)) return null;
+    return { face: "sign:arena", act: open, calls: Boolean(s.duel), note: s.duel ? "Arena, your people are inside" : "Arena" };
   }
 
   function draw() {
@@ -187,7 +187,7 @@ const Arena = (() => {
     for (const b of blows.values()) {
       const at = places.get(b.to), t = (now - b.at) / 1000;
       if (!at || t > 1.2) continue;
-      const high = d.isTeam ? 66 : 128, x = at.x + (((b.at | 0) * 13) % 40) - 20, y = at.y - high - t * 46, text = b.amount < 0 ? `+${-b.amount}` : b.isBlocked && b.isGreat ? "Blocked" : b.amount;
+      const high = d.isTeam ? 66 : 128, x = at.x + (((b.at | 0) * 13) % 40) - 20, y = at.y - high - t * 46, text = b.amount < 0 ? `+${-b.amount}` : b.isBlocked && b.isGreat ? Words.say("Blocked") : b.amount;
       if (b.isGreat && t < .35) { const r = 20 + t * 260; g.strokeStyle = `rgb(255 226 140 / ${1 - t / .35})`; g.lineWidth = 9 * (1 - t / .35) + 1; g.beginPath(); g.ellipse(at.x, at.y - high * .5, r, r * .8, 0, 0, 7); g.stroke(); }
       g.globalAlpha = Math.min(1, 2.4 - t * 2); g.font = `700 ${b.isGreat ? 38 : 23}px system-ui, sans-serif`; g.lineWidth = b.isGreat ? 7 : 5; g.strokeStyle = "rgb(30 14 4 / .9)"; g.fillStyle = b.amount < 0 ? "#b4f07e" : b.isBlocked ? "#bfe0ff" : b.isGreat ? "#ffb43c" : "#fff0c8";
       g.strokeText(text, x, y); g.fillText(text, x, y); g.globalAlpha = 1;
@@ -208,11 +208,11 @@ const Arena = (() => {
       const all = d.sides.flatMap((side, i) => side.people.map(p => [p, i])).sort((a, b) => places.get(a[0][0]).y - places.get(b[0][0]).y);
       for (const [p, i] of all) figure(d, p, i, now);
       numbers(d, now);
-      if (d.start > 0) { g.font = "700 54px Palatino, Georgia, serif"; g.textAlign = "center"; g.lineWidth = 8; g.strokeStyle = "rgb(30 14 4 / .85)"; g.fillStyle = "#ffe08a"; const text = d.start > 9 ? Math.ceil(d.start / 10) : "Fight!"; g.strokeText(text, W / 2, 218); g.fillText(text, W / 2, 218); }
+      if (d.start > 0) { g.font = "700 54px Palatino, Georgia, serif"; g.textAlign = "center"; g.lineWidth = 8; g.strokeStyle = "rgb(30 14 4 / .85)"; g.fillStyle = "#ffe08a"; const text = d.start > 9 ? Math.ceil(d.start / 10) : Words.say("Fight!"); g.strokeText(text, W / 2, 218); g.fillText(text, W / 2, 218); }
     }
     before = now;
     requestAnimationFrame(frame);
   }
 
-  return { open, close, draw, receive, button, key, get isOpen() { return isOpen; } };
+  return { open, close, draw, receive, dockTile, key, get isOpen() { return isOpen; } };
 })();

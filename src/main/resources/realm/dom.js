@@ -9,8 +9,9 @@ function patch(parent, ...nodes) {
   nodes.forEach((node, i) => {
     let element = parent.childNodes[i];
     if (typeof node !== "object") {
+      node = Words.say(node);
       if (element?.nodeType !== 3) { const text = document.createTextNode(node); element ? element.replaceWith(text) : parent.append(text); }
-      else if (element.data !== String(node)) element.data = node;
+      else if (element.data !== node) element.data = node;
       return;
     }
     if (element?.localName !== node.tag || element.key !== node.props.key) {
@@ -27,6 +28,9 @@ function patch(parent, ...nodes) {
   while (parent.childNodes.length > nodes.length) parent.lastChild.remove();
 }
 
+/** The attributes that a person reads or hears. */
+const READ = new Set(["title", "aria-label", "aria-valuetext", "placeholder"]);
+
 function assign(element, name, value) {
   if (name === "key" || name.startsWith("on")) element[name] = value;
   else if (name === "fill") element.style.setProperty("--fill", value);
@@ -35,7 +39,7 @@ function assign(element, name, value) {
   else if (name === "picture") { if (value) Pictures.paint(element, value); }
   else if (typeof value === "boolean" && !name.startsWith("aria-")) element.toggleAttribute(name, value);
   else if (value == null) element.removeAttribute(name);
-  else element.setAttribute(name, value);
+  else element.setAttribute(name, READ.has(name) ? Words.say(value) : value);
 }
 
 /** The windows of the game. Only one of them is open. */

@@ -14,10 +14,13 @@ const Council = (() => {
   const nameOf = id => Realm.rules.names[id], townOf = id => Realm.state.towns.find(t => t.id === id), hasOffer = t => t.offer && !t.offer.isMine;
   const isStanding = t => !Realm.state.lords[t.id][2];
 
-  /** The button on the map. It calls the player when a town waits for an answer. */
-  function button() {
-    const towns = Realm.state.towns.filter(isStanding), count = towns.filter(hasOffer).length + Clan.waiting();
-    return towns.length > 0 && h("button", { key: "council", class: `hero ${count ? "calls" : ""}`, title: "Other towns (N)", "aria-label": count ? `Other towns, ${count} for you` : "Other towns", onclick: open }, pic("sign:truce"), count > 0 && h("b", {}, count));
+  const offers = () => Realm.state.towns.filter(t => isStanding(t) && hasOffer(t)).length;
+
+  /** The tile of the towns in the dock. It calls the player when a town waits for an answer. */
+  function dockTile() {
+    if (!Realm.state.towns.some(isStanding)) return null;
+    const calls = offers();
+    return { face: "sign:truce", act: () => { open(); turn(false); }, calls, note: calls ? `Other towns, ${calls} for you` : "Other towns" };
   }
 
   const goods = price => price.map((p, i) => p > 0 && h("span", { class: "sum" }, pic(`stuff:${i}`), p));
@@ -30,7 +33,7 @@ const Council = (() => {
 
   /** Shows the towns or the clan. */
   function turn(is) { if (isClan === is) return; isClan = is; draw(); if (is) requestAnimationFrame(Clan.frame); }
-  const header = () => Clan.header(isClan, Realm.state.towns.filter(t => isStanding(t) && hasOffer(t)).length);
+  const header = () => Clan.header(isClan, offers());
 
   function town(t) {
     const s = Realm.state, [age, score, isFallen] = s.lords[t.id], own = s.lords[0][1], friends = s.pacts.filter(([a, b, pact]) => (a === t.id || b === t.id) && a && b && pact !== "RULED").map(([a, b, pact]) => `${pact === "ALLIANCE" ? "Ally of" : "Truce with"} ${nameOf(a === t.id ? b : a)}`);
@@ -63,5 +66,5 @@ const Council = (() => {
     return h("div", { key: "wishes", class: "wishes" }, list, t.refusal && h("p", {}, t.refusal), isQuiet && h("p", { class: "soft" }, `Hears you again in ${clock(t.quiet)}`));
   }
 
-  return { open, close, draw, header, turn, key: e => Clan.key(e, isClan), button, townOf, get isOpen() { return isOpen; }, get isClan() { return isClan; } };
+  return { open, close, draw, header, turn, key: e => Clan.key(e, isClan), dockTile, townOf, get isOpen() { return isOpen; }, get isClan() { return isClan; } };
 })();

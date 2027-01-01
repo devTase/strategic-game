@@ -138,7 +138,8 @@ class DeepTownPageTest {
         String town = text("town3.js");
         assertTrue(town.contains("catch (error) { files = null; fail(error); }"));
         assertTrue(town.contains("Object.assign(MapView, flat"));
-        assertTrue(text("panel.js").contains("Town3.button()"));
+        assertTrue(text("topbar.js").contains("!phone.matches && Town3.button()"), "the bar at the top has the button");
+        assertTrue(text("panel.js").contains("Topbar.isPhone && Town3.button("), "the menu of a phone has it");
         assertTrue(line("town3.js", "const button").contains("War3.isPossible &&"), "no button without WebGL 2");
     }
 

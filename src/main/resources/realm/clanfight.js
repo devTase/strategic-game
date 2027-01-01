@@ -119,7 +119,7 @@ const ClanFight = {};
   }
   /** Text with a dark edge, so the player can read it on each picture. */
   function write(text, x, y, { align = "center", font, colour, edge, width }) {
-    g.textAlign = align; g.font = font; g.fillStyle = colour; g.strokeStyle = edge; g.lineWidth = width; g.strokeText(text, x, y); g.fillText(text, x, y);
+    g.textAlign = align; g.font = font; g.fillStyle = colour; g.strokeStyle = edge; g.lineWidth = width; const said = Words.say(text); g.strokeText(said, x, y); g.fillText(said, x, y);
   }
   /** The damage of each hit goes up and away: on the boss, and on the people of the player. */
   function numbers(f, now) {

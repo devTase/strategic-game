@@ -72,7 +72,7 @@ const Levels = (() => {
     for (const site of own()) {
       const { size } = ruleOf(site), isTown = site === main, isChosen = Realm.selection.has(site.id); if (!isTown && !isChosen && !site.rise && (zoom < FAR || site.structure === "FARM")) continue;
       const [x, py] = toPlane(site.x + size / 2, site.y + size / 2), y = isTown ? py - 116 : py + (site.structure === "FARM" ? 0 : size * 16 - 3); if (!isNear(x, y, 60)) continue;
-      if (site.rise) { const part = 1 - site.rise[0] / site.rise[1], wide = size * 15; g.fillStyle = "rgb(18 11 6 / .9)"; g.fillRect(x - wide / 2 - 1, y + 9 * k, wide + 2, 6); g.fillStyle = "#f0c85a"; g.fillRect(x - wide / 2, y + 9 * k + 1, wide * Math.max(0, Math.min(1, part)), 4); }
+      if (site.rise) { const part = Math.max(0, 1 - site.rise[0] / site.rise[1]), wide = size * 15; g.fillStyle = "rgb(18 11 6 / .9)"; g.fillRect(x - wide / 2 - 1, y + 9 * k, wide + 2, 6); g.fillStyle = "#f0c85a"; g.fillRect(x - wide / 2, y + 9 * k + 1, wide * Math.max(0, Math.min(1, part)), 4); }
       const isReady = isTown && canRise(site) && canPay(site.next);
       plaque(g, x, y - (isReady ? Math.abs(Math.sin(now / 420)) * 4 : 0), (isTown ? 13 : 8.4) * k, site.level, isReady);
     }
@@ -89,7 +89,7 @@ const Levels = (() => {
       g.strokeStyle = "#ffe6a0"; g.lineWidth = 4 * (1 - t); g.beginPath(); g.ellipse(x, y, wide * (.5 + t), wide * (.25 + t / 2), 0, 0, 7); g.stroke();
       for (let i = 0; i < 16; i++) { const q = (t * 1.5 + i / 16) % 1, a = i * 2.4; g.fillStyle = "#fff2c0"; g.beginPath(); g.arc(x + Math.cos(a) * wide * .8, y + Math.sin(a) * wide * .35 - q * tall, 2.6 * (1 - q), 0, 7); g.fill(); }
       g.restore(); g.save(); g.globalAlpha = Math.min(1, (1 - t) * 2); g.font = `700 ${s.isTown ? 30 : 18}px Georgia, serif`; g.textAlign = "center"; g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = "rgb(16 10 6 / .85)"; g.fillStyle = "#ffd873";
-      const up = y - tall * .5 - t * 34; g.strokeText(`Level ${s.level}`, x, up); g.fillText(`Level ${s.level}`, x, up); g.restore();
+      const up = y - tall * .5 - t * 34, text = Words.say(`Level ${s.level}`); g.strokeText(text, x, up); g.fillText(text, x, up); g.restore();
     }
   }
 

@@ -38,8 +38,10 @@ The game opens in your browser and works only on your computer. The card at the 
 | Right click on land with a loaded galleon | It sails to the nearest coast, and everybody goes on land |
 | Wall, then drag from one point to another | Build a line of wall. The ends hold on to towers and other walls. Two clicks do the same |
 | Spikes, then drag | Put a line of spikes in the way of your enemies |
-| Click on a town in the list at the bottom right | Show this town |
-| `Q` to `B` | The orders at the bottom left |
+| Town, Heroes, War or World at the bottom left | All windows and lists. A red number is what waits for you |
+| World, then Ranking, then a click on a town | Show this town |
+| `Q` to `B` | The orders on the card at the bottom |
+| `Escape` | Close the last thing that is open, then end the selection, then the menu |
 | Click on your picture at the top left | Change your name and your picture |
 | `H` | Town center |
 | `Y` | Heroes, what they wear, and the chests |
@@ -59,6 +61,19 @@ The game opens in your browser and works only on your computer. The card at the 
 | `O` | The merchant, the gift and the tasks of the day |
 | `.` | Next villager without work |
 | `P` | Pause |
+
+On a phone or a tablet:
+
+| Finger | Result |
+|---|---|
+| One finger that moves | Move the map |
+| Tap | Select. With your people selected: walk, gather or attack |
+| Hold still | The same as a right click, for example a tower to guard or a building to repair |
+| Hold, then move | Select a group |
+| Two fingers | Zoom |
+| Hold an order | Show its price |
+
+The game opens in Portuguese. To play in English, open the menu and click English. The browser remembers your choice.
 
 The game saves automatically in `~/.neon-rebellion/realm.sav`. When you close the page, the town continues slowly: your villagers bring some resources for a maximum of 8 hours, squads continue their missions, and nobody attacks you. A town from the first version opens again in its small valley. For each town on a smaller map, the game offers to move it to the world with 100 towns. Your people, heroes, buildings and resources come with you, and the rivals of the old map stay there. You can also do this later with Menu, Move to the world. The old game stays in `realm-before-world.sav`. A town from before the sea opens too, but only new land can bring a sea there.
 

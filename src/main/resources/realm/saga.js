@@ -24,13 +24,6 @@ const Saga = { isOpen: false };
   }
   const part = () => { const { from, to } = gap(); return (now().fame - from) / (to - from); };
 
-  /** The button on the map: the prizes that wait, and the way to the next one. */
-  function button() {
-    if (!now()) return false;
-    const count = waiting() + Jubilee.waiting();
-    return h("button", { key: "saga", class: `hero road ${count ? "calls" : ""}`, title: Realm.rules.sagas[now().id].label, "aria-label": count ? `Saga, ${count} for you` : "Saga", onclick: () => { Jubilee.prefer(waiting() > 0); open(); Jubilee.center(); } }, pic("sign:saga"), count > 0 && h("b", {}, count), Panel.meter(part(), true));
-  }
-
   async function take(step) {
     if (!await Main.order("step", step)) return;
     const treat = steps()[step - 1]?.treat;
@@ -68,10 +61,13 @@ const Saga = { isOpen: false };
   }
   const nameOf = friend => friend.hero ? Realm.rules.heroes[friend.hero].label : Realm.rules.beasts[friend.beast].names[1];
 
+  /** The pass gives most prizes more than one time. */
+  const timesOf = s => s.repeats && CrownPass.isActive() ? Realm.rules.pass.prizes : 1;
   function goods(s) {
+    const times = timesOf(s);
     const loot = now().loot[s.treat]?.map((amount, i) => [amount, i]).filter(([amount]) => amount > 0);
-    if (!loot) return [pic(SIGNS[s.treat]), s.gems > 0 && h("small", {}, s.gems)];
-    return [h("span", { class: "pair" }, loot.map(([, i]) => pic(`stuff:${i}`))), h("small", {}, loot[0][0])];
+    if (!loot) return [pic(SIGNS[s.treat]), s.gems > 0 ? h("small", {}, s.gems * times) : times > 1 && h("small", {}, `×${times}`)];
+    return [h("span", { class: "pair" }, loot.map(([, i]) => pic(`stuff:${i}`))), h("small", {}, loot[0][0] * times)];
   }
 
   /** What gives fame. The tasks of the day are with the merchant. */
@@ -83,7 +79,7 @@ const Saga = { isOpen: false };
       Object.keys(WAYS).map(id => { const [, label, share, fame] = all.get(id); return h("li", { key: id }, pic(WAYS[id]), h("span", {}, label, share > 1 && h("small", {}, share.toLocaleString("en-US"))), h("b", {}, `+${fame}`)); }));
   }
 
-  Object.assign(Saga, { open, close, draw, button });
+  Object.assign(Saga, { open, close, draw, waiting });
 
   const { poly, oval, stroke } = Pictures.pen;
   Object.assign(Pictures.SIGNS, {

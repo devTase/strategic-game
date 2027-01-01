@@ -8,6 +8,10 @@ public sealed interface Order {
     sealed interface Reward extends Order {
     }
 
+    /** What the player does with the Crown Pass. */
+    sealed interface Premium extends Reward {
+    }
+
     /** What the player does with the event of the week. */
     sealed interface Fete extends Reward permits FairOrder {
     }
@@ -317,6 +321,18 @@ public sealed interface Order {
     record TakeGift() implements Reward {
     }
 
+    /** Starts the Crown Pass, or renews it in its last days. */
+    record BuyPass() implements Premium {
+    }
+
+    /** Takes the gems of the days with the pass. */
+    record TakePassGems() implements Premium {
+    }
+
+    /** The town raises its cheapest building itself, or stops to do it. */
+    record AutoRaise(boolean isOn) implements Premium {
+    }
+
     /** The player heard what somebody of the story said, or did not want to. The first one is 1. */
     record Listen(int talk) implements Reward {
     }
@@ -399,6 +415,10 @@ public sealed interface Order {
 
     /** Stops the research that goes on. The town gets the price back. */
     record StopStudy() implements Study {
+    }
+
+    /** The university chooses its next research itself, or not. */
+    record AutoStudy(boolean isOn) implements Study {
     }
 
     /** The holder of the throne takes one of the powers of the tower. */

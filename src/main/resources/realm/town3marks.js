@@ -95,7 +95,7 @@
     /** All tiles of a new wall, and its price. */
     wall(ghost) {
       const free = Realm.lineOf(ghost).filter(([x, y]) => { const isFree = Realm.isFree(x, y, ghost.structure); if (isFree || !Realm.walls.has(y * Realm.rules.size + x)) this.tile(x, y, isFree); return isFree; }); if (!free.length) return;
-      const price = Realm.madeOf(ghost.structure, Realm.state.age).price.map(p => p * free.length), isPoor = price.some((p, i) => p > Realm.state.stock[i]), text = price.map((p, i) => p && `${p} ${NAMES[i]}`).filter(Boolean).join(", ");
+      const price = Realm.madeOf(ghost.structure, Realm.state.age).price.map(p => p * free.length), isPoor = price.some((p, i) => p > Realm.state.stock[i]), text = price.map((p, i) => p && `${p} ${NAMES[i]}`).filter(Boolean).map(Words.say).join(", ");
       const [x, y] = this.lens.spot(ghost.x + .5, ghost.y + .5, 3 * METRE), { g } = this; g.font = "600 14px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; const wide = g.measureText(text).width + 18;
       g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(x - wide / 2, y - 28, wide, 24, 4); g.fill(); g.fillStyle = isPoor ? "#ff8a6c" : "#f4ead0"; g.fillText(text, x, y - 15.5);
     }

@@ -14,10 +14,10 @@ const Army = { isOpen: false };
   function close() { Army.isOpen = false; box.hidden = true; }
   async function act(sound, ...parts) { if (await Main.order(...parts)) Sound.play(sound); draw(); }
 
-  /** The button on the map calls while the battalions are on a field, and until the player saw the offer of a great enemy. */
-  function button() {
-    const { war, menace } = host(), isNew = menace && menace !== seen || Conquest.calls(), label = war ? "Army, your battalions are on the field" : Conquest.calls() ? "Army, a town waits for your answer" : menace ? "Army, a great enemy is here" : "Army";
-    return h("button", { key: "army", class: `hero ${war || isNew ? "calls" : ""}`, title: "Army", "aria-label": label, onclick: open }, pic("sign:army"));
+  /** The tile in the dock calls while the battalions are on a field, and until the player saw the offer of a great enemy. */
+  function dockTile() {
+    const { war, menace } = host(), isNew = menace && menace !== seen || Conquest.calls(), note = war ? "Army, your battalions are on the field" : Conquest.calls() ? "Army, a town waits for your answer" : menace ? "Army, a great enemy is here" : "Army";
+    return { face: "sign:army", act: open, calls: Boolean(war || isNew), note };
   }
 
   function draw() {
@@ -97,5 +97,5 @@ const Army = { isOpen: false };
       h("ol", {}, s.triumphs.slice(0, 10).map(([id, name, owner, odds, own, others, lost]) => h("li", { key: id, class: odds }, Realm.rules.names[owner] === name ? Persona.badge(owner) : pic("sign:skull"), h("b", {}, name), h("span", {}, `${number(own)} against ${number(others)}`), h("small", {}, `${number(lost)} lost`)))));
   }
 
-  Object.assign(Army, { open, close, draw, button });
+  Object.assign(Army, { open, close, draw, dockTile });
 }

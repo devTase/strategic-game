@@ -37,6 +37,9 @@ let Research;
     return rule.age > Realm.state.age ? `Needs the ${Realm.rules.ages[rule.age].label}` : null;
   }
   const canPay = id => ruleOf(id).prices[stepsOf(id)].every((p, i) => p <= Realm.state.stock[i]);
+  const priceOf = id => ruleOf(id).prices[stepsOf(id)].reduce((sum, p) => sum + p, 0);
+  /** What the rules permit now, the cheapest first. */
+  const choices = () => Object.keys(rules()).filter(id => !isDone(id) && !lock(id)).sort((a, b) => priceOf(a) - priceOf(b));
   const canStart = id => !isDone(id) && !lock(id) && canPay(id);
 
   // --- The window
@@ -49,13 +52,12 @@ let Research;
   function select(id) { branch = ruleOf(id).branch; chosen = id; }
   function choose(id) { const all = Object.keys(TREE[id]); branch = id; chosen = all.find(isNow) ?? all.find(canStart) ?? all.find(x => !isDone(x) && !lock(x)) ?? all[0]; }
 
-  /** The button on the map. It calls when nobody works in the university and something can start. */
-  function button() {
+  /** The tile in the dock. It calls when nobody works in the university and something can start. */
+  function dockTile() {
     const { now, isOpen: hasHome, steps } = study();
-    if (!hasHome && !now && !steps.some(Boolean)) return false;
+    if (!hasHome && !now && !steps.some(Boolean)) return null;
     const isIdle = hasHome && !now && Object.keys(rules()).some(canStart);
-    return h("button", { key: "research", class: `hero ${isIdle ? "calls" : ""}`, title: now ? `${ruleOf(now[0]).label}, ${clock(now[1])}` : "Research", "aria-label": isIdle ? "Research, nobody works in the university" : "Research", onclick: open },
-      pic(now ? faceOf(now[0]) : "sign:study"), isIdle && h("b", {}, "!"), now && h("i", { fill: `${now[2] * 100}%` }));
+    return { face: now ? faceOf(now[0]) : "sign:study", act: open, calls: isIdle, note: isIdle ? "Research, nobody works in the university" : "Research" };
   }
 
   /** The order in the panel of the building. */
@@ -134,5 +136,5 @@ let Research;
     return true;
   }
 
-  Research = { open, close, draw, button, order, show, gain, sooner, get isOpen() { return isOpen; } };
+  Research = { open, close, draw, dockTile, order, show, gain, sooner, choices, canPay, stepsOf, faceOf, effect, get isOpen() { return isOpen; } };
 }

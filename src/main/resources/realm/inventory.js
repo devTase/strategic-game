@@ -33,11 +33,11 @@ const Inventory = { isOpen: false };
     if (await Main.order(...parts)) Sound.play("coin");
   }
 
-  /** The button on the map. It calls when nothing more fits in. */
-  function button() {
+  /** The tile in the dock. It calls when nothing more fits in. */
+  function dockTile() {
     const { bag, parts } = Realm.state, isFull = bag.length >= Realm.rules.bag;
-    if (!bag.length && !parts.some(Boolean)) return false;
-    return h("button", { key: "inventory", class: `hero ${isFull ? "calls" : ""}`, title: "Inventory", "aria-label": isFull ? "Inventory, full" : "Inventory", onclick: () => open() }, pic("sign:bag"), isFull && h("b", {}, "Full"));
+    if (!bag.length && !parts.some(Boolean)) return null;
+    return { face: "sign:bag", act: open, calls: isFull, note: isFull ? "Inventory, full" : "Inventory" };
   }
 
   function draw() {
@@ -124,5 +124,5 @@ const Inventory = { isOpen: false };
     return h("ul", { class: "treasures" }, TREASURES.map(t => { const note = t.note?.(s); return h("li", { key: t.id }, h("button", { class: note ? "calls" : null, onclick: t.open }, pic(t.picture(s)), h("span", {}, h("b", {}, t.label), h("span", {}, `${t.count(s)}/${t.most()}`), note && h("small", {}, note)))); }));
   }
 
-  Object.assign(Inventory, { open, close, draw, button, chips, slots, levels, isSure, confirm });
+  Object.assign(Inventory, { open, close, draw, dockTile, chips, slots, levels, isSure, confirm });
 }

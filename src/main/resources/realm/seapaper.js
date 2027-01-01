@@ -95,7 +95,7 @@ const SeaPaper = {};
     at(x, y, isNear ? 1 + Math.sin(now / 420 + mark.id) * .05 : 1, () => SIGNS[mark.sign](ink));
   }
   /** The name of an island or a monster, in the hand of an old mapmaker. */
-  function write(text, x, y, ink) { const g = Brush.g; g.font = "italic 600 16px Palatino, Georgia, serif"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgb(238 222 180 / .9)"; g.strokeText(text, x, y); g.fillStyle = ink; g.fillText(text, x, y); }
+  function write(english, x, y, ink) { const g = Brush.g, text = Words.say(english); g.font = "italic 600 16px Palatino, Georgia, serif"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgb(238 222 180 / .9)"; g.strokeText(text, x, y); g.fillStyle = ink; g.fillText(text, x, y); }
 
   // --- The ship and its way
 

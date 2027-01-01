@@ -35,13 +35,14 @@ public final class Persona {
                 || lord.pets.stream().anyMatch(p -> face.equals("pet:" + p.beast.kind));
     }
 
-    /** The player keeps the name and the picture in a new game. */
+    /** The player keeps the name, the picture and the pass in a new game. */
     public static Realm keep(Realm old, Realm fresh) {
         Lord from = old.lords.get(Realm.PLAYER);
         Lord to = fresh.lords.get(Realm.PLAYER);
         to.title = from.title;
         to.face = from.face;
         Fairs.keep(from, to);
+        to.pass = from.pass;
         return fresh;
     }
 

@@ -63,5 +63,3 @@ body:has(#battle:not([hidden])) #notices { z-index: 4; }
   .force b { min-width: 62px; font-size: 18px; } .force.foe span:not(.badge) { display: none; } .triumphs ol { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .feat.able { animation: none; } }
-/* The long list of the towns of a world is below the buttons at the right. */
-#visit:has(+ #lords li:nth-child(6)) { max-height: calc(100vh - 500px); }

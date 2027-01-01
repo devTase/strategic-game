@@ -4,8 +4,6 @@
   const { UNIT, SPAN } = Town3, NEAREST = 20, FARTHEST = 330;
   /** At this turn the top of the screen is the same side of the map as in 2D. */
   const NORTH = -Math.PI * 3 / 4;
-  /** The place in the middle stands this much above the middle of the screen, because the bar is below. */
-  const BAR = 74;
   /** Distance of the camera for one pixel of the height at the zoom 1. */
   const REACH = .175;
   /** The mouse does not find land that is farther away than this, in tiles. */
@@ -16,20 +14,15 @@
     get farthest() { return FARTHEST; }
     constructor(land) { super(land, 0); this.goal.turn = this.now.turn = NORTH; this.goal.lift = this.now.lift = 2; }
 
-    resize(width, height, ratio) {
-      if (this.width !== width || this.height !== height) this.camera.setViewOffset(width, height, 0, Math.min(BAR, height * .1), width, height);
-      super.resize(width, height, ratio);
-    }
-
     /** Takes the place and the distance of the 2D camera. */
     follow(camera) {
-      const [tx, ty] = toTile(camera.x, camera.y - BAR / camera.zoom), [x, y] = this.land.toUnits(tx, ty);
+      const [tx, ty] = toTile(camera.x, camera.y), [x, y] = this.land.toUnits(tx, ty);
       Object.assign(this.goal, { x, y, far: this.height * REACH / camera.zoom }); this.hold(); Object.assign(this.now, this.goal); this.place(this.now);
     }
     /** Gives the place and the distance to the 2D camera, so the small map and the sounds are right. */
     lead(camera) {
       const zoom = Math.max(.55, Math.min(2.6, this.height * REACH / this.now.far)), [px, py] = toPlane(...this.tile());
-      Object.assign(camera, { x: px, y: py + BAR / zoom, zoom });
+      Object.assign(camera, { x: px, y: py, zoom });
     }
     /** The tile in the middle. */
     tile(state = this.now) { return this.land.toTiles(state.x, state.y); }

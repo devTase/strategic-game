@@ -50,7 +50,7 @@ const Town3 = { stage: null };
   MapView.start = start;
 
   function toggle() { keep(!isWanted); if (isWanted) enter(); else leave(); Panel.draw(); }
-  const button = () => War3.isPossible && h("button", { class: "plain", key: "deep", "aria-pressed": String(isWanted), "aria-busy": String(isStarting), title: isWanted ? "Turn the camera: hold the right button, then drag with the left one too" : null, onclick: toggle }, "3D");
+  const button = after => War3.isPossible && h("button", { class: "deep", key: "deep", "aria-pressed": String(isWanted), "aria-busy": String(isStarting), title: isWanted ? "Turn the camera: hold the right button, then drag with the left one too" : null, onclick: () => { toggle(); after?.(); } }, "3D");
 
   // --- Both buttons together, the middle button or Option turn and tilt the camera
 

@@ -39,6 +39,7 @@ final class StudyView {
         view.put("steps", Arrays.stream(lord.studies).boxed().toList());
         view.put("isOpen", academy.isOpen());
         view.put("speed", academy.speed());
+        view.put("isAuto", lord.isAutoStudy && Passes.isActive(lord));
         view.put("now", lord.study == null ? null : List.of(lord.study.research, academy.left(), 1 - lord.study.left / lord.study.ticks));
         return view;
     }

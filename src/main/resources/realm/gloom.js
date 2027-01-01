@@ -170,7 +170,7 @@ const Gloom = {};
     g.lineWidth = 12; g.lineCap = "round"; g.strokeStyle = "rgb(16 10 8 / .7)"; g.beginPath(); g.ellipse(x, y, r, r / 2, 0, -1.571, -1.571 + part * 6.2832); g.stroke(); g.lineWidth = 8; g.strokeStyle = isMine ? "#ffd873" : colourOf(throne.taker); g.stroke();
   }
   function plate(x, y, throne, k) {
-    const name = throne.holder < 0 ? "The Black Tower" : Realm.rules.names[throne.holder]; g.font = `600 ${16 * k}px Georgia, serif`; g.textAlign = "left"; g.textBaseline = "middle"; const wide = g.measureText(name).width + 46 * k;
+    const name = Words.say(throne.holder < 0 ? "The Black Tower" : Realm.rules.names[throne.holder]); g.font = `600 ${16 * k}px Georgia, serif`; g.textAlign = "left"; g.textBaseline = "middle"; const wide = g.measureText(name).width + 46 * k;
     g.fillStyle = "rgb(24 15 9 / .9)"; g.strokeStyle = inkOf(throne); g.lineWidth = 2 * k; g.beginPath(); g.roundRect(x - wide / 2, y - 14 * k, wide, 28 * k, 4 * k); g.fill(); g.stroke(); g.drawImage(MapView.signOf(throne.holder < 0 ? "sign:throne" : "sign:CROWN"), x - wide / 2 + 7 * k, y - 11 * k, 22 * k, 22 * k); g.fillStyle = "#f4ead0"; g.fillText(name, x - wide / 2 + 34 * k, y + .5 * k);
     if (throne.taker >= 0) { const part = throne.seconds / Realm.rules.throne.seconds; g.fillStyle = "rgb(18 11 6 / .9)"; g.fillRect(x - 61 * k, y + 19 * k, 122 * k, 10 * k); g.fillStyle = throne.isContested ? "#e0604a" : throne.taker === 0 ? "#ffd873" : colourOf(throne.taker); g.fillRect(x - 60 * k, y + 20 * k, 120 * k * part, 8 * k); }
   }

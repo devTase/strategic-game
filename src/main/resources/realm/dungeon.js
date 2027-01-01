@@ -42,9 +42,9 @@ const Dungeon = (() => {
     for (const [id, blow] of blows) if (now - blow.at > 1300) blows.delete(id);
   }
 
-  function button() {
+  function dockTile() {
     const d = Realm.state.delve, isKnown = d || Dens.entrances().length || Realm.state.relics.some(Boolean);
-    return isKnown && h("button", { key: "dungeon", class: `hero ${d && !d.isFight ? "calls" : ""}`, title: "Dungeons (U)", "aria-label": d ? "Dungeons, your people are inside" : "Dungeons", onclick: open }, pic("sign:den"), d && h("b", {}, `${d.room}/${Realm.rules.dens[d.den].rooms}`));
+    return isKnown ? { face: "sign:den", act: open, calls: Boolean(d && !d.isFight), note: d ? "Dungeons, your people are inside" : "Dungeons" } : null;
   }
 
   // --- The book
@@ -216,5 +216,5 @@ const Dungeon = (() => {
     requestAnimationFrame(frame);
   }
 
-  return { open, close, draw, receive, button, key, get isOpen() { return isOpen; } };
+  return { open, close, draw, receive, dockTile, key, get isOpen() { return isOpen; } };
 })();

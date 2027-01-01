@@ -32,9 +32,9 @@ const SmallMap = {};
 
   // --- Places
 
-  /** The first tile. The camera looks a little below the middle of the free area. */
+  /** The first tile. */
   function cornerOf() {
-    const { x, y, zoom } = MapView.camera, [tx, ty] = toTile(x, y - 74 / zoom);
+    const { x, y } = MapView.camera, [tx, ty] = toTile(x, y);
     return [Math.round(tx - span / 2), Math.round(ty - span / 2)];
   }
   const isOn = ({ x, y }) => x > corner[0] && y > corner[1] && x < corner[0] + span && y < corner[1] + span;
@@ -174,5 +174,7 @@ const SmallMap = {};
     for (const name of ["pointerup", "pointercancel"]) canvas.addEventListener(name, () => { held = null; });
   }
 
+  // The large map asks this file too, so nobody can call it before both of them are here.
+  addEventListener("resize", MapView.resize);
   Object.assign(SmallMap, { resize, measure, renew, learn, draw, listen, dens: () => dens });
 }

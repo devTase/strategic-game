@@ -116,7 +116,7 @@ class RealmGameTest {
     void theStateTellsWhyABuildingMustWait() {
         RealmGame game = start();
         assertTrue(game.state("").contains("\"holds\":{"));
-        assertTrue(game.files().containsAll(List.of("townlist.js", "townlist.css")));
+        assertTrue(game.files().containsAll(List.of("townlist.js", "studylist.js", "townlist.css")));
     }
 
     @Test
@@ -136,6 +136,10 @@ class RealmGameTest {
         RealmGame game = start();
         assertTrue(game.act(List.of("study", "DRILL_BOOKS")).contains("You need a university."));
         assertTrue(game.act(List.of("unstudy")).contains("There is no research to stop."));
+        for (String order : List.of("autostudy", "autoraise")) assertTrue(game.act(List.of(order, "yes")).contains("You need the Crown Pass."));
+        assertTrue(game.act(List.of("buypass")).contains("more gems."));
+        assertTrue(game.act(List.of("passgems")).contains("You need the Crown Pass."));
+        assertTrue(game.act(List.of("autostudy", "no")).contains("\"ok\":true"));
         assertThrows(IllegalArgumentException.class, () -> game.act(List.of("study", "NOTHING")));
         game.close();
     }

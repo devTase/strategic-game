@@ -40,6 +40,10 @@ final class OrderList {
             sell <STUFF>
             study <RESEARCH>
             unstudy
+            autostudy <yes or no>: the university starts the cheapest research itself. It needs the Crown Pass
+            autoraise <yes or no>: the town raises its cheapest building itself. It needs the Crown Pass
+            buypass: starts the Crown Pass for 30 days with 400 gems, or renews it in its last 7 days
+            passgems: the gems of the days with the pass
             hire <site> <KIND>
             callguards <site>
             chest <normal or royal>

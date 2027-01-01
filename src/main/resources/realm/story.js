@@ -41,7 +41,7 @@ const Story = { isTab: false, isBusy: false };
     if (talk[1] === "BOSS" && !line) Sound.play("roar");
     Sound.play(`voice${who}`);
     patch($("story"), h("button", { key: `${at} ${line}`, class: `says ${who}`, onclick: next }, pic(`talker:${who}`),
-      h("span", { class: "words" }, h("b", {}, rules().speakers[who]), h("span", { class: "text" }, text.split(" ").flatMap((word, i) => [h("i", { fill: `${i * 45}ms` }, word), " "]))),
+      h("span", { class: "words" }, h("b", {}, rules().speakers[who]), h("span", { class: "text" }, Words.say(text).split(" ").flatMap((word, i) => [h("i", { fill: `${i * 45}ms` }, Words.keep(word)), " "]))),
       lines.length > 1 && h("span", { class: "dots", "aria-label": `${line + 1} of ${lines.length}` }, lines.map((_, i) => h("i", { class: i === line ? "on" : null })))),
       h("button", { key: "skip", class: "skip", title: "Skip. You can read it again in the saga", "aria-label": "Skip the dialogue", onclick: finish }, "×"));
   }

@@ -94,7 +94,7 @@ const SeaFight = { speed: null };
   function icon(helm, x, y) { Brush.at(x, y, 1.6, () => { Brush.g.translate(-16, -16); drawSign(helm); }); }
   const pictures = {};
   function drawSign(helm) { if (!pictures[helm]) { pictures[helm] = document.createElement("canvas"); Pictures.paint(pictures[helm], `sign:sea${helm}`); } Brush.g.drawImage(pictures[helm], 0, 0, 32, 32); }
-  function text(words, x, y, colour, size) { const g = Brush.g; g.textAlign = "center"; g.font = `700 ${size}px Palatino, Georgia, serif`; g.lineWidth = size / 5; g.strokeStyle = "rgb(16 10 6 / .85)"; g.strokeText(words, x, y); g.fillStyle = colour; g.fillText(words, x, y); }
+  function text(english, x, y, colour, size) { const g = Brush.g, words = Words.say(english); g.textAlign = "center"; g.font = `700 ${size}px Palatino, Georgia, serif`; g.lineWidth = size / 5; g.strokeStyle = "rgb(16 10 6 / .85)"; g.strokeText(words, x, y); g.fillStyle = colour; g.fillText(words, x, y); }
   /** The damage of a broadside, and what the last answer was worth. */
   function numbers(f, time) {
     for (const blow of seen.values()) {

@@ -84,11 +84,12 @@ final class Sagas {
     static void take(Realm realm, Lord lord, int step) {
         if (step > Step.ALL.size()) {
             lord.chronicle.chests++;
-            realm.fortune.open(lord, false, -1, -1);
+            for (int i = 0; i < Passes.prizes(lord); i++) realm.fortune.open(lord, false, -1, -1);
             return;
         }
         lord.chronicle.taken[step - 1] = true;
-        give(realm, lord, Step.ALL.get(step - 1), step);
+        Step prize = Step.ALL.get(step - 1);
+        for (int i = 0; i < (prize.treat().repeats() ? Passes.prizes(lord) : 1); i++) give(realm, lord, prize, step);
     }
 
     static void give(Realm realm, Lord lord, Step step, int number) {
