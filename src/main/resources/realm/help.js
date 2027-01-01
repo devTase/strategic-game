@@ -1,6 +1,7 @@
 "use strict";
-/* The help in the menu: what the mouse, the fingers and the keys do. */
+/* The settings and the help in the menu. The help tells what the mouse, the fingers and the keys do, and it is closed until the player asks for it. */
 const Help = {
+  isOpen: false,
   MOUSE: [
     ["Click", "Select. Drag for a group, two clicks for all of the same type"],
     ["Right click", "Order: walk, gather, build, attack. For a building: where new units go"],
@@ -54,4 +55,28 @@ const Help = {
   ],
   /** A screen for fingers gets the help for fingers. */
   lines: () => matchMedia("(pointer: coarse)").matches ? Help.FINGERS : Help.MOUSE,
+  part(again) {
+    const turn = () => { this.isOpen = !this.isOpen; again(); };
+    return h("div", { class: "help-of" }, h("button", { class: "unfold", "aria-expanded": String(this.isOpen), onclick: turn }, "Help"),
+      this.isOpen && h("dl", {}, this.lines().flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])));
+  },
+
+  /** Each setting is one line: its name, and what the player can choose. */
+  settings(again) {
+    const mute = h("button", { class: "mute", "aria-pressed": String(Sound.isOn), onclick: () => { Sound.toggle(); again(); } }, Sound.isOn ? "Sound on" : "Sound off");
+    const styles = [["LOFI", "Lofi"], ["FOLK", "Medieval"]].map(([id, label]) => [label, Music.style === id, () => { Music.style = id; again(); }]);
+    const tongues = [["pt", "Português"], ["en", "English"]].map(([id, label]) => [Words.keep(label), Words.language === id, () => Words.language !== id && Words.turn(id)]);
+    return h("div", { class: "settings" }, this.volume("effects", "Sounds"), this.volume("music", "Music"),
+      this.choice("Style of the music", styles), this.choice("Language", tongues), mute);
+  },
+
+  volume(name, label) {
+    const set = e => { Sound.set(name, e.target.value / 100); document.querySelector("#menu .mute").textContent = Words.say("Sound on"); };
+    return h("label", {}, h("span", {}, label), h("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round(Sound.volume[name] * 100), oninput: set, onchange: () => name === "effects" && Sound.play("coin") }));
+  },
+
+  choice(label, list) {
+    return h("div", { class: "setting" }, h("span", { "aria-hidden": "true" }, label), h("div", { class: "speeds", role: "group", "aria-label": label },
+      list.map(([name, isChosen, choose]) => h("button", { "aria-pressed": String(isChosen), onclick: choose }, name))));
+  },
 };

@@ -91,7 +91,7 @@ let Research;
     const g = canvas.getContext("2d"); g.scale(2, 2); g.lineWidth = 3; g.lineJoin = "round";
     const links = all.flatMap(id => ruleOf(id).needs.map(([before, steps]) => ({ from: placeOf(before), to: placeOf(id), isOn: stepsOf(before) >= steps })));
     for (const { from, to, isOn } of links.sort((a, b) => a.isOn - b.isOn)) {
-      g.strokeStyle = isOn ? "#d8b25c" : "#5a4226"; g.beginPath(); corners(from, to).forEach(([x, y]) => g.lineTo(x * wide, y * tall)); g.stroke();
+      g.strokeStyle = isOn ? "#d8b25c" : "#474b51"; g.beginPath(); corners(from, to).forEach(([x, y]) => g.lineTo(x * wide, y * tall)); g.stroke();
     }
   }
 

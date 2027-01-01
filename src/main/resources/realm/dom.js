@@ -1,5 +1,6 @@
 "use strict";
-/* The panels are descriptions of elements. patch() changes only what is different, so a click never gets lost. */
+/* The panels are descriptions of elements. patch() changes only what is different, so a click never gets lost.
+   A number gets its separators here, so all windows write 12,340 in the same way. */
 function h(tag, props, ...children) {
   return { tag, props: props ?? {}, children };
 }
@@ -9,7 +10,7 @@ function patch(parent, ...nodes) {
   nodes.forEach((node, i) => {
     let element = parent.childNodes[i];
     if (typeof node !== "object") {
-      node = Words.say(node);
+      node = Words.say(typeof node === "number" ? node.toLocaleString("en-US") : node);
       if (element?.nodeType !== 3) { const text = document.createTextNode(node); element ? element.replaceWith(text) : parent.append(text); }
       else if (element.data !== node) element.data = node;
       return;

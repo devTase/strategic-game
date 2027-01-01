@@ -36,7 +36,7 @@
     const chosen = Ornaments.chosen(), hand = Ornaments.inHand(); if (chosen) { marks.square(chosen.x, chosen.y, chosen.size); marks.line("#f0cf62", 1.8); } if (!hand) return;
     for (const [x, y, kind] of hand.tiles) { marks.square(x, y, 1); marks.g.fillStyle = TINTS[kind]; marks.g.fill(); }
     if (!hand.tag?.text) return; const { text, isPoor } = hand.tag, { g } = marks, [x, y] = marks.lens.spot(...hand.tag.at, 2.4 * METRE); g.font = "600 14px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; const wide = g.measureText(text).width + 18;
-    g.fillStyle = "rgb(24 15 9 / .9)"; g.beginPath(); g.roundRect(x - wide / 2, y - 12, wide, 24, 4); g.fill(); g.fillStyle = isPoor ? "#ff8a6c" : "#f4ead0"; g.fillText(text, x, y + .5);
+    g.fillStyle = "rgb(20 21 24 / .9)"; g.beginPath(); g.roundRect(x - wide / 2, y - 12, wide, 24, 4); g.fill(); g.fillStyle = isPoor ? "#ff8a6c" : "#f4ead0"; g.fillText(text, x, y + .5);
   });
 
   /** A small round thing with few corners, because a town has thousands of them: a stone of a road or a flower. */

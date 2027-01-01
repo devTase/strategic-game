@@ -33,7 +33,7 @@
   /** The good and the amount above each camp. An edge in red tells that enemies are near. */
   function price(g, deal, x, y) {
     g.font = "700 14px system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; const text = g.measureText(deal.amount).width, wide = text + (deal.gems ? 50 : 33), left = x - wide / 2;
-    g.fillStyle = "rgb(24 15 9 / .88)"; g.strokeStyle = deal.isDangerous ? "#e0503a" : "#d8b25c"; g.lineWidth = 1.5; g.beginPath(); g.roundRect(left, y - 12, wide, 24, 12); g.fill(); g.stroke();
+    g.fillStyle = "rgb(20 21 24 / .88)"; g.strokeStyle = deal.isDangerous ? "#e0503a" : "#d8b25c"; g.lineWidth = 1.5; g.beginPath(); g.roundRect(left, y - 12, wide, 24, 12); g.fill(); g.stroke();
     g.drawImage(MapView.signOf(`stuff:${Realm.rules.stalls[deal.stall].stuff}`), left + 6, y - 9, 18, 18); g.fillStyle = WHITE; g.fillText(deal.amount, left + 26, y + .6); if (deal.gems) g.drawImage(MapView.signOf("sign:gem"), left + wide - 22, y - 8, 16, 16);
   }
   guests.marks.push((marks, now) => {

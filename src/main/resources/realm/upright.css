@@ -1,17 +1,17 @@
 /* The windows on a phone that stands up: each one fills the screen, has one column, and keeps its name and its button to close at the top. */
 @media (max-width: 700px) and (orientation: portrait) {
-  [role=dialog]:has(> .book):not(#map) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: stretch; padding: env(safe-area-inset-top) 0 0; background: #2b1d12; }
+  [role=dialog]:has(> .book):not(#map) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: stretch; padding: env(safe-area-inset-top) 0 0; background: #1e1f20; }
   [role=dialog] .book { display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; width: 100%; height: 100%; min-height: 0; max-height: none; padding: 0 10px calc(14px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; overflow: hidden auto; overscroll-behavior: contain; }
   .book.book.book > * { flex: none; min-width: 0; }
   .book button { min-height: 36px; }
 
-  .book.book > header { position: sticky; top: 0; z-index: 4; flex-wrap: wrap; gap: 6px 12px; min-height: 54px; margin: 0 -10px; padding: 7px 86px 7px 12px; background: #38271a; border-bottom: 1px solid var(--line); }
-  .book.book > header .close { position: absolute; top: 7px; right: 10px; height: 40px; min-width: 66px; margin: 0; white-space: nowrap; }
+  .book.book > header { position: sticky; top: 0; z-index: 4; flex-wrap: wrap; gap: 6px 12px; min-height: 54px; margin: 0 -10px; padding: 7px 62px 7px 14px; background: var(--lift); border-bottom: 1px solid var(--line); }
+  .book.book > header .close { position: absolute; top: 5px; right: 6px; width: 44px; height: 44px; margin: 0; }
   .book > header h1 { display: flex; align-items: center; min-height: 40px; font-size: 22px; line-height: 1.1; } .book > header .plain { white-space: nowrap; min-height: 40px; }
   .book > header .tabs { flex: 1 1 auto; } .book > header .tabs button { flex: 1 1 auto; height: 40px; padding: 4px 8px; font-size: 17px; white-space: nowrap; }
-  .book > header h1 ~ .tabs { order: 3; flex: 1 0 100%; margin-right: -74px; }
+  .book > header h1 ~ .tabs { order: 3; flex: 1 0 100%; margin-right: -50px; }
   .book > header :is(.purse, .price, .fame) { order: 4; margin: 0; font-size: min(15px, 3.8vw); } .book > header .purse canvas { width: 20px; height: 20px; } .book > header .purse canvas:not(:first-child) { margin-left: 8px; }
-  .book > header :is(.tabs ~ .purse, .price) { flex: 1 0 100%; flex-wrap: nowrap; gap: 5px; justify-content: space-between; margin-right: -74px; }
+  .book > header :is(.tabs ~ .purse, .price) { flex: 1 0 100%; flex-wrap: nowrap; gap: 5px; justify-content: space-between; margin-right: -50px; }
 
   .book > header h1 ~ .tabs ~ .purse { order: 1; flex: 0 1 auto; margin: 0 0 0 auto; }
 
@@ -30,7 +30,7 @@
 
   /* Missions and squads */
   .squads { grid-template-columns: 1fr 1fr; }
-  .offers > li { grid-template-columns: 124px minmax(0, 1fr); gap: 8px 12px; } .offers > li > canvas { width: 124px; height: 55px; align-self: start; } .offers > li > .go { grid-column: 1 / -1; }
+  .offers > li { grid-template-columns: 124px minmax(0, 1fr); gap: 8px 12px; } .offers > li > canvas { width: 124px; height: 55px; align-self: start; } .offers > li > .go { grid-column: 1 / -1; flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: 8px 16px; padding-top: 8px; border-top: 1px solid var(--line); } .offers > li > .go button { margin-left: auto; width: auto; min-width: 110px; }
   .muster .parts { display: flex; flex-direction: column; align-items: stretch; overflow: visible; } .muster .people { display: grid; grid-template-columns: 1fr 1fr; max-height: 246px; overflow-y: auto; } .muster .people li { min-width: 0; } .muster .who { padding-right: 4px; } .muster .who b { overflow-wrap: anywhere; }
   .muster table { table-layout: fixed; font-size: 14.5px; } .muster thead :is(th, td) { padding: 0; font-size: min(11.5px, 2.9vw); line-height: 1.15; } .muster thead td { width: 112px; } .muster thead th:nth-child(2) { width: 97px; } .muster thead th:is(:nth-child(3), :nth-child(4)) { width: 8.3vw; } .muster tbody th { gap: 4px; min-height: 40px; line-height: 1.15; } .muster tbody :is(th, td) { padding-inline: 0; } .muster tbody th { font-size: 13.5px; } .muster tbody th canvas { flex: none; width: 24px; height: 24px; } .muster .count { gap: 0; } .muster .count b { min-width: 26px; } .muster .count button { width: 36px; height: 36px; }
 
@@ -70,7 +70,7 @@
   .warend > div { min-width: 0; width: calc(100vw - 24px); padding: 18px 14px; }
 
   /* The menu */
-  #menu > div { width: calc(100vw - 16px); max-height: calc(100dvh - 24px - env(safe-area-inset-top)); padding: 16px 14px; } #menu .speeds button { height: 40px; } #menu dl { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 7px 12px; }
+  #menu > div { width: calc(100vw - 16px); max-height: calc(100dvh - 24px - env(safe-area-inset-top)); padding: 16px 14px; } #menu .speeds button { height: 40px; } #menu .choices { grid-template-columns: minmax(0, 1fr); gap: 4px; } #menu .choices .speeds { display: flex; margin-bottom: 8px; } #menu .choices .speeds button { flex: 1 1 auto; padding: 0 6px; } #menu dl { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 7px 12px; }
   .folks { grid-template-columns: minmax(0, 1fr); } .folks button { display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 10px; padding: 6px 8px; text-align: left; } .folks button > span { grid-row: 1 / 4; } .folks canvas { width: 66px; height: 66px; } .folks canvas + canvas { width: 50px; height: 50px; }
 
   /* The chart of the sea */

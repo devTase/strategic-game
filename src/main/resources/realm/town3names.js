@@ -1,7 +1,7 @@
 "use strict";
 /* The signs above the town in 3D: names of towns and bosses, levels, ranks of heroes, what comes in, and where something waits. */
 {
-  const { guests } = Town3, { METRE } = War3, PLATE = "rgb(24 15 9 / .88)", GOLD = "#d8b25c", INK = "rgb(16 10 6 / .85)";
+  const { guests } = Town3, { METRE } = War3, PLATE = "rgb(20 21 24 / .88)", GOLD = "#d8b25c", INK = "rgb(12 13 15 / .85)";
   /** From so many tiles a name of a town, and a sign of a lair, is no longer there. */
   const FAR = 130, GAIN = 1500, SHINE = 2600, HUNT = [1, .7, .2];
   const { sin, hypot } = Math, isBoss = unit => Boolean(Realm.rules.bosses[unit.kind]);
