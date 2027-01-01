@@ -27,7 +27,7 @@ public final class WebServer implements AutoCloseable {
     public static final int DEFAULT_PORT = 7777;
     private static final int FRAME_MILLIS = 50;
     private static final double MAX_GAP_SECONDS = 1;
-    private static final Map<String, String> TYPES = Map.of("html", "text/html", "css", "text/css", "js", "text/javascript", "svg", "image/svg+xml");
+    private static final Map<String, String> TYPES = Map.of("html", "text/html", "css", "text/css", "js", "text/javascript", "svg", "image/svg+xml", "webp", "image/webp", "bin", "application/octet-stream");
 
     private final HttpServer server;
     private final ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
@@ -126,14 +126,21 @@ public final class WebServer implements AutoCloseable {
     private static void sendFile(HttpExchange exchange, String folder, String name) throws IOException {
         try (InputStream file = WebServer.class.getResourceAsStream("/" + folder + "/" + name)) {
             if (file == null) throw new IOException("Missing in the jar: " + folder + "/" + name);
-            send(exchange, 200, TYPES.get(name.substring(name.indexOf('.') + 1)), new String(file.readAllBytes(), StandardCharsets.UTF_8));
+            send(exchange, 200, TYPES.get(name.substring(name.lastIndexOf('.') + 1)), file.readAllBytes());
         }
     }
 
+    private static boolean isText(String type) {
+        return !type.equals("image/webp") && !type.equals("application/octet-stream");
+    }
+
     private static void send(HttpExchange exchange, int status, String type, String text) throws IOException {
-        byte[] body = text.getBytes(StandardCharsets.UTF_8);
+        send(exchange, status, type, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void send(HttpExchange exchange, int status, String type, byte[] body) throws IOException {
         var headers = exchange.getResponseHeaders();
-        headers.set("Content-Type", type + "; charset=utf-8");
+        headers.set("Content-Type", isText(type) ? type + "; charset=utf-8" : type);
         headers.set("Cache-Control", "no-store");
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'self'");

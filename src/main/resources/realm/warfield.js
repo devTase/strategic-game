@@ -3,13 +3,13 @@
 const Warfield = { isOpen: false };
 {
   const box = document.getElementById("battle"), pic = (name, props) => Panel.picture(name, props), number = n => n.toLocaleString("en-US");
-  const DRAG = 6, MOST_ZOOM = 9, PLACES = 215;
+  const DRAG = 6, PLACES = 215, TURN = .0055, LIFT = .25;
   const chosen = new Set(), keys = new Set(), signs = new Map();
-  let war = null, shown = 0, canvas = null, g = null, before = 0, drag = null, hovered = null, marks = [], view = { a: 0, b: 0, scale: 1, width: 1, height: 1 }, roarAt = 0, heard = null, isLeaving = false;
+  let war = null, shown = 0, canvas = null, g = null, before = 0, drag = null, hovered = null, marks = [], view = { width: 1, height: 1, ratio: 1 }, flags = [], roarAt = 0, heard = null, isLeaving = false, isReady = false;
 
   const own = () => war.corps.filter(c => c.side === 0), isFight = () => war.isBegun && war.winner < 0, list = () => [...chosen].join(",");
   const armOf = c => Realm.rules.war.arms.find(a => a.id === c.arm), indexOf = c => Realm.rules.war.arms.findIndex(a => a.id === c.arm);
-  const nameOf = c => c.hero ? Realm.rules.heroes[c.hero].label : armOf(c).label, faceOf = c => c.hero ? `hero:${c.hero}` : `unit:${c.kind}:0`;
+  const nameOf = c => c.hero ? Realm.rules.heroes[c.hero].label : armOf(c).label, faceOf = c => War3.stage ? `sign:face${c.arm}${c.hero ? 1 : 0}` : c.hero ? `hero:${c.hero}` : `unit:${c.kind}:0`;
   /** How much harder the first one hits the second one. */
   const against = (one, two) => armOf(one).against[indexOf(two)];
 
@@ -43,9 +43,16 @@ const Warfield = { isOpen: false };
   function prepare() {
     if (shown === war.number) return;
     shown = war.number; isLeaving = false; chosen.clear(); marks = []; heard = null;
-    WarPaint.clear(); WarLand.paint(war.field, war.number, Realm.state.season.id); WarPlay.reset(); WarPlay.receive(war);
-    resize(); view.scale = least(); view.a = WarLand.canvas.width / WarLand.SHARP / 2; view.b = WarLand.toPicture(0, Realm.rules.war.field[1] / 2)[1] + 30 / view.scale; hold();
+    WarPlay.paint(false); WarPlay.reset(); WarPlay.receive(war); resize(); show();
   }
+  /** Shows the battle in 3D, or in 2D if the player wants it or the browser cannot do more. */
+  async function show() {
+    isReady = false; WarPlay.paint(false); const mine = war.number, isDeep = War3.isWanted ? await War3.begin(document.getElementById("land3"), war, Realm.state.season.id) : (War3.end(), false);
+    if (isDeep === null || !war || war.number !== mine) return;
+    if (!isDeep) { WarPaint.clear(); WarLand.paint(war.field, war.number, Realm.state.season.id); WarPlay.paint(true); resize(); WarLens.begin(); }
+    isReady = true; box.classList.toggle("deep", isDeep); draw();
+  }
+  function change() { War3.choose(!War3.stage); show(); draw(); }
   function listen() {
     const now = { begun: war.isBegun, end: war.winner };
     if (heard && now.begun && !heard.begun) { Sound.play("horde"); Sound.play("horn"); }
@@ -55,23 +62,15 @@ const Warfield = { isOpen: false };
 
   // --- The camera
 
+  const lens = () => WarPlay.lens;
   function resize() {
-    const ratio = Math.min(2, devicePixelRatio || 1), wide = Math.round(innerWidth * ratio), high = Math.round(innerHeight * ratio);
-    if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; g = canvas.getContext("2d", { alpha: false }); }
-    view.ratio = ratio; view.width = wide; view.height = high; g = canvas.getContext("2d", { alpha: false });
+    const ratio = Math.min(2, devicePixelRatio || 1), width = Math.round(innerWidth * ratio), height = Math.round(innerHeight * ratio);
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    view = { width, height, ratio }; WarLens.resize(width, height, ratio); War3.stage?.resize(width, height, ratio);
   }
-  /** The complete field is on the screen, between the bars. */
-  const least = () => { const { canvas: land, SHARP } = WarLand; return Math.max(view.width / land.width * SHARP, view.height / land.height * SHARP, Math.min(view.width / 1540, (view.height - 190 * view.ratio) / 760)); };
-  function hold() {
-    const { canvas: land, SHARP } = WarLand, wide = land.width / SHARP, high = land.height / SHARP, a = Math.min(wide / 2, view.width / view.scale / 2), b = Math.min(high / 2, view.height / view.scale / 2);
-    view.a = Math.max(a, Math.min(wide - a, view.a)); view.b = Math.max(b, Math.min(high - b, view.b));
-  }
-  function zoom(by, x, y) {
-    const old = view.scale, dx = x * view.ratio - view.width / 2, dy = y * view.ratio - view.height / 2;
-    view.scale = Math.max(least(), Math.min(MOST_ZOOM * view.ratio, old * by)); view.a += dx / old - dx / view.scale; view.b += dy / old - dy / view.scale; hold();
-  }
-  function pan(x, y) { view.a += x * view.ratio / view.scale; view.b += y * view.ratio / view.scale; hold(); }
-  function look(c) { [view.a, view.b] = WarLand.toPicture(...WarPlay.corps.get(c.id).at); view.scale = Math.max(view.scale, 3 * view.ratio); hold(); }
+  const zoom = (by, x, y) => lens().zoom(by, x * view.ratio, y * view.ratio), pan = (x, y) => lens().pan(x * view.ratio, y * view.ratio), look = c => lens().look(WarPlay.corps.get(c.id).at);
+  /** The battalion below the mouse. In 3D its flag counts too, because others can stand in front of it. */
+  function find(x, y) { const k = view.ratio, flag = War3.stage && flags.findLast(f => Math.abs(f.x - x * k) < f.wide / 2 && y * k > f.top && y * k < f.top + f.high); return flag ? flag.c.id : WarPlay.pick(x * k, y * k); }
 
   // --- Orders
 
@@ -89,7 +88,7 @@ const Warfield = { isOpen: false };
   /** The right button: an enemy below the mouse is a target, and all other places are a way. */
   function direct(sx, sy) {
     if (!needs()) return;
-    const id = WarPlay.pick(sx * view.ratio, sy * view.ratio), foe = id != null && war.corps[id].side === 1 ? id : null, [x, y] = WarPlay.toField(sx * view.ratio, sy * view.ratio);
+    const id = find(sx, sy), foe = id != null && war.corps[id].side === 1 ? id : null, [x, y] = WarPlay.toField(sx * view.ratio, sy * view.ratio);
     if (!war.isBegun) { place([...chosen], x, y); return; }
     if (foe != null) send("storm", foe, list()); else send("drive", x.toFixed(1), y.toFixed(1), list());
     marks.push({ x: foe != null ? WarPlay.corps.get(foe).at[0] : x, y: foe != null ? WarPlay.corps.get(foe).at[1] : y, isFoe: foe != null, at: performance.now() });
@@ -106,18 +105,22 @@ const Warfield = { isOpen: false };
   function down(e) {
     canvas.focus({ preventScroll: true }); canvas.setPointerCapture(e.pointerId);
     const at = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
-    if (e.button === 1) { e.preventDefault(); drag = { type: "pan", ...at }; return; }
+    if (!isReady) return;
+    if (e.button === 1 || e.button === 0 && e.altKey) { e.preventDefault(); drag = { type: War3.stage ? "turn" : "pan", ...at }; return; }
     if (e.button === 2 || e.ctrlKey) { drag = { type: "order", ...at }; return; }
     if (e.button !== 0) return;
-    const id = WarPlay.pick(e.clientX * view.ratio, e.clientY * view.ratio), isOwn = id != null && war.corps[id].side === 0;
+    const id = find(e.clientX, e.clientY), isOwn = id != null && war.corps[id].side === 0;
     if (isOwn && !war.isBegun && !chosen.has(id) && !e.shiftKey) choose(id);
     drag = { type: isOwn && !war.isBegun ? "place" : "box", id, isOwn, ...at };
   }
+  /** With both buttons the camera turns. If only the right one stays down, it moves the field again. */
   function move(e) {
-    hovered = WarPlay.pick(e.clientX * view.ratio, e.clientY * view.ratio);
+    if (isReady) hovered = find(e.clientX, e.clientY);
     if (!drag) return;
     drag.isFar ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > DRAG;
     if (drag.type === "order" && drag.isFar) drag.type = "pan";
+    if (War3.stage && (e.buttons & 3) === 3) Object.assign(drag, { type: "turn", isBoth: true }); else if (drag.isBoth) drag.type = e.buttons & 2 ? "pan" : "still";
+    if (drag.type === "turn") lens().spin((e.clientX - drag.x) * TURN, (e.clientY - drag.y) * LIFT);
     if (drag.type === "pan") pan(drag.x - e.clientX, drag.y - e.clientY);
     drag.x = e.clientX; drag.y = e.clientY;
   }
@@ -134,15 +137,17 @@ const Warfield = { isOpen: false };
     }
   }
   function wheel(e) {
-    e.preventDefault();
+    e.preventDefault(); if (!isReady) return;
     const isWheel = e.deltaMode !== 0 || e.deltaX === 0 && Math.abs(e.wheelDeltaY) >= 120 && Math.abs(e.wheelDeltaY) % 120 === 0;
     if (e.ctrlKey) zoom(Math.exp(-e.deltaY / 90), e.clientX, e.clientY); else if (isWheel) zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY); else pan(e.deltaX, e.deltaY);
   }
+  /** Turn to the left and right, and look more from above or from the ground. Only in 3D. */
+  const TURNS = ["z", "c", "t", "g"];
   const FORMATIONS = { q: "LINE", w: "WEDGE", e: "SHIELDS" };
   function key(e) {
     const name = e.key.toLowerCase(), digit = Number(/^Digit([1-9])$/.exec(e.code)?.[1]);
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key.startsWith("Arrow")) { keys.add(e.key); e.preventDefault(); return; }
+    if (e.key.startsWith("Arrow") || War3.stage && TURNS.includes(name)) { keys.add(e.key.startsWith("Arrow") ? e.key : name); e.preventDefault(); return; }
     if (e.key === "Escape") { if (chosen.size) choose(null); else close(); return; }
     if (e.key === "+" || e.key === "=") zoom(1.18, innerWidth / 2, innerHeight / 2); else if (e.key === "-") zoom(1 / 1.18, innerWidth / 2, innerHeight / 2);
     else if (e.repeat) return;
@@ -154,7 +159,7 @@ const Warfield = { isOpen: false };
     else if (name === "h") stance("HOLD"); else if (name === "f") stance("AUTO");
     else if (name === "r") for (const id of chosen) if (war.corps[id].hero) inspire(war.corps[id]);
   }
-  addEventListener("keyup", e => keys.delete(e.key)); addEventListener("blur", () => keys.clear());
+  addEventListener("keyup", e => { keys.delete(e.key); keys.delete(e.key.toLowerCase()); }); addEventListener("blur", () => keys.clear());
 
   // --- The bars around the field
 
@@ -162,7 +167,7 @@ const Warfield = { isOpen: false };
   function draw() {
     if (!Warfield.isOpen || !war) return;
     const [mine, others] = [0, 1].map(side => war.corps.filter(c => c.side === side).reduce((sum, c) => sum + c.standing, 0)), foe = war.owner;
-    patch(box, h("canvas", { key: "field", id: "field", tabindex: "0", "aria-label": "Battlefield" }),
+    patch(box, h("canvas", { key: "field", id: "field", tabindex: "0", "aria-label": "Battlefield" }), h("canvas", { key: "land3", id: "land3", "aria-hidden": "true" }),
       h("div", { key: "top", class: "wartop" },
         h("div", { class: "force" }, Persona.badge(0), h("b", {}, number(mine))),
         h("div", { class: "tug", title: `${number(mine)} against ${number(others)}` }, h("i", { fill: `${mine / Math.max(1, mine + others) * 100}%`, ink: foe < 0 ? "#8c3a2c" : colourOf(foe) })),
@@ -170,13 +175,14 @@ const Warfield = { isOpen: false };
         war.isBegun && war.winner < 0 && h("div", { class: "speeds", role: "group", "aria-label": "Speed of the battle" }, PACES.map(([pace, label]) => h("button", { "aria-pressed": String(war.pace === pace), onclick: () => tempo(pace) }, label))),
         war.isBegun && war.winner < 0 && h("span", { class: "time" }, clock(war.left)),
         !war.end && (war.winner < 0) && h("button", { class: "plain leave", onclick: leave }, !war.isBegun ? "Go home" : isLeaving ? Conquest.defended(war) != null ? `Give up ${Realm.rules.names[Conquest.defended(war)]}?` : "Give up this battle?" : "Retreat"),
+        War3.isPossible && h("button", { class: "plain view", "aria-pressed": String(War3.isWanted), disabled: !isReady, title: War3.isWanted ? "Turn: Z and C. From above: T and G. Or hold the right button, then drag with the left one too" : null, onclick: change }, "3D"),
         h("button", { class: "plain close", onclick: close }, "To the town")),
       !war.isBegun && h("div", { key: "begin", class: "begin" }, h("p", {}, Conquest.defended(war) != null && h("b", {}, `Defend ${Realm.rules.names[Conquest.defended(war)]}. `), "Drag your battalions to their places"), h("button", { class: "main", onclick: () => Main.order("begin") }, "Begin the battle")),
       war.end ? result(war.end) : h("div", { key: "low", class: "warlow" }, h("ol", { class: "corps", "aria-label": "Your battalions" }, own().map(card)), orders()));
     if (canvas !== box.firstChild) bind(box.firstChild);
   }
   function bind(element) {
-    canvas = element; g = canvas.getContext("2d", { alpha: false });
+    canvas = element; g = canvas.getContext("2d");
     Object.assign(canvas, { onpointerdown: down, onpointermove: move, onpointerup: up, onpointercancel: () => { drag = null; }, onpointerleave: () => { hovered = null; } });
     canvas.addEventListener("wheel", wheel, { passive: false }); resize();
   }
@@ -213,9 +219,12 @@ const Warfield = { isOpen: false };
     requestAnimationFrame(frame);
     if (!war || shown !== war.number) return;
     const seconds = Math.min(.1, (now - before) / 1000); before = now; resize();
+    if (War3.stage && !War3.isPossible) show();
+    if (!isReady) { g.clearRect(0, 0, view.width, view.height); return; }
     if (keys.size) pan((keys.has("ArrowRight") - keys.has("ArrowLeft")) * 800 * seconds, (keys.has("ArrowDown") - keys.has("ArrowUp")) * 800 * seconds);
-    if (view.scale < least()) view.scale = least(); hold();
-    WarPlay.advance(seconds); WarPlay.draw(g, view, chosen, hovered);
+    if (keys.size) lens().spin((keys.has("c") - keys.has("z")) * 1.5 * seconds, (keys.has("t") - keys.has("g")) * 34 * seconds);
+    WarPlay.advance(seconds);
+    if (War3.stage) { g.clearRect(0, 0, view.width, view.height); War3.stage.draw(seconds, { chosen, hovered, isPlacing: !war.isBegun, isBegun: war.isBegun }); } else { lens().advance(); WarPlay.draw(g, chosen, hovered); }
     if (!war.isBegun) zone(); goals(now); plates(); selection(); din(now);
     canvas.style.cursor = hovered == null ? "" : war.corps[hovered].side ? chosen.size ? "crosshair" : "" : "pointer";
   }
@@ -227,9 +236,15 @@ const Warfield = { isOpen: false };
   }
 
   function zone() {
+    if (drag?.type === "place" && drag.isFar) target();
+    if (War3.stage) return;
     const [first, last, edge] = Realm.rules.war.zone, high = Realm.rules.war.field[1], corners = []; for (let i = 0; i <= 20; i++) corners.push([last + 90, edge - 90 + i / 20 * (high - 2 * edge + 180)]); corners.push([first - 80, high - edge + 90], [first - 80, edge - 90]);
     g.beginPath(); corners.forEach(([x, y], i) => { const at = WarPlay.toScreen(x, y); i ? g.lineTo(...at) : g.moveTo(...at); }); g.closePath(); g.fillStyle = "rgb(80 140 230 / .13)"; g.fill(); g.setLineDash([9 * view.ratio, 7 * view.ratio]); g.strokeStyle = "rgb(210 228 255 / .75)"; g.lineWidth = 1.5 * view.ratio; g.stroke(); g.setLineDash([]);
-    if (drag?.type === "place" && drag.isFar) { const r = 58 * view.scale; g.beginPath(); g.ellipse(drag.x * view.ratio, drag.y * view.ratio, r, r * .75, 0, 0, 7); g.fillStyle = "rgb(255 240 170 / .3)"; g.fill(); g.strokeStyle = "#ffe9a4"; g.stroke(); }
+  }
+  /** The place that a battalion gets when the player lets it go. */
+  function target() {
+    const x = drag.x * view.ratio, y = drag.y * view.ratio, r = 58 * lens().scaleAt(...WarPlay.toField(x, y)), flat = War3.stage ? .4 : .75;
+    g.beginPath(); g.ellipse(x, y, r, r * flat, 0, 0, 7); g.fillStyle = "rgb(255 240 170 / .22)"; g.fill(); g.lineWidth = 1.5 * view.ratio; g.strokeStyle = "#e6d08a"; g.stroke();
   }
   /** Where the chosen battalions go, and the place of the last order. */
   function goals(now) {
@@ -254,7 +269,7 @@ const Warfield = { isOpen: false };
   /** The places of the flags, from the front to the back. No flag hides another one. */
   function spread(k) {
     const list = [];
-    for (const c of WarPlay.corps.values()) if (c.standing) { const [x, y] = WarPlay.toScreen(...c.at); list.push({ c, x, y, top: Math.max(60 * k, y - 34 * view.scale - 46 * k) }); }
+    for (const c of WarPlay.corps.values()) if (c.standing) { const [x, y] = WarPlay.toScreen(...c.at); if (x < -60 * k || x > view.width + 60 * k || y < 0 || y > view.height + 300 * k) continue; list.push({ c, x, y, top: Math.max((war.isBegun ? 60 : 132) * k, y - 34 * Math.min(lens().scaleAt(...c.at), 3 * k) - 46 * k) }); }
     list.sort((one, two) => two.top - one.top);
     list.forEach((one, i) => { for (let again = true; again;) { again = false; for (const other of list.slice(0, i)) if (Math.abs(other.x - one.x) < 106 * k && Math.abs(other.top - one.top) < 32 * k && other.top - 34 * k > 50 * k) { one.top = other.top - 34 * k; again = true; } } });
     return list.reverse();
@@ -262,11 +277,12 @@ const Warfield = { isOpen: false };
 
   /** A flag above each battalion, with its kind, its number and its heart. */
   function plates() {
-    const k = view.ratio, near = view.scale > 3.4 * k, group = own().filter(c => chosen.has(c.id));
-    if (near) numbers(k);
-    for (const { c, x, y, top } of spread(k)) {
-      const colour = c.side ? war.owner < 0 ? "#8c3a2c" : colourOf(war.owner) : colourOf(0), text = number(c.standing), wide = 84 * k, high = 30 * k, left = x - wide / 2;
-      g.strokeStyle = "#3a2819"; g.lineWidth = 2.4 * k; g.beginPath(); g.moveTo(x, y); g.lineTo(x, top + high); g.stroke();
+    const k = view.ratio, near = lens().isNear, group = own().filter(c => chosen.has(c.id));
+    if (near && !War3.stage) numbers(k);
+    flags = spread(k).map(one => ({ ...one, wide: 84 * k, high: 30 * k }));
+    for (const { c, x, y, top, wide, high } of flags) {
+      const colour = War3.stage ? War3.stage.inkOf(c) : c.side ? war.owner < 0 ? "#8c3a2c" : colourOf(war.owner) : colourOf(0), text = number(c.standing), left = x - wide / 2;
+      if (!War3.stage) { g.strokeStyle = "#3a2819"; g.lineWidth = 2.4 * k; g.beginPath(); g.moveTo(x, y); g.lineTo(x, top + high); g.stroke(); }
       const isGood = c.side && group.some(o => against(o, c) > 1.3), isBad = c.side && group.some(o => against(c, o) > 1.3);
       g.fillStyle = "rgb(24 15 9 / .88)"; g.strokeStyle = chosen.has(c.id) ? "#ffe9a4" : colour; g.lineWidth = (chosen.has(c.id) ? 2.6 : 2) * k; g.beginPath(); g.roundRect(left, top, wide, high, 4 * k); g.fill(); g.stroke();
       g.fillStyle = colour; g.fillRect(left + 3 * k, top + 3 * k, 24 * k, 24 * k); g.drawImage(signOf(`sign:arm${c.arm}`), left + 4 * k, top + 4 * k, 22 * k, 22 * k);
@@ -279,7 +295,7 @@ const Warfield = { isOpen: false };
   /** From near each block shows how many still stand in it. */
   function numbers(k) {
     g.font = `600 ${11 * k}px system-ui, sans-serif`; g.textAlign = "center"; g.lineWidth = 3 * k; g.strokeStyle = "rgb(20 12 6 / .75)";
-    for (const b of WarPlay.blocks.values()) { if (b.state > 3) continue; const [x, y] = WarPlay.toScreen(b.x, b.y), at = y - 10 * view.scale; if (x < 0 || at < 0 || x > view.width || at > view.height) continue; g.strokeText(b.men, x, at); g.fillStyle = b.heart < 30 ? "#ff9a7a" : "#f4ead0"; g.fillText(b.men, x, at); }
+    for (const b of WarPlay.blocks.values()) { if (b.state > 3) continue; const [x, y] = WarPlay.toScreen(b.x, b.y), at = y - 10 * lens().scaleAt(b.x, b.y); if (x < 0 || at < 0 || x > view.width || at > view.height) continue; g.strokeText(b.men, x, at); g.fillStyle = b.heart < 30 ? "#ff9a7a" : "#f4ead0"; g.fillText(b.men, x, at); }
   }
 
   Object.assign(Warfield, { open, close, receive, draw, key });

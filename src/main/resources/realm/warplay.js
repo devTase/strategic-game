@@ -9,7 +9,7 @@ const WarPlay = {};
   /** So many of the fallen are sharp also from near. The others are only on the ground. */
   const MOST_SHARP = 6000, MOST_FALLING = 260, MOST_ARROWS = 1600, MOST_DUST = 260;
   const blocks = new Map(), corps = new Map();
-  let number = 0, size = 1, owner = -1, time = 0, pace = 1, falling = [], fallen = [], arrows = [], dust = [], blasts = [], view = null;
+  let number = 0, size = 1, owner = -1, time = 0, pace = 1, falling = [], fallen = [], arrows = [], dust = [], blasts = [], view = WarLens.view, isFlat = false;
   // The rows of one frame, sorted by the line of the picture that they stand on.
   const items = [], heads = new Int32Array(4096), nexts = [];
 
@@ -27,9 +27,9 @@ const WarPlay = {};
     for (const [id, corpsId, x, y, degrees, men, state, foe, heart, from] of war.blocks) {
       const c = corps.get(corpsId), [inRow, rows] = c.look.ranks;
       let b = blocks.get(id);
-      if (!b) { b = { id, corps: c, x, y, start: from, most: Math.min(from, inRow * rows), isLeft: c.side === 1, next: 0 }; b.count = countOf(b, men); blocks.set(id, b); }
+      if (!b) { b = { id, corps: c, x, y, degrees, start: from, most: Math.min(from, inRow * rows), isLeft: c.side === 1, next: 0 }; b.count = countOf(b, men); blocks.set(id, b); }
       const isJump = !war.isBegun || Math.hypot(x - b.x, y - b.y) > 80;
-      Object.assign(b, { fx: isJump ? x : b.x, fy: isJump ? y : b.y, tx: x, ty: y, from: now, men, foe, heart });
+      Object.assign(b, { fx: isJump ? x : b.x, fy: isJump ? y : b.y, tx: x, ty: y, from: now, men, foe, heart, degrees });
       const cos = Math.cos(degrees * Math.PI / 180); if (Math.abs(cos) > .2) b.isLeft = cos < 0;
       if (state !== b.state) { if (state === FIGHT) blasts.push({ kind: "meet", x, y, at: time }); b.state = state; }
       lose(b, countOf(b, men), isNew);
@@ -54,22 +54,24 @@ const WarPlay = {};
   }
   /** Who fell stays on the ground. */
   function lie(one) {
-    const [a, b] = WarLand.toPicture(one.x, one.y);
+    if (isFlat) stamp(one);
+    fallen.push(one); if (fallen.length > MOST_SHARP) fallen.splice(0, 300);
+  }
+  function stamp(one) {
+    const [a, b] = WarLand.toPicture(one.x, one.y); one.a = a; one.b = b;
     WarLand.stamp((g, k) => {
       g.fillStyle = "rgb(60 22 12 / .22)"; g.beginPath(); g.ellipse(a * k, b * k, 2.6 * k, 1.1 * k, 0, 0, 7); g.fill();
       g.globalAlpha = .82; WarPaint.fall(g, one.look, one.isLeft, 1, a * k, b * k, k); g.globalAlpha = 1;
     });
-    fallen.push({ ...one, a, b }); if (fallen.length > MOST_SHARP) fallen.splice(0, 300);
   }
+  /** The 2D picture begins or ends. Who fell before lies on its land too. */
+  function paint(wish) { isFlat = wish; if (isFlat) fallen.forEach(stamp); }
 
   /** A sound at a place of the field. */
   function noise(name, x, y, loud = 1) {
-    if (!view) return;
-    const [sx, sy] = toScreen(x, y), far = Math.hypot(sx - view.width / 2, sy - view.height / 2) / Math.hypot(view.width, view.height);
-    Sound.hit(name, Math.max(0, 1 - far * 1.3) * Math.min(1, .4 + view.scale * .16) * loud, (sx - view.width / 2) / view.width * 2);
+    const [near, side] = lens().hear(x, y); Sound.hit(name, near * loud, side);
   }
-  function toScreen(x, y) { const [a, b] = WarLand.toPicture(x, y); return [(a - view.a) * view.scale + view.width / 2, (b - view.b) * view.scale + view.height / 2]; }
-  function toField(sx, sy) { return WarLand.toField((sx - view.width / 2) / view.scale + view.a, (sy - view.height / 2) / view.scale + view.b); }
+  const lens = () => War3.stage?.lens ?? WarLens, toScreen = (x, y, up) => lens().toScreen(x, y, up), toField = (x, y) => lens().toField(x, y);
 
   // --- What moves
 
@@ -104,7 +106,7 @@ const WarPlay = {};
   }
   function land(a) {
     if (a.isStone) { noise("boulder", a.tx, a.ty); for (let i = 0; i < 4; i++) dust.push({ x: a.tx + (Math.random() - .5) * 9, y: a.ty + (Math.random() - .5) * 9, at: time, life: 1300, wide: 8 }); }
-    else if (Math.random() < .12) { const [x, y] = WarLand.toPicture(a.tx, a.ty); WarLand.stamp((g, k) => { g.strokeStyle = "rgb(60 42 24 / .7)"; g.lineWidth = .8; g.beginPath(); g.moveTo(x * k, y * k); g.lineTo(x * k + (a.tx < a.x ? 2.4 : -2.4), y * k - 5); g.stroke(); }); }
+    else if (isFlat && Math.random() < .12) { const [x, y] = WarLand.toPicture(a.tx, a.ty); WarLand.stamp((g, k) => { g.strokeStyle = "rgb(60 42 24 / .7)"; g.lineWidth = .8; g.beginPath(); g.moveTo(x * k, y * k); g.lineTo(x * k + (a.tx < a.x ? 2.4 : -2.4), y * k - 5); g.stroke(); }); }
   }
 
   // --- The picture
@@ -128,8 +130,8 @@ const WarPlay = {};
     }
   }
 
-  function draw(g, camera, chosen, hovered) {
-    view = camera; WarPaint.start(); heads.fill(-1); items.length = 0;
+  function draw(g, chosen, hovered) {
+    WarPaint.start(); heads.fill(-1); items.length = 0;
     const { canvas, SHARP } = WarLand, { scale, width, height } = view;
     g.imageSmoothingEnabled = true;
     g.drawImage(canvas, (view.a - width / 2 / scale) * SHARP, (view.b - height / 2 / scale) * SHARP, width / scale * SHARP, height / scale * SHARP, 0, 0, width, height);
@@ -201,10 +203,10 @@ const WarPlay = {};
 
   /** The battalion at this place of the picture, or null. */
   function pick(sx, sy) {
-    let best = null, least = Math.max(15 * size * view.scale, 14);
-    for (const b of blocks.values()) { if (b.state >= FLEE) continue; const [x, y] = toScreen(b.x, b.y), gap = Math.hypot(sx - x, (sy - y + 2 * view.scale) * 1.4); if (gap < least) { least = gap; best = b.corps.id; } }
+    let best = null, least = 1;
+    for (const b of blocks.values()) { if (b.state >= FLEE) continue; const k = lens().scaleAt(b.x, b.y), [x, y] = toScreen(b.x, b.y, 2), gap = Math.hypot(sx - x, (sy - y + (isFlat ? 2 * k : 0)) * 1.4) / Math.max(15 * size * k, 14); if (gap < least) { least = gap; best = b.corps.id; } }
     return best;
   }
 
-  Object.defineProperties(WarPlay, Object.getOwnPropertyDescriptors({ receive, advance, draw, pick, toScreen, toField, noise, corps, blocks, get fighting() { let n = 0; for (const b of blocks.values()) if (b.state === FIGHT) n++; return n; }, reset() { number = 0; } }));
+  Object.defineProperties(WarPlay, Object.getOwnPropertyDescriptors({ receive, advance, draw, paint, pick, toScreen, toField, noise, corps, blocks, get lens() { return lens(); }, get fallen() { return fallen; }, get dust() { return dust; }, get arrows() { return arrows; }, get blasts() { return blasts; }, get time() { return time; }, get pace() { return pace; }, get size() { return size; }, get fighting() { let n = 0; for (const b of blocks.values()) if (b.state === FIGHT) n++; return n; }, reset() { number = 0; } }));
 }

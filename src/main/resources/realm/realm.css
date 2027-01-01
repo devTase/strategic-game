@@ -6,6 +6,7 @@ html, body { height: 100%; overflow: hidden; background: #0b0906; user-select: n
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:focus-visible, canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 #map { position: fixed; inset: 0; width: 100%; height: 100%; outline: 0; touch-action: none; }
+#town3 { position: fixed; inset: 0; width: 100%; height: 100%; background: #16191b; }
 #map.placing { cursor: crosshair; }
 #map.moving { cursor: grabbing; }
 #box { position: fixed; border: 1px solid #f4ead0; background: rgb(244 234 208 / .1); pointer-events: none; }
@@ -27,7 +28,7 @@ header { top: 0; height: 46px; display: flex; align-items: center; gap: 4px; pad
 .speeds { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin: 0 6px; }
 .speeds button, .plain { height: 32px; min-width: 36px; padding: 0 9px; }
 .speeds button + button { border-left: 1px solid var(--line); }
-.speeds button[aria-pressed=true] { background: var(--gold); color: #21160c; }
+.speeds button[aria-pressed=true], #top .plain[aria-pressed=true], #top .plain[aria-pressed=true]:hover { background: var(--gold); color: #21160c; }
 .plain { border: 1px solid var(--line); border-radius: 4px; }
 .speeds button:hover:not([aria-pressed=true]), .plain:hover, #top .idle:hover { background: var(--wood-light); }
 

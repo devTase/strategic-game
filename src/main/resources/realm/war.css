@@ -38,6 +38,9 @@
 
 #battle { position: fixed; inset: 0; background: #20260f; z-index: 3; font-variant-numeric: tabular-nums; }
 #field { position: absolute; inset: 0; width: 100%; height: 100%; outline: 0; touch-action: none; }
+#land3 { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; filter: saturate(.86) contrast(1.04); }
+#battle.deep .wartop > .force canvas, #battle.deep .commands canvas, #battle.deep .feat canvas { filter: saturate(.45) brightness(.9); } #battle.deep .corps .unit > .arm { background: #2c4361; } #battle.deep .tug { filter: saturate(.55) brightness(.85); }
+.view[aria-pressed=true] { color: var(--gold); border-color: var(--gold); }
 .wartop { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 12px; background: linear-gradient(#3a2819, #241810); border-bottom: 2px solid var(--line); box-shadow: 0 3px 10px rgb(0 0 0 / .45); }
 .force { display: flex; align-items: center; gap: 9px; } .force b { min-width: 74px; font-size: 22px; font-weight: 600; } .force.foe b { text-align: right; } .force.foe span:not(.badge) { color: var(--soft); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .force > canvas { width: 36px; height: 36px; } .force .badge { width: 38px; height: 38px; }
 .tug { flex: 1; min-width: 60px; height: 14px; border: 1px solid #120b06; border-radius: 3px; overflow: hidden; } .tug i { display: block; height: 100%; background: linear-gradient(90deg, #2f6fd0 var(--fill), var(--ink) var(--fill)); }

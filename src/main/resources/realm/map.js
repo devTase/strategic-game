@@ -642,5 +642,5 @@ const MapView = (() => {
   }
 
   addEventListener("resize", resize);
-  return { start, stretch, draw, noise, look, pan, slide, zoom, pick, inBox, toMap, toScreen, mark, signOf, resize, ageOf, camera, canvas };
+  return { start, stretch, draw, noise, look, pan, slide, zoom, pick, inBox, toMap, toScreen, mark, signOf, resize, ageOf, camera, canvas, soundOf: by => SHOTS[by] ?? "arrow" };
 })();
