@@ -83,6 +83,7 @@ public final class Surveyor {
 
     /** The nearest tile for the top left corner of a building, or null. */
     public static int[] place(Realm realm, Structure structure, int x, int y) {
+        if (!realm.isInside(x, y)) return null;
         for (int radius = 0; radius <= AROUND; radius++) {
             int[] tile = placeAtEdge(realm, structure, x, y, radius);
             if (tile != null) return tile;
@@ -104,6 +105,7 @@ public final class Surveyor {
 
     /** Why {@link #place} found nothing: a rule of the building, or only the land. */
     public static String refusal(Realm realm, Structure structure, int x, int y) {
+        if (!realm.isInside(x, y)) return "That is outside the map.";
         String obstacle = obstacle(realm, structure, x, y);
         boolean isOnlyLand = Objects.equals(obstacle, realm.obstacle(realm.lords.get(Realm.PLAYER), structure, x, y));
         return isOnlyLand ? "There is no place for this building in a distance of " + AROUND + " tiles." : obstacle;

@@ -192,6 +192,15 @@ class JsonGameTest {
         assertEquals(y, coordinate(house, "y"), 3, house);
     }
 
+    /** A very large number must not go around to a place on the other side. */
+    @Test
+    void placeRefusesATileOutsideTheMap() {
+        JsonGame game = start("a");
+        for (String tile : List.of("1e99 1", "1 1e99", "2147483640 1", "1 2147483640", "-1 600", "600 -1", "1200 600")) {
+            assertEquals(refused("That is outside the map."), game.answer("place HOUSE " + tile), tile);
+        }
+    }
+
     @Test
     void viewGivesAPartOfThePageDataAndShortensALongPart() {
         JsonGame game = start("a");
@@ -206,6 +215,20 @@ class JsonGameTest {
         assertEquals("{\"count\":1440000,\"isShort\":true}", game.answer("view rules.land"));
         assertEquals("{\"value\":null}", game.answer("view tale"));
         for (String path : List.of("nothing", "rules.nothing", "stock.4", "stock.x", "tick.1")) assertTrue(game.answer("view " + path).startsWith("{\"ok\":false,\"text\":\"There is no part "), path);
+    }
+
+    @Test
+    void onlyAPartAboveTheLimitIsShort() {
+        // The quotes count too.
+        String most = "x".repeat(Extract.LONG - 2);
+        assertEquals(Map.of("value", most), Extract.of(Map.of("text", most), "text"));
+        assertEquals(Map.of("isShort", true, "count", Extract.LONG - 1), Extract.of(Map.of("text", most + "x"), "text"));
+    }
+
+    @Test
+    void aGameThatCannotBeSavedIsAnError() throws IOException {
+        Files.createFile(folder.resolve("a"));
+        assertEquals("The game is not saved.", assertThrows(IOException.class, () -> play("a", "state")).getMessage());
     }
 
     @Test

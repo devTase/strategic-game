@@ -85,7 +85,6 @@ public final class JsonGame {
         List<Map<String, Object>> news = new ArrayList<>();
         // The town keeps only some messages, so the news of each second are taken at once.
         for (int second = 0; second < seconds; second++) news.addAll(newsOfNextSecond(realm));
-        if (isAdmin) Admin.refill(realm);
         Map<String, Object> view = BriefView.of(realm);
         view.put("news", news);
         return Json.write(view);

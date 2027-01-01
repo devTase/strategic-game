@@ -12,10 +12,12 @@ import org.hsh.games.aoe.web.WebServer;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.net.BindException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -48,17 +50,22 @@ public final class Game {
     public static void main(String[] args) throws IOException {
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
         try {
-            Options options = Options.parse(args);
-            if (options.help) out.print(USAGE);
-            else if (options.simulate) new Simulation(options.bots, options.level, options.ticks, options.mode, out).run(options.seed(), options.matches);
-            else if (options.json) playAsAgent(options, out);
-            else if (options.console || options.plain) play(options, out);
-            else playInBrowser(options, out);
+            start(args, System.getenv("NEON_HOME"), System.in, out);
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.err.print(USAGE);
             System.exit(2);
         }
+    }
+
+    /** @param home the folder for the game of an agent, or null. The player has a normal folder too */
+    static void start(String[] args, String home, InputStream in, PrintStream out) throws IOException {
+        Options options = Options.parse(args);
+        if (options.help) out.print(USAGE);
+        else if (options.simulate) new Simulation(options.bots, options.level, options.ticks, options.mode, out).run(options.seed(), options.matches);
+        else if (options.json) playAsAgent(options, home, in, out);
+        else if (options.console || options.plain) play(options, out);
+        else playInBrowser(options, out);
     }
 
     private static long today() {
@@ -72,11 +79,10 @@ public final class Game {
     }
 
     /** An agent must not change the game of the player, so it needs its own folder. */
-    private static void playAsAgent(Options options, PrintStream out) throws IOException {
-        String home = System.getenv("NEON_HOME");
+    private static void playAsAgent(Options options, String home, InputStream in, PrintStream out) throws IOException {
         if (home == null || home.isBlank()) throw new IllegalArgumentException("--json needs NEON_HOME, the folder for the game of the agent.");
-        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-        new JsonGame(Storage.standard(), options::seed, Game::today, options.admin).run(in, out);
+        BufferedReader lines = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        new JsonGame(new Storage(Path.of(home)), options::seed, Game::today, options.admin).run(lines, out);
     }
 
     private static void playInBrowser(Options options, PrintStream out) throws IOException {
