@@ -16,11 +16,11 @@ const Council = (() => {
 
   const offers = () => Realm.state.towns.filter(t => isStanding(t) && hasOffer(t)).length;
 
-  /** The tile of the towns in the dock. It calls the player when a town waits for an answer. Its note counts the clan too. */
+  /** The tile of the towns in the dock. It calls the player when a town waits for an answer. */
   function dockTile() {
     if (!Realm.state.towns.some(isStanding)) return null;
-    const all = offers() + Clan.waiting();
-    return { face: "sign:truce", act: () => { open(); turn(false); }, calls: offers(), note: all ? `Other towns, ${all} for you` : "Other towns" };
+    const calls = offers();
+    return { face: "sign:truce", act: () => { open(); turn(false); }, calls, note: calls ? `Other towns, ${calls} for you` : "Other towns" };
   }
 
   const goods = price => price.map((p, i) => p > 0 && h("span", { class: "sum" }, pic(`stuff:${i}`), p));
