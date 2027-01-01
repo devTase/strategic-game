@@ -8,9 +8,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -77,7 +79,7 @@ class ConquestTest extends ConquestScene {
         fight(ASHFORD, Odds.HARD, true);
         double[] before = lord.stock.clone();
         assertEquals("", order(new Order.Plunder(ASHFORD)));
-        assertArrayEquals(new double[]{8920, 4960, 6940, 1980}, new double[]{lord.stock[0] - before[0], lord.stock[1] - before[1], lord.stock[2] - before[2], lord.stock[3] - before[3]}, 11);
+        assertArrayEquals(new double[]{8920, 4960, 6940, 1980}, gained(before), 11);
         assertTrue(realm.isEnemy(P, ASHFORD));
         assertEquals(100, dominion().resistance(ASHFORD));
         assertEquals(List.of(), view().get("broken"));
@@ -108,7 +110,12 @@ class ConquestTest extends ConquestScene {
         assertEquals(List.of(56, 42, 42, 14), conquest.gifts(Champion.BERTA));
         double[] before = lord.stock.clone();
         for (int second = 0; second < 60; second++) conquest.check();
-        assertArrayEquals(new double[]{96, 72, 72, 24}, new double[]{lord.stock[0] - before[0], lord.stock[1] - before[1], lord.stock[2] - before[2], lord.stock[3] - before[3]}, .001);
+        assertArrayEquals(new double[]{96, 72, 72, 24}, gained(before), .001);
+    }
+
+    /** What came into the stock of the player. */
+    private double[] gained(double[] before) {
+        return IntStream.range(0, before.length).mapToDouble(i -> lord.stock[i] - before[i]).toArray();
     }
 
     @Test
@@ -264,7 +271,7 @@ class ConquestTest extends ConquestScene {
 
     private static Realm before(Path folder) throws IOException {
         try (InputStream save = new GZIPInputStream(ConquestTest.class.getResourceAsStream("/saves/realm-before-conquest.sav.gz"))) {
-            Files.copy(save, folder.resolve("realm.sav"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(save, folder.resolve("realm.sav"), StandardCopyOption.REPLACE_EXISTING);
         }
         return new Storage(folder).loadRealm().orElseThrow();
     }

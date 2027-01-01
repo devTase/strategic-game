@@ -117,15 +117,30 @@ const ClanFight = {};
     g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = isNow ? 7 : 4; g.stroke(); if (isNow) { g.globalAlpha = .3; g.lineWidth = 16; g.stroke(); g.globalAlpha = 1; }
     shield(x, y - 1, .95); g.restore();
   }
+  /** Text with a dark edge, so the player can read it on each picture. */
+  function write(text, x, y, { align = "center", font, colour, edge, width }) {
+    g.textAlign = align; g.font = font; g.fillStyle = colour; g.strokeStyle = edge; g.lineWidth = width; g.strokeText(text, x, y); g.fillText(text, x, y);
+  }
+  /** The damage of each hit goes up and away: on the boss, and on the people of the player. */
   function numbers(f, now) {
-    g.textAlign = "center";
     for (const hit of hits.values()) {
-      const t = (now - hit.at) / 1000, spot = hit.to === 0 ? { x: 610 + (((hit.at | 0) * 13 + hit.from * 37) % 90), y: 190 } : places.get(hit.to); if (!spot || t > 1.1 || hit.to !== 0 && hit.isBlocked) continue;
-      const y = spot.y - (hit.to === 0 ? 0 : 92) - t * 52, isOwn = hit.to !== 0; g.globalAlpha = Math.min(1, 2.2 - t * 2); g.font = `700 ${hit.isGreat && !isOwn ? 46 : isOwn ? 19 : 25}px system-ui, sans-serif`; g.lineWidth = 6; g.strokeStyle = "rgb(30 14 4 / .9)"; g.fillStyle = isOwn ? "#ff9a7c" : f.open > 0 || hit.isGreat ? "#ffb43c" : "#fff0c8"; g.strokeText(hit.amount, spot.x, y); g.fillText(hit.amount, spot.x, y);
+      const t = (now - hit.at) / 1000, isOwn = hit.to !== 0, spot = isOwn ? places.get(hit.to) : { x: 610 + (((hit.at | 0) * 13 + hit.from * 37) % 90), y: 190 };
+      if (!spot || t > 1.1 || isOwn && hit.isBlocked) continue;
+      const y = spot.y - (isOwn ? 92 : 0) - t * 52, size = isOwn ? 19 : hit.isGreat ? 46 : 25, colour = isOwn ? "#ff9a7c" : f.open > 0 || hit.isGreat ? "#ffb43c" : "#fff0c8";
+      g.globalAlpha = Math.min(1, 2.2 - t * 2); write(hit.amount, spot.x, y, { font: `700 ${size}px system-ui, sans-serif`, colour, edge: "rgb(30 14 4 / .9)", width: 6 });
     }
     g.globalAlpha = 1;
-    const t = (now - landed.at) / 900, words = t < 1 && landed.isBlocked ? "Blocked" : f.open > 0 ? "Hit it now" : null;
-    if (words && !f.isOver) { g.font = "700 34px Palatino, Georgia, serif"; g.lineWidth = 7; g.strokeStyle = "rgb(20 10 4 / .85)"; g.fillStyle = words === "Blocked" ? "#bfe0ff" : "#ffe08a"; g.strokeText(words, RING[0], 232); g.fillText(words, RING[0], 232); }
+  }
+  /** What the last blow of the boss means for the player. */
+  function words(f, now) {
+    const isBlocked = now - landed.at < 900 && landed.isBlocked; if (f.isOver || !isBlocked && f.open <= 0) return;
+    write(isBlocked ? "Blocked" : "Hit it now", RING[0], 232, { font: "700 34px Palatino, Georgia, serif", colour: isBlocked ? "#bfe0ff" : "#ffe08a", edge: "rgb(20 10 4 / .85)", width: 7 });
+  }
+  /** All damage until now, and the seconds before the fight. */
+  function counters(f) {
+    const look = { colour: "#ffe9a0", edge: "rgb(20 10 4 / .8)" };
+    shown += (f.damage - shown) * .2; write(number(Math.round(shown)), 18, 40, { ...look, align: "left", font: "700 30px system-ui, sans-serif", width: 6 });
+    if (f.start > 0) write(f.start > 8 ? Math.ceil(f.start / 10) : "Fight!", W / 2, 120, { ...look, font: "700 54px Palatino, Georgia, serif", width: 8 });
   }
 
   const poseOf = (f, now) => {
@@ -142,9 +157,7 @@ const ClanFight = {};
     g = Behemoths.paint(canvas, f.boss, poseOf(f, now), now, !isStill && !landed.isBlocked && since < 420 ? Math.sin(now / 13) * 7 * (1 - since / 420) : 0); if (!g) return;
     stand(f, Math.min(.1, (now - before) / 1000)); before = now;
     for (const p of [...f.people].sort((a, b) => places.get(a[0]).y - places.get(b[0]).y)) person(f, p, now);
-    blast(f, now); ring(f, now); numbers(f, now);
-    shown += (f.damage - shown) * .2; g.textAlign = "left"; g.font = "700 30px system-ui, sans-serif"; g.lineWidth = 6; g.strokeStyle = "rgb(20 10 4 / .8)"; g.fillStyle = "#ffe9a0"; g.strokeText(number(Math.round(shown)), 18, 40); g.fillText(number(Math.round(shown)), 18, 40);
-    if (f.start > 0) { g.font = "700 54px Palatino, Georgia, serif"; g.textAlign = "center"; g.lineWidth = 8; const text = f.start > 8 ? Math.ceil(f.start / 10) : "Fight!"; g.strokeText(text, W / 2, 120); g.fillText(text, W / 2, 120); }
+    blast(f, now); ring(f, now); numbers(f, now); words(f, now); counters(f);
   }
 
   const V = Voices, { row, brass, crowd } = Sound.parts;

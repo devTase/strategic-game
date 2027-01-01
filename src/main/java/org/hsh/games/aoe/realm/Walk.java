@@ -34,10 +34,15 @@ final class Walk implements Serializable {
         return way.length == 0 ? 1 : (double) step / way.length;
     }
 
-    /** Below 0 for a hit. She sits down without health, and stands up when she has all of it again. */
-    void heal(long points) {
-        health = (int) Math.clamp(health + points, 0, HEALTH);
+    /** Without health she sits down. */
+    void hurt(long points) {
+        health = (int) Math.max(0, health - points);
         if (health == 0) isHurt = true;
+    }
+
+    /** She stands up when she has all of her health again. */
+    void heal(int points) {
+        health = Math.min(HEALTH, health + points);
         if (health == HEALTH) isHurt = false;
     }
 

@@ -72,8 +72,17 @@ public final class PlotView {
         one.put("age", realm.ticks() - s.since);
         one.put("isDone", s.isDone);
         one.put("isNext", s == plot.target() && (plot.isOver() || plot.isFinale() || plot.mission().aim().isStory()));
-        one.put("work", s.prop == Prop.BEACON ? RealmView.round((double) s.work / Trials.BEACON_SECONDS) : s.prop == Prop.TOLL_HOUSE ? realm.ticks() - s.work : 0);
+        one.put("work", work(realm, s));
         return one;
+    }
+
+    /** The part of a beacon that burns, or the ticks since the last blow of Dame Hesper. */
+    private static double work(Realm realm, Spot s) {
+        return switch (s.prop) {
+            case BEACON -> RealmView.round((double) s.work / Trials.BEACON_SECONDS);
+            case TOLL_HOUSE -> realm.ticks() - s.work;
+            default -> 0;
+        };
     }
 
     private static Map<String, Object> walk(Walk walk) {
@@ -83,18 +92,31 @@ public final class PlotView {
     /** The present mission or the boss. The place is null if the player needs none. */
     private static Map<String, Object> step(Realm realm, Lord lord) {
         Plot plot = lord.plot;
-        Act act = plot.isFinale() ? null : plot.mission();
+        if (plot.isFinale()) return step(plot.now().finale(), 0, 1, "", place(plot));
+        Act act = plot.mission();
+        return step(act.label(), Math.min(act.amount(), act.done(realm, lord)), act.amount(), unit(act.aim()), act.aim().isStory() ? place(plot) : null);
+    }
+
+    private static Map<String, Object> step(String label, int done, int amount, String unit, List<Double> place) {
         Map<String, Object> one = new LinkedHashMap<>();
-        one.put("label", act == null ? plot.now().finale() : act.label());
-        one.put("done", act == null ? 0 : Math.min(act.amount(), act.done(realm, lord)));
-        one.put("amount", act == null ? 1 : act.amount());
-        one.put("unit", act == null ? "" : act.aim() == Aim.HOLD ? "seconds" : act.aim() == Aim.ESCORT ? "percent" : "");
-        one.put("place", place(plot, act));
+        one.put("label", label);
+        one.put("done", done);
+        one.put("amount", amount);
+        one.put("unit", unit);
+        one.put("place", place);
         return one;
     }
 
-    private static List<Double> place(Plot plot, Act act) {
-        if (act != null && !act.aim().isStory() || !plot.isSet) return null;
+    private static String unit(Aim aim) {
+        return switch (aim) {
+            case HOLD -> "seconds";
+            case ESCORT -> "percent";
+            default -> "";
+        };
+    }
+
+    private static List<Double> place(Plot plot) {
+        if (!plot.isSet) return null;
         if (plot.walk != null) return List.of(RealmView.round(plot.walk.x), RealmView.round(plot.walk.y));
         Spot spot = plot.target();
         return spot == null ? null : List.of(RealmView.round(spot.x), RealmView.round(spot.y));

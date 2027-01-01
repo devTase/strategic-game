@@ -4,7 +4,7 @@ const Story = { isTab: false, isBusy: false };
 {
   const $ = id => document.getElementById(id), pic = (name, props) => Panel.picture(name, props);
   /** Milliseconds for one line, the same if somebody else waits to speak, and the time before the show, so that everybody sees how the boss goes away. */
-  const LINE_TIME = 12000, SHORT_TIME = 5000, SHOW_AFTER = 1500, LOOKS = { hero: "hero", beast: "pet" };
+  const LINE_TIME = 12000, SHORT_TIME = 5000, SHOW_AFTER = 1500;
   /** The talk that comes next, its line, and how long somebody could read it. */
   let at = 0, line = 0, spent = 0, last = 0, seen = 0, ended = null, endedAt = 0, picked = null;
 
@@ -18,7 +18,7 @@ const Story = { isTab: false, isBusy: false };
     const time = performance.now(), gone = Math.min(1000, time - last); last = time;
     StoryLand.receive(s, isStart);
     if (isStart) { at = s.story.heard; line = 0; spent = 0; seen = s.story.chapter; ended = null; picked = null; hide(); return; }
-    if (s.story.chapter > seen) { ended = seen; seen = s.story.chapter; endedAt = time; at = Math.max(at, s.story.talks.findIndex(([c, m]) => c === ended && m === "FALL")); line = 0; spent = 0; }
+    if (s.story.chapter > seen) endChapter(s.story, time);
     Story.isBusy = ended != null || Show.isOpen;
     if (!isFree()) { hide(); return; }
     if (ended != null) { hide(); if (time - endedAt > SHOW_AFTER) Show.open(ended); return; }
@@ -26,6 +26,11 @@ const Story = { isTab: false, isBusy: false };
     if ($("story").hidden) { $("story").hidden = false; speak(talk); }
     if (s.speed) spent += gone;
     if (spent > (at + 1 < s.story.talks.length ? SHORT_TIME : LINE_TIME)) next();
+  }
+  /** The show waits for some moments. All that somebody said before the fall of the boss is too old now. */
+  function endChapter({ chapter, talks }, time) {
+    ended = seen; endedAt = time; seen = chapter;
+    at = Math.max(at, talks.findIndex(([c, moment]) => c === ended && moment === "FALL")); line = 0; spent = 0;
   }
   /** Nobody speaks over a window, a menu or a battle. */
   const isFree = () => !Books.all.some(b => b.isOpen) && !Panel.isMenuOpen && $("menu").hidden && !document.hidden;
@@ -50,10 +55,10 @@ const Story = { isTab: false, isBusy: false };
 
   const Show = {
     isOpen: false,
-    open(chapter) { Books.close(); ended = null; Show.isOpen = Story.isBusy = true; $("chapter").hidden = false; Show.draw(chapter); Sound.play("chapter"); $("chapter").querySelector(".main").focus(); },
+    open(chapter) { Books.close(); ended = null; Show.isOpen = Story.isBusy = true; $("chapter").hidden = false; passFirstLine(chapter); Show.draw(chapter); Sound.play("chapter"); $("chapter").querySelector(".main").focus(); },
     close() { if (!Show.isOpen) return; Show.isOpen = Story.isBusy = false; $("chapter").hidden = true; },
     draw(i) {
-      const c = chapters()[i], [who, text] = c.lines.FALL[0]; if (c.lines.FALL.length > 1) line = 1; else { at++; Main.order("listen", at); }
+      const c = chapters()[i], [who, text] = c.lines.FALL[0];
       patch($("chapter"), h("div", { class: "end", key: i }, h("div", { class: "embers", "aria-hidden": "true" }, Array.from({ length: 26 }, (_, n) => h("i", { fill: `${n * 137 % 100}%`, ink: `${-(n * 0.43 % 6).toFixed(2)}s` }))),
         h("ol", { class: "candles", "aria-label": `${i + 1} of ${chapters().length} chapters` }, chapters().map((_, n) => h("li", { class: n === i ? "new" : null }, pic(n <= i ? "sign:candle" : "sign:candle0")))),
         h("div", { class: "podium" }, h("span", { class: "beams" }), pic(`foe:${c.boss}`)), h("p", { class: "soft" }, `Chapter ${i + 1} complete`), h("h1", {}, c.title),
@@ -61,10 +66,21 @@ const Story = { isTab: false, isBusy: false };
     }
   };
 
+  /** The show has the first line of the fall, so the dialogue goes on with the second one. */
+  function passFirstLine(chapter) {
+    if (chapters()[chapter].lines.FALL.length > 1) line = 1; else { at++; Main.order("listen", at); }
+  }
+
   const RANKS = { RARE: "Rare", EPIC: "Epic", LEGENDARY: "Legendary" };
+  /** The picture and the name of a hero or an animal that comes, or null. */
+  function friendOf({ hero, beast }, isLarge) {
+    if (hero) { const { label, title } = Realm.rules.heroes[hero]; return [`hero:${hero}`, `${label} ${title}`]; }
+    if (beast) { const { kind, names } = Realm.rules.beasts[beast]; return [`pet:${kind}:${isLarge ? 0 : 1}`, names[0]]; }
+    return null;
+  }
   /** What the boss of a chapter gives. A friend is the largest prize. */
   function prizes(c, isLarge) {
-    const { chests, royals, gear, hero, beast } = c.bounty, friend = hero ? [`${LOOKS.hero}:${hero}`, `${Realm.rules.heroes[hero].label} ${Realm.rules.heroes[hero].title}`] : beast ? [`${LOOKS.beast}:${Realm.rules.beasts[beast].kind}:${isLarge ? 0 : 1}`, Realm.rules.beasts[beast].names[0]] : null;
+    const { chests, royals, gear } = c.bounty, friend = friendOf(c.bounty, isLarge);
     const one = (picture, label, text) => h("li", { title: label }, pic(picture), h("b", {}, text));
     return h("ul", { class: "prizes", "aria-label": "Prizes" }, friend && h("li", { class: "friend" }, pic(friend[0]), h("b", {}, friend[1], isLarge && h("small", {}, "joins you"))), one("sign:gem", "Gems", `+${c.gems}`), chests > 0 && one("sign:chest", "Chest", chests > 1 && `×${chests}`), royals > 0 && one("sign:royal", "Royal chest", royals > 1 && `×${royals}`), gear && one("sign:armour", `${RANKS[gear]} thing for a hero`, RANKS[gear]));
   }
@@ -101,7 +117,7 @@ const Story = { isTab: false, isBusy: false };
         h("section", { key: i, class: "chapter" }, h("h2", {}, chapters()[i].title), missions(i), words(i))));
   }
   function missions(i) {
-    const c = chapters()[i], isOver = i < now().chapter, act = isOver ? 9 : now().act, { step } = now();
+    const c = chapters()[i], isOver = i < now().chapter, act = isOver ? c.acts.length + 1 : now().act, { step } = now();
     const row = (label, n, prize) => h("li", { key: n, class: n < act ? "done" : n === act ? "now" : "far" }, h("span", { class: "state", "aria-label": n < act ? "Complete" : null }, n < act ? "✓" : n + 1), n === act && step?.place ? h("button", { onclick: () => { Saga.close(); look(step.place); } }, label) : h("span", {}, label), n === act && progress(step) && h("em", {}, progress(step)), prize);
     return h("ol", { class: "missions" }, c.acts.map((label, n) => row(label, n, h("span", { class: "gems" }, pic("sign:gem"), rules().gems))), row(c.finale, c.acts.length, prizes(c)));
   }

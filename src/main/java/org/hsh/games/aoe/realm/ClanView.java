@@ -12,18 +12,18 @@ public final class ClanView {
     /** Puts the data of the clan into the state of the page. */
     public static Map<String, Object> add(Map<String, Object> state, Realm realm) {
         Lord lord = realm.lords.getFirst();
-        Fellowship all = lord.fellowship;
+        Fellowship fellowship = lord.fellowship;
         Clans clans = new Clans(realm, lord);
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("hold", clans.obstacle());
-        one.put("clan", all.clan == null ? null : clan(realm, all));
-        one.put("offers", all.clan != null ? List.of() : all.others.stream().map(c -> offer(realm, c)).toList());
-        one.put("chase", all.chase == null ? null : chase(all.chase));
-        one.put("left", all.left.entrySet().stream().map(e -> List.of(e.getKey(), e.getValue())).toList());
-        one.put("askIn", Math.max(0, all.askAt - realm.ticks()));
-        one.put("plea", all.plea == null ? null : Map.of("town", all.plea.town(), "stuff", all.plea.stuff().ordinal(), "left", all.plea.until() - realm.ticks()));
-        one.put("falls", all.falls.stream().map(ClanView::fall).toList());
-        one.put("fight", all.ordeal == null ? null : fight(realm, all));
+        one.put("clan", fellowship.clan == null ? null : clan(realm, fellowship));
+        one.put("offers", fellowship.clan != null ? List.of() : fellowship.others.stream().map(c -> offer(realm, c)).toList());
+        one.put("chase", fellowship.chase == null ? null : chase(fellowship.chase));
+        one.put("left", fellowship.left.entrySet().stream().map(e -> List.of(e.getKey(), e.getValue())).toList());
+        one.put("askIn", Math.max(0, fellowship.askAt - realm.ticks()));
+        one.put("plea", fellowship.plea == null ? null : Map.of("town", fellowship.plea.town(), "stuff", fellowship.plea.stuff().ordinal(), "left", fellowship.plea.until() - realm.ticks()));
+        one.put("falls", fellowship.falls.stream().map(ClanView::fall).toList());
+        one.put("fight", fellowship.ordeal == null ? null : fight(realm, fellowship));
         state.put("clan", one);
         return state;
     }
@@ -47,8 +47,8 @@ public final class ClanView {
         return one;
     }
 
-    private static Map<String, Object> clan(Realm realm, Fellowship all) {
-        Clan c = all.clan;
+    private static Map<String, Object> clan(Realm realm, Fellowship fellowship) {
+        Clan c = fellowship.clan;
         Map<String, Object> one = offer(realm, c);
         one.put("points", c.points);
         one.put("from", Clan.points(c.level()));
@@ -82,14 +82,14 @@ public final class ClanView {
         return one;
     }
 
-    private static Map<String, Object> fight(Realm realm, Fellowship all) {
-        Ordeal o = all.ordeal;
+    private static Map<String, Object> fight(Realm realm, Fellowship fellowship) {
+        Ordeal o = fellowship.ordeal;
         Map<String, Object> one = new LinkedHashMap<>();
         one.put("number", o.number);
         one.put("boss", o.boss);
         one.put("damage", (int) Math.round(o.damage));
-        one.put("health", all.chase == null ? 0 : all.chase.health);
-        one.put("most", all.chase == null ? 0 : all.chase.most);
+        one.put("health", fellowship.chase == null ? 0 : fellowship.chase.health);
+        one.put("most", fellowship.chase == null ? 0 : fellowship.chase.most);
         one.put("fury", (int) o.fury);
         one.put("blocks", o.blocks);
         one.put("blows", o.blows);
@@ -128,6 +128,7 @@ public final class ClanView {
         one.put("trust", Clans.TRUST);
         one.put("attacks", Chases.ATTACKS);
         one.put("others", Chases.OTHERS);
+        one.put("parts", Map.of("chest", Math.round(100 * Chases.CHEST_PART), "royal", Math.round(100 * Chases.ROYAL_PART)));
         one.put("gift", Alms.GIFT);
         one.put("rich", Alms.RICH);
         one.put("heroes", Ordeals.HEROES);

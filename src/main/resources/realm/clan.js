@@ -12,6 +12,8 @@ const Clan = { rules: null };
   const waiting = () => { const s = now(); return s ? (s.clan?.waits ?? 0) + s.falls.length + (s.plea ? 1 : 0) : 0; };
   const has = id => Boolean(own()?.towns.some(t => t[0] === id));
   const left = id => now().left.find(([town]) => town === id)?.[1] ?? 0, done = id => now().chase?.done.find(([town]) => town === id)?.[1] ?? 0;
+  /** The part of the boss that a town took, and a small light for each attack that it has left. */
+  const percentOf = id => Math.round(done(id) / now().chase.most * 100), lights = (id, most) => Array.from({ length: most }, (_, i) => h("i", { class: i < left(id) ? "on" : null }));
 
   /** Who gives the last blow sees the fall at once. */
   const fights = () => { const f = now()?.fight; return f && !(f.isOver && f.health <= 0 && now().falls.length) ? f : null; };
@@ -31,7 +33,11 @@ const Clan = { rules: null };
   async function help(...parts) { if (await act(...parts)) Sound.play("coin"); }
 
   /** Real days begin at midnight. */
-  function tomorrow() { const from = new Date(), minutes = Math.ceil((new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1) - from) / 60000), hours = Math.floor(minutes / 60); return [hours && `${hours} h`, `${minutes % 60} min`].filter(Boolean).join(" "); }
+  function tomorrow() {
+    const from = new Date(), midnight = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1);
+    const minutes = Math.ceil((midnight - from) / 60000), hours = Math.floor(minutes / 60);
+    return [hours && `${hours} h`, `${minutes % 60} min`].filter(Boolean).join(" ");
+  }
 
   /** The top of the window with its two tabs. "offers" is the number of towns that wait for an answer. */
   function header(isClan, offers) {
@@ -84,8 +90,8 @@ const Clan = { rules: null };
     const chase = now().chase, free = Clan.rules.most - c.towns.length, isKnown = id => Realm.state.towns.some(t => t.id === id);
     const guests = free > 0 ? Realm.state.towns.filter(t => t.pact !== "RULED" && !has(t.id) && !Realm.state.lords[t.id][2]).sort((a, b) => b.trust - a.trust).slice(0, 3) : [];
     return [h("ol", { class: "members", "aria-label": "Members" }, c.towns.map(([id, name]) => h("li", { key: id, class: id ? null : "me" }, Persona.badge(id), h("b", { title: id && !isKnown(id) ? "Far from your town" : null }, name),
-      chase && h("span", { class: "tries", title: "Attacks left today", "aria-label": `${left(id)} attacks left today` }, Array.from({ length: id ? Clan.rules.others : Clan.rules.attacks }, (_, i) => h("i", { class: i < left(id) ? "on" : null }))),
-      chase && h("span", { class: "part" }, `${Math.round(done(id) / chase.most * 100)}%`, h("small", {}, number(done(id))))))),
+      chase && h("span", { class: "tries", title: "Attacks left today", "aria-label": `${left(id)} attacks left today` }, lights(id, id ? Clan.rules.others : Clan.rules.attacks)),
+      chase && h("span", { class: "part" }, `${percentOf(id)}%`, h("small", {}, number(done(id))))))),
       guests.length > 0 && h("div", { class: "guests", key: "guests" }, h("h3", {}, "Invite"), guests.map(t => h("button", { key: t.id, class: t.trust < Clan.rules.trust ? "poor" : null, title: `Trust ${t.trust}/${Clan.rules.trust}`, onclick: () => please(t.id) }, Persona.badge(t.id), Realm.rules.names[t.id])), refusal && h("p", { role: "alert" }, refusal))];
   }
 
@@ -103,7 +109,7 @@ const Clan = { rules: null };
     return h("section", { key: "lair", class: "lair" }, h("div", { class: "stage" }, h("canvas", { id: "lair", "aria-hidden": "true" }), h("h2", {}, rule.label, h("small", {}, rule.title)), h("span", { class: "days" }, chase.days === 1 ? "Last day" : `${chase.days} days left`)),
       h("div", { class: "track health", "aria-label": "Health" }, h("i", { fill: `${chase.health / chase.most * 100}%` }), h("b", {}, `${number(chase.health)}/${number(chase.most)}`)),
       h("p", { class: "blow" }, h("b", {}, rule.blow), rule.effect),
-      h("p", { class: "loot", title: "Each town gets its part of the damage" }, pic("stuff:2"), number(chase.gold), pic("sign:gem"), chase.gems, pic("sign:royal"), h("small", {}, "from 20%"), pic("sign:chest"), h("small", {}, "from 5%")),
+      h("p", { class: "loot", title: "Each town gets its part of the damage" }, pic("stuff:2"), number(chase.gold), pic("sign:gem"), chase.gems, pic("sign:royal"), h("small", {}, `from ${Clan.rules.parts.royal}%`), pic("sign:chest"), h("small", {}, `from ${Clan.rules.parts.chest}%`)),
       mine > 0 ? group() : h("p", { key: "rest", class: "rest" }, `0 of ${Clan.rules.attacks} attacks. New ones in ${tomorrow()}`));
   }
 
@@ -117,12 +123,12 @@ const Clan = { rules: null };
     return h("div", { key: "group", class: "group" }, h("div", { class: "fighters", role: "group", "aria-label": `Up to ${most} heroes, or a squad` },
       free.map(x => h("button", { key: x.id, "aria-pressed": String(!squad && heroes.includes(x.id)), title: Realm.rules.heroes[x.id].label, "aria-label": `${Realm.rules.heroes[x.id].label}, level ${x.level}`, onclick: () => toggle(x.id) }, pic(`hero:${x.id}`), h("small", {}, x.level))),
       teams.map(x => h("button", { key: `squad${x.i}`, "aria-pressed": String(squad === x.i), title: `Squad ${x.i}`, "aria-label": `Squad ${x.i}, ${x.count} fighters`, onclick: () => { squad = squad === x.i ? 0 : x.i; Council.draw(); } }, pic(x.leader ? `hero:${x.leader}` : "sign:squad"), h("b", {}, x.i), h("small", {}, x.count)))),
-      h("button", { class: "main calls", disabled: !squad && !heroes.length, onclick: go }, pic("sign:attack"), "Attack", h("span", { class: "tries", "aria-label": `${left(0)} attacks left today` }, Array.from({ length: Clan.rules.attacks }, (_, i) => h("i", { class: i < left(0) ? "on" : null })))));
+      h("button", { class: "main calls", disabled: !squad && !heroes.length, onclick: go }, pic("sign:attack"), "Attack", h("span", { class: "tries", "aria-label": `${left(0)} attacks left today` }, lights(0, Clan.rules.attacks))));
   }
 
   function leave() {
     if (!isAsked) return h("button", { key: "leave", class: "quiet", onclick: () => { isAsked = true; Council.draw(); } }, "Leave the clan");
-    const part = now().chase && done(0) > 0 ? `You lose your ${Math.round(done(0) / now().chase.most * 100)}% of the prize. ` : "";
+    const part = now().chase && done(0) > 0 ? `You lose your ${percentOf(0)}% of the prize. ` : "";
     return h("div", { key: "sure", class: "sure" }, h("p", {}, `${part}The peace of the clan ends after one minute.`), h("button", { class: "bad", onclick: async () => { isAsked = false; if (await act("quit")) Sound.play("order"); } }, "Leave"), h("button", { onclick: () => { isAsked = false; Council.draw(); } }, "Stay"));
   }
 
@@ -142,13 +148,20 @@ const Clan = { rules: null };
     if (!Council.isOpen || !Council.isClan) return;
     const s = now(), crestBox = document.getElementById("crest"), lairBox = document.getElementById("lair"), fellBox = document.getElementById("fell");
     if (fights()) ClanFight.frame(at);
-    if (crestBox && s?.clan) { const ratio = Math.min(2, devicePixelRatio || 1), c = crestBox.getContext("2d"), wide = Math.round(crestBox.clientWidth * ratio); if (crestBox.width !== wide) { crestBox.width = wide; crestBox.height = wide * 1.5; } const k = wide / 88; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 88, 132); c.translate(44, 25); Banners.draw(c, s.clan.banner, s.clan.level, at); }
+    if (crestBox && s?.clan) paintCrest(crestBox, s.clan, at);
     if (lairBox && s?.chase) Behemoths.paint(lairBox, s.chase.boss, {}, at);
-    if (fellBox && s?.falls.length) {
-      const f = s.falls[0]; if (fell?.number !== f.number) { fell = { number: f.number, at }; Sound.play(f.isWon ? "giantfall" : "warn"); }
-      Behemoths.paint(fellBox, f.boss, { gone: f.isWon ? Math.min(.5, (at - fell.at) / 2600) : 0, open: f.isWon }, at);
-    }
+    if (fellBox && s?.falls.length) paintFall(fellBox, s.falls[0], at);
     requestAnimationFrame(frame);
+  }
+  /** The banner has 88 x 132 points. */
+  function paintCrest(canvas, { banner, level }, at) {
+    const c = canvas.getContext("2d"), wide = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)), k = wide / 88;
+    if (canvas.width !== wide) { canvas.width = wide; canvas.height = wide * 1.5; }
+    c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 88, 132); c.translate(44, 25); Banners.draw(c, banner, level, at);
+  }
+  function paintFall(canvas, { number, boss, isWon }, at) {
+    if (fell?.number !== number) { fell = { number, at }; Sound.play(isWon ? "giantfall" : "warn"); }
+    Behemoths.paint(canvas, boss, { gone: isWon ? Math.min(.5, (at - fell.at) / 2600) : 0, open: isWon }, at);
   }
 
   /** The keys of the window. In a fight they also give the orders. */

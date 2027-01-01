@@ -27,6 +27,7 @@ final class WarView {
         rules.put("rest", Feat.REST);
         rules.put("field", List.of(Field.WIDE, Field.HIGH, Field.RIVER, Field.WAVE, Field.FORD));
         rules.put("zone", List.of(WarOrders.FIRST, WarOrders.LAST, WarOrders.EDGE));
+        rules.put("governor", Map.of("guard", Conquest.GUARD, "goods", Math.round(100 * Conquest.PER_LEVEL)));
         return rules;
     }
 
@@ -80,7 +81,7 @@ final class WarView {
 
     /** What a win gives with the soldiers who are ready now. */
     static List<Object> prize(Campaigns campaigns, Odds o) {
-        double part = campaigns.part(campaigns.ready().stream().mapToInt(Battalion::ready).sum());
+        double part = campaigns.part(campaigns.ownSoldiers());
         return List.of(RealmView.price(campaigns.loot(o, part)), Campaigns.gems(o, part), Campaigns.great(o.chests, part), Campaigns.great(o.royals, part), Campaigns.great(o.laurels, part));
     }
 

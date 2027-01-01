@@ -1,5 +1,8 @@
 package org.hsh.games.aoe.realm;
 
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * All heroes of the game. The numbers are for level 1 without things. Two heroes can share a talent or a power, but
  * never both. A mythic hero has a power that nobody else has.
@@ -78,6 +81,11 @@ public enum Champion {
         this.attack = attack;
         this.armour = armour;
         this.reach = reach;
+    }
+
+    /** The ones that chance can bring: all of this category without the friends of the story. */
+    static List<Champion> of(Rarity rarity) {
+        return Arrays.stream(values()).filter(c -> c.rarity == rarity && !c.isFromStory()).toList();
     }
 
     boolean isFromStory() {

@@ -246,9 +246,7 @@ final class Envoys {
                 refuse(bond, offer);
                 realm.lords.get(offer.from()).tell(Notice.Tone.NEWS, realm.lords.get(bond.other(offer.from())).name() + " does not answer.", -1, -1);
             }
-            boolean isPeace = !bond.isWar();
-            if (bond.clanUntil <= realm.ticks()) bond.clanUntil = 0;
-            if (isPeace && bond.isWar()) begin(one, two);
+            endClanPeace(bond, one, two);
             if (bond.pact != Pact.TRUCE) continue;
             if (!bond.isEnding && !bond.isClan && bond.until - realm.ticks() == WARNING) {
                 one.tell(Notice.Tone.NEWS, "The truce with " + two.name() + " ends in one minute.", -1, -1);
@@ -259,6 +257,13 @@ final class Envoys {
             bond.isEnding = false;
             if (bond.isWar()) begin(one, two);
         }
+    }
+
+    /** After the peace of a clan the pact below it counts again, and without one the war begins. */
+    private void endClanPeace(Bond bond, Lord one, Lord two) {
+        if (bond.clanUntil == 0 || bond.clanUntil > realm.ticks()) return;
+        bond.clanUntil = 0;
+        if (bond.isWar()) begin(one, two);
     }
 
     private static void begin(Lord one, Lord two) {

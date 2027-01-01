@@ -326,7 +326,7 @@ class TrialsTest {
         open(Chapter.COLD_HEARTHS);
         Spot cart = plot.target();
         for (int y = 0; y < realm.size; y++) for (int x = 0; x < realm.size; x++) lord.known.add(x, y);
-        assertFalse(realm.obstacle(lord, Structure.HOUSE, (int) cart.x, (int) cart.y) == null, "the player cannot build there");
+        assertNotNull(realm.obstacle(lord, Structure.HOUSE, (int) cart.x, (int) cart.y), "the player cannot build there");
         realm.raise(P, Structure.HOUSE, (int) cart.x, (int) cart.y);
         run(35 * SECOND);
         assertTrue(plot.isSet);

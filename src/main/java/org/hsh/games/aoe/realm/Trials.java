@@ -20,7 +20,7 @@ final class Trials {
     private static final int LOST_SECONDS = 10;
     /** Seconds after the time of a place, and then the last enemies run away. */
     private static final int LATE = 20;
-    /** The first wave comes after some seconds, and then one after the other. */
+    /** The first wave comes after some seconds, and then one after the other, one for each minute of the mission. */
     private static final int FIRST_WAVE = 5;
     static final int WAVE_SECONDS = 55;
     private static final double WAVE_GAP = 9;
@@ -28,8 +28,9 @@ final class Trials {
     private static final double TRAIL_LEAST = 10;
     private static final double TRAIL_MOST = 17;
     private static final double HOUSES = 4;
-    /** Hesper hits so hard, each two seconds. */
+    /** Hesper hits so hard, and so often. */
     private static final int KNIGHT = 14;
+    private static final int KNIGHT_SECONDS = 2;
 
     private final Realm realm;
     private final Plot plot;
@@ -104,19 +105,19 @@ final class Trials {
     // --- Each second
 
     void advance(Act act) {
+        if (act.aim() == Aim.ESCORT) {
+            new Escort(realm, foes, grounds).advance();
+            return;
+        }
         Spot spot = plot.target();
-        if (act.aim() == Aim.ESCORT) new Escort(realm, foes, grounds).advance();
-        if (spot == null || act.aim() == Aim.ESCORT) return;
+        if (spot == null) return;
         switch (act.aim()) {
             case FREE -> free(spot, act);
             case STAND -> plot.spots.stream().filter(s -> s.prop == Prop.BEACON && !s.isDone).forEach(this::light);
             case HOLD -> hold(spot, act);
             case TRAIL -> trail(spot, act);
             case FIND -> seek(spot, act);
-            default -> {
-                plot.done = act.amount() - (int) foes.count(Kind.WAX_HOUSE);
-                refill(spot, Kind.WAX_THIEF, act.enemies());
-            }
+            default -> raze(spot, act);
         }
     }
 
@@ -165,18 +166,23 @@ final class Trials {
         plot.quiet = isHeld ? 0 : plot.quiet + 1;
         if (plot.quiet >= LOST_SECONDS) {
             foes.clear();
-            plot.done = plot.clock = plot.wave = plot.quiet = 0;
+            plot.startAgain();
             return;
         }
         if (isHeld) plot.clock++;
-        if (plot.clock >= FIRST_WAVE + plot.wave * WAVE_SECONDS && plot.wave < act.amount() / 60) wave(spot, act.enemies());
-        if (plot.clock % 4 == 0) foes.push(spot.x, spot.y);
-        if (spot.prop == Prop.TOLL_HOUSE && plot.clock % 2 == 0) help(spot);
+        besiege(spot, act);
         plot.done = Math.min(plot.clock, act.amount() - 1);
         if (plot.clock >= act.amount() + LATE) foes.clear();
         if (plot.clock < act.amount() || !foes.all().isEmpty()) return;
         complete(spot);
         plot.done = act.amount();
+    }
+
+    private void besiege(Spot spot, Act act) {
+        int waves = act.amount() / 60;
+        if (plot.wave < waves && plot.clock >= FIRST_WAVE + plot.wave * WAVE_SECONDS) wave(spot, act.enemies());
+        if (plot.clock % Foes.PUSH_SECONDS == 0) foes.push(spot.x, spot.y);
+        if (spot.prop == Prop.TOLL_HOUSE && plot.clock % KNIGHT_SECONDS == 0) help(spot);
     }
 
     /** One group from one side. Their place is the spot, so nobody can lead them away. */
@@ -192,6 +198,12 @@ final class Trials {
             house.work = realm.ticks();
             realm.battle().hit(u, KNIGHT, null, Realm.PLAYER, 0);
         });
+    }
+
+    /** The houses of the false town are foes, so the ones that are gone are done. */
+    private void raze(Spot town, Act act) {
+        plot.done = act.amount() - (int) foes.count(Kind.WAX_HOUSE);
+        refill(town, Kind.WAX_THIEF, act.enemies());
     }
 
     private void trail(Spot drop, Act act) {

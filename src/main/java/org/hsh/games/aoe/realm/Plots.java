@@ -44,8 +44,9 @@ final class Plots {
             plot.say(plot.now(), Moment.START);
         }
         foes.check();
-        Trials trials = new Trials(realm, foes, new Grounds(realm, plot, home));
-        if (realm.ticks() % CHECK_TICKS == 0) tidy(trials, new Grounds(realm, plot, home));
+        Grounds grounds = new Grounds(realm, plot, home);
+        Trials trials = new Trials(realm, foes, grounds);
+        if (realm.ticks() % CHECK_TICKS == 0) tidy(trials, grounds);
         if (plot.isFinale()) fight(trials);
         else act(trials, plot.mission());
     }
@@ -60,13 +61,22 @@ final class Plots {
 
     /** Puts the things of the mission on the map. */
     private boolean set(Trials trials, Act act) {
-        if (plot.quiet > 0 && realm.ticks() % AGAIN_TICKS != 0) return false;
+        if (isWaiting()) return false;
         boolean isSet = trials.open(act);
         if (isSet) say(Moment.THIRD);
         else plot.leave();
+        remember(isSet);
+        return isSet;
+    }
+
+    /** The last search found no place, and it is not time for the next one. */
+    private boolean isWaiting() {
+        return plot.quiet > 0 && realm.ticks() % AGAIN_TICKS != 0;
+    }
+
+    private void remember(boolean isSet) {
         plot.isSet = isSet;
         plot.quiet = isSet ? 0 : 1;
-        return isSet;
     }
 
     private void complete(Act act) {
@@ -74,7 +84,7 @@ final class Plots {
         lord.tell(Notice.Tone.GOOD, act.label() + ": complete. +" + GEMS + " gems.", -1, -1);
         if (act.aim().isStory()) say(Moment.DONE);
         plot.act++;
-        plot.done = plot.clock = plot.wave = plot.quiet = 0;
+        plot.startAgain();
         plot.isSet = false;
         plot.walk = null;
         // The next place is the only one that waits. The hearth waits for the last chapter.
@@ -96,10 +106,9 @@ final class Plots {
             trials.refill(boss, plot.target());
             return;
         }
-        if (plot.quiet > 0 && realm.ticks() % AGAIN_TICKS != 0) return;
+        if (isWaiting()) return;
         foes.clear();
-        plot.isSet = trials.openLair(boss);
-        plot.quiet = plot.isSet ? 0 : 1;
+        remember(trials.openLair(boss));
         if (plot.isSet) say(Moment.BOSS);
     }
 

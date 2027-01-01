@@ -50,13 +50,18 @@ class ClanTest {
 
     /** All towns have the Feudal Age and level 5. */
     private void use(Realm one) {
-        realm = one;
-        me = one.lords.getFirst();
+        take(one);
         for (Lord lord : one.lords) {
             lord.age = Age.FEUDAL;
             realm.centre(lord.id).level = 5;
         }
         realm.dawn(DAY);
+    }
+
+    /** This map as it is. */
+    private void take(Realm one) {
+        realm = one;
+        me = one.lords.getFirst();
     }
 
     private void run(int ticks) {
@@ -80,13 +85,13 @@ class ClanTest {
         return clan;
     }
 
-    private Fellowship all() {
+    private Fellowship fellowship() {
         return me.fellowship;
     }
 
     /** Each member does exactly 1,000 damage with an attack in the Feudal Age. */
     private void calm() {
-        all().luck = new Random() {
+        fellowship().luck = new Random() {
             @Override
             public double nextDouble() {
                 return .5;
@@ -95,8 +100,8 @@ class ClanTest {
     }
 
     private void boss(int most, int health, int days) {
-        all().chase = new Chase(1, Behemoth.BARROWBACK, most, days, 2000, 100);
-        all().chase.health = health;
+        fellowship().chase = new Chase(1, Behemoth.BARROWBACK, most, days, 2000, 100);
+        fellowship().chase.health = health;
     }
 
     private Map<?, ?> tab() {
@@ -128,7 +133,7 @@ class ClanTest {
         use(new Realm(3, Realm.WORLD, Realm.WORLD_RIVALS, Level.NORMAL));
         realm.rivals.clear();
         run(SECOND);
-        List<Clan> offers = List.copyOf(all().others);
+        List<Clan> offers = List.copyOf(fellowship().others);
         assertEquals(3, offers.size());
         assertEquals(3, offers.stream().map(c -> c.name).distinct().count());
         List<Integer> near = realm.lords.stream().filter(l -> l != me).sorted((a, b) -> Double.compare(gap(a), gap(b))).limit(12).map(l -> l.id).toList();
@@ -137,7 +142,7 @@ class ClanTest {
         assertEquals(new HashSet<>(near), new HashSet<>(all));
         for (Clan clan : offers) assertEquals(4, clan.towns.size());
         Clan oak = new Clan(offers.getFirst().number, "Oaken Shield", BANNER, offers.getFirst().towns);
-        all().others.set(0, oak);
+        fellowship().others.set(0, oak);
         does(new ClanOrder.Join(oak.number));
         Map<?, ?> shown = (Map<?, ?>) tab().get("clan");
         assertEquals("Oaken Shield", shown.get("name"));
@@ -163,8 +168,8 @@ class ClanTest {
         does(new ClanOrder.Found("Iron Oak", BANNER));
         does(new ClanOrder.Invite(ASHFORD));
         assertEquals("They do not trust you enough. Gifts and trade help.", order(new ClanOrder.Invite(GOLDFEN)).text());
-        assertEquals("Iron Oak", all().clan.name);
-        assertEquals(List.of(P, ASHFORD), all().clan.towns);
+        assertEquals("Iron Oak", fellowship().clan.name);
+        assertEquals(List.of(P, ASHFORD), fellowship().clan.towns);
         assertEquals(44, goldfen.trust(GOLDFEN));
         assertTrue(realm.isEnemy(P, GOLDFEN));
     }
@@ -175,20 +180,20 @@ class ClanTest {
         join(1, 2, 3, 4, 5, 6, 7);
         realm.bond(P, 8).trust(8, 45);
         assertEquals("Your clan has 8 towns already.", order(new ClanOrder.Invite(8)).text());
-        assertEquals(8, all().clan.towns.size());
-        assertFalse(all().clan.towns.contains(8));
+        assertEquals(8, fellowship().clan.towns.size());
+        assertFalse(fellowship().clan.towns.contains(8));
     }
 
     @Test
     void aTownOfLevel4CannotJoinOrMakeAClan() {
         realm.centre(P).level = 4;
         run(SECOND);
-        assertTrue(all().others.isEmpty());
-        all().others.add(new Clan(1, "Oaken Shield", BANNER, List.of(ASHFORD)));
+        assertTrue(fellowship().others.isEmpty());
+        fellowship().others.add(new Clan(1, "Oaken Shield", BANNER, List.of(ASHFORD)));
         String reason = "A clan needs a town center of level 5.";
         assertEquals(reason, order(new ClanOrder.Join(1)).text());
         assertEquals(reason, order(new ClanOrder.Found("Iron Oak", BANNER)).text());
-        assertNull(all().clan);
+        assertNull(fellowship().clan);
         assertTrue(realm.isEnemy(P, ASHFORD));
     }
 
@@ -196,18 +201,18 @@ class ClanTest {
     @CsvSource({"A", "ThisNameHasMoreThan20", "<b>Oak</b>", "Oak  /  Iron", "''"})
     void aClanNeedsAGoodName(String name) {
         assertEquals("A name has 2 to 20 letters or numbers.", order(new ClanOrder.Found(name, BANNER)).text());
-        assertNull(all().clan);
+        assertNull(fellowship().clan);
     }
 
     @Test
     void aClanNeedsAFreeNameAndTwoColours() {
-        all().others.add(new Clan(1, "Oaken Shield", BANNER, List.of(ASHFORD)));
+        fellowship().others.add(new Clan(1, "Oaken Shield", BANNER, List.of(ASHFORD)));
         assertEquals("A different clan has this name.", order(new ClanOrder.Found(" oaken  shield ", BANNER)).text());
         for (Banner banner : List.of(new Banner(Weave.PLAIN, Emblem.OAK, 2, 2), new Banner(Weave.PLAIN, Emblem.OAK, 6, 2), new Banner(Weave.PLAIN, Emblem.OAK, 2, -1)))
             assertEquals("Choose two different colours.", order(new ClanOrder.Found("Iron Oak", banner)).text());
         assertEquals("This clan is not there any more.", order(new ClanOrder.Join(7)).text());
         does(new ClanOrder.Found("Iron  Oak", BANNER));
-        assertEquals("Iron Oak", all().clan.name);
+        assertEquals("Iron Oak", fellowship().clan.name);
         assertEquals("Leave your clan first.", order(new ClanOrder.Found("Iron Ash", BANNER)).text());
     }
 
@@ -224,15 +229,15 @@ class ClanTest {
     @Test
     void aTownLeavesItsOldClanForTheOneOfThePlayer() {
         Clan old = new Clan(9, "Old Tusk", BANNER, List.of(ASHFORD, GOLDFEN));
-        all().others.add(old);
+        fellowship().others.add(old);
         does(new ClanOrder.Found("Iron Oak", BANNER));
         realm.bond(P, ASHFORD).trust(ASHFORD, 60);
-        int health = all().chase.health;
+        int health = fellowship().chase.health;
         does(new ClanOrder.Invite(ASHFORD));
         assertEquals(List.of(GOLDFEN), old.towns);
-        assertEquals(health + 10_000, all().chase.health);
-        assertEquals(health + 10_000, all().chase.most);
-        assertEquals(2, all().left(ASHFORD));
+        assertEquals(health + 10_000, fellowship().chase.health);
+        assertEquals(health + 10_000, fellowship().chase.most);
+        assertEquals(2, fellowship().left(ASHFORD));
     }
 
     @Test
@@ -329,7 +334,7 @@ class ClanTest {
         assertNull(tab().get("clan"));
         assertNull(tab().get("chase"));
         assertEquals("You can join or make a clan again tomorrow.", tab().get("hold"));
-        assertEquals("You can join or make a clan again tomorrow.", order(new ClanOrder.Join(all().others.getFirst().number)).text());
+        assertEquals("You can join or make a clan again tomorrow.", order(new ClanOrder.Join(fellowship().others.getFirst().number)).text());
         run(MINUTE - 1);
         assertFalse(realm.isEnemy(P, ASHFORD));
         assertFalse(hears("You are at war with Ashford."));
@@ -339,13 +344,9 @@ class ClanTest {
         assertTrue(realm.isAlly(P, GOLDFEN));
         realm.dawn(DAY + 1);
         assertNull(tab().get("hold"));
-        does(new ClanOrder.Join(all().others.getFirst().number));
-        assertEquals("You are in no clan.", leaveTwice().text());
-    }
-
-    private Reply leaveTwice() {
+        does(new ClanOrder.Join(fellowship().others.getFirst().number));
         does(new ClanOrder.Quit());
-        return order(new ClanOrder.Quit());
+        assertEquals("You are in no clan.", order(new ClanOrder.Quit()).text());
     }
 
     @Test
@@ -356,8 +357,8 @@ class ClanTest {
         does(new ClanOrder.Quit());
         realm.dawn(DAY + 1);
         does(new ClanOrder.Join(clan.number));
-        assertEquals(950, all().clan.points);
-        assertEquals(1, all().clan.waiting());
+        assertEquals(950, fellowship().clan.points);
+        assertEquals(1, fellowship().clan.waiting());
         does(new ClanOrder.TakeLevel());
         assertEquals("No prize of your clan waits.", order(new ClanOrder.TakeLevel()).text());
     }
@@ -368,14 +369,14 @@ class ClanTest {
         realm.rivals.clear();
         join(1, 2, 3, 4, 5, 6, 7);
         boss(80_000, 25_000, 5);
-        all().chase.done.put(ASHFORD, 10_000);
-        all().left.clear();
+        fellowship().chase.done.put(ASHFORD, 10_000);
+        fellowship().left.clear();
         realm.remove(realm.centre(ASHFORD));
         run(2 * SECOND);
-        assertEquals(7, all().clan.towns.size());
-        assertFalse(all().clan.towns.contains(ASHFORD));
+        assertEquals(7, fellowship().clan.towns.size());
+        assertFalse(fellowship().clan.towns.contains(ASHFORD));
         assertTrue(hears("Ashford has fallen."), me.notices.toString());
-        assertEquals(25_000, all().chase.health);
+        assertEquals(25_000, fellowship().chase.health);
         for (int town = 2; town <= 7; town++) assertFalse(realm.isEnemy(P, town));
     }
 
@@ -384,12 +385,12 @@ class ClanTest {
         use(new Realm(5, Realm.SIZE, 1, Level.NORMAL));
         realm.rivals.clear();
         run(SECOND);
-        assertEquals(1, all().others.size());
-        assertEquals(List.of(ASHFORD), all().others.getFirst().towns);
-        does(new ClanOrder.Join(all().others.getFirst().number));
-        assertEquals(List.of(P, ASHFORD), all().clan.towns);
-        assertEquals(20_000, all().chase.health);
-        assertEquals(3, all().left(P));
+        assertEquals(1, fellowship().others.size());
+        assertEquals(List.of(ASHFORD), fellowship().others.getFirst().towns);
+        does(new ClanOrder.Join(fellowship().others.getFirst().number));
+        assertEquals(List.of(P, ASHFORD), fellowship().clan.towns);
+        assertEquals(20_000, fellowship().chase.health);
+        assertEquals(3, fellowship().left(P));
         assertEquals(false, RealmView.state(realm, P, 0).get("isWon"));
     }
 
@@ -405,7 +406,7 @@ class ClanTest {
         does(new ClanOrder.Ask(Stuff.WOOD));
         assertEquals(List.of(250, 500, 400, 499), IntStream.range(0, 4).mapToObj(i -> stock(i, Stuff.WOOD)).toList());
         assertEquals(10 * MINUTE, tab().get("askIn"));
-        assertEquals(10, all().clan.points);
+        assertEquals(10, fellowship().clan.points);
     }
 
     @Test
@@ -417,11 +418,11 @@ class ClanTest {
         stock(ASHFORD, Stuff.FOOD, 2000);
         does(new ClanOrder.Ask(Stuff.FOOD));
         int before = stock(P, Stuff.FOOD);
-        all().askAt = realm.ticks() + 1;
+        fellowship().askAt = realm.ticks() + 1;
         assertEquals("Your clan helped you a short time ago.", order(new ClanOrder.Ask(Stuff.FOOD)).text());
         assertEquals(before, stock(P, Stuff.FOOD));
-        assertEquals(10, all().clan.points);
-        all().askAt = realm.ticks();
+        assertEquals(10, fellowship().clan.points);
+        fellowship().askAt = realm.ticks();
         does(new ClanOrder.Ask(Stuff.FOOD));
         realm.rest(600);
         does(new ClanOrder.Ask(Stuff.FOOD));
@@ -430,19 +431,19 @@ class ClanTest {
     @Test
     void thePlayerGivesAMemberTheFoodThatItAsksFor() {
         join(ASHFORD, GOLDFEN);
-        all().clan.points = 40;
+        fellowship().clan.points = 40;
         for (int town : List.of(ASHFORD, GOLDFEN)) for (Stuff stuff : Stuff.values()) stock(town, stuff, 400);
         stock(ASHFORD, Stuff.FOOD, 30);
         run(Alms.PAUSE);
-        assertEquals(new Fellowship.Plea(ASHFORD, Stuff.FOOD, realm.ticks() + 5 * MINUTE), all().plea);
+        assertEquals(new Fellowship.Plea(ASHFORD, Stuff.FOOD, realm.ticks() + 5 * MINUTE), fellowship().plea);
         stock(P, Stuff.FOOD, 250);
         stock(ASHFORD, Stuff.FOOD, 30);
         double trust = realm.bond(P, ASHFORD).trust(ASHFORD);
-        all().clan.points = 40;
+        fellowship().clan.points = 40;
         does(new ClanOrder.Aid(true));
         assertEquals(150, stock(P, Stuff.FOOD));
         assertEquals(130, stock(ASHFORD, Stuff.FOOD));
-        assertEquals(50, all().clan.points);
+        assertEquals(50, fellowship().clan.points);
         assertNull(tab().get("plea"));
         assertTrue(realm.bond(P, ASHFORD).trust(ASHFORD) > trust);
         assertEquals("Nobody asks for help.", order(new ClanOrder.Aid(true)).text());
@@ -451,16 +452,16 @@ class ClanTest {
     @Test
     void aNoToAMemberCostsNothing() {
         join(ASHFORD);
-        all().plea = new Fellowship.Plea(ASHFORD, Stuff.WOOD, realm.ticks() + 100);
+        fellowship().plea = new Fellowship.Plea(ASHFORD, Stuff.WOOD, realm.ticks() + 100);
         stock(P, Stuff.WOOD, 99);
         assertFalse(order(new ClanOrder.Aid(true)).ok());
-        assertNotNull(all().plea);
+        assertNotNull(fellowship().plea);
         double trust = realm.bond(P, ASHFORD).trust(ASHFORD);
         does(new ClanOrder.Aid(false));
-        assertNull(all().plea);
+        assertNull(fellowship().plea);
         assertEquals(99, stock(P, Stuff.WOOD));
         assertEquals(trust, realm.bond(P, ASHFORD).trust(ASHFORD));
-        assertEquals(0, all().clan.points);
+        assertEquals(0, fellowship().clan.points);
     }
 
     // --- The boss
@@ -469,9 +470,9 @@ class ClanTest {
     void theThirdAttackOfARealDayHurtsTheClanBossAndIsTheLastOne() {
         join(ASHFORD);
         boss(50_000, 50_000, 5);
-        all().chase.done.put(P, 3000);
-        all().left.put(P, 1);
-        all().left.put(ASHFORD, 0);
+        fellowship().chase.done.put(P, 3000);
+        fellowship().left.put(P, 1);
+        fellowship().left.put(ASHFORD, 0);
         Site home = realm.centre(P);
         List<Unit> people = new ArrayList<>();
         for (int i = 0; i < 6; i++) people.add(realm.add(P, Kind.SWORDSMAN, home.x + i, home.y + 6.5));
@@ -480,17 +481,17 @@ class ClanTest {
         List<Integer> before = people.stream().map(u -> u.hp).toList();
         does(new ClanOrder.Assail(1, List.of()));
         run(60);
-        all().ordeal.damage = 1200;
-        all().ordeal.fury = 0;
+        fellowship().ordeal.damage = 1200;
+        fellowship().ordeal.fury = 0;
         new Ordeals(realm, me).finish();
-        assertEquals(48_800, all().chase.health);
-        assertEquals(4200, all().chase.done(P));
+        assertEquals(48_800, fellowship().chase.health);
+        assertEquals(4200, fellowship().chase.done(P));
         assertEquals(before, people.stream().map(u -> realm.units.get(u.id).hp).toList());
         assertEquals(1200, ((Map<?, ?>) tab().get("fight")).get("dealt"));
         does(new ClanOrder.Retreat());
         assertTrue(((List<?>) tab().get("left")).contains(List.of(P, 0)));
         assertEquals("You have no attacks left today.", order(new ClanOrder.Assail(1, List.of())).text());
-        assertEquals(48_800, all().chase.health);
+        assertEquals(48_800, fellowship().chase.health);
     }
 
     @Test
@@ -498,18 +499,18 @@ class ClanTest {
         join(ASHFORD, GOLDFEN);
         calm();
         boss(50_000, 30_000, 5);
-        all().left.replaceAll((town, left) -> 0);
+        fellowship().left.replaceAll((town, left) -> 0);
         realm.dawn(DAY + 2);
-        assertEquals(22_000, all().chase.health);
-        assertEquals(4000, all().chase.done(ASHFORD));
-        assertEquals(4000, all().chase.done(GOLDFEN));
-        assertEquals(3, all().chase.days);
-        assertEquals(3, all().left(P));
+        assertEquals(22_000, fellowship().chase.health);
+        assertEquals(4000, fellowship().chase.done(ASHFORD));
+        assertEquals(4000, fellowship().chase.done(GOLDFEN));
+        assertEquals(3, fellowship().chase.days);
+        assertEquals(3, fellowship().left(P));
         realm.dawn(DAY + 2);
-        assertEquals(22_000, all().chase.health);
+        assertEquals(22_000, fellowship().chase.health);
         // The clock of the computer goes back.
         realm.dawn(DAY);
-        assertEquals(22_000, all().chase.health);
+        assertEquals(22_000, fellowship().chase.health);
     }
 
     @Test
@@ -517,13 +518,13 @@ class ClanTest {
         join(ASHFORD, GOLDFEN, THORNWICK);
         calm();
         boss(50_000, 1000, 5);
-        all().chase.done.putAll(Map.of(P, 20_000, ASHFORD, 16_500, GOLDFEN, 12_500, THORNWICK, 0));
-        all().clan.points = 195;
+        fellowship().chase.done.putAll(Map.of(P, 20_000, ASHFORD, 16_500, GOLDFEN, 12_500, THORNWICK, 0));
+        fellowship().clan.points = 195;
         for (int town = 0; town < 4; town++) stock(town, Stuff.GOLD, 0);
         int gems = me.gems;
         int prizes = me.prize;
         new Chases(realm, me).strike(ASHFORD);
-        Fellowship.Fall fall = all().falls.getFirst();
+        Fellowship.Fall fall = fellowship().falls.getFirst();
         assertEquals(List.of(40, 800, 40), List.of(fall.percent(), fall.gold(), fall.gems()));
         assertEquals(Goods.ROYAL, fall.chest());
         assertTrue(fall.isWon());
@@ -532,17 +533,17 @@ class ClanTest {
         assertEquals(800 + chest.gold(), stock(P, Stuff.GOLD));
         assertEquals(gems + 40 + chest.gems(), me.gems);
         assertEquals(List.of(700, 500, 0), IntStream.range(1, 4).mapToObj(i -> stock(i, Stuff.GOLD)).toList());
-        assertEquals(300, all().clan.points);
-        assertEquals(2, all().clan.level());
+        assertEquals(300, fellowship().clan.points);
+        assertEquals(2, fellowship().clan.level());
         assertEquals(1, ((Map<?, ?>) tab().get("clan")).get("waits"));
-        assertNull(all().chase);
+        assertNull(fellowship().chase);
         gems = me.gems;
         does(new ClanOrder.TakeLevel());
         assertEquals(prizes + 2, me.prize);
         assertEquals(gems + 10 + me.prizes.getLast().gems(), me.gems);
         assertEquals("The next boss comes tomorrow.", order(new ClanOrder.Assail(0, List.of())).text());
         realm.dawn(DAY + 1);
-        assertEquals(40_000, all().chase.most);
+        assertEquals(40_000, fellowship().chase.most);
         does(new ClanOrder.Cheer());
         assertFalse(order(new ClanOrder.Cheer()).ok());
     }
@@ -552,10 +553,10 @@ class ClanTest {
     void theChestDependsOnThePartOfTheDamage(int damage, Goods chest) {
         join(ASHFORD);
         boss(50_000, 1, 5);
-        all().chase.done.put(P, damage);
+        fellowship().chase.done.put(P, damage);
         int prizes = me.prize;
         new Chases(realm, me).strike(ASHFORD);
-        assertEquals(chest, all().falls.getFirst().chest());
+        assertEquals(chest, fellowship().falls.getFirst().chest());
         assertEquals(prizes + (chest == null ? 0 : 1), me.prize);
     }
 
@@ -565,43 +566,43 @@ class ClanTest {
         calm();
         boss(30_000, 3000, 5);
         realm.dawn(DAY + 1);
-        assertEquals(1, all().falls.size());
-        assertEquals(30_000, all().chase.most);
-        assertEquals(26_000, all().chase.health);
-        assertEquals(Behemoth.MIREMAW, all().chase.boss);
+        assertEquals(1, fellowship().falls.size());
+        assertEquals(30_000, fellowship().chase.most);
+        assertEquals(26_000, fellowship().chase.health);
+        assertEquals(Behemoth.MIREMAW, fellowship().chase.boss);
     }
 
     @Test
     void aBossGoesAwayAfter7DaysAndPaysForItsLostHealth() {
         join(ASHFORD);
         calm();
-        int first = all().chase.number;
+        int first = fellowship().chase.number;
         boss(200_000, 190_000, 7);
-        all().chase.done.put(P, 10_000);
+        fellowship().chase.done.put(P, 10_000);
         stock(P, Stuff.GOLD, 0);
         realm.dawn(DAY + 6);
-        assertEquals(first, all().chase.number);
+        assertEquals(first, fellowship().chase.number);
         realm.dawn(DAY + 7);
-        Fellowship.Fall fall = all().falls.getFirst();
+        Fellowship.Fall fall = fellowship().falls.getFirst();
         assertFalse(fall.isWon());
         assertEquals(List.of(5, 100, 5), List.of(fall.percent(), fall.gold(), fall.gems()));
-        assertTrue(all().chase.number > first);
+        assertTrue(fellowship().chase.number > first);
     }
 
     @Test
     void aLongTimeWithoutThePlayerIsNotEndless() {
         join(ASHFORD);
         realm.dawn(DAY + 5000);
-        assertTrue(all().chases <= 1 + Chases.LONGEST);
-        assertTrue(all().falls.size() <= 3);
+        assertTrue(fellowship().chases <= 1 + Chases.LONGEST);
+        assertTrue(fellowship().falls.size() <= 3);
     }
 
     @Test
     void theBossIsStrongerInALaterAge() {
         me.age = Age.CASTLES;
         join(ASHFORD);
-        assertEquals(16_000 + 10_000, all().chase.most);
-        assertEquals(3200, all().chase.gold);
+        assertEquals(16_000 + 10_000, fellowship().chase.most);
+        assertEquals(3200, fellowship().chase.gold);
         assertEquals(700, Chases.blow(Age.DARK), .01);
         assertEquals(1000, Chases.blow(Age.FEUDAL), .01);
         assertEquals(3400, Chases.blow(Age.GOLDEN), .01);
@@ -611,9 +612,9 @@ class ClanTest {
     void theMembersAttackDuringTheFirstDay() {
         join(ASHFORD, GOLDFEN);
         run(20 * MINUTE);
-        assertTrue(all().chase.health < 30_000 - 3000, "health " + all().chase.health);
-        assertEquals(0, all().left(ASHFORD) + all().left(GOLDFEN));
-        assertEquals(3, all().left(P));
+        assertTrue(fellowship().chase.health < 30_000 - 3000, "health " + fellowship().chase.health);
+        assertEquals(0, fellowship().left(ASHFORD) + fellowship().left(GOLDFEN));
+        assertEquals(3, fellowship().left(P));
     }
 
     @Test
@@ -649,8 +650,8 @@ class ClanTest {
         double[] stock = lord.stock.clone();
         int buildings = old.sites.size();
         storage.saveRealm(old);
-        use2(storage.loadRealm().orElseThrow());
-        assertNull(all().clan);
+        take(storage.loadRealm().orElseThrow());
+        assertNull(fellowship().clan);
         assertTrue(Arrays.equals(stock, me.stock));
         assertEquals(lord.heroes.size(), me.heroes.size());
         assertEquals(buildings, realm.sites.size());
@@ -659,12 +660,7 @@ class ClanTest {
         assertFalse(realm.isEnemy(ASHFORD, GOLDFEN));
         assertTrue(realm.isEnemy(ASHFORD, THORNWICK) && realm.isEnemy(GOLDFEN, THORNWICK));
         run(SECOND);
-        assertTrue(all().others.isEmpty());
-    }
-
-    private void use2(Realm one) {
-        realm = one;
-        me = one.lords.getFirst();
+        assertTrue(fellowship().others.isEmpty());
     }
 
     @Test
@@ -676,15 +672,15 @@ class ClanTest {
         Storage storage = new Storage(folder);
         storage.saveRealm(realm);
         double damage = continued();
-        use2(storage.loadRealm().orElseThrow());
+        take(storage.loadRealm().orElseThrow());
         assertFalse(realm.isEnemy(P, ASHFORD));
         assertEquals(damage, continued());
     }
 
     private double continued() {
         run(400);
-        assertTrue(all().ordeal.isOver);
-        return all().ordeal.damage;
+        assertTrue(fellowship().ordeal.isOver);
+        return fellowship().ordeal.damage;
     }
 
     @Test
@@ -717,11 +713,11 @@ class ClanTest {
         for (int i = 0; i < 2; i++) {
             use(new Realm(17, Realm.SIZE, 3, Level.NORMAL));
             run(SECOND);
-            Clan clan = all().others.getFirst();
+            Clan clan = fellowship().others.getFirst();
             does(new ClanOrder.Join(clan.number));
             run(3 * MINUTE);
             realm.dawn(DAY + 3);
-            two.add(clan.name + clan.towns + all().chase.done + all().chase.health);
+            two.add(clan.name + clan.towns + fellowship().chase.done + fellowship().chase.health);
         }
         assertEquals(two.getFirst(), two.getLast());
     }
@@ -732,11 +728,11 @@ class ClanTest {
         clan.points = 900;
         int gems = me.gems;
         int prizes = me.prize;
-        use2(realm.widen(9, Realm.WORLD, 5, Level.NORMAL));
-        assertNull(all().clan);
+        take(realm.widen(9, Realm.WORLD, 5, Level.NORMAL));
+        assertNull(fellowship().clan);
         assertEquals(prizes + 2, me.prize);
         assertTrue(me.gems >= gems + 20);
-        assertEquals(DAY, all().day);
+        assertEquals(DAY, fellowship().day);
         assertTrue(realm.isEnemy(P, ASHFORD));
     }
 }

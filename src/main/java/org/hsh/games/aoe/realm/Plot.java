@@ -38,7 +38,7 @@ final class Plot implements Serializable {
     /** Seconds and waves at a place to hold. */
     int clock;
     int wave;
-    /** Seconds without somebody of the player near the place. */
+    /** Seconds without somebody of the player near the place. Above 0 before the place is on the map: the last search found none. */
     int quiet;
     int candles = CANDLES;
     /** Null if Oona does not walk. */
@@ -78,7 +78,17 @@ final class Plot implements Serializable {
 
     /** The thing of the present mission that the player must go to next, or null. */
     Spot target() {
-        return spots.stream().filter(s -> !s.isDone && s.prop != Prop.HEARTH).findFirst().orElse(spots.stream().filter(s -> !s.isDone).findFirst().orElse(null));
+        List<Spot> open = spots.stream().filter(s -> !s.isDone).toList();
+        // The hearth of the last chapter can be there already.
+        return open.stream().filter(s -> s.prop != Prop.HEARTH).findFirst().orElse(open.isEmpty() ? null : open.getFirst());
+    }
+
+    /** Nothing of the present mission is done. */
+    void startAgain() {
+        done = 0;
+        clock = 0;
+        wave = 0;
+        quiet = 0;
     }
 
     /** Begins the present mission again at a new place. What is done stays, and the hearth too. */

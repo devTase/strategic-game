@@ -1,7 +1,6 @@
 package org.hsh.games.aoe.realm;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
@@ -91,7 +90,7 @@ final class Merchant {
 
     private static Ware card(Lord lord, Random luck) {
         Rarity rarity = roll(CARDS, luck);
-        List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity && !c.isFromStory() && !isComplete(lord, c)).toList();
+        List<Champion> all = Champion.of(rarity).stream().filter(c -> !isComplete(lord, c)).toList();
         if (all.isEmpty()) return thing(lord, luck);
         return new Ware(++lord.lastWare, Goods.CARD, null, null, all.get(luck.nextInt(all.size())), 0, 0, rarity.card, false);
     }

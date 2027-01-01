@@ -15,14 +15,14 @@ final class Conquest {
     private static final int[] LEVELS = {19, 22, 25, 28, 30, 32};
     /** What a town sends in one minute. A hero adds this part for each level. */
     private static final Price GIFTS = new Price(40, 30, 30, 10);
-    private static final double PER_LEVEL = .02;
+    static final double PER_LEVEL = .02;
     /** The loot of a broken town, compared with a fair battle. */
     private static final double PLUNDER = 3.2;
     /** Between two attacks, and the time for an answer. */
     static final int CALM = 12_000;
     static final int ANSWER = 3000;
     /** The guard alone wins with this chance in percent. A hero adds 1 for each level. */
-    private static final int GUARD = 50;
+    static final int GUARD = 50;
     /** One of the nearest enemies attacks. */
     private static final int NEAREST = 3;
     /** A town that got free does not forget who ruled it. */
@@ -55,15 +55,25 @@ final class Conquest {
 
     /** One time each second. During a battle of the player nobody attacks and nobody rebels. */
     void check() {
-        for (Fief fief : List.copyOf(dominion.fiefs)) if (realm.lords.get(fief.town).isFallen) lose(fief, name(fief.town) + " has fallen. You do not rule it any more.", 0);
-        dominion.resolves.values().forEach(r -> r.pass(Realm.TICKS_PER_SECOND));
-        // Who comes into the clan of the player has nothing to fear any more.
-        dominion.resolves.entrySet().removeIf(e -> e.getValue().left >= Resolve.MOST || realm.lords.get(e.getKey()).isFallen || isInClan(e.getKey()));
+        loseFallenTowns();
+        growResistance();
         for (Stuff stuff : Stuff.values()) lord.stock[stuff.ordinal()] += perSecond(stuff);
         if (lord.host.war != null || dominion.fiefs.isEmpty()) return;
         dominion.fiefs.forEach(f -> f.pass(Realm.TICKS_PER_SECOND));
         if (dominion.assault == null) begin();
         else await(dominion.assault);
+    }
+
+    private void loseFallenTowns() {
+        for (Fief fief : List.copyOf(dominion.fiefs)) {
+            if (realm.lords.get(fief.town).isFallen) lose(fief, name(fief.town) + " has fallen. You do not rule it any more.", 0);
+        }
+    }
+
+    private void growResistance() {
+        dominion.resolves.values().forEach(r -> r.pass(Realm.TICKS_PER_SECOND));
+        // Who comes into the clan of the player has nothing to fear any more.
+        dominion.resolves.entrySet().removeIf(e -> e.getValue().left >= Resolve.MOST || realm.lords.get(e.getKey()).isFallen || isInClan(e.getKey()));
     }
 
     /** What all ruled towns send in one second. Nothing comes while a battle waits, so nobody leaves one open for this. */
@@ -99,12 +109,17 @@ final class Conquest {
     private void attack() {
         Random luck = lord.luck(realm.ticks());
         int town = dominion.fiefs.get(luck.nextInt(dominion.fiefs.size())).town;
-        Site home = realm.centre(town);
-        List<Lord> foes = realm.lords.stream().filter(l -> l.id != town && canAttack(l) && World.knows(realm, lord, l) && realm.centre(l.id) != null)
-                .sorted(Comparator.comparingDouble(l -> way(realm.centre(l.id), home))).limit(NEAREST).toList();
-        Menace menace = foes.isEmpty() ? Menace.values()[luck.nextInt(Menace.values().length)] : null;
-        dominion.assault = new Assault(town, menace == null ? foes.get(luck.nextInt(foes.size())).id : Campaigns.WILD, menace, ANSWER);
+        List<Lord> foes = nearestFoes(town);
+        dominion.assault = foes.isEmpty()
+                ? new Assault(town, Campaigns.WILD, Menace.values()[luck.nextInt(Menace.values().length)], ANSWER)
+                : new Assault(town, foes.get(luck.nextInt(foes.size())).id, null, ANSWER);
         tell(Notice.Tone.ALARM, foe(dominion.assault) + " will attack " + name(town) + ".", town);
+    }
+
+    private List<Lord> nearestFoes(int town) {
+        Site home = realm.centre(town);
+        return realm.lords.stream().filter(l -> l.id != town && canAttack(l) && World.knows(realm, lord, l) && realm.centre(l.id) != null)
+                .sorted(Comparator.comparingDouble(l -> way(realm.centre(l.id), home))).limit(NEAREST).toList();
     }
 
     private static double way(Site from, Site to) {
@@ -131,7 +146,10 @@ final class Conquest {
         if (isOver) {
             lord.tell(Notice.Tone.GOOD, name(assault.town) + " is safe from " + inText(assault) + " again.", -1, -1);
             rest();
-        } else if ((assault.left -= Realm.TICKS_PER_SECOND) <= 0) fightAlone(assault);
+            return;
+        }
+        assault.left -= Realm.TICKS_PER_SECOND;
+        if (assault.left <= 0) fightAlone(assault);
     }
 
     /** The next attack comes after a full pause. */
@@ -159,8 +177,9 @@ final class Conquest {
         fief.calm();
         fief.held++;
         String guard = fief.hero == null ? "The guard holds " : fief.hero.label + " holds ";
-        String who = war == 0 ? guard : "You hold ";
-        tell(Notice.Tone.GOOD, who + name(fief.town) + (assault.isRebellion() ? "." : " against " + inText(assault) + "."), fief.town);
+        String holds = war == 0 ? guard : "You hold ";
+        String against = assault.isRebellion() ? "." : " against " + inText(assault) + ".";
+        tell(Notice.Tone.GOOD, holds + name(fief.town) + against, fief.town);
         fate(Fate.Verdict.HELD, fief.town, war);
         rest();
     }
@@ -208,8 +227,10 @@ final class Conquest {
         Resolve resolve = dominion.resolves.computeIfAbsent(war.owner, id -> new Resolve());
         resolve.fought(isWon && isGreat ? war.odds.breach : 0);
         if (!isWon) return;
-        fate(!isGreat ? Fate.Verdict.FIRM : resolve.left == 0 ? Fate.Verdict.BROKEN : Fate.Verdict.WEAKER, war.owner, war.number);
-        if (resolve.left == 0) tell(Notice.Tone.GOOD, name(war.owner) + " gives up.", war.owner);
+        boolean isBroken = resolve.left == 0;
+        Fate.Verdict change = isBroken ? Fate.Verdict.BROKEN : Fate.Verdict.WEAKER;
+        fate(isGreat ? change : Fate.Verdict.FIRM, war.owner, war.number);
+        if (isBroken) tell(Notice.Tone.GOOD, name(war.owner) + " gives up.", war.owner);
     }
 
     // --- Orders
@@ -307,7 +328,8 @@ final class Conquest {
         Dominion after = new Dominion();
         after.strangers = lord.host.wars;
         if (!dominion.fiefs.isEmpty()) lord.tell(Notice.Tone.NEWS, "The towns that you ruled stay behind. Their governors are home.", -1, -1);
-        for (Fief fief : dominion.fiefs) new Governors(realm, lord).callBack(fief);
+        Governors governors = new Governors(realm, lord);
+        dominion.fiefs.forEach(governors::callBack);
         lord.host.dominion = after;
     }
 }

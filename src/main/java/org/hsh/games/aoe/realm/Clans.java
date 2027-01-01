@@ -24,13 +24,13 @@ final class Clans {
 
     private final Realm realm;
     private final Lord lord;
-    private final Fellowship all;
+    private final Fellowship fellowship;
 
     Clans(Realm realm, Lord lord) {
         this.realm = realm;
         this.lord = lord;
-        this.all = lord.fellowship;
-        if (all.luck == null) all.luck = new Random(seed());
+        this.fellowship = lord.fellowship;
+        if (fellowship.luck == null) fellowship.luck = new Random(seed());
     }
 
     /** Each map gives different clans, and the same map always the same ones. */
@@ -62,37 +62,38 @@ final class Clans {
     /** Null if the player can join or make a clan now, or the reason why not. */
     String obstacle() {
         if (realm.upgrades.town(lord) < LEVEL) return "A clan needs a town center of level " + LEVEL + ".";
-        return all.day < all.freeDay ? "You can join or make a clan again tomorrow." : null;
+        return fellowship.day < fellowship.freeDay ? "You can join or make a clan again tomorrow." : null;
     }
 
     private Reply join(int number) {
-        if (all.clan != null) return Reply.no("Leave your clan first.");
+        if (fellowship.clan != null) return Reply.no("Leave your clan first.");
         String obstacle = obstacle();
         if (obstacle != null) return Reply.no(obstacle);
-        Clan clan = all.others.stream().filter(c -> c.number == number).findFirst().orElse(null);
+        Clan clan = fellowship.others.stream().filter(c -> c.number == number).findFirst().orElse(null);
         if (clan == null) return Reply.no("This clan is not there any more.");
         if (clan.towns.size() >= MOST) return Reply.no("This clan has " + MOST + " towns already.");
         clan.towns.removeIf(t -> !isFree(t));
-        all.others.remove(clan);
+        fellowship.others.remove(clan);
         enter(clan);
         return Reply.OK;
     }
 
     private Reply found(ClanOrder.Found o) {
-        if (all.clan != null) return Reply.no("Leave your clan first.");
+        if (fellowship.clan != null) return Reply.no("Leave your clan first.");
         String name = Heraldry.clean(o.name());
-        String obstacle = obstacle() != null ? obstacle() : Heraldry.obstacle(all, name);
+        String obstacle = obstacle();
+        if (obstacle == null) obstacle = Heraldry.obstacle(fellowship, name);
         if (obstacle != null) return Reply.no(obstacle);
         if (!o.banner().isGood()) return Reply.no("Choose two different colours.");
-        enter(new Clan(++all.lastClan, name, o.banner(), List.of()));
+        enter(new Clan(++fellowship.lastClan, name, o.banner(), List.of()));
         return Reply.OK;
     }
 
     private void enter(Clan clan) {
-        all.clan = clan;
+        fellowship.clan = clan;
         clan.towns.addFirst(lord.id);
         for (int town : others()) unite(town);
-        all.pleaAt = realm.ticks() + Alms.PAUSE;
+        fellowship.pleaAt = realm.ticks() + Alms.PAUSE;
         new Chases(realm, lord).begin();
     }
 
@@ -106,20 +107,20 @@ final class Clans {
 
     /** The members without the player himself. */
     List<Integer> others() {
-        return all.clan == null ? List.of() : all.clan.towns.stream().filter(t -> t != lord.id).toList();
+        return fellowship.clan == null ? List.of() : fellowship.clan.towns.stream().filter(t -> t != lord.id).toList();
     }
 
     private Reply invite(int town) {
-        if (all.clan == null) return Reply.no("You are in no clan.");
+        if (fellowship.clan == null) return Reply.no("You are in no clan.");
         if (town < 0 || town >= realm.lords.size() || town == lord.id) return Reply.no("There is no such town.");
         Lord other = realm.lords.get(town);
         if (other.isFallen) return Reply.no("This town has fallen.");
         if (realm.envoys.isRuled(town)) return Reply.no("You rule " + other.name() + ". Set it free first.");
-        if (all.clan.towns.contains(town)) return Reply.no(other.name() + " is in your clan already.");
-        if (all.clan.towns.size() >= MOST) return Reply.no("Your clan has " + MOST + " towns already.");
+        if (fellowship.clan.towns.contains(town)) return Reply.no(other.name() + " is in your clan already.");
+        if (fellowship.clan.towns.size() >= MOST) return Reply.no("Your clan has " + MOST + " towns already.");
         if (realm.bond(lord.id, town).trust(town) < TRUST) return Reply.no("They do not trust you enough. Gifts and trade help.");
-        for (Clan clan : all.others) clan.towns.remove((Integer) town);
-        all.clan.towns.add(town);
+        for (Clan clan : fellowship.others) clan.towns.remove((Integer) town);
+        fellowship.clan.towns.add(town);
         unite(town);
         new Chases(realm, lord).welcome(other);
         lord.tell(Notice.Tone.GOOD, other.name() + " joins your clan.", -1, -1);
@@ -127,9 +128,9 @@ final class Clans {
     }
 
     private Reply quit() {
-        if (all.clan == null) return Reply.no("You are in no clan.");
+        if (fellowship.clan == null) return Reply.no("You are in no clan.");
         leave();
-        all.freeDay = all.day + 1;
+        fellowship.freeDay = fellowship.day + 1;
         return Reply.OK;
     }
 
@@ -139,34 +140,34 @@ final class Clans {
             bond.isClan = false;
             bond.clanUntil = realm.ticks() + Envoys.WARNING;
         }
-        all.clan.towns.remove((Integer) lord.id);
-        if (!all.clan.towns.isEmpty()) all.others.add(all.clan);
-        all.clan = null;
-        all.chase = null;
-        all.plea = null;
-        all.ordeal = null;
-        all.left.clear();
+        fellowship.clan.towns.remove((Integer) lord.id);
+        if (!fellowship.clan.towns.isEmpty()) fellowship.others.add(fellowship.clan);
+        fellowship.clan = null;
+        fellowship.chase = null;
+        fellowship.plea = null;
+        fellowship.ordeal = null;
+        fellowship.left.clear();
     }
 
     /** The town goes to a different map. It takes the prizes that wait, and nothing else of its clan. */
     void depart() {
-        while (all.clan != null && all.clan.waiting() > 0) takeLevel();
-        if (all.clan != null) leave();
+        while (fellowship.clan != null && fellowship.clan.waiting() > 0) takeLevel();
+        if (fellowship.clan != null) leave();
         lord.fellowship = new Fellowship();
-        lord.fellowship.day = all.day;
+        lord.fellowship.day = fellowship.day;
     }
 
     // --- Points and prizes
 
     void earn(int points) {
-        int before = all.clan.level();
-        all.clan.points += points;
-        if (all.clan.level() > before) lord.tell(Notice.Tone.GOOD, "Your clan is now level " + all.clan.level() + ".", -1, -1);
+        int before = fellowship.clan.level();
+        fellowship.clan.points += points;
+        if (fellowship.clan.level() > before) lord.tell(Notice.Tone.GOOD, "Your clan is now level " + fellowship.clan.level() + ".", -1, -1);
     }
 
     private Reply takeLevel() {
-        if (all.clan == null || all.clan.waiting() <= 0) return Reply.no("No prize of your clan waits.");
-        int level = ++all.clan.taken;
+        if (fellowship.clan == null || fellowship.clan.waiting() <= 0) return Reply.no("No prize of your clan waits.");
+        int level = ++fellowship.clan.taken;
         lord.gems += GEMS;
         realm.fortune.open(lord, isRoyal(level), -1, -1);
         return Reply.OK;
@@ -177,8 +178,8 @@ final class Clans {
     }
 
     private Reply cheer() {
-        if (all.falls.isEmpty()) return Reply.no("There is nothing to see.");
-        all.falls.removeFirst();
+        if (fellowship.falls.isEmpty()) return Reply.no("There is nothing to see.");
+        fellowship.falls.removeFirst();
         return Reply.OK;
     }
 
@@ -186,31 +187,31 @@ final class Clans {
 
     /** One time each second. */
     void check() {
-        for (Clan clan : all.others) clan.towns.removeIf(t -> !isFree(t));
-        all.others.removeIf(c -> c.towns.isEmpty());
-        if (all.clan == null) {
+        for (Clan clan : fellowship.others) clan.towns.removeIf(t -> !isFree(t));
+        fellowship.others.removeIf(c -> c.towns.isEmpty());
+        if (fellowship.clan == null) {
             if (obstacle() == null) look();
             return;
         }
-        all.clan.towns.removeIf(t -> realm.lords.get(t).isFallen);
-        all.left.keySet().removeIf(t -> !all.clan.towns.contains(t));
+        fellowship.clan.towns.removeIf(t -> realm.lords.get(t).isFallen);
+        fellowship.left.keySet().removeIf(t -> !fellowship.clan.towns.contains(t));
         new Chases(realm, lord).check();
         new Alms(realm, lord).check();
     }
 
     /** A new real day. The caller counts the days, and more than one can be over. */
     void dawn(long day) {
-        long passed = all.day == 0 ? 0 : day - all.day;
-        if (passed == 0 && all.day != 0) return;
+        long passed = fellowship.day == 0 ? 0 : day - fellowship.day;
+        if (passed == 0 && fellowship.day != 0) return;
         // The clock of the computer can go back.
-        if (passed < 0) all.freeDay = Math.min(all.freeDay, day);
-        all.day = day;
-        if (all.clan != null) new Chases(realm, lord).pass((int) Math.min(passed, Chases.LONGEST));
+        if (passed < 0) fellowship.freeDay = Math.min(fellowship.freeDay, day);
+        fellowship.day = day;
+        if (fellowship.clan != null) new Chases(realm, lord).pass((int) Math.min(passed, Chases.LONGEST));
     }
 
     /** The time without the player. */
     void rest(int passed) {
-        all.askAt -= passed;
+        fellowship.askAt -= passed;
     }
 
     // --- The clans that wait for the player
@@ -222,16 +223,17 @@ final class Clans {
 
     /** Finds more clans when there are not enough of them. The nearest towns are in them, some in each one. */
     private void look() {
-        List<Lord> alive = realm.lords.stream().filter(l -> l != lord && isFree(l.id)).toList();
-        int missing = (alive.isEmpty() ? 0 : Math.clamp(alive.size() / TOWNS, 1, OFFERS)) - all.others.size();
+        List<Lord> free = realm.lords.stream().filter(l -> l != lord && isFree(l.id)).toList();
+        int wished = free.isEmpty() ? 0 : Math.clamp(free.size() / TOWNS, 1, OFFERS);
+        int missing = wished - fellowship.others.size();
         if (missing <= 0) return;
-        List<Integer> free = alive.stream().filter(l -> all.others.stream().noneMatch(c -> c.towns.contains(l.id)))
+        List<Integer> nearest = free.stream().filter(l -> fellowship.others.stream().noneMatch(c -> c.towns.contains(l.id)))
                 .sorted(Comparator.comparingDouble(this::gap)).limit((long) missing * TOWNS).map(l -> l.id).toList();
-        for (int i = 0; i < Math.min(missing, free.size()); i++) {
+        for (int first = 0; first < Math.min(missing, nearest.size()); first++) {
             List<Integer> towns = new ArrayList<>();
-            for (int k = i; k < free.size(); k += missing) towns.add(free.get(k));
+            for (int i = first; i < nearest.size(); i += missing) towns.add(nearest.get(i));
             Heraldry.Arms arms = arms();
-            all.others.add(new Clan(++all.lastClan, arms.name(), arms.banner(), towns));
+            fellowship.others.add(new Clan(++fellowship.lastClan, arms.name(), arms.banner(), towns));
         }
     }
 
@@ -243,7 +245,7 @@ final class Clans {
 
     /** A name that no other clan has. */
     private Heraldry.Arms arms() {
-        List<Heraldry.Arms> free = Heraldry.ALL.stream().filter(a -> all.others.stream().noneMatch(c -> c.name.equalsIgnoreCase(a.name()))).toList();
-        return free.get(all.luck.nextInt(free.size()));
+        List<Heraldry.Arms> free = Heraldry.ALL.stream().filter(a -> fellowship.others.stream().noneMatch(c -> c.name.equalsIgnoreCase(a.name()))).toList();
+        return free.get(fellowship.luck.nextInt(free.size()));
     }
 }

@@ -12,6 +12,8 @@ final class Grounds {
     static final double LEAST = 34;
     static final double MOST = 48;
     private static final int ROUNDS = 4;
+    /** In the first rounds a place has the correct distance and a short way. */
+    private static final int STRICT_ROUNDS = 2;
     private static final int TRIES = 260;
     /** A search for a way is expensive. */
     private static final int WAYS = 10;
@@ -20,6 +22,9 @@ final class Grounds {
     private static final int[] TOWN_GAP = {42, 34, 24, 14};
     /** Buildings of the player are farther away than this. */
     private static final int HOME_GAP = 6;
+    /** Two places of the story are so far from each other, and less in each later round. */
+    private static final int SPOT_GAP = 13;
+    private static final int SPOT_STEP = 3;
     /** A bandit or a bear beside the place. */
     private static final double WILD_GAP = 9;
     private static final int EDGE = 5;
@@ -47,7 +52,7 @@ final class Grounds {
             int ways = 0;
             for (int i = 0; i < TRIES && ways < WAYS; i++) {
                 double turn = luck.nextDouble() * 2 * Math.PI;
-                double gap = (round < 2 ? near : near * .7) + luck.nextDouble() * (round < 2 ? far - near : far * (round - 1));
+                double gap = gap(near, far, round);
                 int px = (int) (x + Math.cos(turn) * gap);
                 int py = (int) (y + Math.sin(turn) * gap);
                 if (!isPlace(px, py, Math.max(1, room - round), round, others)) continue;
@@ -58,18 +63,29 @@ final class Grounds {
         return null;
     }
 
+    /** The distance for one try. A later round also looks nearer and farther away. */
+    private double gap(double near, double far, int round) {
+        if (round < STRICT_ROUNDS) return near + luck.nextDouble() * (far - near);
+        return near * .7 + luck.nextDouble() * (far * (round - 1));
+    }
+
     private boolean isPlace(int x, int y, int room, int round, List<Spot> others) {
-        double gap = Math.hypot(x + .5 - home.centreX(), y + .5 - home.centreY());
-        if (gap < LEAST + .5 && round < 3 || gap > MOST + 6 && round < 2) return false;
+        boolean isLast = round == ROUNDS - 1;
+        double gap = fromHome(x + .5, y + .5);
+        if (!isLast && gap < LEAST + .5 || round < STRICT_ROUNDS && gap > MOST + 6) return false;
         if (!isDry(x, y, room) || realm.thrones.isTaken(x, y) || realm.isWarded(Realm.WILD, x, y)) return false;
-        if (others.stream().anyMatch(s -> s.gap(x, y) < 13 - 3 * round)) return false;
+        if (others.stream().anyMatch(s -> s.gap(x, y) < SPOT_GAP - SPOT_STEP * round)) return false;
         if (realm.sites.values().stream().anyMatch(s -> isNear(s, x, y, round))) return false;
-        return round == ROUNDS - 1 || realm.census.near(x, y, WILD_GAP).stream().noneMatch(u -> u.owner != Realm.PLAYER && u.kind != Kind.DEER && !u.kind.isStory());
+        return isLast || realm.census.near(x, y, WILD_GAP).stream().noneMatch(u -> u.owner != Realm.PLAYER && u.kind != Kind.DEER && !u.kind.isStory());
     }
 
     private static boolean isNear(Site site, int x, int y, int round) {
-        int gap = site.structure == Structure.TOWN_CENTER && site.owner > 0 ? TOWN_GAP[round] : site.owner == Realm.PLAYER ? HOME_GAP : CAMP_GAP[round];
-        return Math.hypot(site.centreX() - x, site.centreY() - y) < gap;
+        return Math.hypot(site.centreX() - x, site.centreY() - y) < gap(site, round);
+    }
+
+    private static int gap(Site site, int round) {
+        if (site.owner == Realm.PLAYER) return HOME_GAP;
+        return site.structure == Structure.TOWN_CENTER && site.owner > 0 ? TOWN_GAP[round] : CAMP_GAP[round];
     }
 
     /** Ground without a tree, a mine or a building, also in the spring when the ice is gone. */
@@ -89,7 +105,7 @@ final class Grounds {
 
     private boolean hasWay(int x, int y, int round) {
         if (!realm.hasWay(home, y * realm.size + x)) return false;
-        if (round > 1 || realm.isFrozen) return true;
+        if (round >= STRICT_ROUNDS || realm.isFrozen) return true;
         int[] way = way(home.centreX(), home.y + home.structure.size + 1.5, x + .5, y + .5);
         return way == null || way.length < DETOUR * Math.hypot(home.centreX() - x, home.centreY() - y);
     }
@@ -103,8 +119,7 @@ final class Grounds {
     boolean isGood(Spot spot) {
         int x = (int) spot.x;
         int y = (int) spot.y;
-        return realm.terrain(x, y).canBuild && realm.siteAt(x, y) == null && realm.nodeAt(x, y) == null && !realm.thrones.isTaken(x, y)
-                && !realm.isWarded(Realm.WILD, spot.x, spot.y) && realm.hasWay(home, y * realm.size + x);
+        return isClear(x, y) && !realm.thrones.isTaken(x, y) && !realm.isWarded(Realm.WILD, spot.x, spot.y) && realm.hasWay(home, y * realm.size + x);
     }
 
     double fromHome(double x, double y) {

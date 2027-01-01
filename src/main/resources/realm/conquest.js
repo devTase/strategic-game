@@ -55,8 +55,12 @@ const Conquest = {};
   /** The heroes who can come at once stand first, and the ones with the highest level before the others. */
   function governors(t) {
     const isFree = x => x.unit >= 0 && !x.rest, list = [...Realm.state.heroes].filter(x => x.id !== t.hero).sort((x, y) => isFree(y) - isFree(x) || y.level - x.level);
-    return h("div", { class: "pick" }, list.length === 0 && h("p", { class: "soft" }, "You have no other hero."), list.map(x => { const rule = Realm.rules.heroes[x.id], more = x.level * 2, place = placeOf(x.id);
-      return h("button", { key: x.id, class: `hero ${rule.rarity} ${isFree(x) ? "" : "busy"}`, title: `${rule.label}: ${more}% more goods, ${50 + x.level}% to hold an attack`, "aria-label": `${rule.label}, level ${x.level}`, onclick: () => act("order", "govern", t.id, x.id) }, pic(`hero:${x.id}`), h("b", {}, x.level), !isFree(x) && h("small", {}, place ? "governs" : x.unit < 0 ? "away" : "rests")); }));
+    const { guard, goods } = Realm.rules.war.governor, stateOf = x => placeOf(x.id) ? "governs" : x.unit < 0 ? "away" : "rests";
+    return h("div", { class: "pick" }, list.length === 0 && h("p", { class: "soft" }, "You have no other hero."), list.map(x => {
+      const { label, rarity } = Realm.rules.heroes[x.id];
+      return h("button", { key: x.id, class: `hero ${rarity} ${isFree(x) ? "" : "busy"}`, title: `${label}: ${x.level * goods}% more goods, ${guard + x.level}% to hold an attack`, "aria-label": `${label}, level ${x.level}`, onclick: () => act("order", "govern", t.id, x.id) },
+        pic(`hero:${x.id}`), h("b", {}, x.level), !isFree(x) && h("small", {}, stateOf(x)));
+    }));
   }
 
   /** What a win against this town changes. */
@@ -88,11 +92,18 @@ const Conquest = {};
     timer = setTimeout(() => { box.hidden = true; }, SHOWN);
   }
 
+  /** Something occurred without a battle of the player, so the window of the army tells it for some seconds. */
+  function announce(fate) {
+    news = fate;
+    setTimeout(() => { if (news === fate) news = null; }, SHOWN);
+    Sound.play(fate[1] === "HELD" ? "cheer" : "defeat");
+  }
+
   function receive(s, isStart) {
     const { fate } = s.host.conquest, hasWar = Boolean(s.host.war);
     if (!isStart && last && fate && fate[0] !== last.fate) {
       const [, verdict, town, war] = fate;
-      if (verdict === "RULED") { celebrate(town); Sound.play("conquest"); } else if (!war) { news = fate; setTimeout(() => { if (news === fate) news = null; }, SHOWN); Sound.play(verdict === "HELD" ? "cheer" : "defeat"); }
+      if (verdict === "RULED") { celebrate(town); Sound.play("conquest"); } else if (!war) announce(fate);
     }
     // The choice comes at once after the battle that broke the town.
     if (!isStart && last?.hasWar && !hasWar && s.host.conquest.broken.length && fate?.[1] === "BROKEN") queueMicrotask(Army.open);

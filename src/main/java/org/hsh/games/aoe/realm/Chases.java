@@ -22,8 +22,8 @@ final class Chases {
     /** The prize for all of the damage. */
     private static final int GOLD = 2000;
     private static final int GEMS = 100;
-    private static final double ROYAL_PART = .2;
-    private static final double CHEST_PART = .05;
+    static final double ROYAL_PART = .2;
+    static final double CHEST_PART = .05;
     /** Points for the clan. */
     private static final int POINTS = 5;
     private static final int WIN = 100;
@@ -34,28 +34,28 @@ final class Chases {
 
     private final Realm realm;
     private final Lord lord;
-    private final Fellowship all;
+    private final Fellowship fellowship;
 
     Chases(Realm realm, Lord lord) {
         this.realm = realm;
         this.lord = lord;
-        this.all = lord.fellowship;
+        this.fellowship = lord.fellowship;
     }
 
     // --- The boss
 
     /** A new boss for the clan, with all attacks of this day. */
     void begin() {
-        int health = all.clan.towns.stream().mapToInt(t -> health(realm.lords.get(t))).sum();
-        Behemoth boss = Behemoth.values()[all.chases % Behemoth.values().length];
-        all.chase = new Chase(++all.chases, boss, health, DAYS, (int) Math.round(GOLD * factor(lord.age, 0)), GEMS);
-        all.strikeAt = realm.ticks() + PAUSE;
+        int health = fellowship.clan.towns.stream().mapToInt(t -> health(realm.lords.get(t))).sum();
+        Behemoth boss = Behemoth.values()[fellowship.chases % Behemoth.values().length];
+        fellowship.chase = new Chase(++fellowship.chases, boss, health, DAYS, (int) Math.round(GOLD * factor(lord.age, 0)), GEMS);
+        fellowship.strikeAt = realm.ticks() + PAUSE;
         refill();
     }
 
     private void refill() {
-        all.left.clear();
-        for (int town : all.clan.towns) all.left.put(town, attacks(town));
+        fellowship.left.clear();
+        for (int town : fellowship.clan.towns) fellowship.left.put(town, attacks(town));
     }
 
     private int attacks(int town) {
@@ -72,10 +72,10 @@ final class Chases {
 
     /** A new member makes the boss stronger, so nobody gets an easy prize with a clan that grows. */
     void welcome(Lord town) {
-        if (all.chase == null) return;
-        all.chase.most += health(town);
-        all.chase.health += health(town);
-        all.left.put(town.id, OTHERS);
+        if (fellowship.chase == null) return;
+        fellowship.chase.most += health(town);
+        fellowship.chase.health += health(town);
+        fellowship.left.put(town.id, OTHERS);
     }
 
     // --- The attacks
@@ -87,50 +87,63 @@ final class Chases {
 
     /** One time each second. */
     void check() {
-        boolean isBusy = all.ordeal != null && !all.ordeal.isOver;
-        if (all.chase == null || isBusy || realm.ticks() < all.strikeAt) return;
-        all.strikeAt = realm.ticks() + PAUSE + all.luck.nextInt(MORE);
-        List<Integer> ready = new Clans(realm, lord).others().stream().filter(t -> all.left(t) > 0).toList();
-        if (!ready.isEmpty()) strike(ready.get(all.luck.nextInt(ready.size())));
+        boolean isBusy = fellowship.ordeal != null && !fellowship.ordeal.isOver;
+        if (fellowship.chase == null || isBusy || realm.ticks() < fellowship.strikeAt) return;
+        fellowship.strikeAt = realm.ticks() + PAUSE + fellowship.luck.nextInt(MORE);
+        List<Integer> ready = new Clans(realm, lord).others().stream().filter(t -> fellowship.left(t) > 0).toList();
+        if (!ready.isEmpty()) strike(ready.get(fellowship.luck.nextInt(ready.size())));
     }
 
     /** A member attacks the boss. The player sees only the damage. */
     void strike(int town) {
-        all.left.merge(town, -1, Integer::sum);
-        land(town, (int) Math.round(blow(realm.lords.get(town).age) * (1 - SPREAD / 2 + SPREAD * all.luck.nextDouble())));
+        fellowship.left.merge(town, -1, Integer::sum);
+        land(town, (int) Math.round(blow(realm.lords.get(town).age) * (1 - SPREAD / 2 + SPREAD * fellowship.luck.nextDouble())));
     }
 
     /** The damage of one attack. */
     void land(int town, int damage) {
         if (damage <= 0) return;
-        all.chase.hurt(town, damage);
+        fellowship.chase.hurt(town, damage);
         new Clans(realm, lord).earn(POINTS);
-        if (all.chase.health > 0) return;
+        if (fellowship.chase.health > 0) return;
         new Clans(realm, lord).earn(WIN);
         settle(true);
     }
 
     // --- The end
 
-    /** Each town gets the part of the prize that it has of the damage. */
+    /** The boss is gone. The clan gets its prize, and the player sees the end. */
     private void settle(boolean isWon) {
-        Chase chase = all.chase;
-        all.chase = null;
+        Chase chase = fellowship.chase;
+        fellowship.chase = null;
+        List<List<Integer>> shares = share(chase);
+        double part = chase.part(lord.id);
+        int gems = (int) Math.round(chase.gems * part);
+        Goods chest = chest(part);
+        lord.gems += gems;
+        fellowship.falls.add(new Fellowship.Fall(chase.number, chase.boss, isWon, (int) Math.round(100 * part), (int) Math.round(chase.gold * part), gems, chest, shares));
+        while (fellowship.falls.size() > MOST_FALLS) fellowship.falls.removeFirst();
+        if (isWon) lord.tell(Notice.Tone.GOOD, "Your clan defeats " + chase.boss.label + ".", -1, -1);
+        else lord.tell(Notice.Tone.NEWS, chase.boss.label + " goes away.", -1, -1);
+        if (chest != null) realm.fortune.open(lord, chest == Goods.ROYAL, -1, -1);
+    }
+
+    /** Each town of the clan gets the part of the gold that it has of the damage. Gives {town, percent, gold} for each one. */
+    private List<List<Integer>> share(Chase chase) {
         List<List<Integer>> shares = new ArrayList<>();
         for (int town : chase.done.keySet()) {
-            if (!all.clan.towns.contains(town)) continue;
+            if (!fellowship.clan.towns.contains(town)) continue;
             int gold = (int) Math.round(chase.gold * chase.part(town));
             realm.lords.get(town).stock[Stuff.GOLD.ordinal()] += gold;
             shares.add(List.of(town, (int) Math.round(100 * chase.part(town)), gold));
         }
-        double part = chase.part(lord.id);
-        int gems = (int) Math.round(chase.gems * part);
-        Goods chest = part >= ROYAL_PART ? Goods.ROYAL : part >= CHEST_PART ? Goods.CHEST : null;
-        lord.gems += gems;
-        all.falls.add(new Fellowship.Fall(chase.number, chase.boss, isWon, (int) Math.round(100 * part), (int) Math.round(chase.gold * part), gems, chest, shares));
-        while (all.falls.size() > MOST_FALLS) all.falls.removeFirst();
-        lord.tell(isWon ? Notice.Tone.GOOD : Notice.Tone.NEWS, isWon ? "Your clan defeats " + chase.boss.label + "." : chase.boss.label + " goes away.", -1, -1);
-        if (chest != null) realm.fortune.open(lord, chest == Goods.ROYAL, -1, -1);
+        return shares;
+    }
+
+    /** The chest for a part of the damage, or null. */
+    private static Goods chest(double part) {
+        if (part >= ROYAL_PART) return Goods.ROYAL;
+        return part >= CHEST_PART ? Goods.CHEST : null;
     }
 
     // --- Real days
@@ -138,11 +151,11 @@ final class Chases {
     /** Some real days are over. The members use all their attacks, also the ones of today, and the player gets new ones. */
     void pass(int days) {
         if (days <= 0) return;
-        if (all.ordeal != null && !all.ordeal.isOver) new Ordeals(realm, lord).finish();
+        if (fellowship.ordeal != null && !fellowship.ordeal.isOver) new Ordeals(realm, lord).finish();
         rush();
         for (int i = 0; i < days; i++) {
-            if (all.chase != null && --all.chase.days <= 0) settle(false);
-            if (all.chase == null) begin();
+            if (fellowship.chase != null && --fellowship.chase.days <= 0) settle(false);
+            if (fellowship.chase == null) begin();
             else refill();
             rush();
         }
@@ -150,6 +163,6 @@ final class Chases {
 
     /** The members use the attacks that they have. */
     private void rush() {
-        for (int town : new Clans(realm, lord).others()) while (all.chase != null && all.left(town) > 0) strike(town);
+        for (int town : new Clans(realm, lord).others()) while (fellowship.chase != null && fellowship.left(town) > 0) strike(town);
     }
 }

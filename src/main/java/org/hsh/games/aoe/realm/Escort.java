@@ -21,8 +21,6 @@ final class Escort {
     private static final int TRIES = 8;
     /** She is at the hearth for so many seconds and sees no thief. Then the last ones run away, so nobody must look for them. */
     private static final int LATE = 20;
-    /** Seconds between two orders to the thieves. */
-    private static final int PUSH = 4;
 
     private final Realm realm;
     private final Plot plot;
@@ -78,16 +76,16 @@ final class Escort {
         if (walk == null) return;
         List<Unit> near = realm.census.near(walk.x, walk.y, SAFE + 1);
         boolean hasHelp = near.stream().anyMatch(u -> u.owner == Realm.PLAYER && u.kind.isSoldier() && !u.kind.isShip() && gap(walk, u) <= BESIDE);
-        long thieves = near.stream().filter(u -> u.kind.isStory() && gap(walk, u) <= SAFE).count();
-        long hits = near.stream().filter(u -> u.kind.isStory() && gap(walk, u) <= REACH).count();
-        boolean isSafe = hasHelp && thieves == 0;
-        long rest = isSafe ? REST : 0;
-        walk.heal(hits > 0 ? -HURT * hits : rest);
+        List<Unit> thieves = near.stream().filter(u -> u.kind.isStory() && gap(walk, u) <= SAFE).toList();
+        long hits = thieves.stream().filter(u -> gap(walk, u) <= REACH).count();
+        boolean isSafe = hasHelp && thieves.isEmpty();
+        if (hits > 0) walk.hurt(HURT * hits);
+        else if (isSafe) walk.heal(REST);
         walk.isLed = isSafe && !walk.isHurt;
         if (walk.attacks < ATTACKS.length && walk.part() >= ATTACKS[walk.attacks]) attack(walk);
-        if (realm.ticks() / Realm.TICKS_PER_SECOND % PUSH == 0) foes.push(walk.x, walk.y);
+        if (realm.ticks() / Realm.TICKS_PER_SECOND % Foes.PUSH_SECONDS == 0) foes.push(walk.x, walk.y);
         plot.done = Math.min(99, (int) (100 * walk.part()));
-        if (walk.isThere()) arrive(thieves == 0);
+        if (walk.isThere()) arrive(thieves.isEmpty());
     }
 
     /** She is at the hearth. The mission ends when no thief is left, and the last ones run away. */

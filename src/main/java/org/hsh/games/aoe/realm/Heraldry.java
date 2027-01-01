@@ -32,8 +32,8 @@ final class Heraldry {
     }
 
     /** Null if a new clan can have this clean name, or the reason why not. */
-    static String obstacle(Fellowship all, String name) {
+    static String obstacle(Fellowship fellowship, String name) {
         if (!NAME.matcher(name).matches()) return "A name has 2 to " + LONGEST + " letters or numbers.";
-        return all.others.stream().anyMatch(c -> c.name.equalsIgnoreCase(name)) ? "A different clan has this name." : null;
+        return fellowship.others.stream().anyMatch(c -> c.name.equalsIgnoreCase(name)) ? "A different clan has this name." : null;
     }
 }

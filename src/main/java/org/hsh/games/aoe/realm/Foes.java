@@ -22,6 +22,8 @@ final class Foes {
     /** The ogre stops so often to count, for so many ticks. */
     private static final int COUNT_SECONDS = 9;
     private static final int COUNT_TICKS = 25;
+    /** Seconds between two orders to the ones who attack a place. */
+    static final int PUSH_SECONDS = 4;
 
     private final Realm realm;
     private final Plot plot;

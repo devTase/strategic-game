@@ -7,7 +7,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,7 +23,7 @@ class OrdealTest {
     private static final int LONG = 500;
     private final Realm realm = new Realm(5, Realm.SIZE, 3, Level.NORMAL);
     private final Lord me = realm.lords.getFirst();
-    private final Fellowship all = me.fellowship;
+    private final Fellowship fellowship = me.fellowship;
     private final List<Champion> four = new ArrayList<>();
 
     @BeforeEach
@@ -40,8 +43,8 @@ class OrdealTest {
     }
 
     private void boss(Behemoth boss) {
-        all.chase = new Chase(1, boss, 100_000, 7, 2000, 100);
-        all.left.put(P, 3);
+        fellowship.chase = new Chase(1, boss, 100_000, 7, 2000, 100);
+        fellowship.left.put(P, 3);
     }
 
     private Reply order(ClanOrder order) {
@@ -54,7 +57,7 @@ class OrdealTest {
 
     private Ordeal start(Champion... heroes) {
         does(new ClanOrder.Assail(0, List.of(heroes)));
-        return all.ordeal;
+        return fellowship.ordeal;
     }
 
     private void until(int tick) {
@@ -78,17 +81,17 @@ class OrdealTest {
     void whoLiftsTheShieldsInTimeDoesMuchMoreDamage(Behemoth boss) {
         boss(boss);
         Ordeal watched = fight(false);
-        assertEquals(100_000 - watched.dealt, all.chase.health);
+        assertEquals(100_000 - watched.dealt, fellowship.chase.health);
         assertEquals(0, watched.blocks);
         does(new ClanOrder.Retreat());
-        assertNull(all.ordeal);
+        assertNull(fellowship.ordeal);
         Ordeal played = fight(true);
         assertTrue(played.blocks >= 4, "blocks " + played.blocks);
         assertTrue(played.isStanding());
         assertTrue(played.dealt > 2 * watched.dealt, played.dealt + " and " + watched.dealt);
         assertTrue(played.dealt < 2500, "damage " + played.dealt);
-        assertEquals(1, all.left(P));
-        assertEquals(10, all.clan.points);
+        assertEquals(1, fellowship.left(P));
+        assertEquals(10, fellowship.clan.points);
     }
 
     @Test
@@ -131,7 +134,7 @@ class OrdealTest {
     @Test
     void thePageDoesNotTellHowLongAMothWaits() {
         boss(Behemoth.CINDERMOTH);
-        all.luck = new java.util.Random() {
+        fellowship.luck = new Random() {
             @Override
             public int nextInt(int bound) {
                 return bound - 1;
@@ -140,7 +143,8 @@ class OrdealTest {
         Ordeal o = start(four.getFirst());
         until(o.liftAt);
         assertEquals(32, o.landAt - realm.ticks());
-        var fight = (java.util.Map<?, ?>) ((java.util.Map<?, ?>) ClanView.add(new java.util.HashMap<>(), realm).get("clan")).get("fight");
+        Map<?, ?> clan = (Map<?, ?>) ClanView.add(new HashMap<>(), realm).get("clan");
+        Map<?, ?> fight = (Map<?, ?>) clan.get("fight");
         assertEquals(16, fight.get("lift"));
         assertEquals(false, fight.get("isSure"));
     }
@@ -171,10 +175,10 @@ class OrdealTest {
         assertEquals("You do not have this hero.", order(new ClanOrder.Assail(0, List.of(Champion.values()[9]))).text());
         assertEquals("Nobody is in this squad.", order(new ClanOrder.Assail(2, List.of())).text());
         assertEquals("There is no such squad.", order(new ClanOrder.Assail(9, List.of())).text());
-        assertEquals(3, all.left(P));
+        assertEquals(3, fellowship.left(P));
         start(four.getFirst());
         assertEquals("Your people fight already.", order(new ClanOrder.Assail(0, List.of(four.getFirst()))).text());
-        assertEquals(2, all.left(P));
+        assertEquals(2, fellowship.left(P));
     }
 
     @Test
@@ -184,20 +188,20 @@ class OrdealTest {
         int damage = (int) Math.round(o.damage);
         assertTrue(damage > 20);
         does(new ClanOrder.Retreat());
-        assertEquals(100_000 - damage, all.chase.health);
+        assertEquals(100_000 - damage, fellowship.chase.health);
         assertFalse(order(new ClanOrder.Retreat()).ok());
     }
 
     @Test
     void theLastDamageEndsTheFightAndTheBoss() {
-        all.chase.health = 60;
+        fellowship.chase.health = 60;
         Ordeal o = start(four.toArray(Champion[]::new));
         until(o.startsAt + 200);
         assertTrue(o.isOver);
         assertEquals(60, o.dealt);
-        assertNull(all.chase);
-        assertTrue(all.falls.getFirst().isWon());
-        assertEquals(105, all.clan.points);
+        assertNull(fellowship.chase);
+        assertTrue(fellowship.falls.getFirst().isWon());
+        assertEquals(105, fellowship.clan.points);
     }
 
     @Test
@@ -207,15 +211,15 @@ class OrdealTest {
         realm.dawn(20_001);
         assertTrue(o.isOver);
         assertTrue(o.dealt > 0);
-        assertEquals(3, all.left(P));
+        assertEquals(3, fellowship.left(P));
     }
 
     @Test
     void aStrongerGroupDoesMoreDamageButNotWithoutALimit() {
         double one = start(four.getFirst()).rate;
-        all.ordeal = null;
+        fellowship.ordeal = null;
         double all4 = start(four.toArray(Champion[]::new)).rate;
-        all.ordeal = null;
+        fellowship.ordeal = null;
         for (Champion champion : four) me.hero(champion).level = 30;
         double strong = start(four.toArray(Champion[]::new)).rate;
         assertTrue(one < all4 && all4 < strong, one + " " + all4 + " " + strong);

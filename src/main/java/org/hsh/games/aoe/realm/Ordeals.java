@@ -39,34 +39,39 @@ final class Ordeals {
 
     private final Realm realm;
     private final Lord lord;
-    private final Fellowship all;
+    private final Fellowship fellowship;
 
     Ordeals(Realm realm, Lord lord) {
         this.realm = realm;
         this.lord = lord;
-        this.all = lord.fellowship;
+        this.fellowship = lord.fellowship;
     }
 
     // --- The start
 
     Reply start(ClanOrder.Assail o) {
-        if (all.clan == null) return Reply.no("You are in no clan.");
-        if (all.ordeal != null) return Reply.no("Your people fight already.");
-        if (all.chase == null) return Reply.no("The next boss comes tomorrow.");
-        if (all.left(lord.id) <= 0) return Reply.no("You have no attacks left today.");
+        if (fellowship.clan == null) return Reply.no("You are in no clan.");
+        if (fellowship.ordeal != null) return Reply.no("Your people fight already.");
+        if (fellowship.chase == null) return Reply.no("The next boss comes tomorrow.");
+        if (fellowship.left(lord.id) <= 0) return Reply.no("You have no attacks left today.");
         String obstacle = o.squad() == 0 ? noHeroes(o.heroes()) : noSquad(o.squad());
         if (obstacle != null) return Reply.no(obstacle);
-        List<Unit> people = o.squad() == 0 ? heroes(o.heroes()) : squad(o.squad());
-        all.left.merge(lord.id, -1, Integer::sum);
-        double[] parts = people.stream().mapToDouble(realm.depths::strength).toArray();
-        double sum = Math.max(1, Arrays.stream(parts).sum());
-        for (int i = 0; i < parts.length; i++) parts[i] /= sum;
-        double power = Math.clamp(Math.sqrt(sum / Den.need(lord.age.ordinal())), LEAST, MOST);
-        int start = realm.ticks() + START;
-        all.ordeal = new Ordeal(++all.ordeals, all.chase.boss, people, parts, NORMAL * power * Chases.blow(lord.age) / LENGTH, start, start + LENGTH);
-        all.ordeal.liftAt = start + FIRST;
-        for (int i = 0; i < people.size(); i++) people.get(i).wait = 1 + people.get(i).kind.pause * i / people.size();
+        fellowship.left.merge(lord.id, -1, Integer::sum);
+        begin(o.squad() == 0 ? heroes(o.heroes()) : squad(o.squad()));
         return Reply.OK;
+    }
+
+    private void begin(List<Unit> people) {
+        double[] strengths = people.stream().mapToDouble(realm.depths::strength).toArray();
+        double sum = Math.max(1, Arrays.stream(strengths).sum());
+        double[] parts = Arrays.stream(strengths).map(s -> s / sum).toArray();
+        double power = Math.clamp(Math.sqrt(sum / Den.need(lord.age.ordinal())), LEAST, MOST);
+        double rate = NORMAL * power * Chases.blow(lord.age) / LENGTH;
+        int start = realm.ticks() + START;
+        fellowship.ordeal = new Ordeal(++fellowship.ordeals, fellowship.chase.boss, people, parts, rate, start, start + LENGTH);
+        fellowship.ordeal.liftAt = start + FIRST;
+        // They do not all hit in the same tick.
+        for (int i = 0; i < people.size(); i++) people.get(i).wait = 1 + people.get(i).kind.pause * i / people.size();
     }
 
     private String noHeroes(List<Champion> heroes) {
@@ -95,7 +100,9 @@ final class Ordeals {
 
     private List<Unit> squad(int number) {
         List<Unit> people = new ArrayList<>();
-        for (Unit unit : realm.depths.choose(realm.quests.units(lord, number))) if (people.size() < PEOPLE) people.add(copy(unit.kind, unit.hero, people.size() + 1));
+        for (Unit unit : realm.depths.choose(realm.quests.units(lord, number))) {
+            if (people.size() < PEOPLE) people.add(copy(unit.kind, unit.hero, people.size() + 1));
+        }
         return people;
     }
 
@@ -109,7 +116,7 @@ final class Ordeals {
     // --- What the player does
 
     Reply smite() {
-        Ordeal o = all.ordeal;
+        Ordeal o = fellowship.ordeal;
         if (!isOn(o)) return Reply.no("Nobody fights now.");
         if (o.fury < FULL) return Reply.no("Your people are not ready.");
         if (o.dazedUntil > realm.ticks()) return Reply.no("Your people are on the ground.");
@@ -121,7 +128,7 @@ final class Ordeals {
     }
 
     Reply brace() {
-        Ordeal o = all.ordeal;
+        Ordeal o = fellowship.ordeal;
         if (!isOn(o)) return Reply.no("Nobody fights now.");
         if (o.guardReadyAt > realm.ticks()) return Reply.no("The shields are heavy. Wait a moment.");
         o.guardUntil = realm.ticks() + GUARD;
@@ -134,9 +141,9 @@ final class Ordeals {
     }
 
     Reply retreat() {
-        if (all.ordeal == null) return Reply.no("Nobody fights now.");
-        if (!all.ordeal.isOver) finish();
-        all.ordeal = null;
+        if (fellowship.ordeal == null) return Reply.no("Nobody fights now.");
+        if (!fellowship.ordeal.isOver) finish();
+        fellowship.ordeal = null;
         return Reply.OK;
     }
 
@@ -144,20 +151,30 @@ final class Ordeals {
 
     /** Each tick. */
     void advance() {
-        Ordeal o = all.ordeal;
+        Ordeal o = fellowship.ordeal;
         int tick = realm.ticks();
         o.hits.removeIf(h -> tick - h.tick() > HIT_TICKS);
         if (o.isOver || tick < o.startsAt) return;
         o.fury = Math.min(FULL, o.fury + FURY);
         if (o.landAt == 0 && tick >= o.liftAt) lift(o);
         else if (o.landAt != 0 && tick >= o.landAt) land(o);
+        if (tick >= o.dazedUntil) strike(o);
+        end(o);
+    }
+
+    /** Each one hits after his own pause. */
+    private void strike(Ordeal o) {
         for (int i = 0; i < o.people.size(); i++) {
             Unit unit = o.people.get(i);
-            if (unit.hp <= 0 || tick < o.dazedUntil || --unit.wait > 0) continue;
+            if (unit.hp <= 0 || --unit.wait > 0) continue;
             unit.wait = unit.kind.pause;
-            hit(o, unit, o.rate * o.parts[i] * unit.kind.pause * (1 - LUCK + 2 * LUCK * all.luck.nextDouble()), false);
+            hit(o, unit, o.rate * o.parts[i] * unit.kind.pause * chance(), false);
         }
-        end(o);
+    }
+
+    /** No two hits are the same: a factor near 1. */
+    private double chance() {
+        return 1 - LUCK + 2 * LUCK * fellowship.luck.nextDouble();
     }
 
     private void hit(Ordeal o, Unit unit, double amount, boolean isGreat) {
@@ -167,7 +184,7 @@ final class Ordeals {
     }
 
     private void lift(Ordeal o) {
-        o.landAt = realm.ticks() + o.boss.lift + (o.boss.sway == 0 ? 0 : all.luck.nextInt(o.boss.sway + 1));
+        o.landAt = realm.ticks() + o.boss.lift + (o.boss.sway == 0 ? 0 : fellowship.luck.nextInt(o.boss.sway + 1));
         o.hitsLeft = o.boss.hits;
         o.stopped = 0;
         o.blows++;
@@ -198,7 +215,7 @@ final class Ordeals {
     private void hurt(Ordeal o, boolean isBlocked) {
         for (Unit unit : o.people) {
             if (unit.hp <= 0) continue;
-            double part = o.boss.pain * (isBlocked ? GUARD_PART : 1) * (1 - LUCK + 2 * LUCK * all.luck.nextDouble());
+            double part = o.boss.pain * (isBlocked ? GUARD_PART : 1) * chance();
             int loss = Math.max(1, (int) Math.round(unit.maxHp() * part));
             unit.hp = Math.max(0, unit.hp - loss);
             o.hits.add(new Ordeal.Hit(realm.ticks(), 0, unit.id, loss, true, isBlocked));
@@ -206,15 +223,15 @@ final class Ordeals {
     }
 
     private void end(Ordeal o) {
-        if (realm.ticks() >= o.endsAt || !o.isStanding() || o.damage >= all.chase.health) finish();
+        if (realm.ticks() >= o.endsAt || !o.isStanding() || o.damage >= fellowship.chase.health) finish();
     }
 
     /** The damage until now counts. */
     void finish() {
-        Ordeal o = all.ordeal;
+        Ordeal o = fellowship.ordeal;
         o.isOver = true;
         o.landAt = 0;
-        o.dealt = Math.min((int) Math.round(o.damage), all.chase.health);
+        o.dealt = Math.min((int) Math.round(o.damage), fellowship.chase.health);
         new Chases(realm, lord).land(lord.id, o.dealt);
     }
 }

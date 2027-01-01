@@ -16,7 +16,7 @@ final class ConquestView {
         view.put("most", conquest.most());
         view.put("next", conquest.next());
         Campaigns campaigns = new Campaigns(realm, lord);
-        view.put("isGreat", campaigns.part(campaigns.ready().stream().mapToInt(Battalion::ready).sum()) >= Campaigns.GREAT_PART);
+        view.put("isGreat", campaigns.isGreat(campaigns.ownSoldiers()));
         List<Integer> broken = dominion.resolves.entrySet().stream().filter(e -> e.getValue().left == 0).map(Map.Entry::getKey).toList();
         view.put("broken", broken);
         if (!broken.isEmpty()) view.putAll(Map.of("loot", RealmView.price(conquest.loot()), "gifts", conquest.gifts(null)));

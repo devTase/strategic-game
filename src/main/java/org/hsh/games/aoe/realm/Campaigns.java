@@ -20,7 +20,7 @@ final class Campaigns {
     static final Price LOOT = new Price(900, 500, 700, 200);
     private static final double GOLDHAND = 1.2;
     /** A small army fights a small enemy, and the prize is smaller too. Only a large part brings chests and laurels. */
-    static final double GREAT_PART = .3;
+    private static final double GREAT_PART = .3;
     /** Who holds the field brings a part of the fallen home. */
     private static final double WOUNDED = .35;
     private static final double HEALED = .25;
@@ -124,7 +124,12 @@ final class Campaigns {
 
     private int soldiers(Menace menace, Odds odds, double least) {
         double crowd = menace == null ? 1 : menace.crowd;
-        return (int) Math.round(Math.max(least, ready().stream().mapToInt(Battalion::ready).sum()) * odds.men * crowd / 10) * 10;
+        return (int) Math.round(Math.max(least, ownSoldiers()) * odds.men * crowd / 10) * 10;
+    }
+
+    /** The soldiers of the player who can go to a war now. */
+    int ownSoldiers() {
+        return ready().stream().mapToInt(Battalion::ready).sum();
     }
 
     /** Who attacks a ruled town comes with a great army, also against a small one. */
@@ -135,32 +140,36 @@ final class Campaigns {
     // --- The start
 
     Reply declare(int foe, Odds odds) {
-        Reply no = refusal(foe, false);
-        if (no != null) return no;
+        String obstacle = noWar();
+        if (obstacle == null) obstacle = obstacle(foe);
+        if (obstacle == null) obstacle = noArmy();
+        if (obstacle != null) return Reply.no(obstacle);
         start(foe, foe == WILD ? host.menace : null, odds, soldiers(foe, odds));
         return Reply.OK;
     }
 
-    /** A battle for a town that the player rules. */
+    /** A battle for a town that the player rules. Its enemy is on the way, so nobody asks if the player can choose it. */
     Reply defend(Assault assault) {
-        Reply no = refusal(assault.foe, true);
-        if (no != null) return no;
+        String obstacle = noWar();
+        if (obstacle == null) obstacle = noArmy();
+        if (obstacle != null) return Reply.no(obstacle);
         start(assault.foe, assault.menace, Odds.FAIR, strength(assault));
         assault.war = host.war.number;
         return Reply.OK;
     }
 
-    /** Null if a war can begin. In a defence the enemy is on its way, so nobody chooses it. */
-    private Reply refusal(int foe, boolean isDefence) {
-        Recruits muster = new Recruits(realm, lord);
-        if (!muster.isOpen()) return Reply.no("Your town center needs level " + Recruits.FIRST + ".");
-        if (host.war != null) return Reply.no("Your battalions are in a war already.");
-        String obstacle = isDefence ? null : obstacle(foe);
-        if (obstacle != null) return Reply.no(obstacle);
-        if (ready().isEmpty()) return Reply.no("Raise a battalion first.");
+    /** Why the town can have no war now, or null. */
+    private String noWar() {
+        if (!new Recruits(realm, lord).isOpen()) return "Your town center needs level " + Recruits.FIRST + ".";
+        return host.war == null ? null : "Your battalions are in a war already.";
+    }
+
+    /** Why the battalions cannot go, or null. */
+    private String noArmy() {
+        if (ready().isEmpty()) return "Raise a battalion first.";
         for (Battalion battalion : ready()) {
             Hero hero = battalion.hero == null ? null : lord.hero(battalion.hero);
-            if (hero != null && hero.unit == Hero.AWAY) return Reply.no(hero.champion.label + " is away. Choose another hero.");
+            if (hero != null && hero.unit == Hero.AWAY) return hero.champion.label + " is away. Choose another hero.";
         }
         return null;
     }
@@ -246,7 +255,7 @@ final class Campaigns {
         for (Corps corps : war.corps) if (corps.side == 0) bury(war, corps, fallen(corps), isWon);
         if (isWon) win(war);
         else host.lost++;
-        new Conquest(realm, lord).judge(war, part(war.start(0)) >= GREAT_PART);
+        new Conquest(realm, lord).judge(war, isGreat(war.start(0)));
     }
 
     private static int fallen(Corps corps) {
@@ -315,6 +324,11 @@ final class Campaigns {
     /** The part of the largest army that the town can have. */
     double part(int soldiers) {
         return Math.clamp(soldiers / largest(), 0, 1);
+    }
+
+    /** So many soldiers fight a great battle, and only this one changes the resistance of a town. */
+    boolean isGreat(int soldiers) {
+        return part(soldiers) >= GREAT_PART;
     }
 
     private double largest() {

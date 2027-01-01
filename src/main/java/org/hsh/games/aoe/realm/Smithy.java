@@ -1,6 +1,5 @@
 package org.hsh.games.aoe.realm;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -127,7 +126,7 @@ final class Smithy {
 
     /** Who the town does not have yet, or else who can get one more star. */
     private List<Champion> next(Rarity rarity) {
-        List<Champion> all = Arrays.stream(Champion.values()).filter(c -> c.rarity == rarity && !c.isFromStory()).toList();
+        List<Champion> all = Champion.of(rarity);
         List<Champion> free = all.stream().filter(c -> lord.hero(c) == null).toList();
         return free.isEmpty() ? all.stream().filter(c -> lord.hero(c).cardsNeeded() > 0).toList() : free;
     }

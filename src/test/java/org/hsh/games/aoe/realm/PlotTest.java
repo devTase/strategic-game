@@ -254,7 +254,7 @@ class PlotTest {
                 without.advance();
                 with.advance();
             }
-            assertEquals(story(without), story(with), "after " + minute + " minutes");
+            assertEquals(others(without), others(with), "after " + minute + " minutes");
         }
         assertEquals(4, with.plots.foes.all().size());
         assertEquals(rusk.maxHp(), rusk.hp);
@@ -262,7 +262,7 @@ class PlotTest {
     }
 
     /** All that is not from the story: each person, building and good of the rivals. */
-    private static String story(Realm realm) {
+    private static String others(Realm realm) {
         StringBuilder all = new StringBuilder();
         for (Lord lord : realm.lords.subList(1, realm.lords.size())) all.append(lord.age).append(Arrays.toString(lord.stock)).append(realm.people(lord.id)).append(' ');
         for (Unit unit : realm.units.values()) if (!unit.kind.isStory()) all.append(unit.id).append(unit.kind).append(unit.x).append(',').append(unit.y).append(' ').append(unit.hp);

@@ -21,32 +21,34 @@ final class Alms {
 
     private final Realm realm;
     private final Lord lord;
-    private final Fellowship all;
+    private final Fellowship fellowship;
     private final Clans clans;
 
     Alms(Realm realm, Lord lord) {
         this.realm = realm;
         this.lord = lord;
-        this.all = lord.fellowship;
+        this.fellowship = lord.fellowship;
         this.clans = new Clans(realm, lord);
     }
 
     Reply ask(Stuff stuff) {
-        if (all.clan == null) return Reply.no("You are in no clan.");
-        if (all.askAt > realm.ticks()) return Reply.no("Your clan helped you a short time ago.");
-        List<Lord> rich = clans.others().stream().map(realm.lords::get).filter(l -> !l.isFallen && l.stock[stuff.ordinal()] >= RICH).toList();
-        if (rich.isEmpty()) return Reply.no("No town of your clan has enough " + stuff.label.toLowerCase() + " now.");
-        Price gift = Price.only(stuff, GIFT);
-        for (Lord other : rich) other.pay(gift);
-        lord.refund(Price.only(stuff, GIFT * rich.size()));
-        all.askAt = realm.ticks() + REST;
+        if (fellowship.clan == null) return Reply.no("You are in no clan.");
+        if (fellowship.askAt > realm.ticks()) return Reply.no("Your clan helped you a short time ago.");
+        List<Lord> givers = clans.others().stream().map(realm.lords::get).filter(l -> !l.isFallen && l.stock[stuff.ordinal()] >= RICH).toList();
+        String goods = stuff.label.toLowerCase();
+        if (givers.isEmpty()) return Reply.no("No town of your clan has enough " + goods + " now.");
+        int sum = GIFT * givers.size();
+        for (Lord giver : givers) giver.pay(Price.only(stuff, GIFT));
+        lord.refund(Price.only(stuff, sum));
+        fellowship.askAt = realm.ticks() + REST;
         clans.earn(POINTS);
-        lord.tell(Notice.Tone.GOOD, String.join(" and ", rich.stream().map(Lord::name).toList()) + (rich.size() == 1 ? " sends you " : " send you ") + GIFT * rich.size() + " " + stuff.label.toLowerCase() + ".", -1, -1);
+        String names = String.join(" and ", givers.stream().map(Lord::name).toList());
+        lord.tell(Notice.Tone.GOOD, names + (givers.size() == 1 ? " sends you " : " send you ") + sum + " " + goods + ".", -1, -1);
         return Reply.OK;
     }
 
     Reply answer(boolean isYes) {
-        Fellowship.Plea plea = all.plea;
+        Fellowship.Plea plea = fellowship.plea;
         if (plea == null) return Reply.no("Nobody asks for help.");
         Price gift = Price.only(plea.stuff(), GIFT);
         if (isYes && !lord.canPay(gift)) return Reply.no(lord.missing(gift));
@@ -60,25 +62,34 @@ final class Alms {
     }
 
     private void end() {
-        all.plea = null;
-        all.pleaAt = realm.ticks() + PAUSE;
+        fellowship.plea = null;
+        fellowship.pleaAt = realm.ticks() + PAUSE;
     }
 
     /** One time each second. */
     void check() {
-        if (all.plea != null) {
-            if (all.plea.until() <= realm.ticks() || !all.clan.towns.contains(all.plea.town())) end();
-            return;
-        }
-        if (realm.ticks() < all.pleaAt) return;
+        Fellowship.Plea plea = fellowship.plea;
+        if (plea == null) {
+            if (realm.ticks() >= fellowship.pleaAt) hear();
+        } else if (plea.until() <= realm.ticks() || !fellowship.clan.towns.contains(plea.town())) end();
+    }
+
+    /** One of the poor members asks, if there is one. */
+    private void hear() {
+        List<Fellowship.Plea> pleas = pleas();
+        if (pleas.isEmpty()) return;
+        Fellowship.Plea plea = pleas.get(fellowship.luck.nextInt(pleas.size()));
+        fellowship.plea = plea;
+        lord.tell(Notice.Tone.NEWS, realm.lords.get(plea.town()).name() + " asks your clan for " + GIFT + " " + plea.stuff().label.toLowerCase() + ".", -1, -1);
+    }
+
+    private List<Fellowship.Plea> pleas() {
         List<Fellowship.Plea> pleas = new ArrayList<>();
         for (int town : clans.others()) {
             for (Stuff stuff : List.of(Stuff.FOOD, Stuff.WOOD)) {
                 if (realm.lords.get(town).stock[stuff.ordinal()] < POOR) pleas.add(new Fellowship.Plea(town, stuff, realm.ticks() + PATIENCE));
             }
         }
-        if (pleas.isEmpty()) return;
-        all.plea = pleas.get(all.luck.nextInt(pleas.size()));
-        lord.tell(Notice.Tone.NEWS, realm.lords.get(all.plea.town()).name() + " asks your clan for " + GIFT + " " + all.plea.stuff().label.toLowerCase() + ".", -1, -1);
+        return pleas;
     }
 }
