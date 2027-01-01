@@ -59,10 +59,10 @@
     /** Dust from feet and wheels. Wet or frozen ground has none. */
     kick(x, y, size) { if (this.season !== "WINTER" && !["RAIN", "STORM"].includes(Realm.state.season.weather)) this.puff(x, y, size); }
     puff(x, y, size) { const { land } = this, [u, v] = land.toUnits(x, y); this.air.kick(u, land.height(u, v), v, size); }
-    /** A monster breathes fire to a place. The fire goes a little too far, and comes for a moment as long as the breath. */
+    /** A monster breathes fire to a place. The fire starts at the mouth, also if the enemy is below it, and goes a little too far. */
     breathe({ by, fromX, fromY, toX, toY }, now, rise) {
-      const { land } = this, { high, ahead, size } = Town3.Beasts.mouthOf(by), far = Math.max(.1, Math.hypot(toX - fromX, toY - fromY)), [dx, dy] = [(toX - fromX) / far, (toY - fromY) / far], first = Math.min(far * .7, ahead), past = far + size * .35;
-      const [x, z] = land.toUnits(fromX + dx * first, fromY + dy * first), [u, v] = land.toUnits(fromX + dx * past, fromY + dy * past), y = land.height(...land.toUnits(fromX, fromY)) + high * METRE + rise;
+      const { land } = this, { high, ahead, size } = Town3.Beasts.mouthOf(by), far = Math.max(.1, Math.hypot(toX - fromX, toY - fromY)), [dx, dy] = [(toX - fromX) / far, (toY - fromY) / far], past = Math.max(far, ahead) + size * .35;
+      const [x, z] = land.toUnits(fromX + dx * ahead, fromY + dy * ahead), [u, v] = land.toUnits(fromX + dx * past, fromY + dy * past), y = land.height(...land.toUnits(fromX, fromY)) + high * METRE + rise;
       this.breaths.push({ from: [x, y, z], go: [u - x, land.height(u, v) + .4 * size - y, v - z], size, until: now + 350 + size * 210 });
     }
     flames(now, seconds) {
