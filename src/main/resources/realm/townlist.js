@@ -1,18 +1,16 @@
 "use strict";
-/* The list of all buildings with levels, at the right side. The engine says why one must wait (state.holds). */
+/* The list of all buildings with levels, at the right side: the ones that can go up now, or all. The engine says why one must wait (state.holds). */
 const TownList = {
-  SAVED: "realm.townlist",
+  /** True if the list shows each building, and not only the ones that can go up now. */
+  isAll: false,
+  /** True after the player raised something in the short list. It closes when nothing is left. */
+  hasRaised: false,
   /** The kinds whose group is open. */
   open: new Set(),
-  /** Null until the first picture, then what the page remembers. */
-  isFolded: null,
 
-  read() { try { return localStorage.getItem(this.SAVED) === "folded"; } catch (e) { console.warn(e); return false; } },
-  fold() {
-    this.isFolded = !this.isFolded;
-    try { localStorage.setItem(this.SAVED, this.isFolded ? "folded" : "open"); } catch (e) { console.warn(e); }
-    this.draw();
-  },
+  /** A list that opens shows what can go up. With nothing ready it shows all, with the reasons. */
+  start() { this.isAll = !this.ready().length; this.hasRaised = false; },
+  turn(isAll) { this.isAll = isAll; this.hasRaised = false; this.draw(); },
   toggle(structure) {
     this.open.has(structure) ? this.open.delete(structure) : this.open.add(structure);
     this.draw();
@@ -24,16 +22,21 @@ const TownList = {
   holdOf: site => Realm.state.holds[site.id],
   /** The rules permit the next level. The price can still be too high. */
   isFree(site) { return site.built === 1 && Boolean(site.next) && this.holdOf(site)?.[0] !== 1; },
+  /** What can go up now with the goods in the stock. */
+  ready() { return this.own().filter(s => this.isFree(s) && !this.holdOf(s)); },
   picture: name => h("canvas", { picture: name, "aria-hidden": "true" }),
 
   /** One group for each kind, with the town center first. */
   kinds() {
-    const all = this.own(), order = Object.keys(Realm.rules.structures);
+    const all = this.isAll ? this.own() : this.ready(), order = Object.keys(Realm.rules.structures);
     const rank = s => s === "TOWN_CENTER" ? -1 : order.indexOf(s);
     return [...new Set(all.map(s => s.structure))].sort((a, b) => rank(a) - rank(b)).map(structure => [structure, all.filter(s => s.structure === structure).sort((a, b) => a.id - b.id)]);
   },
 
-  async raise(sites) { if (await Main.order("improve", sites.map(s => s.id).join(","))) Sound.play("order"); },
+  async raise(sites) {
+    if (!await Main.order("improve", sites.map(s => s.id).join(","))) return;
+    this.hasRaised = true; Sound.play("order");
+  },
 
   show(site) {
     const { size } = Realm.rules.structures[site.structure];
@@ -93,13 +96,21 @@ const TownList = {
     return h("button", { class: "all", disabled: !all.length || Boolean(this.holdOf(all[0])), onclick: () => this.raise(all) }, "Raise all that you can pay");
   },
 
+  /** The first line of a list at the right side: what it shows, and the button that closes it. */
+  head: (...parts) => h("div", { class: "head", key: "head" }, parts, h("button", { class: "shut", "aria-label": "Close the list", onclick: () => Dock.back() }, "×")),
+  tabs() {
+    return h("div", { class: "tabs", role: "tablist" }, [["Ready", false], ["All", true]].map(([label, isAll]) => h("button", { key: label, role: "tab", "aria-selected": String(this.isAll === isAll), disabled: !isAll && !this.ready().length, onclick: () => this.turn(isAll) }, label)));
+  },
+
+  /** The short list is at its end: it closes after the last work, or shows why the others wait. */
+  finish() {
+    if (this.hasRaised) Dock.turn("buildings"); else this.isAll = true;
+  },
+
   draw() {
-    const box = document.getElementById("townlist");
-    this.isFolded ??= this.read();
-    box.hidden = !this.own().length || Boolean(Realm.state.lords[0][2]);
-    box.className = this.isFolded ? "folded" : "open";
-    const label = this.isFolded ? "Show your buildings" : "Hide the list";
-    const toggle = h("button", { class: "fold", key: "fold", title: label, "aria-label": label, "aria-expanded": String(!this.isFolded), onclick: () => this.fold() }, this.isFolded ? this.picture("sign:levels") : "»");
-    patch(box, h("div", { class: "head", key: "head" }, !this.isFolded && this.raiseAll(), toggle), !this.isFolded && h("ul", { key: "list" }, this.lines()));
+    const box = document.getElementById("townlist"), isGone = !this.own().length || Boolean(Realm.state.lords[0][2]);
+    if (Dock.list === "buildings" && !isGone && !this.isAll && !this.ready().length) this.finish();
+    box.hidden = Dock.list !== "buildings" || isGone; if (box.hidden) return;
+    patch(box, this.head(this.tabs()), h("ul", { key: `list${this.isAll}` }, this.lines()), this.ready().length > 0 && this.raiseAll());
   },
 };

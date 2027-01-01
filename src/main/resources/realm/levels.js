@@ -89,7 +89,7 @@ const Levels = (() => {
       g.strokeStyle = "#ffe6a0"; g.lineWidth = 4 * (1 - t); g.beginPath(); g.ellipse(x, y, wide * (.5 + t), wide * (.25 + t / 2), 0, 0, 7); g.stroke();
       for (let i = 0; i < 16; i++) { const q = (t * 1.5 + i / 16) % 1, a = i * 2.4; g.fillStyle = "#fff2c0"; g.beginPath(); g.arc(x + Math.cos(a) * wide * .8, y + Math.sin(a) * wide * .35 - q * tall, 2.6 * (1 - q), 0, 7); g.fill(); }
       g.restore(); g.save(); g.globalAlpha = Math.min(1, (1 - t) * 2); g.font = `700 ${s.isTown ? 30 : 18}px Georgia, serif`; g.textAlign = "center"; g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = "rgb(16 10 6 / .85)"; g.fillStyle = "#ffd873";
-      const up = y - tall * .5 - t * 34; g.strokeText(`Level ${s.level}`, x, up); g.fillText(`Level ${s.level}`, x, up); g.restore();
+      const up = y - tall * .5 - t * 34; const text = Words.say(`Level ${s.level}`); g.strokeText(text, x, up); g.fillText(text, x, up); g.restore();
     }
   }
 

@@ -1,7 +1,7 @@
 "use strict";
 /* The merchant: the gift of the day, the three tasks of the day, and the wares that change after some time. */
 const Merchant = (() => {
-  const box = document.getElementById("trade"), visit = document.getElementById("visit"), pic = (name, props) => Panel.picture(name, props);
+  const box = document.getElementById("trade"), pic = (name, props) => Panel.picture(name, props);
   const STUFF = ["food", "wood", "gold", "stone"], SIGNS = { CHEST: "chest", ROYAL: "royal", FEAST: "feast", DRUMS: "drums" };
   let isOpen = false;
 
@@ -12,18 +12,14 @@ const Merchant = (() => {
   const isDone = e => !e.isPaid && e.done >= e.amount;
   const number = n => n.toLocaleString("en-US");
 
-  /** The button on the map: how much waits there, and what helps the town now. */
+  /** The button on the map: how much waits there. */
   function button() {
     const s = Realm.state, count = s.daily.isGiftReady + s.daily.errands.filter(isDone).length;
-    visit.hidden = Boolean(s.lords[0][2]);
-    patch(visit, h("button", { class: `hero ${count ? "calls" : ""}`, title: "Merchant (O)", "aria-label": count ? `Merchant, ${count} for you` : "Merchant", onclick: open }, pic("sign:merchant"), count > 0 && h("b", {}, count)), Saga.button(), Council.button(), Dungeon.button(), Inventory.button(), Arena.button(), Stable.button(), Museum.button(), Research.button(), Army.button(),
-      [["feast", "FEAST"], ["drums", "DRUMS"]].map(([key, name]) => s.merchant[key] > 0 && h("span", { key, class: "help", title: Realm.rules.goods[name].text }, pic(`sign:${key}`), clock(s.merchant[key]))), Panel.bosses());
+    return h("button", { key: "merchant", class: `hero ${count ? "calls" : ""}`, title: "Merchant (O)", "aria-label": count ? `Merchant, ${count} for you` : "Merchant", onclick: open }, pic("sign:merchant"), count > 0 && h("b", {}, count));
   }
 
   function draw() {
-    if (!Realm.state) return;
-    button();
-    if (!isOpen) return;
+    if (!isOpen || !Realm.state) return;
     const s = Realm.state, { merchant, daily } = s;
     patch(box, h("div", { class: "book stall" },
       h("header", {}, h("h1", {}, "Merchant"), h("span", { class: "purse" }, pic("stuff:2"), number(s.stock[2]), pic("sign:gem"), number(s.gems)), h("button", { class: "plain close", onclick: close }, "Close")),
@@ -63,5 +59,5 @@ const Merchant = (() => {
       h("span", { class: "cost" }, w.isSold ? "Sold" : [pic(w.gems ? "sign:gem" : "stuff:2"), w.sale > 0 && h("s", {}, number(w.full)), h("strong", {}, number(w.gems || w.gold))])));
   }
 
-  return { open, close, draw, get isOpen() { return isOpen; } };
+  return { open, close, draw, button, get isOpen() { return isOpen; } };
 })();

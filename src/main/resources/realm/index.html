@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hearth and Crown</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="realm.css">
+<link rel="stylesheet" href="hud.css">
 <link rel="stylesheet" href="townlist.css">
 <link rel="stylesheet" href="war.css">
 <link rel="stylesheet" href="conquest.css">
@@ -15,21 +16,32 @@
 <body>
 <canvas id="map" tabindex="0" aria-label="Map"></canvas>
 <div id="box" hidden></div>
+<div id="hold" hidden></div>
 <header id="top"></header>
-<div id="status"><div id="season"></div><div id="ward"></div><div id="throne" hidden></div><section id="goal" aria-label="Next goal" hidden></section></div>
+<div id="side">
+  <section id="goal" aria-label="Next goal" hidden></section>
+  <div id="status"><div id="season"></div><div id="ward"></div><div id="throne" hidden></div><div id="helps"></div></div>
+  <ol id="heroes" aria-label="Squads and heroes" hidden></ol>
+</div>
+<div id="base">
+  <ol id="notices" role="status"></ol>
+  <div id="fan"></div>
+  <nav id="dock" aria-label="Windows"></nav>
+</div>
+<div id="middle">
+  <section id="story" aria-label="Dialogue" aria-live="polite" hidden></section>
+  <div id="card" hidden>
+    <section id="chosen" aria-label="Selection"></section>
+    <div id="orders" role="toolbar" aria-label="Orders"></div>
+    <div id="rail"></div>
+    <div id="tip" role="tooltip" hidden></div>
+  </div>
+</div>
+<div id="frame"><div><canvas id="small" aria-label="Small map"></canvas></div></div>
 <div id="siege" role="status" hidden></div>
 <section id="tale" aria-label="Decision" hidden></section>
-<ol id="notices" role="status"></ol>
-<ol id="heroes" aria-label="Squads and heroes" hidden></ol>
 <aside id="townlist" aria-label="Your buildings" hidden></aside>
-<div id="visit" hidden></div>
-<ol id="lords" aria-label="Towns" hidden></ol>
-<div id="tip" role="tooltip" hidden></div>
-<footer>
-  <div id="orders" role="toolbar" aria-label="Orders"></div>
-  <section id="chosen" aria-label="Selection"></section>
-  <div id="frame"><canvas id="small" aria-label="Small map"></canvas></div>
-</footer>
+<aside id="ranking" aria-label="Towns" hidden></aside>
 <section id="hall" role="dialog" aria-modal="true" aria-label="Heroes" hidden></section>
 <section id="inventory" role="dialog" aria-modal="true" aria-label="Inventory" hidden></section>
 <section id="quests" role="dialog" aria-modal="true" aria-label="Missions" hidden></section>
@@ -48,9 +60,16 @@
 <section id="battle" role="dialog" aria-modal="true" aria-label="Battle" hidden></section>
 <div id="prize" role="status" hidden></div>
 <div id="conquest" role="status" hidden></div>
-<section id="story" aria-label="Dialogue" aria-live="polite" hidden></section>
 <section id="chapter" role="dialog" aria-modal="true" aria-label="Chapter complete" hidden></section>
 <section id="menu" role="dialog" aria-modal="true" aria-label="Menu" hidden></section>
+<script src="words.js"></script>
+<script src="pt-units1.js"></script>
+<script src="pt-units2.js"></script>
+<script src="pt-story.js"></script>
+<script src="pt-news1.js"></script>
+<script src="pt-news2.js"></script>
+<script src="pt-page1.js"></script>
+<script src="pt-page2.js"></script>
 <script src="dom.js"></script>
 <script src="ground.js"></script>
 <script src="buildings.js"></script>
@@ -67,6 +86,8 @@
 <script src="smallmap.js"></script>
 <script src="scenes.js"></script>
 <script src="panel.js"></script>
+<script src="topbar.js"></script>
+<script src="help.js"></script>
 <script src="persona.js"></script>
 <script src="ranking.js"></script>
 <script src="roster.js"></script>
@@ -120,6 +141,8 @@
 <script src="lurker.js"></script>
 <script src="throne.js"></script>
 <script src="conquest.js"></script>
+<script src="dock.js"></script>
+<script src="touch.js"></script>
 <script src="main.js"></script>
 <script src="music.js"></script>
 </body>

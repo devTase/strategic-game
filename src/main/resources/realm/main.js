@@ -54,8 +54,8 @@ const Main = (() => {
   /** The end of a wall goes to a tower or a wall in this distance. */
   const GLUE = 1.7;
   /** A mouse that moves less than this many pixels made a click. */
-  const DRAG = 6;
-  const canvas = MapView.canvas, box = document.getElementById("box");
+  const DRAG = Lasso.LEAST;
+  const canvas = MapView.canvas;
   const groups = {}, keys = new Set();
   let game = 0, revision = 0, notices = [], lastNotice = 0, isLost = false, drag = null, lastClick = { at: 0 }, before = performance.now(), refusals = 0, lastIdle = 0, ended = null, told = null;
 
@@ -88,7 +88,7 @@ const Main = (() => {
       MapView.start();
     } else if (s.land) stretch(s);
     const oldAge = Realm.state?.age, oldSites = [...Realm.sites.values()], oldBosses = new Set(Realm.state?.bosses.map(b => b[0]));
-    Realm.state = s; Realm.rules.names[0] = s.me.name || "You"; game = s.game; revision = s.revision;
+    Realm.state = s; Realm.rules.names[0] = Persona.nameOf(); game = s.game; revision = s.revision;
     if (s.explored) for (const [number, tiles] of s.explored) SmallMap.learn(number, tiles);
     for (const [id, growth, x, y, amount] of s.nodes) { Realm.nodes.set(id, { id, growth, x, y, amount }); Realm.tiles[y * Realm.rules.size + x] = id; }
     for (const id of s.gone) { const node = Realm.nodes.get(id); if (node) { Realm.tiles[node.y * Realm.rules.size + node.x] = 0; Realm.nodes.delete(id); } }
@@ -207,6 +207,11 @@ const Main = (() => {
   const chosenUnits = () => [...Realm.selection].map(id => Realm.units.get(id)).filter(u => u?.owner === 0 && !Realm.isTame(u) && u.kind !== "LURKER");
   const chosenSite = () => { const site = Realm.sites.get([...Realm.selection][0]); return site?.owner === 0 ? site : null; };
   function choose(ids) { Realm.selection = new Set(ids); Realm.lair = null; Realm.ghost = null; Realm.isAiming = false; Panel.draw(); }
+  /** Ends the last thing that began: a line, a building on the mouse, a march, or the selection. False if there is nothing. */
+  function back() {
+    if (Realm.ghost?.from) Realm.ghost.from = null; else if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); } else if (Realm.selection.size || Realm.state.bosses.some(b => b[0] === Realm.lair)) choose([]); else return false;
+    return true;
+  }
   const ruleOf = u => Realm.rules.kinds[u.kind], isSoldier = u => Boolean(u.hero) || ruleOf(u).isSoldier, canJoin = u => !ruleOf(u).isShip && !ruleOf(u).isTrader && !ruleOf(u).isWorker && u.kind !== "LURKER";
   function aim() { Realm.isAiming = !Realm.isAiming; Realm.ghost = null; Panel.draw(); }
   function march(sx, sy, isMore) {
@@ -407,9 +412,7 @@ const Main = (() => {
     if (drag.type === "order") { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= DRAG) return; drag.type = "pan"; canvas.classList.add("moving"); }
     if (drag.type === "pan") MapView.pan(drag.x - e.clientX, drag.y - e.clientY);
     drag.x = e.clientX; drag.y = e.clientY;
-    if (drag.type !== "box") return;
-    const isBox = Math.hypot(drag.x - drag.startX, drag.y - drag.startY) > DRAG; box.hidden = !isBox;
-    if (isBox) Object.assign(box.style, { left: `${Math.min(drag.x, drag.startX)}px`, top: `${Math.min(drag.y, drag.startY)}px`, width: `${Math.abs(drag.x - drag.startX)}px`, height: `${Math.abs(drag.y - drag.startY)}px` });
+    if (drag.type === "box") Lasso.draw(drag);
   });
   canvas.addEventListener("pointerup", e => {
     const last = drag; drag = null; canvas.classList.remove("moving");
@@ -420,13 +423,9 @@ const Main = (() => {
       if (from && !(last.isStart && from[0] === Realm.ghost.x && from[1] === Realm.ghost.y)) endWall(last.isStart);
       return;
     }
-    if (last?.type !== "box") return;
-    if (box.hidden) { click(last.startX, last.startY, e.shiftKey); return; }
-    box.hidden = true;
-    const units = MapView.inBox(Math.min(last.x, last.startX), Math.min(last.y, last.startY), Math.max(last.x, last.startX), Math.max(last.y, last.startY)).filter(u => !Realm.isTame(u) && u.kind !== "LURKER").map(u => u.id);
-    if (units.length) { Sound.play("select"); choose(e.shiftKey ? [...chosenUnits().map(u => u.id), ...units] : units); } else if (!e.shiftKey) choose([]);
+    if (last?.type === "box" && !Lasso.end(last, e.shiftKey)) click(last.startX, last.startY, e.shiftKey);
   });
-  canvas.addEventListener("pointercancel", () => { drag = null; box.hidden = true; canvas.classList.remove("moving"); });
+  canvas.addEventListener("pointercancel", () => { drag = null; Lasso.box.hidden = true; canvas.classList.remove("moving"); });
   addEventListener("contextmenu", e => e.preventDefault());
   /** A wheel of a mouse zooms. Two fingers on a trackpad move the map, and a pinch zooms. */
   canvas.addEventListener("wheel", e => {
@@ -457,7 +456,7 @@ const Main = (() => {
     }
     if (e.ctrlKey || e.altKey) return;
     if (e.key.startsWith("Arrow")) { keys.add(e.key); e.preventDefault(); return; }
-    if (e.key === "Escape") { if (Realm.ghost?.from) Realm.ghost.from = null; else if (Realm.ghost || Realm.isAiming) { Realm.ghost = null; Realm.isAiming = false; Panel.draw(); } else if (Realm.selection.size) choose([]); else Panel.menu(true); return; }
+    if (e.key === "Escape") { if (!Dock.back() && !back()) Panel.menu(true); return; }
     if (e.key === "Delete" || e.key === "Backspace") { remove(); return; }
     if (e.key === "+" || e.key === "=") MapView.zoom(1.15);
     else if (e.key === "-") MapView.zoom(1 / 1.15);
@@ -505,5 +504,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
+  return { click, direct, moveGhost, build, endWall, march, back, /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
 })();

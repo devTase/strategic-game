@@ -32,8 +32,8 @@ const Ranking = {};
   }
 
   function draw() {
-    const box = document.getElementById("lords"); box.hidden = Realm.state.lords.length < 2;
-    if (!box.hidden) patch(box, shown().map(row));
+    const box = document.getElementById("ranking"); box.hidden = Dock.list !== "ranking" || Realm.state.lords.length < 2;
+    if (!box.hidden) patch(box, TownList.head(h("h2", {}, "Ranking")), h("ol", { id: "lords" }, shown().map(row)));
   }
 
   Object.assign(Ranking, { draw });

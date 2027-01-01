@@ -14,7 +14,7 @@ const Persona = { isOpen: false };
   }
   function close() { Persona.isOpen = false; box.hidden = true; }
 
-  const nameOf = () => Realm.state.me.name || "You";
+  const nameOf = () => Realm.state.me.name ? Words.keep(Realm.state.me.name) : "You";
   const isPerson = picture => { const [type, name] = picture.split(":"); return type === "hero" || type === "unit" && !Figures.RIDERS.has(name) && !Figures.BODIES[name]; };
   /** The picture of a town in a frame with its colour. A person comes near, because the frame is small. */
   function badge(id) {
@@ -52,5 +52,5 @@ const Persona = { isOpen: false };
       groups().map(([label, list]) => h("section", { key: label }, h("h2", {}, label), h("div", { class: "faces", role: "group", "aria-label": label }, list.map(choice))))));
   }
 
-  Object.assign(Persona, { open, close, draw, badge, button });
+  Object.assign(Persona, { open, close, draw, badge, button, nameOf });
 }
