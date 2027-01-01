@@ -35,8 +35,4 @@ public enum Behemoth {
         this.pain = pain;
         this.daze = daze;
     }
-
-    Behemoth next() {
-        return values()[(ordinal() + 1) % values().length];
-    }
 }

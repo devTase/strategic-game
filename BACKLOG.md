@@ -112,7 +112,7 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] A window "Admin" brings 100 soldiers of one kind with each click.
 - [x] One button builds the complete town: all buildings, walls, gates and towers with the best level.
 
-## 13. Conquer towns — ready
+## 13. Conquer towns — done
 
 > Conquistar aldeias: quando ganhas uma guerra, a aldeia rival passa a ser tua: dá-te recursos, pões lá um herói a mandar e tens de a defender. Dá um objetivo às batalhas gigantes. (an idea from Claude that Tiago chose on 2026-12-31)
 
@@ -127,7 +127,7 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] Decided: an attack on a ruled town gives a warning and time to answer. The player fights a great battle as the defender, or lets the hero and the guard fight alone with a fair chance that he can see before. Nothing occurs while the player is away or has a different battle.
 - [x] Decided: only the player can rule towns. No new button on the map: all of it is in the window of the battalions and in the window of the other towns.
 
-## 14. A clan with other towns — ready
+## 14. A clan with other towns — done
 
 > Clã com outras aldeias: entras num clã com aldeias do computador: ajudam-se, juntam-se contra bosses enormes e há prémios de clã. Mais tarde, os teus amigos entram no mesmo clã. (an idea from Claude that Tiago chose on 2026-12-31)
 
@@ -142,7 +142,7 @@ States: `open`, `in work`, `ready` (built and tested, not joined), `done` (in `d
 - [x] Decided: a member is a town with a name and a picture, and the code does not ask if it is a computer. Later, friends can be members in the same way.
 - [x] Decided: gems and prizes come only from the game. No new button on the map: the clan is a tab in the window of the other towns.
 
-## 15. A campaign with a story — ready
+## 15. A campaign with a story — done
 
 > Campanha com história: capítulos com missões, personagens e um vilão, cada um com um boss e um prémio grande no fim. (an idea from Claude that Tiago chose on 2026-12-31)
 
