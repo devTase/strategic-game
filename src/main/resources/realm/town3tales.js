@@ -3,7 +3,8 @@
 {
   const { V, UNIT, guests, many, Names } = Town3, { METRE } = War3, { Things, SIDES, OAK } = Town3.parts;
   /** How long burnt land shows, and how long it burns, in milliseconds. */
-  const BLACK = 60000, FLAMES = 9000, LYING = 2600, GREEN = [.3, .75, .1], HALF = 4.3, SIDE = .5;
+  /** The dragon stretches its neck in the air, so its mouth is {@code NECK} tiles nearer to the front than on the ground. */
+  const BLACK = 60000, FLAMES = 9000, LYING = 2600, GREEN = [.3, .75, .1], NECK = 1.5, HALF = 4.3, SIDE = .5;
   /** The knights of the lists, from the easy one to the last one. */
   const KNIGHTS = ["KNIGHT", "LANCER", "ROYAL_KNIGHT"];
 
@@ -17,7 +18,8 @@
   }
   function dragon(show, { dragon: at, flight }, now) {
     if (!at) return; const [x, y] = at, turn = Town3.wayOf(flight.heading), one = show.person("dragon", "DRAGON", x, y, { turn, clip: "WALK", rise: 1 });
-    if (flight.isFire && now > (one.nextFire ?? 0)) { one.nextFire = now + 320; show.stage.breathe({ by: "DRAGON", fromX: x, fromY: y, toX: x + Math.cos(turn) * 4.5, toY: y + Math.sin(turn) * 4.5 }, now, 7 * METRE); }
+    if (one.fire) one.fire.until = 0; if (!flight.isFire) return; const way = far => [x + Math.cos(turn) * far, y + Math.sin(turn) * far], [fromX, fromY] = way(NECK), [toX, toY] = way(NECK + 4.5);
+    one.fire = show.stage.breathe({ by: "DRAGON", fromX, fromY, toX, toY }, now, 7 * METRE);
   }
 
   // --- The tournament

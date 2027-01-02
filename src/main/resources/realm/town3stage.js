@@ -66,7 +66,7 @@
     breathe({ by, fromX, fromY, toX, toY }, now, rise) {
       const { land } = this, { high, ahead, size } = Town3.Beasts.mouthOf(by), far = Math.max(.1, Math.hypot(toX - fromX, toY - fromY)), [dx, dy] = [(toX - fromX) / far, (toY - fromY) / far], past = Math.max(far, ahead) + size * .35;
       const [x, z] = land.toUnits(fromX + dx * ahead, fromY + dy * ahead), [u, v] = land.toUnits(fromX + dx * past, fromY + dy * past), y = land.height(...land.toUnits(fromX, fromY)) + high * METRE + rise;
-      this.breaths.push({ from: [x, y, z], go: [u - x, land.height(u, v) + .4 * size - y, v - z], size, until: now + 350 + size * 210 });
+      const breath = { from: [x, y, z], go: [u - x, land.height(u, v) + .4 * size - y, v - z], size, until: now + 350 + size * 210 }; this.breaths.push(breath); return breath;
     }
     flames(now, seconds) {
       this.breaths = this.breaths.filter(b => now < b.until);
