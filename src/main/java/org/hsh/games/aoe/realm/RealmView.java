@@ -28,7 +28,7 @@ public final class RealmView {
             one.put("sight", s.sight);
             one.put("effect", s.effect);
             one.put("range", s.arrows() > 0 ? s.range() : 0);
-            one.put("guards", s.guards());
+            one.putAll(Garrison.rules(s));
             one.put("takes", s.takes().stream().map(Stuff::ordinal).toList());
             if (s.hasMaterial()) one.put("ages", Arrays.stream(Age.values()).map(a -> Map.of("label", s.label(a), "hp", s.hp(a), "price", price(s.price(a)))).toList());
             one.put("isBarrier", s.isBarrier());
@@ -528,12 +528,12 @@ public final class RealmView {
             one.put("most", (int) Math.ceil(s.most));
         }
         one.put("built", s.isReady ? 1 : round(s.work / s.structure.work));
-        if (isVisible && s.structure.guards() > 0) one.put("guards", s.guards.stream().map(u -> List.of(u.id, u.kind, u.hp)).toList());
+        if (isVisible && (s.structure.guards() > 0 || !s.guards.isEmpty())) one.put("guards", s.guards.stream().map(u -> List.of(u.id, u.kind, u.hp)).toList());
         if (!isOwn) return one;
         if (s.level > 0 && s.isReady && s.level < Upgrades.MOST) one.put("next", price(Upgrades.price(s, realm.lords.get(s.owner).age)));
         if (s.levelAt > 0) one.put("rise", List.of(Math.max(0, s.levelAt - realm.ticks()), Upgrades.ticks(s, realm.lords.get(s.owner), realm.ticks())));
         if (!s.queue.isEmpty()) {
-            one.put("queue", s.queue.stream().map(Site.Item::name).toList());
+            one.putAll(Keep.queue(s));
             one.put("progress", round((double) s.progress / s.queue.getFirst().ticks()));
             one.put("isWaiting", s.isWaitingForRoom);
         }

@@ -137,7 +137,7 @@ final class Might {
 
     int damage(Site site, Unit enemy) {
         Lord lord = realm.lords.get(site.owner);
-        double archers = site.guards.isEmpty() ? 0 : ARCHER * site.guards.stream().filter(u -> u.kind.reach > 0).count() / site.guards.size();
+        double archers = site.crew().isEmpty() ? 0 : ARCHER * site.crew().stream().filter(u -> u.kind.reach > 0).count() / site.crew().size();
         return Math.max(1, (int) Math.round((site.structure.arrows() + archers + 2 * lord.craft(Craft.WALLS)) * (1 + bonus(lord) + lord.gain(Research.GUNNERY)) * (site.structure.perk() == Perk.ARROWS ? 1 + Upgrades.bonus(site) : 1)) - armour(enemy));
     }
 

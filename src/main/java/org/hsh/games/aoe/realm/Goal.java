@@ -78,7 +78,7 @@ public enum Goal {
             case SQUAD -> lord.squads.stream().anyMatch(s -> isLed(realm.quests.units(lord, s.number)) || s.journey != null) ? 1 : 0;
             case MISSION -> lord.missions;
             case RANGE -> ready(realm, lord, Structure.ARCHERY_RANGE);
-            case SOLDIERS, ARMY -> away(lord) + realm.voyages.aboard(lord.id).size() + realm.guards(lord.id) + units(realm, lord, u -> u.kind.isSoldier() && u.kind != Kind.SCOUT && !u.kind.isTame());
+            case SOLDIERS, ARMY -> lord.quarters.total() + away(lord) + realm.voyages.aboard(lord.id).size() + realm.guards(lord.id) + units(realm, lord, u -> u.kind.isSoldier() && u.kind != Kind.SCOUT && !u.kind.isTame());
             case FEUDAL, GUILDS, CASTLES, FAITH, KNIGHTS, CROWN, STEEL, POWDER, GOLDEN -> lord.age.compareTo(Age.valueOf(name())) >= 0 ? 1 : 0;
             case CAMP -> realm.sites.values().stream().noneMatch(s -> s.structure == Structure.TENT) ? amount : lord.tents;
             case BLACKSMITH -> ready(realm, lord, Structure.BLACKSMITH);

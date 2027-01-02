@@ -110,7 +110,8 @@ class DeepTownPageTest {
         String watch = text("town3watch.js");
         assertTrue(watch.contains("Town3.walls.floorOf("), "the guards stand on the wall");
         assertFalse(watch.contains("Main.order"), "a guard of the picture gives no order");
-        assertFalse(watch.contains("Realm.units"), "a guard of the picture is not a unit");
+        assertEquals(1, watch.lines().filter(l -> l.contains("Realm.units")).count(), "a guard of the picture is not a unit, and only the alarm looks at the enemies");
+        assertTrue(line("town3watch.js", "crew(site, many)").contains("site.owner === OWN ? (site.guards ?? [])"), "in the own town all soldiers on walls are real");
     }
 
     @Test

@@ -203,6 +203,11 @@ public enum Structure {
         return this == WATCH_TOWER ? 3 : 0;
     }
 
+    /** Soldiers that can stand on it and fight with their own weapons ({@link Garrison}). */
+    public int posts() {
+        return this == WALL ? 2 : this == GATE ? 4 : this == CASTLE ? 12 : 0;
+    }
+
     /** A town needs some of the buildings of an age before the next one. Null for a building that does not count. */
     Age landmark() {
         // A tower of wood is there from the start, but only a good one counts.

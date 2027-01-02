@@ -95,7 +95,7 @@ const MapView = (() => {
     for (const [fx, fy] of fire) flame(x + fx, y + fy, now);
     if (p.extra.turn) drawBow(site, x + p.extra.turn[0], y + p.extra.turn[1], now);
     if (sails) drawSails(x + sails[0], y + sails[1], now);
-    if (rule.guards && site.guards) drawGuards(site, x, y + 16 - TOWER, now);
+    if (site.guards?.length) Garrison.draw(g, toPlane, site, x, y, now);
     if (site.hp < Realm.hpOf(site) * .5) flame(x, y + rule.size * 14 - 20, now + site.id);
   }
 
@@ -108,20 +108,6 @@ const MapView = (() => {
     Art.bow(g, x, y, turns[site.id] ?? .5, shot ? Math.max(0, 1 - (now - shot.at) / 500) : 0);
   }
   const turns = {};
-
-  /** The guards stand on top of their tower and look at what they shoot at. */
-  function drawGuards(site, x, y, now) {
-    const [cx, cy] = [site.x + .5, site.y + .5];
-    let shot = null;
-    for (const s of Realm.shots.values()) if (isHouse(s) && Math.abs(s.fromX - cx) < .1 && Math.abs(s.fromY - cy) < .1 && now - s.at < 900 && (!shot || s.at > shot.at)) shot = s;
-    let heading = .6 + Math.sin(now / 4000 + site.id) * 2;
-    if (shot) { const [dx, dy] = toPlane(shot.toX - cx, shot.toY - cy); heading = Math.atan2(dy * 1.6, dx); }
-    [[0, -4], [-8, 2], [8, 2]].slice(0, site.guards.length).forEach(([dx, dy], i) => {
-      g.save(); g.translate(x + dx, y + dy); g.scale(.86, .86);
-      Figures.draw(g, { kind: site.guards[i][1], colour: colourOf(site.owner), heading, step: null, act: shot ? Math.min(.99, (now - shot.at) / 900) : null, tool: "bow", load: null });
-      g.restore();
-    });
-  }
 
   /** The building grows out of its ground, between poles. */
   function drawWork(site, p, size, x, y) {
@@ -249,13 +235,13 @@ const MapView = (() => {
     }
     nodesIn(view.left - 70, view.right + 70, view.top - 50, view.bottom + 110, node => things.push([node.x + node.y + 1, 1, node]));
     for (const unit of Realm.units.values()) if (isNear(...toPlane(unit.x, unit.y), 30)) things.push([unit.x + unit.y, 2, unit]);
-    things.push(...Deals.things(isNear), ...StoryLand.things(isNear), ...Ornaments.things(isNear), ...Toys.things(isNear), ...Jubilee.things());
+    things.push(...Deals.things(isNear), ...StoryLand.things(isNear), ...Ornaments.things(isNear), ...Toys.things(isNear), ...Jubilee.things(), ...Patrol.things(isNear, toPlane, now));
     things.sort((a, b) => a[0] - b[0]);
     drawFallen(now);
     for (const [, type, thing] of things) {
       if (type === 0) drawSite(thing, now);
       else if (type === 1) { picture(nodeArt(thing), ...nodePlace(thing)); if (thing.growth === "FISH") leap(thing, now); }
-      else if (type === 3) (thing.prop ? StoryLand : thing.charm ? Ornaments : thing.stall ? Deals : Toys).stand(g, thing);
+      else if (type === 3) (thing.patrol ? Patrol : thing.prop ? StoryLand : thing.charm ? Ornaments : thing.stall ? Deals : Toys).stand(g, thing, toPlane, now);
       else drawUnit(thing, now);
     }
     drawArrows(now); drawDust(now);
@@ -418,7 +404,7 @@ const MapView = (() => {
       if (s.by === "DRAKE") { g.save(); g.translate(ax, ay); g.scale(.55, .55); breathe(0, 0, (bx - ax) / .55, (by - ay) / .55, t, false); g.restore(); continue; }
       if (isShot && t < .5) { g.fillStyle = `rgb(214 208 196 / ${.5 - t})`; g.beginPath(); g.arc(ax + (bx - ax) * .05, ay - 18 - t * 8, 4 + t * 12, 0, 7); g.fill(); }
       const isBolt = s.by === "BALLISTA", arc = s.by === "CATAPULT" ? 60 : isShot ? 3 : isBolt ? 9 : 22;
-      const from = ay - (isHouse(s) ? TOWER : 17), to = by - 11 - (s.lift ??= Tale.lift(s.toX, s.toY));
+      const from = ay - (isHouse(s) ? TOWER : Garrison.lift(s) ?? 17), to = by - 11 - (s.lift ??= Tale.lift(s.toX, s.toY));
       const place = q => [ax + (bx - ax) * q, from + (to - from) * q - Math.sin(q * 3.1416) * arc];
       const [x, y] = place(k), [px, py] = place(Math.max(0, k - .09));
       if (isBall || isShot) {

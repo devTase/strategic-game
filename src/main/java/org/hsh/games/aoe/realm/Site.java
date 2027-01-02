@@ -8,30 +8,40 @@ import java.util.List;
 public final class Site implements Serializable {
     private static final long serialVersionUID = 1;
 
-    /** A unit, an age or a craft that waits in the building. Two of the three are null. A unit can belong to a squad. */
-    public record Item(Kind kind, Age age, Craft craft, int level, int squad) implements Serializable {
+    /** A unit, an age or a craft that waits in the building. Two of the three are null. A unit can belong to a squad, and {@code count} is 0 for one soldier, also in old saves. */
+    public record Item(Kind kind, Age age, Craft craft, int level, int squad, int count) implements Serializable {
         static Item of(Kind kind) {
             return of(kind, 0);
         }
 
         static Item of(Kind kind, int squad) {
-            return new Item(kind, null, null, 0, squad);
+            return new Item(kind, null, null, 0, squad, 0);
+        }
+
+        /** Many soldiers who train together. */
+        static Item group(Kind kind, int count) {
+            return new Item(kind, null, null, 0, 0, count);
         }
 
         static Item of(Age age) {
-            return new Item(null, age, null, 0, 0);
+            return new Item(null, age, null, 0, 0, 0);
         }
 
         static Item of(Craft craft, int level) {
-            return new Item(null, null, craft, level, 0);
+            return new Item(null, null, craft, level, 0, 0);
+        }
+
+        int size() {
+            return Math.max(1, count);
         }
 
         Price price() {
-            return kind != null ? kind.price : age != null ? age.price : craft.price(level);
+            return kind != null ? kind.price.times(size()) : age != null ? age.price : craft.price(level);
         }
 
+        /** A large group needs more time, but each soldier of it less. */
         public int ticks() {
-            return kind != null ? kind.ticks : age != null ? age.ticks : craft.ticks(level);
+            return kind != null ? (int) (kind.ticks * Math.sqrt(size())) : age != null ? age.ticks : craft.ticks(level);
         }
 
         public String name() {
@@ -117,6 +127,11 @@ public final class Site implements Serializable {
 
     public List<Item> queue() {
         return List.copyOf(queue);
+    }
+
+    /** The guards who shoot with the arrows of the building. The soldiers on a wall or a castle have their own ({@link Garrison}). */
+    List<Unit> crew() {
+        return structure.guards() > 0 ? guards : List.of();
     }
 
     /** False for a tower without guards, too. */

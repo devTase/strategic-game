@@ -36,8 +36,8 @@ final class Orders {
             case Order.Attack o -> realm.thrones.isTower(o.target()) ? march(realm.thrones.march(o.units())) : attack(o);
             case Order.Deliver o -> deliver(o);
             case Order.Stop o -> stop(o);
-            case Order.Enter o -> enter(o);
-            case Order.Leave o -> leave(o);
+            case Order.Enter o -> new Garrison(realm).enter(ownSite(o.site()), own(o.units()));
+            case Order.Leave o -> new Garrison(realm).leave(ownSite(o.site()), o.unit());
             case Order.Train o -> train(o);
             case Order.Advance o -> advance(o);
             case Order.Improve o -> improve(o);
@@ -52,6 +52,7 @@ final class Orders {
             case Order.Introduce o -> Persona.introduce(realm, lord, o);
             case Order.Form o -> form(o);
             case Order.Refill o -> refill(o);
+            case Order.Castle o -> new Keep(realm, lord).execute((CastleOrder) o);
             case Order.Muster o -> new Muster(realm, lord).execute(o);
             case Order.Send o -> send(o);
             case Order.Recall o -> recall(o);
@@ -288,37 +289,12 @@ final class Orders {
         return Reply.OK;
     }
 
-    private Reply enter(Order.Enter o) {
-        Site site = ownSite(o.site());
-        if (site == null || site.structure.guards() == 0) return Reply.no("Nobody can guard this building.");
-        if (!site.isReady) return Reply.no("This building is not complete.");
-        List<Unit> group = own(o.units()).stream().filter(u -> u.kind.canGuard()).toList();
-        if (group.isEmpty()) return Reply.no("Only soldiers on foot can guard a tower.");
-        long coming = realm.units.values().stream().filter(u -> u.task == Task.ENTER && u.target == site.id && !group.contains(u)).count();
-        long free = site.structure.guards() - site.guards.size() - coming;
-        if (free <= 0) return Reply.no("This tower has all its guards.");
-        group.stream().sorted(Comparator.comparingDouble(u -> Math.hypot(u.x - site.centreX(), u.y - site.centreY()))).limit(free).forEach(u -> {
-            u.rest();
-            u.task = Task.ENTER;
-            u.target = site.id;
-        });
-        return Reply.OK;
-    }
-
-    private Reply leave(Order.Leave o) {
-        Site site = ownSite(o.site());
-        List<Unit> group = site == null ? List.of() : site.guards.stream().filter(u -> o.unit() == 0 || u.id == o.unit()).toList();
-        if (group.isEmpty()) return Reply.no("Nobody is on this tower.");
-        realm.leave(site, group);
-        return Reply.OK;
-    }
-
     private Reply train(Order.Train o) {
         Site site = ownSite(o.site());
         Kind kind = o.kind();
         if (site == null || !site.isReady || kind.home != site.structure) return Reply.no("This building does not train that unit.");
         if (kind.age.compareTo(lord.age) > 0) return Reply.no("You need the " + kind.age.label + ".");
-        return enqueue(site, Site.Item.of(kind));
+        return enqueue(lord, site, Site.Item.of(kind));
     }
 
     private Reply advance(Order.Advance o) {
@@ -326,7 +302,7 @@ final class Orders {
         if (site == null || !site.isReady || site.structure != Structure.TOWN_CENTER) return Reply.no("Only a town center can do this.");
         String obstacle = new NextAge(realm, lord).obstacle();
         if (obstacle != null) return Reply.no(obstacle);
-        return enqueue(site, Site.Item.of(lord.age.next()));
+        return enqueue(lord, site, Site.Item.of(lord.age.next()));
     }
 
     /** Starts all levels that the town can pay, in this order. One that is too expensive does not stop the others. */
@@ -358,7 +334,7 @@ final class Orders {
         if (Craft.age(level).compareTo(lord.age) > 0) return Reply.no("You need the " + Craft.age(level).label + ".");
         boolean isStarted = realm.census.sites(lord.id).stream().anyMatch(s -> s.owner == lord.id && s.queue.stream().anyMatch(i -> i.craft() == o.craft()));
         if (isStarted) return Reply.no("The blacksmith works on this already.");
-        return enqueue(site, Site.Item.of(o.craft(), level));
+        return enqueue(lord, site, Site.Item.of(o.craft(), level));
     }
 
     private Reply trade(Order.Trade o) {
@@ -429,9 +405,11 @@ final class Orders {
         boolean isStarted = false;
         for (Map.Entry<Kind, Integer> missing : realm.missing(lord, squad).entrySet()) {
             Kind kind = missing.getKey();
-            for (int i = 0; i < missing.getValue(); i++) {
+            int called = new Keep(realm, lord).call(kind, missing.getValue(), squad.number);
+            isStarted |= called > 0;
+            for (int i = called; i < missing.getValue(); i++) {
                 Site site = realm.census.sites(lord.id).stream().filter(s -> s.owner == lord.id && s.isReady && s.structure == kind.home).min(Comparator.comparingInt(s -> s.queue.size())).orElse(null);
-                reply = site == null ? Reply.no("You need this building: " + kind.home.label.toLowerCase() + ".") : enqueue(site, Site.Item.of(kind, squad.number));
+                reply = site == null ? Reply.no("You need this building: " + kind.home.label.toLowerCase() + ".") : enqueue(lord, site, Site.Item.of(kind, squad.number));
                 if (!reply.ok()) break;
                 isStarted = true;
             }
@@ -586,7 +564,7 @@ final class Orders {
         return Reply.OK;
     }
 
-    private Reply enqueue(Site site, Site.Item item) {
+    static Reply enqueue(Lord lord, Site site, Site.Item item) {
         if (site.queue.size() >= MAX_QUEUE) return Reply.no("The queue is full.");
         if (!lord.canPay(item.price())) return Reply.no(lord.missing(item.price()));
         lord.pay(item.price());

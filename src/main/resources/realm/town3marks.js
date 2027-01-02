@@ -76,7 +76,7 @@
         if (!s.isHeard) { s.isHeard = true; MapView.noise(MapView.soundOf(s.by), s.fromX, s.fromY); if (Town3.Beasts.isQuake(s.by)) this.quake(s); if (Town3.Beasts.isFire(s.by)) this.stage.breathe(s, now, this.stage.folk.strike(s)); } if (t > 1) continue;
         const blast = Town3.blasts[s.by]; if (blast) { blast(this.stage.show, s, t); continue; }
         if (this.beastly(s, t)) continue;
-        const isStone = ["CATAPULT", "CANNON", "GALLEON"].includes(s.by), isHouse = s.by in Realm.rules.structures, start = (isHouse ? 5.5 : 1.5) * METRE;
+        const isStone = ["CATAPULT", "CANNON", "GALLEON"].includes(s.by), isHouse = s.by in Realm.rules.structures, start = (isHouse ? 5.5 : Town3.Watch.highOf(s)) * METRE;
         const place = q => lens.spot(s.fromX + (s.toX - s.fromX) * q, s.fromY + (s.toY - s.fromY) * q, start * (1 - q) + METRE * (s.high ??= Tale.lift(s.toX, s.toY) ? 9 : 1) * q + Math.sin(q * Math.PI) * (isStone ? 12 : 4)), [x, y] = place(t), [px, py] = place(Math.max(0, t - .09)); if (x < -1e5 || px < -1e5) continue;
         if (isStone) { g.fillStyle = "#4c4a46"; g.beginPath(); g.arc(x, y, Math.max(1.5, .3 * lens.scaleAt(...lens.land.toUnits(s.toX, s.toY))), 0, 7); g.fill(); } else { g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); this.line("rgb(38 28 18 / .9)", 1.4); }
       }

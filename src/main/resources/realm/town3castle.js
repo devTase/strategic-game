@@ -93,6 +93,6 @@
   /** A high thin window with a round top. */
   function tall(m, x, y, z, half, high) { m.box(x - half, y, z - .05, x + half, y + high, z + .02, "LOGS", { colour: DARK }).box(x - half * .6, y + high, z - .05, x + half * .6, y + high + half * .7, z + .02, "LOGS", { colour: DARK }); m.box(x - half - .1, y - .15, z - .05, x + half + .1, y, z + .09, "STONE", { colour: PALE }); }
   /** Where the guards of a castle stand: [x, height, z] in metres from its middle. */
-  const POSTS = [[-RING, CORNER, RING], [RING, CORNER, RING], [0, CURTAIN, RING + .1], [RING, CURTAIN, 0], [-RING, CURTAIN, 0]];
+  const POSTS = [[-RING, CORNER, RING], [RING, CORNER, RING], [0, CURTAIN, RING + .1], [RING, CURTAIN, 0], [-RING, CURTAIN, 0], [-RING, CORNER, -RING], [RING, CORNER, -RING], [0, CURTAIN, -RING], [RING, CURTAIN, 1.7], [-RING, CURTAIN, 1.7], [RING, CURTAIN, -1.7], [-RING, CURTAIN, -1.7]];
   Object.assign(Town3, { castle: { castle, church, POSTS } });
 }

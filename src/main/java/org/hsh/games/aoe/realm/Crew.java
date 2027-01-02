@@ -69,6 +69,7 @@ final class Crew implements Serializable {
             Unit unit = new Unit(old.id + shift, old.owner, old.kind, 0, 0);
             unit.hp = old.hp;
             unit.squad = old.squad;
+            unit.isCalled = old.isCalled;
             unit.hero = old.hero;
             crew.people.add(unit);
         }

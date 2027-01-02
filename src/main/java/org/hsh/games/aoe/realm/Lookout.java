@@ -35,7 +35,7 @@ final class Lookout {
         for (Lord friend : realm.lords) {
             if (friend != lord && !realm.envoys.standsWith(friend.id, lord.id)) continue;
             for (Unit unit : realm.census.units(friend.id)) isNew |= see(lord, view, unit.x, unit.y, unit.kind.sight + friend.learned(Research.SPYGLASS) + realm.stable.knacks.sight(unit));
-            for (Site site : realm.census.sites(friend.id)) isNew |= see(lord, view, site.centreX(), site.centreY(), site.isReady ? site.structure.sight : 2);
+            for (Site site : realm.census.sites(friend.id)) isNew |= see(lord, view, site.centreX(), site.centreY(), Garrison.sight(site));
         }
         lord.view = view;
         if (lord.id == Realm.PLAYER) isNew |= hear(lord);

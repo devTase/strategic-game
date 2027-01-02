@@ -21,7 +21,7 @@ const Spells = {};
   function ground(context, toPlane, now) {
     g = context; plane = toPlane;
     for (const s of Powers.all().values()) {
-      const age = Powers.ageOf(s, now), part = strengthOf(s, age), [x, y, r] = placeOf(s), grow = 1 - (1 - Math.min(1, age / 6)) ** 3;
+      const age = Math.max(0, Powers.ageOf(s, now)), part = strengthOf(s, age), [x, y, r] = placeOf(s), grow = 1 - (1 - Math.min(1, age / 6)) ** 3;
       oval(x, y, r * grow, r * grow / 2, light(s, .11 * part));
       g.strokeStyle = light(s, .75 * part); g.lineWidth = 2.4; g.beginPath(); g.ellipse(x, y, r * grow, r * grow / 2, 0, 0, 7); g.stroke();
       if (age < 12) { const wave = r * (age / 12); g.strokeStyle = light(s, .6 * (1 - age / 12)); g.lineWidth = 7; g.beginPath(); g.ellipse(x, y, wave, wave / 2, 0, 0, 7); g.stroke(); }

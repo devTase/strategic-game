@@ -72,6 +72,8 @@ public final class Unit implements Serializable {
     int most;
     /** Who is inside this ship. Null if nobody ever was. */
     Crew crew;
+    /** Came out of the castle, so it needs no house: see {@link Keep}. */
+    boolean isCalled;
     /** What this trader does and brought. Null for all others, and for a trader before its first trip. */
     Venture venture;
     /** Its place in the order of all people, for {@link Census}. */
@@ -159,6 +161,11 @@ public final class Unit implements Serializable {
         jobY += dy;
         for (int i = 0; way != null && i < way.length; i++) way[i] = Horizon.moved(way[i], dx, dy, before, now);
         if (crew != null) crew.shift(dx, dy, before, now);
+    }
+
+    /** A hero and a soldier from the castle need no room in the houses. */
+    boolean needsRoom() {
+        return hero == null && !isCalled;
     }
 
     void stand() {

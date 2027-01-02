@@ -325,10 +325,10 @@ final class Tales {
         double harm = 0;
         for (Site site : realm.sites.values()) {
             if (site.owner != lord.id || !site.isReady || !site.canShoot() || site.structure == Structure.OIL_CAULDRON || Math.hypot(site.centreX() - dragon.x, site.centreY() - dragon.y) > site.structure.range() + LOW) continue;
-            harm += (double) (realm.might.damage(site, dragon) + BELLY) * Realm.TICKS_PER_SECOND * Math.max(1, site.guards.size()) / site.structure.pause();
+            harm += (double) (realm.might.damage(site, dragon) + BELLY) * Realm.TICKS_PER_SECOND * Math.max(1, site.crew().size()) / site.structure.pause();
             realm.shots.add(new Realm.Shot(realm.ticks(), site.centreX(), site.centreY(), dragon.x, dragon.y, null, site.structure));
         }
-        for (Unit unit : realm.units.values()) {
+        for (Unit unit : Stream.concat(realm.units.values().stream(), Garrison.all(realm, lord.id).stream()).toList()) {
             if (unit.owner != lord.id || unit.reach() < 3 || !unit.kind.isAlert() || unit.task == Task.FIGHT || Math.hypot(unit.x - dragon.x, unit.y - dragon.y) > unit.reach() + LOW) continue;
             harm += (double) (realm.might.damage(unit, dragon) + BELLY) * Realm.TICKS_PER_SECOND / unit.kind.pause;
             realm.shots.add(new Realm.Shot(realm.ticks(), unit.x, unit.y, dragon.x, dragon.y, unit.kind));

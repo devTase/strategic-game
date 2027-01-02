@@ -77,7 +77,7 @@ final class Battle {
     }
 
     /** Nobody attacks a deer without an order. */
-    private Unit nearestEnemy(int owner, double x, double y, double range, Predicate<Unit> canHit) {
+    Unit nearestEnemy(int owner, double x, double y, double range, Predicate<Unit> canHit) {
         return realm.census.near(x, y, range).stream()
                 .filter(u -> u.kind != Kind.DEER && u.kind != Kind.LURKER && realm.isEnemy(owner, u.owner) && canHit.test(u))
                 .filter(u -> !realm.isWarded(owner, u.x, u.y) && (owner == Realm.WILD || realm.isVisible(owner, u.x, u.y)))
@@ -432,7 +432,7 @@ final class Battle {
             site.wait = WATCH_TICKS;
             return;
         }
-        site.wait = site.structure.pause() / Math.max(1, site.guards.size());
+        site.wait = site.structure.pause() / Math.max(1, site.crew().size());
         realm.shots.add(new Realm.Shot(realm.ticks(), site.centreX(), site.centreY(), enemy.x, enemy.y, null, site.structure));
         double blast = site.structure.blast();
         List<Unit> others = blast == 0 ? List.of() : realm.census.near(enemy.x, enemy.y, blast).stream()

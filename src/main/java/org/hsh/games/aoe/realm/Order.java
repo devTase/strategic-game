@@ -16,6 +16,10 @@ public sealed interface Order {
     sealed interface Fete extends Reward permits FairOrder {
     }
 
+    /** Something with the soldiers who live in the castle. */
+    sealed interface Castle extends Order permits CastleOrder {
+    }
+
     /** Changes who is in a squad. */
     sealed interface Muster extends Order {
         int squad();

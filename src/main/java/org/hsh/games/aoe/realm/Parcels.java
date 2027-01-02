@@ -62,7 +62,7 @@ final class Parcels {
         }
         long left = day == null ? 0 : day + DAYS - lord.day;
         if (left > 0) return "This pack comes back in " + left + (left == 1 ? " day." : " days.");
-        boolean isFull = parcel.soldiers > 0 && realm.people(lord.id) + parcel.soldiers > realm.room(lord.id);
+        boolean isFull = parcel.soldiers > 0 && new Keep(realm, lord).castle() == null && realm.people(lord.id) + parcel.soldiers > realm.room(lord.id);
         return isFull ? "You need room for " + parcel.soldiers + " more people." : null;
     }
 
@@ -71,8 +71,14 @@ final class Parcels {
         lord.refund(loot);
         realm.fortune.show(lord, parcel.label, loot, 0);
         if (parcel.hasRoyalChest) realm.fortune.open(lord, true, -1, -1);
-        if (parcel.soldiers > 0) Levy.stand(realm, lord.id, soldier(), parcel.soldiers);
+        if (parcel.soldiers > 0) bring(parcel.soldiers);
         help(parcel);
+    }
+
+    /** They go into the castle, or to the town center of a town without one. */
+    private void bring(int soldiers) {
+        if (new Keep(realm, lord).castle() == null) Levy.stand(realm, lord.id, soldier(), soldiers);
+        else lord.quarters.add(soldier(), soldiers, 0);
     }
 
     /** What goes on already gets longer. */

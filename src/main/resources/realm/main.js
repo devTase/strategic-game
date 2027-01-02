@@ -264,12 +264,6 @@ const Main = (() => {
     if (hall) order("move", hall.x + 1.5, hall.y + 4.5, squad.units.join(","));
   }
 
-  /** Sends the nearest free soldier on foot to a tower. */
-  function sendGuard(site) {
-    const free = [...Realm.units.values()].filter(u => u.owner === 0 && u.task === "IDLE" && canGuard(u)).sort((a, b) => Math.hypot(a.x - site.x, a.y - site.y) - Math.hypot(b.x - site.x, b.y - site.y));
-    if (free.length) order("enter", site.id, free[0].id); else refuse("You have no free soldier on foot.");
-  }
-  const canGuard = u => Realm.rules.kinds[u.kind].canGuard;
   /** Shows a boss, or the place where it lives. An army that waits for its order stays selected. */
   function toBoss([id, , x, y]) { const unit = Realm.units.get(id); if (!chosenUnits().length) { choose(unit ? [id] : []); Realm.lair = id; Panel.draw(); } MapView.look(unit?.x ?? x, unit?.y ?? y); }
 
@@ -360,8 +354,8 @@ const Main = (() => {
       const isDeer = thing.kind === "DEER", hunters = isDeer ? units.filter(u => u.kind === "VILLAGER") : units;
       if (hunters.length) { order("attack", thing.id, list(hunters)); const s = Realm.rules.structures[thing.structure]?.size ?? 0; MapView.mark(thing.x + s / 2, thing.y + s / 2, "attack"); return; }
     }
-    const guards = thing?.structure && thing.built === 1 && Realm.rules.structures[thing.structure].guards ? units.filter(canGuard) : [];
-    if (guards.length && !isEnemy) { order("enter", thing.id, list(guards)); MapView.mark(thing.x + .5, thing.y + .5, "move"); return; }
+    const guards = thing?.owner === 0 && Garrison.room(thing) ? units.filter(Garrison.canGo) : [];
+    if (guards.length) { order("enter", thing.id, list(guards)); MapView.mark(thing.x + .5, thing.y + .5, "move"); return; }
     if (!isEnemy && thing && !(thing.owner > 0) && workers.length) {
       let name = null;
       if (thing.growth || thing.structure === "FARM" && thing.built === 1) name = "gather";
@@ -503,5 +497,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { click, direct, moveGhost, build, endLine, march, back, /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
+  return { click, direct, moveGhost, build, endLine, march, back, /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, toHero, repeat, toSquad, form, callHome, isChosen, toBoss, toTown };
 })();

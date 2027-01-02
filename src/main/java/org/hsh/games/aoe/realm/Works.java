@@ -92,6 +92,7 @@ final class Works {
         if (has(realm, lord, Structure.MENAGERIE)) care(realm, lord, factor(realm, lord, Structure.MENAGERIE));
         if (realm.ticks() % LESSON_TICKS == 0) train(realm, lord);
         Infirmary.check(realm, lord);
+        lord.quarters.rest();
         Beacon.check(realm, lord);
     }
 

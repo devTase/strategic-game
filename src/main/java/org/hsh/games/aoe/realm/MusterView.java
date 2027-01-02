@@ -15,19 +15,20 @@ final class MusterView {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("largest", Muster.LARGEST);
         view.put("most", Muster.MOST);
+        view.put("castle", new Keep(realm, lord).view());
         view.put("kinds", kinds(muster, lord));
         view.put("squads", lord.squads.stream().map(s -> squad(realm, muster, lord, s)).toList());
         return view;
     }
 
-    /** Each kind that the town can train, has free or wants: its number of free soldiers, and 1 if the town can train it. */
+    /** Each kind that the town can train, has free or wants: its number of free soldiers, 1 if the town can train it, and its number in the castle. */
     private static Map<String, Object> kinds(Muster muster, Lord lord) {
         List<Unit> free = muster.free();
         Map<String, Object> kinds = new LinkedHashMap<>();
         for (Kind kind : Kind.values()) {
             int count = (int) free.stream().filter(u -> u.kind == kind).count();
             boolean isWanted = lord.squads.stream().anyMatch(s -> s.wish.containsKey(kind));
-            if (count > 0 || isWanted || muster.canTrain(kind)) kinds.put(kind.name(), List.of(count, muster.canTrain(kind) ? 1 : 0));
+            if (count > 0 || lord.quarters.count(kind) > 0 || isWanted || muster.canTrain(kind)) kinds.put(kind.name(), List.of(count, muster.canTrain(kind) ? 1 : 0, lord.quarters.count(kind)));
         }
         return kinds;
     }

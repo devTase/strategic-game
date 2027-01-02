@@ -243,6 +243,9 @@ header { display: flex; align-items: center; font-variant-numeric: tabular-nums;
 
 /* A large army gets smaller pictures, so all of them are there. */
 .crowd:has(li:nth-child(25)) { gap: 4px; }
+.posts .crowd:has(li:nth-child(4)) { gap: 3px; } .posts .crowd:has(li:nth-child(4)) :is(.mini, canvas) { width: 30px; height: 30px; } .posts .crowd:has(li:nth-child(4)) .mini { padding: 0; } #chosen .posts { flex: 1 1 150px; min-width: 0; } #chosen .posts .stats { flex-wrap: wrap; gap: 4px 12px; } #chosen:has(.posts .lodged) .level p, #chosen:has(.posts .crowd) .level { display: none; }
+@media (min-width: 701px) { #chosen:has(.posts .lodged) .level { flex: 0 0 auto; } #chosen:has(.posts .crowd) .posts { min-width: 88px; } }
+@media (min-width: 701px) and (max-width: 1200px) { #chosen:has(.posts .crowd) .face { width: 64px; height: 64px; } }
 .crowd:has(li:nth-child(25)) :is(.mini, canvas) { width: 30px; height: 30px; }
 .crowd:has(li:nth-child(25)) .mini { padding: 0; }
 
@@ -573,7 +576,8 @@ button.power:active { transform: translateY(1px); }
 .muster .who span { display: flex; flex-direction: column; }
 .muster small, .muster thead { color: var(--soft); font-size: 14px; }
 .muster table { border-collapse: collapse; width: 100%; text-align: center; }
-.muster thead th { font-weight: 400; }
+.muster thead th { font-weight: 400; padding: 0 4px; }
+@media (max-height: 500px) { .muster thead { font-size: 13px; line-height: 1.1; } }
 .muster tbody th { display: flex; align-items: center; gap: 8px; text-align: left; font-weight: 400; }
 .muster tbody th canvas { width: 30px; height: 30px; }
 .muster tbody tr { border-top: 1px solid rgb(255 255 255 / .08); }
@@ -584,6 +588,7 @@ button.power:active { transform: translateY(1px); }
 .muster button:disabled { opacity: .45; }
 .muster .actions, .muster .train, .muster .smart { display: flex; align-items: center; gap: 12px; }
 .muster .smart { margin-left: auto; }
+.muster .castle { display: flex; flex-wrap: wrap; gap: 6px 22px; list-style: none; } .muster .castle li { display: flex; align-items: center; gap: 7px; } .muster .castle canvas { width: 24px; height: 24px; } .muster .castle span { color: var(--soft); } .muster .castle b { font-weight: 600; }
 .muster .bad { color: var(--alarm); }
 .team .edit { font-size: 14px; }
 #chosen .aboard .crowd { max-height: 124px; overflow-y: auto; } #chosen .aboard :is(.mini, .mini canvas) { width: 37px; height: 37px; } .aboard .mini b { position: absolute; right: 3px; top: 1px; font-size: 13px; text-shadow: 0 1px 2px #000, 0 0 3px #000; }

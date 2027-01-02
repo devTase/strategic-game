@@ -27,10 +27,14 @@ final class OrderList {
             wall <x> <y> <x> <y> <units> [WALL or SPIKES]
             help <site> <units>: complete a building
             deliver <site> <units>
-            enter <site> <units>: guard a tower
-            leave <site> <unit or 0>: 0 for all guards
+            enter <site> <units>: guard a tower, a wall of stone, a gate or the castle. A group goes along the wall
+            leave <site> <unit or 0 or -1>: 0 for all guards, -1 for everybody on all walls
             remove <unit or site>
             train <site> <KIND>
+            drill <site> <KIND> <count>: 10, 100 or 1000 soldiers for the castle
+            callout <squad>: who is missing in the squad comes out of the castle
+            goin <units>: into the castle
+            man <site> <count>: soldiers from the castle go to a wall, a gate, a tower or the top of the castle
             cancel <site> <index>
             rally <site> <x> <y> <node or 0>
             improve <sites>: the next level

@@ -370,10 +370,11 @@ public final class Realm implements Serializable {
             if (lord.fellowship.ordeal != null) new Ordeals(this, lord).advance();
             if (lord.atlas.isFighting()) new Broadsides(this, lord).advance();
         }
+        Garrison garrison = new Garrison(this);
         for (Site site : new ArrayList<>(sites.values())) {
             if (!site.isReady || site.hp <= 0) continue;
             if (!site.queue.isEmpty()) train(site);
-            if (site.canShoot()) battle.guard(site);
+            garrison.advance(site);
             if (site.levelAt > 0 && tick >= site.levelAt) upgrades.finish(site);
         }
         battle.sting();
@@ -511,6 +512,7 @@ public final class Realm implements Serializable {
             case TRADE -> caravans.advance(unit);
             case ROVE -> peddlers.advance(unit);
             case ESCORT -> battle.escort(unit);
+            case RETIRE -> new Keep(this, lords.get(unit.owner)).walk(unit);
         }
     }
 
@@ -523,7 +525,7 @@ public final class Realm implements Serializable {
             return;
         }
         Site site = sites.get(unit.target);
-        if (site == null || site.guards.size() >= site.structure.guards()) {
+        if (site == null || site.guards.size() >= Garrison.room(this, site)) {
             unit.rest();
             return;
         }
@@ -532,28 +534,11 @@ public final class Realm implements Serializable {
             else walk(unit);
             return;
         }
-        unit.rest();
-        if (unit.squad != 0) lords.get(unit.owner).squad(unit.squad).want(unit.kind, -1);
-        unit.squad = 0;
-        units.remove(unit.id);
-        census.remove(unit);
-        site.guards.add(unit);
-    }
-
-    /** These guards come down and stand beside the tower. */
-    void leave(Site site, List<Unit> group) {
-        site.guards.removeAll(group);
-        int tile = doorTo(site, site.centreX(), site.y + site.structure.size + 1);
-        for (Unit unit : group) {
-            unit.x = tile % size + .5;
-            unit.y = tile / size + .5;
-            enlist(unit);
-        }
-        send(group, tile % size + .5, tile / size + 1.5);
+        new Garrison(this).climb(unit, site);
     }
 
     int guards(int owner) {
-        return census.sites(owner).stream().filter(s -> s.owner == owner).mapToInt(s -> s.guards.size()).sum();
+        return census.sites(owner).stream().filter(s -> s.owner == owner).mapToInt(s -> (int) s.guards.stream().filter(Unit::needsRoom).count()).sum();
     }
 
     /** A hero opens the chest below its feet. */
@@ -813,7 +798,7 @@ public final class Realm implements Serializable {
             for (int tx = site.x; tx < site.x + site.structure.size; tx++) siteAt[ty * size + tx] = 0;
         }
         // The guards of a tower that falls are on the ground again.
-        if (!guards.isEmpty()) leave(site, guards);
+        if (!guards.isEmpty()) new Garrison(this).leave(site, guards);
     }
 
     void remove(Unit unit) {
@@ -862,6 +847,7 @@ public final class Realm implements Serializable {
             Unit unit = add(owner, old.kind, tile % size + .5, tile / size + .5);
             unit.hp = old.hp;
             unit.squad = old.squad;
+            unit.isCalled = old.isCalled;
             unit.hero = old.hero;
             if (unit.hero != null) unit.hero.unit = unit.id;
             people.set(i, unit);
@@ -884,8 +870,8 @@ public final class Realm implements Serializable {
 
     /** A hero needs no room, but soldiers on a mission or on a ship keep theirs. */
     int people(int owner) {
-        int away = (int) voyages.away(owner).stream().filter(u -> u.hero == null).count();
-        return away + guards(owner) + (int) census.units(owner).stream().filter(u -> u.owner == owner && u.hero == null && u.pet == null && u.kind != Kind.LURKER && !u.kind.isDemon()).count();
+        int away = (int) voyages.away(owner).stream().filter(Unit::needsRoom).count();
+        return away + guards(owner) + (int) census.units(owner).stream().filter(u -> u.owner == owner && u.needsRoom() && u.pet == null && u.kind != Kind.LURKER && !u.kind.isDemon()).count();
     }
 
     int room(int owner) {
@@ -897,7 +883,8 @@ public final class Realm implements Serializable {
         Lord lord = lords.get(site.owner);
         Site.Item item = site.queue.getFirst();
         // The place is counted at the start and not at the end, so nobody loses a unit that is almost ready.
-        if (site.progress == 0 && item.kind() != null) {
+        boolean isForCastle = new Keep(this, lord).takes(site, item);
+        if (site.progress == 0 && item.kind() != null && !isForCastle) {
             long started = census.sites(site.owner).stream().filter(s -> s.owner == site.owner && s.progress > 0 && s.queue.getFirst().kind() != null).count();
             boolean isFull = people(site.owner) + started >= room(site.owner);
             if (isFull && !site.isWaitingForRoom) lord.tell(Notice.Tone.ALARM, "Build more houses.", site.centreX(), site.centreY());
@@ -928,6 +915,10 @@ public final class Realm implements Serializable {
         if (item.craft() != null) {
             lord.crafts[item.craft().ordinal()] = item.level();
             lord.tell(Notice.Tone.GOOD, item.craft().label + " complete.", site.centreX(), site.centreY());
+            return;
+        }
+        if (isForCastle) {
+            new Keep(this, lord).receive(item);
             return;
         }
         boolean hasRally = site.rallyX >= 0;
@@ -1195,6 +1186,7 @@ public final class Realm implements Serializable {
     /** What the units and the buildings of a town cost, divided by 10. */
     int score(Lord lord) {
         double sum = lord.age.cost();
+        sum += lord.quarters.worth();
         for (Hero hero : lord.heroes) sum += 60 * hero.level;
         for (Craft craft : Craft.values()) for (int level = 1; level <= lord.craft(craft); level++) sum += craft.price(level).sum();
         for (Unit unit : census.units(lord.id)) if (unit.owner == lord.id) sum += unit.kind.price.sum();

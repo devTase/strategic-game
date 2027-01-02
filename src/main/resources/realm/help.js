@@ -18,7 +18,7 @@ const Help = {
     ["Cart or merchant ship", "Right click on the market or the dock of a town at peace"],
     ["Right click on your own trader", "Soldiers walk with it and protect it"],
     ["Boat, then right click on fish", "It catches them and brings them to the dock"],
-    ["Right click on a watch tower", "Soldiers on foot guard it. Only then it shoots"],
+    ["Right click on a watch tower, wall, gate or castle", "Soldiers on foot go up and guard it. A watch tower shoots only then"],
     ["Q to B", "The orders of what you selected. With Shift: 5 units, or more than one building"],
     ["H", "Town center"],
     ["Y", "Your heroes, their things and the chests"],

@@ -204,6 +204,7 @@ final class Valley {
         }
         Venture.move(unit, copy);
         copy.squad = unit.squad;
+        copy.isCalled = unit.isCalled;
         copy.isRoaming = unit.isRoaming;
         copy.hero = unit.hero;
         if (unit.crew != null) copy.crew = unit.crew.moved(shift);

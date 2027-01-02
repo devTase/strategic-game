@@ -55,20 +55,20 @@ const Squads = {
   },
 
   kindRow(name, squad) {
-    const rule = Realm.rules.kinds[name], [free, canTrain] = Realm.state.muster.kinds[name] ?? [0, 0], [wish, here, training, missing] = squad.lines[name] ?? [0, 0, 0, 0];
-    const change = by => this.order("enlist", this.number, name, Math.max(0, wish + by)), isFull = wish >= Realm.state.muster.most || !canTrain && !free;
+    const rule = Realm.rules.kinds[name], [free, canTrain, castle] = Realm.state.muster.kinds[name] ?? [0, 0, 0], [wish, here, training, missing] = squad.lines[name] ?? [0, 0, 0, 0];
+    const change = by => this.order("enlist", this.number, name, Math.max(0, wish + by)), isFull = wish >= Realm.state.muster.most || !canTrain && !free && !castle;
     return h("tr", { key: name, class: wish || here || training ? null : "none" },
       h("th", { scope: "row" }, Panel.picture(`unit:${name}`), rule.label),
       h("td", { class: "count" },
         this.step(`Fewer ${rule.label}`, "−", Boolean(squad.busy) || !wish, by => change(-by)), h("b", {}, wish),
         this.step(`More ${rule.label}`, "+", Boolean(squad.busy) || isFull, change)),
-      h("td", {}, free || ""), h("td", {}, here || ""), h("td", {}, training || ""), h("td", { class: missing ? "bad" : null }, missing || ""));
+      h("td", {}, free || ""), h("td", {}, castle || ""), h("td", {}, here || ""), h("td", {}, training || ""), h("td", { class: missing ? "bad" : null }, missing || ""));
   },
 
   soldiers(squad) {
     const names = Object.keys(Realm.rules.kinds).filter(name => name in Realm.state.muster.kinds || name in squad.lines);
     return h("table", {},
-      h("thead", {}, h("tr", {}, ["", "In the squad", "Free", "Here", "In training", "Missing"].map((text, i) => h(i ? "th" : "td", {}, text)))),
+      h("thead", {}, h("tr", {}, ["", "In the squad", "Free", "Castle", "Here", "In training", "Missing"].map((text, i) => h(i ? "th" : "td", {}, text)))),
       h("tbody", {}, names.map(name => this.kindRow(name, squad))));
   },
 
@@ -91,11 +91,11 @@ const Squads = {
     patch(this.box, h("div", { class: "book muster" },
       h("header", {}, h("h1", {}, "Squads"), h("button", { class: "plain", onclick: () => Missions.open(this.number) }, "Missions"), h("button", { class: "plain close", onclick: () => this.close() }, "Close")),
       h("ul", { class: "squads" }, s.squads.map((x, i) => this.tab(x, i))),
-      squad.busy && h("p", { class: "warn" }, squad.busy),
+      Castle.line(), squad.busy && h("p", { class: "warn" }, squad.busy),
       h("div", { class: "parts" },
         s.heroes.length ? h("ul", { class: "people" }, this.sorted(s.heroes).map(x => this.hero(x, squad.busy))) : h("p", {}, "No heroes yet"),
         this.soldiers(squad)),
-      h("div", { class: "actions" }, this.training(squad), this.smart(squad)),
+      h("div", { class: "actions" }, Castle.actions(squad, this.number), this.training(squad), this.smart(squad)),
       this.no && h("p", { class: "bad", role: "status" }, this.no)));
   },
 };

@@ -22,6 +22,7 @@ public final class BriefView {
         view.put("stock", stock(lord));
         view.put("gems", lord.gems);
         view.put("people", realm.people(lord.id));
+        if (lord.quarters.total() > 0) view.put("inCastle", lord.quarters.counts);
         view.put("room", realm.room(lord.id));
         putUnits(view, realm, lord);
         view.put("buildings", sites(realm).filter(s -> !s.structure.isBarrier()).map(BriefView::site).toList());

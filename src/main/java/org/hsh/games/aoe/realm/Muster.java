@@ -91,10 +91,13 @@ final class Muster {
         int have = here.size() + queued(squad, kind).size();
         if (count > before) {
             List<Unit> near = free().stream().filter(u -> u.kind == kind).sorted(nearest(anchor(squad))).toList();
-            if (count > have + near.size() && !canTrain(kind)) {
+            Keep keep = new Keep(realm, lord);
+            int fromCastle = Math.min(Math.max(0, count - have - near.size()), lord.quarters.count(kind));
+            if (count > have + near.size() + fromCastle && !canTrain(kind)) {
                 return Reply.no(kind.age.compareTo(lord.age) > 0 ? "You need the " + kind.age.label + "." : "Your town cannot train this kind.");
             }
             near.stream().limit(Math.max(0, count - have)).forEach(u -> u.squad = squad.number);
+            keep.call(kind, fromCastle, squad.number);
         } else release(squad, kind, have - count);
         squad.want(kind, count - before);
         return Reply.OK;
@@ -200,6 +203,7 @@ final class Muster {
             else slot.free();
         }
         taken += join(squad, rows, size, size - taken, place);
+        taken += call(squad, rows, size, size - taken);
         plan(squad, rows, size, size - taken);
     }
 
@@ -218,6 +222,21 @@ final class Muster {
             }
         }
         return joined;
+    }
+
+    /** The same with the soldiers in the castle. They come out at once. */
+    private int call(Squad squad, Map<Row, Integer> rows, int size, int room) {
+        Keep keep = new Keep(realm, lord);
+        List<Kind> best = lord.quarters.counts.keySet().stream().filter(k -> Row.of(k) != null).sorted(Comparator.<Kind>comparingInt(k -> -k.price.sum()).thenComparing(k -> k)).toList();
+        int called = 0;
+        for (boolean isMixed : new boolean[]{true, false}) {
+            for (Kind kind : best) {
+                int most = isMixed ? Math.min(room - called, target(Row.of(kind), size) - rows.getOrDefault(Row.of(kind), 0)) : room - called;
+                int count = keep.call(kind, Math.max(0, most), squad.number);
+                for (int i = 0; i < count; i++) called += take(squad, rows, kind);
+            }
+        }
+        return called;
     }
 
     private static int take(Squad squad, Map<Row, Integer> rows, Kind kind) {
