@@ -6,7 +6,7 @@ const Dock = {
 };
 
 {
-  const GROUPS = { Town: "site:TOWN_CENTER", Heroes: "unit:KNIGHT", War: "sign:attack", World: "sign:COMPASS" };
+  const GROUPS = { Town: "sign:town", Heroes: "sign:helmet", War: "sign:arena", World: "sign:COMPASS" };
   const $ = id => document.getElementById(id), pic = (name, props) => Panel.picture(name, props);
   /** The open group of tiles. */
   let group = null;
@@ -65,8 +65,8 @@ const Dock = {
   function tales(s) {
     return [
       tile("Saga", "sign:saga", () => { Story.isTab = Jubilee.isTab = false; Saga.open(); }, { calls: Saga.waiting() }),
-      tile("Story", "talker:OONA", () => Story.open()),
-      s.fair.event && tile("Event", `sign:toy${s.fair.event}`, () => { Jubilee.open(); Jubilee.center(); }, { calls: Jubilee.waiting() }),
+      tile("Story", "sign:story", () => Story.open()),
+      s.fair.event && tile("Event", "sign:jubilee", () => { Jubilee.open(); Jubilee.center(); }, { calls: Jubilee.waiting() }),
     ];
   }
   const chart = s => s.sea && tile("Chart", "sign:seachart", () => Sea.open(), { calls: Sea.waits() });

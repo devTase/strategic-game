@@ -2,7 +2,7 @@
 const CrownPass = {};
 {
   const pic = (name, props) => Panel.picture(name, props);
-  const FACES = { STUDY: "sign:study", RAISE: "site:TOWN_CENTER", SPEED: "sign:tools", WORK: "unit:VILLAGER", AWAY: "sign:moonwork", GEMS: "sign:gem", SAGA: "sign:sagaflag", FRAME: "sign:frameCROWN" };
+  const FACES = { STUDY: "sign:study", RAISE: "sign:town", SPEED: "sign:tools", WORK: "unit:VILLAGER", AWAY: "sign:moonwork", GEMS: "sign:gem", SAGA: "sign:sagaflag", FRAME: "sign:frameCROWN" };
   const rules = () => Realm.rules.pass, now = () => Realm.state.pass;
 
   const isActive = () => now().days > 0;

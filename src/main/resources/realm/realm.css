@@ -244,8 +244,8 @@ header { display: flex; align-items: center; font-variant-numeric: tabular-nums;
 /* A large army gets smaller pictures, so all of them are there. */
 .crowd:has(li:nth-child(25)) { gap: 4px; }
 .posts .crowd:has(li:nth-child(4)) { gap: 3px; } .posts .crowd:has(li:nth-child(4)) :is(.mini, canvas) { width: 30px; height: 30px; } .posts .crowd:has(li:nth-child(4)) .mini { padding: 0; } #chosen .posts { flex: 1 1 150px; min-width: 0; } #chosen .posts .stats { flex-wrap: wrap; gap: 4px 12px; } #chosen:has(.posts .lodged) .level p, #chosen:has(.posts .crowd) .level { display: none; }
-@media (min-width: 701px) { #chosen:has(.posts .lodged) .level { flex: 0 0 auto; } #chosen:has(.posts .crowd) .posts { min-width: 88px; } }
-@media (min-width: 701px) and (max-width: 1200px) { #chosen:has(.posts .crowd) .face { width: 64px; height: 64px; } }
+@media (min-width: 701px) { #chosen:has(.posts .lodged) .level { flex: 0 0 auto; } #chosen:has(.posts .lodged) .posts { min-width: 88px; } }
+@media (min-width: 701px) and (max-width: 1200px) { #chosen:has(.posts .lodged) .face { width: 64px; height: 64px; } }
 .crowd:has(li:nth-child(25)) :is(.mini, canvas) { width: 30px; height: 30px; }
 .crowd:has(li:nth-child(25)) .mini { padding: 0; }
 

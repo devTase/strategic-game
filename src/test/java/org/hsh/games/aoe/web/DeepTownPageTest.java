@@ -79,7 +79,7 @@ class DeepTownPageTest {
     @Test
     @DisplayName("Each building in 3D has a medal with a sign, but not the walls and the farms")
     void eachBuildingHasAMedal() throws IOException {
-        String signs = text("town3signs.js");
+        String signs = text("sitesigns.js").split("const PLAIN")[0];
         Set<Structure> without = EnumSet.of(Structure.FARM, Structure.WALL, Structure.GATE, Structure.SPIKES, Structure.BLACK_TOWER, Structure.RUIN);
         for (Structure structure : Structure.values()) {
             assertEquals(!without.contains(structure), signs.contains("\n    " + structure + ": ["), structure.name());

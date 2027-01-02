@@ -124,7 +124,7 @@ const Pictures = (() => {
     const [type, name, more, attire] = picture.split(":"), size = 128;
     canvas.width = canvas.height = size;
     g = canvas.getContext("2d");
-    if (type === "sign") { g.scale(size / 32, size / 32); SIGNS[name](); return; }
+    if (type === "sign") { g.scale(size / 32, size / 32); SIGNS[name](); Glyphs.calm(canvas, name); return; }
     if (type === "stuff") { g.scale(size / 32, size / 32); SIGNS[STUFF[name]](); return; }
     if (type === "door") {
       const chamber = Realm.rules.chambers[name] ?? name, sign = { FOES: "attack", HOARD: "chest", TRAP: "spikes", SPRING: "drop", SECRET: "unknown", TREASURE: "chest", BOSS: "skull" }[name], metal = name === "BOSS" ? "#c9453a" : name === "SECRET" ? "#9a72c8" : "#b98f3e";
@@ -162,7 +162,9 @@ const Pictures = (() => {
     const scale = size * .94 / Math.max(wide, tall), low = type === "site" ? Realm.rules.structures[name].size * 32 : isDen ? 22 : name === "TREE" ? 10 : 16;
     g.translate(size / 2, size / 2 + (tall / 2 - low) * scale); g.scale(scale, scale); g.drawImage(p.canvas, p.x, p.y, p.width, p.height); if (p.extra?.turn) Art.bow(g, ...p.extra.turn, .5, 0);
   }
-  return { paint, SIGNS, pen: { poly, oval, stroke, get g() { return g; } } };
+  /** People and buildings are pictures and no signs, so they only lose their loud colours. */
+  const show = (canvas, picture) => { paint(canvas, picture); if (/^(unit|hero|site|pet|growth):/.test(picture)) Glyphs.sober(canvas); };
+  return { paint: show, SIGNS, pen: { poly, oval, stroke, get g() { return g; } } };
 })();
 
 const Panel = (() => {
@@ -170,7 +172,7 @@ const Panel = (() => {
   const KEYS = ["Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B"], DELETE = 14;
   /** The buildings have four pages. */
   const HOMES = [["HOUSE", "MILL", "LUMBER_CAMP", "MINING_CAMP", "FARM", "HERO_HALL", "MARKET", "CHURCH", "TOWN_CENTER", "MONUMENT"], ["BARRACKS", "ARCHERY_RANGE", "STABLE", "WATCH_TOWER", "BLACKSMITH", "CASTLE", "SIEGE_WORKSHOP", "WALL", "GATE", "DOCK"], ["WELL", "SPIKES", "OIL_CAULDRON", "BALLISTA", "LIGHTHOUSE", "INFIRMARY", "BEACON"], ["GRANARY", "MUSEUM", "UNIVERSITY", "TAVERN", "TRAINING_YARD", "MENAGERIE", "TREASURY"]];
-  const PAGES = [["site:HOUSE", "Buildings for the town"], ["site:BARRACKS", "Buildings for war and sea"], ["site:WELL", "Buildings to protect the town"], ["site:GRANARY", "Buildings for stores, heroes and animals"], ["ornament:BLOSSOM_TREE", "Ornaments"]];
+  const PAGES = [["sign:town", "Buildings for the town"], ["sign:siteBARRACKS", "Buildings for war and sea"], ["sign:siteWATCH_TOWER", "Buildings to protect the town"], ["sign:siteGRANARY", "Buildings for stores, heroes and animals"], ["sign:beauty", "Ornaments"]];
   const CRAFTS = { BLADES: "attack", POINTS: "reach", MAIL: "armour", TOOLS: "tools", CARTS: "cart", WALLS: "walls" };
   const STUFF = ["food", "wood", "gold", "stone"];
   /** What the new kinds are for. */
@@ -209,7 +211,7 @@ const Panel = (() => {
     if (units.some(u => u.kind === "VILLAGER")) {
       if (!HOMES[page]) Ornaments.orders(put); else [...HOMES[page].map((name, i) => [name, i]), [ownFolk().seat, 13]].forEach(([name, i]) => {
         const rule = Realm.rules.structures[name], made = Realm.madeOf(name, age);
-        put(i, { picture: `site:${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, needs: Works.full(name), isFull: Boolean(Works.full(name)), isOn: Realm.ghost?.structure === name, act: () => Works.place(name) });
+        put(i, { picture: `sign:site${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, needs: Works.full(name), isFull: Boolean(Works.full(name)), isOn: Realm.ghost?.structure === name, act: () => Works.place(name) });
       });
       for (const [slot, by] of units.some(Main.isSoldier) ? [[12, 1]] : [[12, 1], [11, PAGES.length - 1]]) { const next = (page + by) % PAGES.length; put(slot, { picture: PAGES[next][0], label: PAGES[next][1], mark: by > 1 ? "‹" : "›", act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } }); }
     }

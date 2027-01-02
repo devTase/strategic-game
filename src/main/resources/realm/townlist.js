@@ -74,7 +74,7 @@ const TownList = {
   main(sites, target, isReady) {
     const lowest = Math.min(...sites.map(s => s.level)), label = Realm.madeOf(target.structure, Realm.state.age).label;
     return h("button", { class: "raise", disabled: !isReady, "aria-label": `Raise ${label}, level ${lowest}`, onclick: () => this.raise([target]) },
-      h("span", { class: "face" }, this.picture(`site:${target.structure}:${Realm.state.age}`), h("b", {}, lowest)),
+      h("span", { class: "face" }, this.picture(`sign:site${target.structure}`), h("b", {}, lowest)),
       h("span", { class: "text" }, h("span", { class: "name" }, label, sites.length > 1 && h("em", {}, `×${sites.length}`)), this.status(sites, target)));
   },
 
@@ -109,7 +109,7 @@ const TownList = {
     const next = Realm.rules.ages[age + 1], site = Realm.sites.get(step.site), isBusy = step.part != null;
     return h("li", { key: "step", class: `age ${isBusy ? "busy" : this.isStepReady() ? "ready" : step.hold[0] ? "held" : "poor"}` },
       h("button", { class: "raise", disabled: isBusy, onclick: () => this.advance() },
-        h("span", { class: "face" }, this.picture(`site:TOWN_CENTER:${age + 1}`), h("b", {}, site.level + 1)),
+        h("span", { class: "face" }, this.picture("sign:age"), h("b", {}, site.level + 1)),
         h("span", { class: "text" }, h("span", { class: "name" }, `Advance to the ${next.label}`), isBusy ? Panel.meter(step.part, true) : [this.price(next.price), step.hold[1] && h("small", { class: "why" }, step.hold[1])])),
       this.side(site));
   },
@@ -156,7 +156,7 @@ const TownList = {
   draw() {
     const box = document.getElementById("townlist"); if (!this.folded) this.read();
     box.hidden = this.isGone(); if (box.hidden) return;
-    patch(box, this.section("Buildings", "site:HOUSE", this.count(), this.tabs(), () => this.buildings()),
+    patch(box, this.section("Buildings", "sign:town", this.count(), this.tabs(), () => this.buildings()),
       this.section("Researches", "sign:study", StudyList.count(), StudyList.tools(), () => StudyList.body()));
   },
 };

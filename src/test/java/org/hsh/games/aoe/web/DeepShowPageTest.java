@@ -70,7 +70,7 @@ class DeepShowPageTest {
         String shoals = text("town3shoals.js");
         for (String show : List.of("swim(", "jump(", "gulls(", "\"WAVE\"")) assertTrue(shoals.contains(show), show);
         String signs = text("town3signs.js");
-        assertTrue(signs.contains("\n    FISH: ["), "a medal with a fish");
+        assertTrue(text("sitesigns.js").contains("\n    FISH: ["), "a medal with a fish");
         assertTrue(signs.contains("Realm.nodes.has(site.id)"), "a click on the medal finds the fish");
     }
 
