@@ -17,6 +17,7 @@ final class Rewards {
             case Order.TakeMedal o -> medal(o);
             case Order.TakeStep o -> step(o);
             case Order.BuyParcel o -> new Parcels(realm, lord).buy(o.parcel());
+            case Order.BuyLoad o -> new Parcels(realm, lord).buy(o.stuff(), o.load());
             case Order.Premium o -> new Passes(realm, lord).execute(o);
             case Order.Listen o -> realm.plots.listen(o.talk());
             case Order.Reign o -> realm.thrones.execute(lord, o);

@@ -3,8 +3,8 @@
 {
   const V = Voices, S = Sound.SOUNDS, { either, row, brass, knock, crowd } = Sound.parts;
   /** A tone that slides up and down like a voice in a cartoon. */
-  const slide = (c, o, t, f, to, len, level, type = "triangle") => V.tone(c, o, t, { f, to, type, len, level, rise: len * .12 });
-  const rustle = (c, o, t, count, level) => { for (let i = 0; i < count; i++) V.hiss(c, o, t + i * .035, { f: either(2600, 5200), q: 1.2, len: .06, level: level * either(.6, 1) }); };
+  const slide = (c, o, t, f, to, len, level, type = "sine") => V.tone(c, o, t, { f, to, type, len, level: level * .55, rise: len * .3 });
+  const rustle = (c, o, t, count, level) => { for (let i = 0; i < count; i++) V.hiss(c, o, t + i * .035, { f: either(2600, 5200), q: 1.2, len: .06, level: level * either(.3, .5), rise: .012 }); };
 
   Object.assign(S, {
     // The turnip
@@ -42,18 +42,18 @@
 
   /** One short tune for each event: the notes with their start and length in beats, the time of a beat, and who plays. */
   const TUNES = {
-    TABLE: [.15, "fiddle", [[74, 0, 1], [76, 1, 1], [78, 2, 1], [81, 3, 2], [78, 5, 1], [79, 6, 1], [76, 7, 1], [74, 8, 3]], [50, 57, 50, 57, 55, 57]],
-    MILESTONE: [.17, "flute", [[69, 0, 2], [74, 2, 1], [76, 3, 3], [78, 6, 1], [81, 7, 1], [86, 8, 3]], [50, 54, 57, 62, 57, 50]],
-    HAMMER: [.16, "pluck", [[62, 0, 1], [66, 1, 1], [69, 2, 2], [74, 4, 1], [73, 5, 1], [74, 6, 1], [78, 7, 3]], [38, 50, 45, 50, 38, 50]],
-    HORNS: [.18, "horn", [[62, 0, 2], [62, 2, 1], [69, 3, 3], [66, 6, 1], [69, 7, 1], [74, 8, 3]], [50, 50, 57, 57, 50, 50]],
-    LANTERNS: [.17, "flute", [[78, 0, 1], [76, 1, 1], [74, 2, 2], [71, 4, 1], [74, 5, 1], [76, 6, 2], [78, 8, 3]], [47, 54, 59, 52, 57, 50]],
-    LANCE: [.15, "brass", [[62, 0, 1], [62, 1, 1], [66, 2, 1], [69, 3, 2], [66, 5, 1], [69, 6, 2], [74, 8, 3]], [50, 50, 50, 57, 57, 50]],
+    TABLE: [.21, "felt", [[74, 0, 1], [76, 1, 1], [78, 2, 1], [81, 3, 2], [78, 5, 1], [79, 6, 1], [76, 7, 1], [74, 8, 3]], [50, 57, 50, 57, 55, 57]],
+    MILESTONE: [.23, "whistle", [[69, 0, 2], [74, 2, 1], [76, 3, 3], [78, 6, 1], [81, 7, 1], [86, 8, 3]], [50, 54, 57, 62, 57, 50]],
+    HAMMER: [.22, "felt", [[62, 0, 1], [66, 1, 1], [69, 2, 2], [74, 4, 1], [73, 5, 1], [74, 6, 1], [78, 7, 3]], [38, 50, 45, 50, 38, 50]],
+    HORNS: [.24, "warm", [[62, 0, 2], [62, 2, 1], [69, 3, 3], [66, 6, 1], [69, 7, 1], [74, 8, 3]], [50, 50, 57, 57, 50, 50]],
+    LANTERNS: [.23, "whistle", [[78, 0, 1], [76, 1, 1], [74, 2, 2], [71, 4, 1], [74, 5, 1], [76, 6, 2], [78, 8, 3]], [47, 54, 59, 52, 57, 50]],
+    LANCE: [.22, "warm", [[62, 0, 1], [62, 1, 1], [66, 2, 1], [69, 3, 2], [66, 5, 1], [69, 6, 2], [74, 8, 3]], [50, 50, 50, 57, 57, 50]],
   };
-  const LOUD = { fiddle: .075, flute: .11, pluck: .22, horn: .085, brass: .075 };
+  const LOUD = { felt: .1, whistle: .055, warm: .045 };
   for (const [event, [beat, voice, notes, low]] of Object.entries(TUNES)) S[`tune${event}`] = (c, o, t) => {
-    for (const [note, at, len] of notes) { if (voice === "brass") V.horn(c, o, t + at * beat, note, LOUD.brass, len * beat); else V[voice](c, o, t + at * beat, note, LOUD[voice], len * beat * (voice === "pluck" ? 2.4 : .95)); }
-    low.forEach((n, i) => V.pluck(c, o, t + i * 2 * beat, n, .15, .9)); for (let i = 0; i < 6; i++) V.drum(c, o, t + i * 2 * beat, i % 3 ? .07 : .15, 92);
-    if (event === "HAMMER") for (const i of [0, 4, 8]) V.metal(c, o, t + i * beat, { f: 1900, len: .3, level: .09 });
+    for (const [note, at, len] of notes) V[voice](c, o, t + at * beat, note, LOUD[voice], len * beat * (voice === "felt" ? 4 : .95));
+    low.forEach((n, i) => V.felt(c, o, t + i * 2 * beat, n, .07, 1.8)); for (const i of [0, 3]) V.deep(c, o, t + i * 2 * beat, .09);
+    if (event === "HAMMER") for (const i of [0, 4, 8]) V.metal(c, o, t + i * beat, { f: 1300, len: .3, level: .05 });
     crowd(c, o, t + .5, 1.5, .07);
   };
   /** The end of an event: the drums, then the place. */

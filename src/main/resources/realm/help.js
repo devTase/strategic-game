@@ -64,7 +64,7 @@ const Help = {
   /** Each setting is one line: its name, and what the player can choose. */
   settings(again) {
     const mute = h("button", { class: "mute", "aria-pressed": String(Sound.isOn), onclick: () => { Sound.toggle(); again(); } }, Sound.isOn ? "Sound on" : "Sound off");
-    const styles = [["LOFI", "Lofi"], ["FOLK", "Medieval"]].map(([id, label]) => [label, Music.style === id, () => { Music.style = id; again(); }]);
+    const styles = [["AMBIENT", "Ambient"], ["LOFI", "Lofi"], ["FOLK", "Medieval"]].map(([id, label]) => [label, Music.style === id, () => { Music.style = id; again(); }]);
     const tongues = [["pt", "Português"], ["en", "English"]].map(([id, label]) => [Words.keep(label), Words.language === id, () => Words.language !== id && Words.turn(id)]);
     return h("div", { class: "settings" }, this.volume("effects", "Sounds"), this.volume("music", "Music"),
       this.choice("Style of the music", styles), this.choice("Language", tongues), mute);

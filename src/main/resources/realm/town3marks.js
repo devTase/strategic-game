@@ -38,12 +38,12 @@
       this.chosen(); this.pictures(now); this.arrows(now); Sky.draw(g, width, height, now, seconds, MapView.camera, ratio, [], true);
       this.medals = Town3.Signs.draw(g, this.stage, now); this.bars(); for (const paint of Town3.guests.marks) paint(this, now); this.orders(now); this.ghost(); this.rally(now); this.list = this.list.filter(m => now - m.at < MARK_TIME);
     }
+    /** What has a model has its line in the 3D picture (town3outline.js). */
     chosen() {
       for (const id of Realm.selection) {
-        const unit = Realm.units.get(id), site = Realm.sites.get(id), node = Realm.nodes.get(id);
-        if (unit) { const wide = Figures.BODIES[unit.kind]?.wide ?? (Figures.MACHINES.has(unit.kind) ? 22 : Figures.RIDERS.has(unit.kind) ? 18 : 11); this.circle(unit.x, unit.y, wide / TILE); this.line(ringOf(unit.owner), 1.6); }
-        if (node) { this.circle(node.x + .5, node.y + .5, .6); this.line("#f0cf62", 1.6); }
-        if (site) { const rule = Realm.rules.structures[site.structure]; this.square(site.x, site.y, rule.size, .08); this.line(ringOf(site.owner), 1.8); if (site.built === 1) this.reach(site.structure, site.x, site.y, !Realm.isEnemy(0, site.owner)); }
+        const unit = Realm.units.get(id), site = Realm.sites.get(id);
+        if (unit && !Town3.hasModel(unit)) { const wide = Figures.BODIES[unit.kind]?.wide ?? (Figures.MACHINES.has(unit.kind) ? 22 : Figures.RIDERS.has(unit.kind) ? 18 : 11); this.circle(unit.x, unit.y, wide / TILE); this.line(ringOf(unit.owner), 1.6); }
+        if (site?.built === 1) this.reach(site.structure, site.x, site.y, !Realm.isEnemy(0, site.owner));
       }
     }
     /** How far a building shoots. */

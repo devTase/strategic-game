@@ -73,6 +73,40 @@ class ShopTest {
     }
 
     @Test
+    void aLoadGivesOneResourceForGems() {
+        lord.gems = 38;
+        assertEquals(Reply.OK, realm.execute(P, new Order.BuyLoad(Stuff.STONE, Load.WAGON)));
+        stock(0, 0, 0, 900);
+        assertEquals(10, lord.gems);
+        lord.age = Age.GUILDS;
+        assertEquals(Reply.OK, realm.execute(P, new Order.BuyLoad(Stuff.FOOD, Load.CART)));
+        assertEquals(Merchant.scaled(lord, 300), lord.stock[0]);
+        assertTrue(lord.stock[0] > 300, "a load grows with the age");
+        assertEquals(0, lord.gems);
+    }
+
+    @Test
+    void aLoadWithoutTheGemsIsRefused() {
+        lord.gems = 9;
+        assertEquals(Reply.no("You need 1 more gems."), realm.execute(P, new Order.BuyLoad(Stuff.WOOD, Load.CART)));
+        stock(0, 0, 0, 0);
+        assertEquals(9, lord.gems);
+        realm.remove(realm.centre(P));
+        lord.gems = 90;
+        assertEquals(Reply.no("You have no town center."), realm.execute(P, new Order.BuyLoad(Stuff.WOOD, Load.CART)));
+        assertEquals(90, lord.gems);
+    }
+
+    @Test
+    void aLargerLoadGivesMoreForEachGem() {
+        for (int i = 1; i < Load.values().length; i++) {
+            Load small = Load.values()[i - 1];
+            Load large = Load.values()[i];
+            assertTrue((double) large.amount / large.price > (double) small.amount / small.price, large.label);
+        }
+    }
+
+    @Test
     void theBeginnerPackGivesAllAtOnce() {
         lord.age = Age.GUILDS;
         realm.centre(P).level = 9;

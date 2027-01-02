@@ -51,8 +51,15 @@ class FairTest extends FairScene {
     void aTownThatHasFallenHasNoEvent() {
         begin(Jubilee.TABLE);
         assertFalse(((List<?>) view(realm).get("toys")).isEmpty());
+        fair().played.add(new Toy.Played(1, 1, Jubilee.TABLE, 0, 0, true, 0, 20, 0));
+        fair().farewell = new Fair.Farewell(1, Jubilee.TABLE, 1, 21, 100, 5, false, false);
+        Map<?, ?> before = view(realm);
+        assertNotNull(before.get("farewell"));
+        assertFalse(((List<?>) before.get("played")).isEmpty());
+        assertTrue(before.containsKey("points"));
         lord.isFallen = true;
         Map<?, ?> view = view(realm);
+        assertFalse(view.containsKey("points"));
         assertNull(view.get("event"));
         assertNull(view.get("farewell"));
         assertEquals(List.of(), view.get("toys"));

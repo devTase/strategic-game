@@ -58,7 +58,7 @@
     }
     m.turn(0); m.box(-half, KEEP - .1, z - half, half, KEEP, z + half, "STONE", { colour: [.7, .67, .6] });
     for (const a of SIDES) for (const b of SIDES) turret(m, step, a * half, z + b * half, .62, KEEP + 2.6, stoneOf(step));
-    m.turn(0, 0, 0, z); pyramid(m, half - .25, KEEP + .1, 2.9, { roof: "SLATE", straw: LEAD }); m.turn(0); flag(m, 0, z, KEEP + 2.6, 4.4); m.vent(-1.2, KEEP + 1.2, z - 1.2, 1.1);
+    m.turn(0, 0, 0, z); pyramid(m, half - .25, KEEP + .1, 2.9, { roof: "SLATE", straw: LEAD }); m.turn(0); flag(m, 0, z, KEEP + 2.6, 4.4);
   }
   /** Two dark openings below one stone. */
   function window(m, x, y, z) { for (const s of SIDES) m.pane(x + s * .19 - .13, y, z - .05, x + s * .19 + .13, y + 1.25, z + .02); m.box(x - .42, y + 1.25, z - .02, x + .42, y + 1.42, z + .1, "STONE", { colour: PALE }).box(x - .42, y - .14, z - .02, x + .42, y, z + .1, "STONE", { colour: PALE }); }

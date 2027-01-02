@@ -24,7 +24,7 @@ const War3 = { stage: null };
 
   /** What paints on a canvas. A canvas has only one, so a view keeps its own for all its pictures. */
   function engineOf(canvas, onLost) {
-    const one = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    const one = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" });
     Object.assign(one, { toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: LIGHT }); Object.assign(one.shadowMap, { enabled: true, type: THREE.PCFShadowMap });
     canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); onLost(); }); return one;
   }

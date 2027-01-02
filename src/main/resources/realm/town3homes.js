@@ -112,7 +112,7 @@
     const x = 1.45 + (look === 1 ? .12 : 0), z = 1.9 + (look === 2 ? .15 : 0), eave = 1.75 + step * .16, ridge = eave + 1.95 - step * .06, body = { x, z, eave, ridge, style };
     walls(m, body); roof(m, { ...body, over: .5, out: .38, isCrossed: step < 2 && look === 0 });
     const turn = 90; door(m, -.35, style.baseHigh * .6, x + .03, { turn, high: Math.min(1.7, eave - style.baseHigh * .6 - .2), wide: .8 }); shutter(m, .95, eave - .95, x + .02, turn, .42); shutter(m, .0, eave - .75, z + .02, 0, .42); shutter(m, .4, eave - .95, x + .02, -90, .42);
-    chimney(m, step, z, eave, ridge);
+    if (look !== 1) chimney(m, step, z, eave, ridge);
     [() => { Things.logs(m, -1.9, .4, 1.3, 3, 0, .09); Things.barrel(m, 1.9, 1.75, .8); }, () => { Things.fence(m, -2.3, 2.3, 2.3, 2.35, .7); Things.sack(m, 1.9, .9, .26); Things.basket(m, 2, 1.5, [.42, .5, .16], .26); }, () => { Things.hay(m, -1.55, 2.05, .42); Things.barrel(m, 1.95, -1.6, .8); Things.logs(m, 1.95, -.9, .9, 2, 0, .09); }][look](); return m.geometry();
   }
 

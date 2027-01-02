@@ -164,7 +164,7 @@ const ClanFight = {};
   Object.assign(Sound.SOUNDS, {
     warhorn: (c, o, t) => { V.horn(c, o, t, 38, .1, .5); V.horn(c, o, t, 45, .08, .5); V.horn(c, o, t + .5, 45, .1, 1.2); V.horn(c, o, t + .5, 50, .08, 1.2); V.drum(c, o, t, .24); V.drum(c, o, t + .5, .3); },
     heave: (c, o, t) => { V.growl(c, o, t, { f: 58, len: 1.3, level: .26 }); V.hiss(c, o, t, { f: 180, to: 420, q: 1, len: 1.4, level: .2, rise: 1.1 }); },
-    quake: (c, o, t) => { V.tone(c, o, t, { f: 84, to: 30, len: .9, level: .5 }); V.hiss(c, o, t, { f: 260, to: 90, q: .7, len: .9, level: .5, rise: .004 }); for (let i = 0; i < 5; i++) V.hiss(c, o, t + .12 + i * .1, { f: 900 - i * 110, q: 2, len: .1, level: .16 }); },
+    quake: (c, o, t) => { V.tone(c, o, t, { f: 84, to: 30, len: .9, level: .32 }); V.hiss(c, o, t, { f: 260, to: 90, q: .7, len: .9, level: .3, rise: .02 }); for (let i = 0; i < 5; i++) V.hiss(c, o, t + .12 + i * .1, { f: 900 - i * 110, q: 2, len: .1, level: .16 }); },
     gurgle: (c, o, t) => { for (let i = 0; i < 6; i++) V.tone(c, o, t + i * .13, { f: 110 + i % 3 * 40, to: 210 + i * 26, len: .12, level: .14 }); V.growl(c, o, t, { f: 72, len: 1, level: .15 }); },
     surge: (c, o, t) => { V.hiss(c, o, t, { f: 420, to: 1500, q: .7, len: .7, level: .4, rise: .03 }); V.tone(c, o, t, { f: 120, to: 46, len: .4, level: .36 }); V.hiss(c, o, t + .16, { f: 3200, to: 1800, q: 1.2, len: .5, level: .1, rise: .1 }); },
     flutter: (c, o, t) => { for (let i = 0; i < 12; i++) V.hiss(c, o, t + i * .07 * (1 - i * .022), { f: 520 + i * 60, q: 1.3, len: .06, level: .3 + i * .03 }); V.tone(c, o, t, { f: 420, to: 960, type: "triangle", len: 1, level: .1, rise: .7 }); },

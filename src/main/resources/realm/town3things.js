@@ -33,6 +33,8 @@
   const BASTION = 11;
   /** Trees and herbs grow there, so these places change with the seasons. */
   const GREEN = new Set(["GREAT_OAK", "VILLAGE_GREEN", "MENAGERIE", "INFIRMARY"]);
+  /** So many of the houses have a fire now. The smith always has one. */
+  const LIT = .4;
   const PLAIN = new Set(Object.keys(FORMS));
 
   // --- All things of one form are one drawing
@@ -107,13 +109,13 @@
     }
     /** Smoke from the fire in the house, and more of it from a house that burns. */
     smoke(site, group, one, hurt) {
-      if (site.built < 1) return; this.breathe(group, one);
+      if (site.built < 1) return; this.breathe(group, one, site.structure === "BLACKSMITH" || one.seed < LIT);
       if (hurt > .5) for (let i = 0; i < 2; i++) this.vents.push({ x: one.x + (i - .5) * 4, y: one.y + group.high * .45, z: one.z + (one.seed - .5) * 5, size: 1.5 + hurt, kind: 1, seed: one.seed + i * .3 });
     }
-    /** The smoke and the fire that belong to a form. */
-    breathe({ geometry }, one) {
+    /** The smoke and the fire that belong to a form. Without a fire in the house there is no smoke, but torches burn. */
+    breathe({ geometry }, one, isLit = true) {
       const k = one.size ?? 1, c = Math.cos(one.turn) * k, s = Math.sin(one.turn) * k;
-      for (const [x, y, z, size, kind] of geometry.userData.vents) this.vents.push({ x: one.x + c * x + s * z, y: one.y + y * k, z: one.z + c * z - s * x, size: size * k, kind, seed: one.seed });
+      for (const [x, y, z, size, kind] of geometry.userData.vents) if (kind || isLit) this.vents.push({ x: one.x + c * x + s * z, y: one.y + y * k, z: one.z + c * z - s * x, size: size * k, kind, seed: one.seed });
     }
     addNode(node) {
       if (node.growth === "MEAT") { this.meat.push(node); return; } const form = PLAIN.has(node.growth) ? node.growth : "DEN", look = lookOf(node), at = this.place(node.x + .5, node.y + .5), full = Realm.rules.growths?.[node.growth]?.amount, size = full ? .6 + .4 * Math.min(1, node.amount / full) : 1; if (form === "FISH") at.y = -1.75;

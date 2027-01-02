@@ -116,5 +116,5 @@
     return material;
   }
 
-  Object.assign(War3, { crowd, shadow });
+  Object.assign(War3, { crowd, shadow, moves: { MOVE, PLACE } });
 }

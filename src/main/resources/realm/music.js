@@ -46,7 +46,7 @@ const Music = (() => {
       B: ["Am Em F Em Am Dm F Em", "c4 A4|B6 z2|A2 F2 C4|E8|z4 A4|F4 D4|C2 F2 A4|z4 E4"] },
   };
   /** A town in peace has some time without music. */
-  const REST = { FOLK: [9, 22], LOFI: [2, 5] }, KEY = "realm-music", FORMS = { PEACE: "AABA", BATTLE: "AABB", NIGHT: "AABB", BOSS: "AABB", DUNGEON: "AB", ARENA: "AABB" };
+  const REST = { FOLK: [9, 22], LOFI: [2, 5], AMBIENT: [5, 14] }, KEY = "realm-tunes", FORMS = { PEACE: "AABA", BATTLE: "AABB", NIGHT: "AABB", BOSS: "AABB", DUNGEON: "AB", ARENA: "AABB" };
   const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
   /** The bars of a part: the chord, and the notes with their place and length in eighths. */
@@ -88,6 +88,7 @@ const Music = (() => {
   /** Plays one bar. `turn` is the number of the part in this tune, and `age` goes from 0 to 9. */
   function bar(c, out, start, tune, parts, how) {
     if (tune.style === "LOFI") { lofi(c, out, start, tune, parts, how); return; }
+    if (tune.style === "AMBIENT") { Ambient.bar(c, out, start, tune, parts, how); return; }
     const { chord: [root, third, fifth], notes, length } = parts, { mood, turn, index, age, isLast } = how;
     const step = tune.beat, isLoud = mood === "BATTLE" || mood === "BOSS" || mood === "ARENA" || mood === "NIGHT", at = x => start + x * step + Math.random() * .008;
     const lead = (voice, shift, level, long = 1) => { for (const n of notes) voice(c, out, at(n.at), n.note + shift, near(level) * (n.at === 0 ? 1.12 : 1), n.eighths * step * long); };
@@ -127,8 +128,8 @@ const Music = (() => {
   // --- What plays now
 
   /** The music looks this far into the future, in seconds. */
-  const AHEAD = .8, TICK = 250, CALM = 9000;
-  let song = null, before = null, rest = 0, foughtAt = -1e9, isBossFight = false, list = [], nature = 0, held = null, style = localStorage.getItem(KEY) ?? "LOFI";
+  const AHEAD = .8, TICK = 250, CALM = 14000;
+  let song = null, before = null, rest = 0, foughtAt = -1e9, isBossFight = false, list = [], held = null, style = localStorage.getItem(KEY) ?? "AMBIENT";
 
   /** True if somebody fights with one of the own people. A hunt and one wolf are not a battle. */
   function listen(now) {
@@ -152,7 +153,8 @@ const Music = (() => {
 
   /** The tunes of a mood in a new order each time, so none comes two times before the others. */
   function choose(wish) {
-    const all = Object.keys(TUNES).filter(name => (wish !== "PEACE" || (TUNES[name].style ?? "FOLK") === style) && TUNES[name].mood === (wish === "ARENA" ? "BATTLE" : wish) && (wish !== "ARENA" || TUNES[name].meter === 6));
+    const fits = (own = "FOLK") => own === style || wish !== "PEACE" && own !== "AMBIENT" && style !== "AMBIENT";
+    const all = Object.keys(TUNES).filter(name => fits(TUNES[name].style) && TUNES[name].mood === (wish === "ARENA" ? "BATTLE" : wish) && (wish !== "ARENA" || TUNES[name].meter === 6));
     let next = list.find(name => all.includes(name) && (name !== before || all.length === 1));
     if (!next) { list = [...list.filter(name => !all.includes(name)), ...all.sort(() => Math.random() - .5)]; next = list.find(name => all.includes(name) && (name !== before || all.length === 1)); }
     list.splice(list.indexOf(next), 1); before = next;
@@ -170,21 +172,21 @@ const Music = (() => {
   /** In a pause the music waits, and then the same tune goes on. */
   function wait() { if (song) { const { mood, tune, bars, index } = song; held = { mood, tune, bars, index: Math.max(0, index - 1) }; stop(.5); } }
   function begin({ context, out }, wish) {
-    const old = held?.mood === wish ? held : null, tune = old?.tune ?? TUNES[choose(wish)], gain = context.createGain(), tape = tune.style === "LOFI" ? V.tape(context, gain) : null; gain.connect(out);
+    const old = held?.mood === wish ? held : null, tune = old?.tune ?? TUNES[choose(wish)], gain = context.createGain(), tape = { LOFI: V.tape, AMBIENT: V.haze }[tune.style]?.(context, gain) ?? null; gain.connect(out);
     const bars = old?.bars ?? [...FORMS[wish]].flatMap((part, turn) => read(tune, tune[part]).map(b => ({ ...b, turn })));
     held = null; song = { context, gain, tape, out: tape?.into ?? gain, tune, mood: wish, bars, index: old?.index ?? 0, at: context.currentTime + .15 };
   }
 
   function tick() {
     const now = performance.now();
-    if (!Realm.state || document.hidden) { stop(.6); Sound.rain(0); return; }
+    if (!Realm.state || document.hidden) { stop(.6); Sound.rain(0); Nature.tick(0, null); return; }
     pour();
-    if (!Realm.state.speed) { wait(); return; }
-    listen(now); sing(now);
+    if (!Realm.state.speed) { wait(); Nature.tick(now, null); return; }
+    listen(now); Nature.tick(now, outdoors(), now - foughtAt < CALM);
     const stage = Sound.stage;
     if (!stage) { stop(.6); return; }
     const wish = mood(now);
-    if (song && song.mood !== wish) { stop(wish === "PEACE" ? 3 : 1); rest = wish === "PEACE" ? now + 4000 : 0; }
+    if (song && song.mood !== wish) { stop((wish === "PEACE" ? 3 : 1) * (song.tune.style === "AMBIENT" ? 2.4 : 1)); rest = wish === "PEACE" ? now + 4000 : 0; }
     if (!song) { if (wish !== "PEACE" || held || now >= rest) begin(stage, wish); return; }
     // The page was busy for some time, so the music goes on from here.
     if (song.at < stage.context.currentTime) song.at = stage.context.currentTime + .05;
@@ -193,7 +195,7 @@ const Music = (() => {
       bar(stage.context, song.out, song.at, tune, b, { mood: wish, turn: b.turn, index, age: Realm.state.age, isLast });
       song.at += b.length * tune.beat; song.index++;
       if (song.index < bars.length) continue;
-      const { at } = song, long = at - stage.context.currentTime + 3, [least, most] = REST[style]; leave(long);
+      const { at } = song, long = at - stage.context.currentTime + (tune.style === "AMBIENT" ? 9 : 3), [least, most] = REST[style]; leave(long);
       if (wish === "PEACE") { song = null; rest = now + (long + least + Math.random() * (most - least)) * 1000; }
       else { begin(stage, wish); song.at = at; }
     }
@@ -205,23 +207,10 @@ const Music = (() => {
     Sound.rain(!isWet || !speed || Warfield.isOpen || Dungeon.isOpen && Realm.state.delve ? 0 : weather === "STORM" ? 1 : .7);
   }
 
-  /** Birds in the trees, waves at the coast and drops of water below the ground. */
-  function sing(now) {
-    if (now < nature) return;
-    nature = now + 1400 + Math.random() * 3600;
-    if (Dungeon.isOpen && Realm.state.delve) { Sound.hit("drip", .4 + Math.random() * .6, Math.random() * 2 - 1); return; }
-    if (now - foughtAt < CALM || !Realm.state.speed || Arena.isOpen || Warfield.isOpen) return;
-    const { weather, id } = Realm.state.season;
-    if (weather === "RAIN" || weather === "STORM") return;
-    if (weather === "SNOW" || id === "WINTER" && Math.random() < .3) { Sound.hit("gust", .5 + Math.random() * .5, Math.random() * 2 - 1); return; }
-    const [x, y] = MapView.toMap(innerWidth / 2, innerHeight / 2), n = Realm.rules.size; let trees = 0, water = 0;
-    for (let i = 0; i < 24; i++) {
-      const a = x + (Math.random() - .5) * 18 | 0, b = y + (Math.random() - .5) * 18 | 0;
-      if (a < 0 || b < 0 || a >= n || b >= n || !Realm.explored[b * n + a]) continue;
-      if (Realm.nodeAt(a, b)?.growth === "TREE") trees++; else if ("ow".includes(Ground.codeAt(a, b))) water++;
-    }
-    if (water > 3 && Math.random() < .7) Sound.hit("wave", Math.min(1, water / 12), Math.random() - .5);
-    else if (trees && id !== "WINTER" && Math.random() < .3 + trees / 12) Sound.hit("bird", .5 + Math.random() * .5, Math.random() * 2 - 1);
+  /** Where the land can be heard. */
+  function outdoors() {
+    if (!Realm.state.speed || Warfield.isOpen || Arena.isOpen) return null;
+    return Dungeon.isOpen && Realm.state.delve ? "DEEP" : "LAND";
   }
 
   setInterval(tick, TICK);

@@ -25,13 +25,13 @@ const Topbar = {};
 
   function good(s, amount, i) {
     const name = STUFF[i][0].toUpperCase() + STUFF[i].slice(1);
-    return h("div", { class: "stuff", title: `${name}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, pic(`stuff:${i}`), h("b", {}, s.isAdmin ? "∞" : number(amount)), h("small", {}, s.workers[i] || ""),
+    return h("button", { class: "stuff", key: name, onclick: () => Shop.open("GOODS", i), title: `${name}. ${i ? "Villagers" : "Villagers and boats"}: ${s.workers[i]}` }, pic(`stuff:${i}`), h("b", {}, s.isAdmin ? "∞" : number(amount)), h("small", {}, s.workers[i] || ""),
       !s.isAdmin && signs[i] > 0 && h("em", { key: round, "aria-hidden": "true" }, `+${number(signs[i])}`));
   }
   function stock(s) {
     return h("div", { class: "plate stock", key: "stock" }, s.stock.map((amount, i) => good(s, amount, i)),
       h("div", { class: `stuff ${s.people >= s.room ? "short" : ""}`, title: "People and room for people" }, pic("sign:people"), h("b", {}, s.isAdmin ? s.people : `${s.people}/${s.room}`)),
-      h("button", { class: "stuff", key: "gems", title: "Gems. Open your heroes (Y)", onclick: () => Hall.open() }, pic("sign:gem"), h("b", {}, s.isAdmin ? "∞" : number(s.gems))));
+      h("button", { class: "stuff", key: "gems", title: "Gems. Open the shop", onclick: () => Shop.open("GEMS") }, pic("sign:gem"), h("b", {}, s.isAdmin ? "∞" : number(s.gems))));
   }
 
   /** A phone has one button that goes through all speeds. */

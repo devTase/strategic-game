@@ -84,7 +84,7 @@
     put(unit, seconds, now) {
       const { things } = this, isShip = unit.kind in SHIPS, at = things.place(unit.x, unit.y); if (!things.isNear(at)) return; const wish = Town3.wayOf(unit.heading), old = this.ways.get(unit.id) ?? wish, turn = old + War3.shortTurn(wish - old) * Math.min(1, seconds * (isShip ? 2.5 : 6)); this.ways.set(unit.id, turn);
       const name = unit.kind === "CART" && unit.amount > 0 ? "FULL_CART" : unit.kind, group = things.group(`unit ${name}`, () => { const m = new Town3.Mason(5); FORMS[name](m); return m.geometry(); }), beat = now / 1000 + unit.id; this.groups.add(group); if (isShip) at.y = WATER + Math.sin(beat * 1.1) * .12;
-      group.list.push({ ...at, turn: Math.PI / 2 - turn, built: 1, hurt: 0, seed: unit.id % 97 / 97, team: things.teamOf(unit.owner), roll: isShip ? Math.sin(beat * .9) * .035 : 0 });
+      group.list.push({ ...at, unit, turn: Math.PI / 2 - turn, built: 1, hurt: 0, seed: unit.id % 97 / 97, team: things.teamOf(unit.owner), roll: isShip ? Math.sin(beat * .9) * .035 : 0 });
     }
   }
   Object.assign(Town3, { Fleet, hasModel: unit => Town3.Folk.has(unit) || Fleet.has(unit) });

@@ -25,7 +25,7 @@ const Voices = (() => {
   }
 
   /** Comes in `rise` seconds and then fades away. */
-  function fade(c, out, at, len, level, rise = .002) {
+  function fade(c, out, at, len, level, rise = .006) {
     const gain = c.createGain(); gain.gain.value = 0;
     gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(level, at + rise); gain.gain.exponentialRampToValueAtTime(level / 900, at + Math.max(len, rise + .01));
     gain.connect(out);
@@ -56,20 +56,20 @@ const Voices = (() => {
   }
   /** A deep voice of an animal: a rough tone through a throat that opens and closes. */
   function growl(c, out, at, { f, len, level }) {
-    const wave = c.createOscillator(), rough = c.createOscillator(), depth = c.createGain(), throat = c.createBiquadFilter(), [gain, end] = hold(c, out, at, len * .55, level, len * .18, len * .45);
+    const wave = c.createOscillator(), rough = c.createOscillator(), depth = c.createGain(), throat = c.createBiquadFilter(), [gain, end] = hold(c, out, at, len * .55, level * .62, len * .24, len * .45);
     wave.type = "sawtooth"; wave.frequency.setValueAtTime(f * .8, at); wave.frequency.linearRampToValueAtTime(f * 1.25, at + len * .3); wave.frequency.linearRampToValueAtTime(f * .55, end);
     rough.type = "square"; rough.frequency.value = 27; depth.gain.value = f * .3; rough.connect(depth).connect(wave.frequency);
     throat.type = "lowpass"; throat.Q.value = 5; throat.frequency.setValueAtTime(240, at); throat.frequency.linearRampToValueAtTime(950, at + len * .35); throat.frequency.linearRampToValueAtTime(200, end);
     wave.connect(throat).connect(gain);
     for (const x of [wave, rough]) { x.start(at); x.stop(end); }
-    hiss(c, out, at, { f: 420, to: 180, q: .8, len: len * 1.1, level: level * .8, rise: len * .25 });
+    hiss(c, out, at, { f: 420, to: 180, q: .8, len: len * 1.1, level: level * .5, rise: len * .25 });
   }
   /** A plate or a blade: tones that do not agree. The high ones end first. */
   function metal(c, out, at, { f, len, level }) {
-    [[1, 1], [1.48, .8], [2.26, .55], [3.11, .4], [4.27, .22]].forEach(([k, part]) => tone(c, out, at, { f: f * k, len: len * part, level: level * part * .5 }));
+    [[1, 1], [1.48, .6], [2.26, .24], [3.11, .08]].forEach(([k, part]) => tone(c, out, at, { f: f * k * .8, len: len * part, level: level * part * .36 }));
   }
   function bell(c, out, at, { f, len, level }) {
-    [[.5, .5, 1], [1, 1, .8], [1.19, .5, .55], [1.5, .35, .5], [2, .6, .45], [2.74, .3, .25], [4.1, .18, .12]].forEach(([k, part, long]) => tone(c, out, at, { f: f * k, len: len * long, level: level * part * .4 }));
+    [[.5, .7, 1], [1, 1, .8], [1.19, .22, .5], [1.5, .2, .5], [2, .22, .4]].forEach(([k, part, long]) => tone(c, out, at, { f: f * k, len: len * long * 1.2, level: level * part * .36, rise: .02 }));
   }
 
   /** A string that somebody plucks (Karplus and Strong): the shape of the string goes round and becomes softer each time. */
@@ -114,8 +114,8 @@ const Voices = (() => {
     for (const k of [.9985, 1.0015]) { const wave = c.createOscillator(); wave.type = "sawtooth"; wave.frequency.value = f * k; shake(c, wave, at, end, f, .005, .35); wave.connect(body); wave.start(at); wave.stop(end); }
   }
   function horn(c, out, at, note, level, len) {
-    const f = pitch(note), [gain, end] = hold(c, out, at, len * .86, level, .05, .14), body = c.createBiquadFilter();
-    body.type = "lowpass"; body.Q.value = 1.2; body.frequency.setValueAtTime(f * 1.2, at); body.frequency.linearRampToValueAtTime(f * 4.2, at + .09); body.frequency.linearRampToValueAtTime(f * 2.4, end); body.connect(gain);
+    const f = pitch(note), [gain, end] = hold(c, out, at, len * .86, level * .7, .11, .3), body = c.createBiquadFilter();
+    body.type = "lowpass"; body.Q.value = 1.2; body.frequency.setValueAtTime(f * 1.2, at); body.frequency.linearRampToValueAtTime(f * 2.8, at + .18); body.frequency.linearRampToValueAtTime(f * 2.4, end); body.connect(gain);
     for (const [k, type] of [[1, "sawtooth"], [1.003, "sawtooth"], [.5, "triangle"]]) { const wave = c.createOscillator(); wave.type = type; wave.frequency.setValueAtTime(f * k * .97, at); wave.frequency.linearRampToValueAtTime(f * k, at + .06); wave.connect(body); wave.start(at); wave.stop(end); }
   }
   /** The low string of a hurdy-gurdy, which never stops. */
@@ -125,8 +125,8 @@ const Voices = (() => {
     for (const k of [1, 1.004, 1.5]) { const wave = c.createOscillator(); wave.type = "sawtooth"; wave.frequency.value = pitch(note) * k; wave.connect(body); wave.start(at); wave.stop(end); }
   }
   function drum(c, out, at, level, f = 78) {
-    tone(c, out, at, { f: f * 2.1, to: f, len: .42, level });
-    hiss(c, out, at, { f: 900, type: "lowpass", len: .05, level: level * .5 });
+    tone(c, out, at, { f: f * 1.9, to: f, len: .5, level: level * .7, rise: .01 });
+    hiss(c, out, at, { f: 500, type: "lowpass", len: .07, level: level * .24 });
   }
   function rattle(c, out, at, level) { hiss(c, out, at, { f: 7800, q: 1.4, len: .07, level }); }
 
@@ -179,5 +179,5 @@ const Voices = (() => {
     return { into: soft, end(at) { for (const x of ends) x.stop(at); } };
   }
 
-  return { keys, bass, rain, tape, pitch, hall, tone, hiss, growl, metal, bell, pluck, flute, fiddle, horn, drone, drum, rattle };
+  return { noise, endless, keys, bass, rain, tape, pitch, hall, tone, hiss, growl, metal, bell, pluck, flute, fiddle, horn, drone, drum, rattle };
 })();

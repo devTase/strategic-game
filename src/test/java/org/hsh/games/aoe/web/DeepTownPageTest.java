@@ -51,6 +51,23 @@ class DeepTownPageTest {
     }
 
     @Test
+    @DisplayName("What the player chose has a line around its own form in 3D, and no circle")
+    void theChosenThingHasALineAroundItsForm() throws IOException {
+        assertTrue(text("war3.js").contains("stencil: true"), "the line needs the stencil");
+        assertTrue(text("town3stage.js").contains("this.outline.things(this)"));
+        assertTrue(text("town3folk.js").contains("this.outline?.person("));
+        assertTrue(line("town3marks.js", "this.circle(unit.x").contains("!Town3.hasModel(unit)"), "only a picture without a model keeps its circle");
+        assertFalse(text("town3marks.js").contains("this.square(site.x"));
+    }
+
+    @Test
+    @DisplayName("Smoke comes from some houses only, and never from the castle")
+    void onlySomeHousesHaveSmoke() throws IOException {
+        assertTrue(line("town3things.js", "this.breathe(group, one, ").contains("one.seed < LIT"));
+        for (String line : text("town3castle.js").lines().filter(l -> l.contains("m.vent(")).toList()) assertTrue(line.contains(", .32, 1)"), "only torches");
+    }
+
+    @Test
     @DisplayName("The night of the red moon has its own light in 3D, and nothing lies over the town")
     void theRedNightDoesNotHideTheTown() throws IOException {
         assertTrue(line("town3marks.js", "Sky.draw(").contains("ratio, [], true)"), "the canvas above the town stays clear");

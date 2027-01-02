@@ -2,7 +2,7 @@
 /* The town in 3D. This small file is always there. It loads the other files only when the player wants the 3D view, and the 2D map goes on if something does not work. */
 const Town3 = { stage: null };
 {
-  const PARTS = ["town3mason.js", "town3paint.js", "town3homes.js", "town3walls.js", "town3gate.js", "town3castle.js", "town3works.js", "town3great.js", "town3yards.js", "town3land.js", "town3auras.js", "town3show.js", "town3powers.js", "town3names.js", "town3throne.js", "town3camps.js", "town3tales.js", "town3story.js", "town3charms.js", "town3statues.js", "town3far.js", "town3toys.js", "town3shoals.js", "town3things.js", "town3air.js", "town3beasts.js", "town3folk.js", "town3watch.js", "town3fleet.js", "town3lens.js", "town3signs.js", "town3marks.js", "town3stage.js"], KEY = "realm-town-view";
+  const PARTS = ["town3mason.js", "town3paint.js", "town3homes.js", "town3walls.js", "town3gate.js", "town3castle.js", "town3works.js", "town3great.js", "town3yards.js", "town3land.js", "town3auras.js", "town3show.js", "town3powers.js", "town3names.js", "town3throne.js", "town3camps.js", "town3tales.js", "town3story.js", "town3charms.js", "town3statues.js", "town3far.js", "town3toys.js", "town3shoals.js", "town3things.js", "town3air.js", "town3beasts.js", "town3folk.js", "town3watch.js", "town3fleet.js", "town3outline.js", "town3lens.js", "town3signs.js", "town3marks.js", "town3stage.js"], KEY = "realm-town-view";
   /** A drag of this many pixels turns the camera by one radian, and a tilt is in degrees for each pixel. */
   const TURN = 260, TILT = .22;
   const flat = { ...MapView }, canvas = document.createElement("canvas"), loaded = new Set();

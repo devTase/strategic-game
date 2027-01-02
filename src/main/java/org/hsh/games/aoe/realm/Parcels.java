@@ -43,6 +43,15 @@ final class Parcels {
         return Reply.OK;
     }
 
+    /** A load is there at all times, and it grows with the age as a pack does. */
+    Reply buy(Stuff stuff, Load load) {
+        if (realm.centre(lord.id) == null) return Reply.no("You have no town center.");
+        if (lord.gems < load.price) return Reply.no("You need " + (load.price - lord.gems) + " more gems.");
+        lord.gems -= load.price;
+        lord.refund(Price.only(stuff, Merchant.scaled(lord, load.amount)));
+        return Reply.OK;
+    }
+
     /** Null if the player can buy this pack now. The price is not a part of this. */
     private String obstacle(Parcel parcel) {
         if (realm.centre(lord.id) == null) return "You have no town center.";
@@ -125,6 +134,7 @@ final class Parcels {
             one.put("hold", obstacle);
             packs.add(one);
         }
-        return Map.of("packs", packs, "soldier", soldier(), "masons", Math.max(0, shop.masonsUntil - realm.ticks()));
+        List<Object> loads = Arrays.stream(Load.values()).map(l -> (Object) List.of(l, l.label, l.price, Merchant.scaled(lord, l.amount))).toList();
+        return Map.of("packs", packs, "loads", loads, "soldier", soldier(), "masons", Math.max(0, shop.masonsUntil - realm.ticks()));
     }
 }

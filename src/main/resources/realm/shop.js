@@ -3,11 +3,12 @@ const Shop = { isOpen: false };
 {
   const box = document.getElementById("shop"), pic = (name, props) => Panel.picture(name, props);
   const number = n => n.toLocaleString("en-US"), euros = cents => `${(cents / 100).toFixed(2)} €`;
-  const TABS = [["PASS", "Crown Pass", () => CrownPass.body()], ["PACKS", "Packs", packs], ["GEMS", "Gems", gems]];
-  let tab = "PASS";
+  const TABS = [["PASS", "Crown Pass", () => CrownPass.body()], ["PACKS", "Packs", packs], ["GOODS", "Resources", goods], ["GEMS", "Gems", gems]];
+  /** `wish` is the resource that the player clicked, which stands first. */
+  let tab = "PASS", wish = 0;
 
   /** Without a tab the one from before opens again. */
-  function open(id = tab) { Books.close(); tab = id; Shop.isOpen = true; box.hidden = false; draw(); box.querySelector("[aria-selected=true]").focus(); }
+  function open(id = tab, stuff = wish) { Books.close(); tab = id; wish = stuff; Shop.isOpen = true; box.hidden = false; draw(); box.querySelector("[aria-selected=true]").focus(); }
   function close() { Shop.isOpen = false; box.hidden = true; }
   async function buy(...order) { if (await Main.order(...order)) Sound.play("triumph"); }
 
@@ -26,6 +27,18 @@ const Shop = { isOpen: false };
       h("div", { class: "act" }, h("button", { class: "main", disabled: Boolean(why), "aria-label": Words.keep(`${Words.say(rule.label)}: ${rule.price} ${Words.say("gems")}`), onclick: () => buy("buypack", id) }, pic("sign:gem"), rule.price), why && h("small", {}, why)));
   }
   function packs() { return h("ul", { key: "packs", class: "crates" }, Realm.state.shop.packs.map(pack)); }
+
+  // --- The resources
+
+  const STUFF = ["Food", "Wood", "Gold", "Stone"];
+  function load([id, label, price, amount], i) {
+    const missing = price - Realm.state.gems, name = `${Words.say(label)}: ${number(amount)} ${Words.say(STUFF[i])}, ${price} ${Words.say("gems")}`;
+    return h("button", { key: id, disabled: missing > 0, title: missing > 0 ? `You need ${missing} more gems.` : label, "aria-label": Words.keep(name), onclick: () => buy("buyload", STUFF[i].toUpperCase(), id) }, h("b", {}, `+${number(amount)}`), h("span", {}, pic("sign:gem"), price));
+  }
+  function goods() {
+    const order = [wish, ...[0, 1, 2, 3].filter(i => i !== wish)];
+    return h("ul", { key: "goods", class: "loads" }, order.map(i => h("li", { key: STUFF[i], class: i === wish ? "wish" : null }, pic(`stuff:${i}`), h("div", { class: "words" }, h("b", {}, STUFF[i]), h("span", {}, number(Realm.state.stock[i]))), Realm.state.shop.loads.map(l => load(l, i)))));
+  }
 
   // --- The gems
 

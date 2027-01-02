@@ -53,6 +53,16 @@ class ShopPageTest {
         for (Bundle bundle : Bundle.values()) assertTrue(script.contains(" gems" + bundle + "() {"), bundle.toString());
     }
 
+    /** The goods at the top open the shop where the player can buy them, and the heroes stay in the dock. */
+    @Test
+    void theGoodsAtTheTopOpenTheShop() throws Exception {
+        String bar = page("topbar.js");
+        assertTrue(bar.contains("onclick: () => Shop.open(\"GOODS\", i)"));
+        assertTrue(bar.contains("onclick: () => Shop.open(\"GEMS\")"));
+        assertFalse(bar.contains("Hall.open"));
+        assertTrue(page("dock.js").contains("Hall.open("));
+    }
+
     private RealmGame game() {
         return new RealmGame(new Storage(folder), () -> 7, false);
     }

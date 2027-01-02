@@ -127,13 +127,15 @@
     }
     write(lens, now) {
       for (const all of this.crowds.values()) for (const crowd of all) crowd?.clear();
-      for (const unit of Realm.units.values()) { const one = this.people.get(unit.id); if (one) this.put(one, unit.x, unit.y, one.phase, lens); } this.writeFallen(lens, now); this.watch?.write(lens); this.show?.write(lens);
-      for (const all of this.crowds.values()) for (const crowd of all) crowd?.send();
+      this.outline?.clear();
+      for (const unit of Realm.units.values()) { const one = this.people.get(unit.id), put = one && this.put(one, unit.x, unit.y, one.phase, lens); if (put && Realm.selection.has(unit.id)) this.outline?.person(one.model, put[0], unit.owner, put[1]); } this.writeFallen(lens, now); this.watch?.write(lens); this.show?.write(lens);
+      for (const all of this.crowds.values()) for (const crowd of all) crowd?.send(); this.outline?.send();
     }
+    /** Answers the level of detail and the numbers of this picture, or nothing if the camera does not see it. */
     put(one, tx, ty, phase, lens, floor) {
-      const [x, z] = this.land.toUnits(tx, ty), y = (floor ?? this.land.height(x, z)) + Folk.liftOf(one, phase), level = this.level(x, y, z, lens, one.size); if (level < 0) return;
+      const [x, z] = this.land.toUnits(tx, ty), y = (floor ?? this.land.height(x, z)) + Folk.liftOf(one, phase), level = this.level(x, y, z, lens, one.size); if (level < 0) return null;
       const clip = one.clips[one.clip], at = Math.min(.9999, phase) * (clip.count - 1), row = clip.first + (at | 0), isFading = one.fade > 0 && level < 2, parts = one.parts + (one.extra ?? 0);
-      if (isFading) this.crowd(one.model, level).add(x, y, z, Math.PI / 2 - one.turn, one.old, clip.first + Math.round(at), 1 - one.fade, one.tall, one.team, parts); else this.crowd(one.model, level).add(x, y, z, Math.PI / 2 - one.turn, row, row + 1, at % 1, one.tall, one.team, parts);
+      const film = isFading ? [one.old, clip.first + Math.round(at), 1 - one.fade] : [row, row + 1, at % 1], all = [x, y, z, Math.PI / 2 - one.turn, ...film, one.tall, one.team, parts]; this.crowd(one.model, level).add(...all); return [level, all];
     }
     /** Who flies is above the land, and comes down when it dies. */
     static liftOf({ air, size, clip, leap, rise = 0 }, phase = 0) {

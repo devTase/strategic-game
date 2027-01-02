@@ -113,6 +113,7 @@ class WorksTest {
         Lord rival = realm.lords.get(1);
         assertFalse(Works.isFull(realm, rival, Structure.TOWN_CENTER));
         assertTrue(Works.isFull(realm, lord, Structure.TOWN_CENTER));
+        for (Structure s : List.of(Structure.TOWN_CENTER, Structure.CASTLE, Structure.MONUMENT)) assertTrue(WorksView.rules().containsKey(s.name()), "the page knows the limit");
     }
 
     @Test
