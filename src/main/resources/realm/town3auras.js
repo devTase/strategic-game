@@ -1,9 +1,9 @@
 "use strict";
 /* Light in the town in 3D that is no thing: rings and signs that lie on the land, pillars of light, and the dome over a town. */
 {
-  const { UNIT } = Town3, LIFT = .32, SIDES = 72, STEP = 7;
+  const { UNIT } = Town3, LIFT = .32, SEA = -1.7, SIDES = 72, STEP = 7;
   /** What a ring on the land shows. The numbers are the ones in the shader. */
-  const KINDS = ["RING", "RUNES", "CRACKS", "CLOCK", "DASHES", "SCORCH", "ROOTS", "CROSS"];
+  const KINDS = ["RING", "RUNES", "CRACKS", "CLOCK", "DASHES", "SCORCH", "ROOTS", "CROSS", "WAVE"];
   const FLAT = "attribute vec2 aAt; varying vec2 vAt; void main() { vAt = aAt; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }";
   const PAINT = `
     varying vec2 vAt; uniform vec3 tone; uniform float kind, part, age, clock, wide; uniform sampler2D tNoise; const float TURN = 6.28318;
@@ -27,13 +27,14 @@
       else if (kind == 5.) { float burnt = smoothstep(1., .35, r + (cloud - .5) * .8); dark = vec4(mix(vec3(.018, .014, .012), vec3(.07, .06, .055), fine), burnt * .86); light = tone * smoothstep(.56, .62, fine) * burnt * .55; }
       else if (kind == 6.) { float root = abs(texture2D(tNoise, vec2(a * 3., r * .22)).r - .5); dark = vec4(.05, .034, .018, smoothstep(.05, .02, root) * (1. - r * .6) * step(r, age / 8.)); }
       else if (kind == 7.) { vec2 q = abs(mat2(.707, .707, -.707, .707) * vAt); float cross = step(min(q.x, q.y), .11 + fine * .05) * step(max(q.x, q.y), .9); dark = vec4(.34, .03, .02, cross * .9); light = vec3(0.); }
+      else if (kind == 8.) { float line = abs(r - (.12 + age * .84)) * wide; light = tone * smoothstep(.42, .05, line) * (.45 + .9 * cloud); }
       gl_FragColor = vec4((light * (1. - dark.a * .6) + dark.rgb * dark.a) * part, dark.a * part);
     }`;
   const colourOf = tone => new THREE.Color(...tone), noise = () => ({ value: War3.noise });
   /** Light adds to the picture, and what is dark covers it. */
   const glow = (vertexShader, fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
 
-  /** A round sign that lies on the land, over hills too. */
+  /** A round sign that lies on the land, over hills too, and on the sea. */
   class Aura {
     constructor(scene, land) {
       this.land = land; this.uniforms = { tone: { value: null }, kind: { value: 0 }, part: { value: 0 }, age: { value: 0 }, clock: { value: 0 }, wide: { value: 1 }, tNoise: noise() };
@@ -48,7 +49,7 @@
       const rings = Math.max(5, Math.ceil(wide / STEP)), g = this.mesh.geometry, isSame = this.rings === rings;
       if (!isSame) this.mould(rings);
       const { position, aAt } = g.attributes;
-      for (let j = 0, i = 0; j <= rings; j++) for (let k = 0; k <= SIDES; k++, i++) { const u = aAt.getX(i) * wide, v = aAt.getY(i) * wide; position.setXYZ(i, cx + u, this.land.height(cx + u, cy + v) + LIFT, cy + v); }
+      for (let j = 0, i = 0; j <= rings; j++) for (let k = 0; k <= SIDES; k++, i++) { const u = aAt.getX(i) * wide, v = aAt.getY(i) * wide; position.setXYZ(i, cx + u, Math.max(this.land.height(cx + u, cy + v), SEA) + LIFT, cy + v); }
       position.needsUpdate = true;
     }
     mould(rings) {

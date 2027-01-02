@@ -18,7 +18,8 @@
     /** An entrance below the earth: stones and a dark door. */
     DEN(m) { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.3; if (Math.abs(a - 1.57) > .55) m.dye(.8).rock(Math.cos(a) * 1.05, .3, Math.sin(a) * 1.05, .55 + m.random() * .25, "STONE", 1.15); } m.dye(.02).box(-.5, 0, .2, .5, 1.5, .8, "LOGS"); m.dye(.9).box(-.75, 0, .5, -.45, 1.7, .95, "STONE").box(.45, 0, .5, .75, 1.7, .95, "STONE").box(-.85, 1.6, .45, .85, 2, 1, "STONE"); for (let i = 0; i < 5; i++) m.rock((i - 2) * .4, 1.7, -.1, .5, "STONE"); },
     STUMP(m) { m.dye(.8, .66, .5).log(0, 0, .2, -.2, .38, { n: 9 }); },
-    FISH(m) { for (let i = 0; i < 5; i++) { const a = m.random() * 6.3, r = .3 + m.random() * .6; m.dye(.16, .2, .22).lathe(Math.cos(a) * r, Math.sin(a) * r, [[.16, 0], [.05, .09], [0, .1]], 6, "SLATE"); } }
+    /** Dark water, and the place for a click. town3shoals.js has the fish. */
+    FISH(m) { m.dye(.05, .09, .11).lathe(0, 0, [[2.3, -.12], [0, -.1]], 16, "SMOOTH", { rough: .12 }); }
   };
   /** Small leaves on a round form. */
   function leaves(m, count, wide, tall, tone, s = .17) {

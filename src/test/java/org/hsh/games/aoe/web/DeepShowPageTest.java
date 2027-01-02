@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -61,6 +62,16 @@ class DeepShowPageTest {
         Set<String> props = names(drawn);
         assertTrue(props.size() > 10);
         for (String prop : props) assertTrue(deep.contains(prop + ": "), "no place for " + prop);
+    }
+
+    @Test
+    @DisplayName("A place with fish is easy to see in 3D, and a click on its medal finds it")
+    void fishAreEasyToSee() throws IOException {
+        String shoals = text("town3shoals.js");
+        for (String show : List.of("swim(", "jump(", "gulls(", "\"WAVE\"")) assertTrue(shoals.contains(show), show);
+        String signs = text("town3signs.js");
+        assertTrue(signs.contains("\n    FISH: ["), "a medal with a fish");
+        assertTrue(signs.contains("Realm.nodes.has(site.id)"), "a click on the medal finds the fish");
     }
 
     /** The lines from a start to the end of its block. */

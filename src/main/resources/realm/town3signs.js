@@ -39,11 +39,14 @@
     MENAGERIE: ["M16 15Q23 18 23 24Q22 29 16 26.5Q10 29 9 24Q9 18 16 15Z", "M6 11a2.7 3.5 0 1 0 .1 0Z", "M26 11a2.7 3.5 0 1 0 .1 0Z", "M12 4.5a2.8 3.8 0 1 0 .1 0Z", "M20 4.5a2.8 3.8 0 1 0 .1 0Z"],
     TREASURY: ["M5 14Q5 6 16 6Q27 6 27 14V15H5Z", "M5 16.5H27V27H5Z", "-M13.5 14H18.5V21H13.5Z", "M15 16H17V19.5H15Z"],
     UNIVERSITY: ["M15.3 8Q10 4 3 6V25Q10 23 15.3 27Z", "M16.7 8Q22 4 29 6V25Q22 23 16.7 27Z"],
+    FISH: ["M3 16Q9 7.5 18 9.5Q22 10.5 24 14L30 9Q28 16 30 23L24 18Q22 21.5 18 22.5Q9 24.5 3 16Z", "-M8.6 13.2a1.3 1.3 0 1 0 .1 0Z"],
     TENT: ["M7 14Q7 4 16 4Q25 4 25 14Q25 18 21.5 20V26H10.5V20Q7 18 7 14Z", "-M12 11.5a2.7 2.9 0 1 0 .1 0Z", "-M20 11.5a2.7 2.9 0 1 0 .1 0Z", "-M15.3 26V22H16.7V26Z"]
   };
   /** Houses are many, so their medals are smaller and go away first when the camera rises. */
   const SMALL = .62, HOUSE_FAR = 260, FAR = 560;
   const LEAST = 17, MOST = 24, SHARP = 3, EDGE = 1.3;
+  /** A place with fish has a medal too, because nobody sees it from far away. */
+  const typeOf = thing => thing.structure ?? thing.growth, sizeOf = thing => Realm.rules.structures[thing.structure]?.size ?? 1, WATER = "#4f93a8";
   const isSeen = ({ x, y }, size) => Boolean(Realm.explored[(y + size / 2 | 0) * Realm.rules.size + (x + size / 2 | 0)]);
 
   const medals = new Map(), paths = new Map();
@@ -65,8 +68,8 @@
     g.shadowColor = "rgb(0 0 0 / .6)"; g.shadowBlur = 8; g.beginPath(); g.moveTo(-.3, .85); g.lineTo(0, 1.25); g.lineTo(.3, .85); g.fillStyle = "#b8832f"; g.fill(); round(g, 1, gold); g.shadowBlur = 0; round(g, .87, "#1d130b"); round(g, .84, colour); round(g, .75, oak);
     g.setTransform(1, 0, 0, 1, 0, 0); g.shadowColor = "rgb(0 0 0 / .7)"; g.shadowBlur = 3; g.shadowOffsetY = 2; g.drawImage(face, 0, 0); return canvas;
   }
-  function medalOf({ structure, owner }) {
-    const colour = `#${War3.sober(colourOf(owner)).clone().multiplyScalar(1.5).getHexString()}`, key = `${structure} ${colour}`;
+  function medalOf(thing) {
+    const { owner } = thing, structure = typeOf(thing), colour = structure === "FISH" ? WATER : `#${War3.sober(colourOf(owner)).clone().multiplyScalar(1.5).getHexString()}`, key = `${structure} ${colour}`;
     if (!medals.has(key)) medals.set(key, medal(structure, colour)); return medals.get(key);
   }
 
@@ -74,9 +77,9 @@
   function places(stage) {
     const { lens } = stage, { camera } = lens, list = [];
     for (const [site, group, one] of stage.things.shapes) {
-      if (!SIGNS[site.structure] || !isSeen(site, Realm.rules.structures[site.structure].size)) continue;
-      const isHouse = site.structure === "HOUSE", high = one.y + group.high * Math.max(.4, one.built), far = Math.hypot(camera.position.x - one.x, camera.position.y - high, camera.position.z - one.z), most = isHouse ? HOUSE_FAR : FAR; if (far > most) continue;
-      const [x, y] = lens.spot(site.x + Realm.rules.structures[site.structure].size / 2, site.y + Realm.rules.structures[site.structure].size / 2, high - lens.land.height(one.x, one.z)); if (x < -40 || y < -40 || x > lens.width + 40 || y > lens.height + 60) continue;
+      const type = typeOf(site), middle = sizeOf(site) / 2; if (!SIGNS[type] || !isSeen(site, middle * 2)) continue;
+      const isHouse = type === "HOUSE" || type === "FISH", high = type === "FISH" ? 5 : one.y + group.high * Math.max(.4, one.built), far = Math.hypot(camera.position.x - one.x, camera.position.y - high, camera.position.z - one.z), most = isHouse ? HOUSE_FAR : FAR; if (far > most) continue;
+      const [x, y] = lens.spot(site.x + middle, site.y + middle, high - lens.land.height(one.x, one.z)); if (x < -40 || y < -40 || x > lens.width + 40 || y > lens.height + 60) continue;
       const r = Math.max(LEAST, Math.min(MOST, 3400 / far)) * (isHouse ? SMALL : 1); list.push({ site, far, x, y: y - r * 1.5, r, clear: Math.min(1, (most - far) / most * 6) });
     }
     return list.sort((a, b) => b.far - a.far);
@@ -86,7 +89,7 @@
     for (const one of list) { one.y += Math.sin(now / 900 + one.site.id) * 1.5; const half = one.r * EDGE; g.globalAlpha = one.clear * (one.site.built < 1 ? .6 : 1); g.drawImage(medalOf(one.site), one.x - half, one.y - half, half * 2, half * 2); }
     g.globalAlpha = 1; return list;
   }
-  /** The building whose medal is at a pixel. */
-  const hit = (list, sx, sy, accepts) => list.findLast(({ site, x, y, r }) => Math.hypot(sx - x, sy - y) < r + 2 && Realm.sites.has(site.id) && accepts(site))?.site ?? null;
+  /** The building or the fish whose medal is at a pixel. */
+  const hit = (list, sx, sy, accepts) => list.findLast(({ site, x, y, r }) => Math.hypot(sx - x, sy - y) < r + 2 && (Realm.sites.has(site.id) || Realm.nodes.has(site.id)) && accepts(site))?.site ?? null;
   Town3.Signs = { draw, hit, SIGNS, medal };
 }
