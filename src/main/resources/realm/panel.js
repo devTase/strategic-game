@@ -204,7 +204,7 @@ const Panel = (() => {
     if (units.some(u => u.kind === "VILLAGER")) {
       if (!HOMES[page]) Ornaments.orders(put); else [...HOMES[page].map((name, i) => [name, i]), [ownFolk().seat, 13]].forEach(([name, i]) => {
         const rule = Realm.rules.structures[name], made = Realm.madeOf(name, age);
-        put(i, { picture: `site:${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, needs: Works.full(name), isOn: Realm.ghost?.structure === name, act: () => Works.place(name) });
+        put(i, { picture: `site:${name}`, label: made.label, price: made.price, text: rule.effect, lock: rule.age > age ? Realm.rules.ages[rule.age].label : null, needs: Works.full(name), isFull: Boolean(Works.full(name)), isOn: Realm.ghost?.structure === name, act: () => Works.place(name) });
       });
       for (const [slot, by] of units.some(Main.isSoldier) ? [[12, 1]] : [[12, 1], [11, PAGES.length - 1]]) { const next = (page + by) % PAGES.length; put(slot, { picture: PAGES[next][0], label: PAGES[next][1], mark: by > 1 ? "‹" : "›", act: () => { page = next; tip = null; Realm.ghost = null; drawOrders(); } }); }
     }
@@ -274,11 +274,11 @@ const Panel = (() => {
   }
 
   /** A look for an order that the player cannot give now. */
-  const moodOf = order => order.lock ? "locked" : order.isDone ? "done" : isTooDear(order) || order.needs || order.isWaiting ? "poor" : "";
+  const moodOf = order => order.lock ? "locked" : order.isFull ? "full" : order.isDone ? "done" : isTooDear(order) || order.needs || order.isWaiting ? "poor" : "";
   const isTooDear = order => order.price && !order.isPart && !canPay(order.price) || order.gems > Realm.state.gems;
   const pips = ([done, all]) => h("span", { class: "pips" }, Array.from({ length: all }, (_, i) => h("i", { class: i < done ? "on" : null })));
   function orderButton(order) {
-    return h("button", { key: order.picture + order.label, class: `order ${moodOf(order)}`, "aria-label": order.label, "aria-pressed": order.isOn == null ? null : String(order.isOn),
+    return h("button", { key: order.picture + order.label, class: `order ${moodOf(order)}`, "aria-label": order.label, "aria-disabled": order.isFull ? "true" : null, "aria-pressed": order.isOn == null ? null : String(order.isOn),
       onclick: e => run(order, e.shiftKey), onpointerenter: () => { tip = order.slot; drawTip(); }, onpointerleave: () => { tip = null; drawTip(); } },
       picture(order.picture + (order.picture.startsWith("site") ? `:${Realm.state.age}` : "")), h("kbd", {}, KEYS[order.slot]), order.mark && h("em", {}, order.mark), order.pips && pips(order.pips));
   }
@@ -457,7 +457,7 @@ const Panel = (() => {
   }
 
   return {
-    draw() { Topbar.draw(); heroes(); Ranking.draw(); drawOrders(); if (!Ornaments.card(!HOMES[page])) chosen(); Dock.draw(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Shop.draw(); Research.draw(); Saga.draw(); Persona.draw(); Army.draw(); Warfield.draw(); Sky.show(); Throne.button(); Tale.draw(); }, notices, menu, end, offer, isAsked, first, welcome, meter, picture, squadFace,
+    draw() { Topbar.draw(); heroes(); Ranking.draw(); drawOrders(); if (!Ornaments.card(!HOMES[page])) chosen(); Dock.draw(); Hall.draw(); Inventory.draw(); Missions.draw(); Squads.draw(); Admin.draw(); Merchant.draw(); Council.draw(); Dungeon.draw(); Arena.draw(); Stable.draw(); Museum.draw(); Shop.draw(); Research.draw(); Saga.draw(); Persona.draw(); Army.draw(); Warfield.draw(); Sky.show(); Throne.button(); Tale.draw(); }, notices, menu, ask() { $("menu").hidden = false; ask(); $("menu").querySelector(".main").focus(); }, end, offer, isAsked, first, welcome, meter, picture, squadFace,
     get isMenuOpen() { return !$("menu").hidden; },
     /** True if the key belongs to an order. */
     key(letter, isMany) { const order = shown.find(o => KEYS[o.slot] === letter); if (order) run(order, isMany); return Boolean(order); },

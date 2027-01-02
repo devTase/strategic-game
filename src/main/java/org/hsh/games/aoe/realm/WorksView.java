@@ -12,7 +12,7 @@ final class WorksView {
     /** How many of them a town can have, and the distances that the page draws. */
     static Map<String, Object> rules() {
         Map<String, Object> rules = new LinkedHashMap<>();
-        for (Structure s : Structure.values()) if (s.isForPlayer()) rules.put(s.name(), Map.of("most", s.most(), "range", range(s)));
+        for (Structure s : Structure.values()) if (s.most() > 0) rules.put(s.name(), Map.of("most", s.most(), "range", range(s)));
         return rules;
     }
 

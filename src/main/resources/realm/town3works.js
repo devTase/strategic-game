@@ -60,7 +60,7 @@
   const PLANS = {
     MILL(m, step) { hall(m, step, { x: 1.35, z: 1.45, eave: 3.3, rise: 1.5, isCrossed: false }); wheel(m, 0, 3.7, 1.95, 2.3); Things.sack(m, 1.9, 1.4); Things.sack(m, 1.75, .9, .28); Things.hay(m, -1.8, .2, .5); },
     LUMBER_CAMP(m, step) { shed(m, step, { at: [-.5, -.5], x: 1.3, z: 1.5 }); Things.logs(m, -.5, -.5, 2.4, 3); Things.logs(m, 1.7, .3, 3, 3, 0, .15); m.dye(.7, .58, .45).log(.3, 1.9, .3, -.1, .5, { n: 9 }); },
-    MINING_CAMP(m, step) { shed(m, step, { at: [-.6, -.4], x: 1.3, z: 1.5 }); pit(m, 1.5, .9, "SOIL", [.85, 1.2, 1.75]); pit(m, -.5, -.3, "SOIL", [1.25, 1.3, .75]); Things.basket(m, .9, 1.9, [.7, .55, .2]); },
+    MINING_CAMP(m, step) { shed(m, step, { at: [-.6, -.4], x: 1.3, z: 1.5 }); pit(m, 1.5, .9, "ROCK", [.95, 1, 1.06]); pit(m, -.5, -.3, "SOIL", [1.25, 1.3, .75]); Things.basket(m, .9, 1.9, [.7, .55, .2]); },
     /** A high house, and a tower beside it that looks over the yard. */
     BARRACKS(m, step) {
       hall(m, step, { x: 1.7, z: 3.1, at: [-1.4, 0], eave: 3.4, rise: 2.3, hasSmoke: true }); tower(m, step, { half: .95, high: TALL[step] * .78, x: 2.5, z: -2.4 });

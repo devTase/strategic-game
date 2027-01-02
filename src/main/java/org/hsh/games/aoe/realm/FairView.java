@@ -20,18 +20,18 @@ public final class FairView {
                 "errand", Fairs.ERRAND, "toy", Map.of("points", Toys.POINTS, "bonus", Toys.BONUS, "middle", Toys.MIDDLE, "swing", Toys.SWING, "hold", Toys.HOLD, "late", Toys.LATE, "look", Toys.LOOK));
     }
 
-    /** Puts the data of the event into the state of the page. */
+    /** Puts the data of the event into the state of the page. A town that has fallen has no event and no toys any more. */
     public static Map<String, Object> add(Map<String, Object> state, Realm realm) {
         Lord lord = realm.lords.getFirst();
         Fair fair = lord.fair;
         Map<String, Object> one = new LinkedHashMap<>();
-        one.put("event", fair.event);
+        one.put("event", lord.isFallen ? null : fair.event);
         one.put("frames", List.copyOf(fair.frames));
         one.put("frame", fair.frame);
-        one.put("farewell", fair.farewell == null ? null : farewell(fair.farewell));
-        one.put("toys", fair.toys.stream().map(FairView::toy).toList());
-        one.put("played", fair.played.stream().map(FairView::played).toList());
-        if (fair.event != null) event(one, realm, lord);
+        one.put("farewell", fair.farewell == null || lord.isFallen ? null : farewell(fair.farewell));
+        one.put("toys", lord.isFallen ? List.of() : fair.toys.stream().map(FairView::toy).toList());
+        one.put("played", lord.isFallen ? List.of() : fair.played.stream().map(FairView::played).toList());
+        if (fair.event != null && !lord.isFallen) event(one, realm, lord);
         state.put("fair", one);
         return state;
     }

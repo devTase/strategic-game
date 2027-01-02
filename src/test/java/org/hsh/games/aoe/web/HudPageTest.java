@@ -31,6 +31,29 @@ class HudPageTest {
         return Pattern.compile(pattern).matcher(text).results().map(m -> m.group(1)).toList();
     }
 
+    /** One click selects all villagers without work, and a building that the town cannot have again is grey. */
+    @Test
+    void oneClickSelectsAllWithoutWork() throws IOException {
+        assertTrue(page("topbar.js").contains("onclick: () => Idlers.choose()"));
+        assertTrue(page("idlers.js").contains("Main.choose(idle.map(u => u.id))"));
+        assertTrue(page("panel.js").contains("isFull: Boolean(Works.full(name))"));
+        assertTrue(page("hud.css").contains(".order.full canvas"));
+    }
+
+    @Test
+    void oneButtonShowsTheSpeedAndOpensTheOthers() throws IOException {
+        String bar = page("topbar.js");
+        assertTrue(bar.contains("others = [1, 2, 4].filter(x => x !== pace)"));
+        assertTrue(bar.contains("onclick: () => pick(!isPicking)"));
+        assertTrue(page("main.js").contains("!Topbar.back() && !Dock.back()"), "Escape closes the list first");
+    }
+
+    @Test
+    void aTownThatHasFallenCanStartANewGameFromTheMap() throws IOException {
+        assertTrue(page("topbar.js").contains("if (hasFallen) { lost(box); return; }"));
+        assertTrue(page("topbar.js").contains("onclick: Panel.ask }, \"New game\""));
+    }
+
     @Test
     void theServerGivesAllFilesOfTheMainScreen(@TempDir Path folder) throws IOException {
         String index = page("index.html");

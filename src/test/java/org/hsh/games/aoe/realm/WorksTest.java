@@ -94,6 +94,28 @@ class WorksTest {
     }
 
     @Test
+    void thePlayerHasOnlyOneOfTheGreatBuildings() {
+        lord.age = Age.GOLDEN;
+        Arrays.fill(lord.stock, 100_000);
+        String no = "A town can have only one of these.";
+        assertEquals(no, build(P, Structure.TOWN_CENTER, centre.x + 7, centre.y).text());
+        for (Structure structure : List.of(Structure.CASTLE, Structure.MONUMENT)) {
+            Site site = realm.raise(P, structure, centre.x + 7, centre.y);
+            assertEquals(no, build(P, structure, centre.x + 12, centre.y).text());
+            realm.remove(site);
+            assertTrue(build(P, structure, centre.x + 7, centre.y).ok(), "a new one for one that fell");
+            realm.remove(realm.siteAt(centre.x + 7, centre.y));
+        }
+    }
+
+    @Test
+    void theComputerPlayersHaveNoLimit() {
+        Lord rival = realm.lords.get(1);
+        assertFalse(Works.isFull(realm, rival, Structure.TOWN_CENTER));
+        assertTrue(Works.isFull(realm, lord, Structure.TOWN_CENTER));
+    }
+
+    @Test
     void aLighthouseStandsAtTheSea() {
         lord.age = Age.CASTLES;
         assertEquals("A lighthouse stands at the coast of a sea.", build(P, Structure.LIGHTHOUSE, centre.x + 8, centre.y).text());

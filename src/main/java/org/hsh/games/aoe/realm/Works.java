@@ -59,9 +59,9 @@ final class Works {
         return obstacle != null || structure != Structure.LIGHTHOUSE || isCoast(realm, x, y) ? obstacle : "A lighthouse stands at the coast of a sea.";
     }
 
-    /** A building that is not complete counts too. */
+    /** A building that is not complete counts too. The computer players have no limit. */
     static boolean isFull(Realm realm, Lord lord, Structure structure) {
-        return structure.most() > 0 && realm.census.sites(lord.id).stream().filter(s -> s.structure == structure).count() >= structure.most();
+        return lord.id == Realm.PLAYER && structure.most() > 0 && realm.census.sites(lord.id).stream().filter(s -> s.structure == structure).count() >= structure.most();
     }
 
     private static boolean isCoast(Realm realm, int x, int y) {

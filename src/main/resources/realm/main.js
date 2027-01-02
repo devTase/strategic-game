@@ -55,7 +55,7 @@ const Main = (() => {
   const GLUE = 1.7;
   const canvas = MapView.canvas;
   const groups = {}, keys = new Set();
-  let game = 0, revision = 0, notices = [], lastNotice = 0, isLost = false, drag = null, lastClick = { at: 0 }, before = performance.now(), refusals = 0, lastIdle = 0, ended = null, told = null;
+  let game = 0, revision = 0, notices = [], lastNotice = 0, isLost = false, drag = null, lastClick = { at: 0 }, before = performance.now(), refusals = 0, ended = null, told = null;
 
   // --- The server
 
@@ -229,8 +229,14 @@ const Main = (() => {
 
   function home() {
     const site = [...Realm.sites.values()].find(s => s.owner === 0 && s.structure === "TOWN_CENTER");
-    if (site) MapView.look(site.x + 1.5, site.y + 1.5);
+    if (site) MapView.look(site.x + 1.5, site.y + 1.5); else if (Realm.state.lords[0][2]) MapView.look(...knownMiddle());
     return site;
+  }
+  /** The known tile that is nearest to the middle of all known land, for a town that is gone. */
+  function knownMiddle() {
+    const { size } = Realm.rules, known = []; for (let y = 0; y < size; y += 4) for (let x = 0; x < size; x += 4) if (Realm.explored[y * size + x]) known.push([x, y]);
+    const [mx, my] = [0, 1].map(i => known.reduce((sum, at) => sum + at[i], 0) / known.length), gap = ([x, y]) => Math.hypot(x - mx, y - my);
+    return known.length ? known.reduce((best, at) => gap(at) < gap(best) ? at : best) : [size / 2, size / 2];
   }
 
   /** Selects a hero who is on the map, and shows the place. */
@@ -256,13 +262,6 @@ const Main = (() => {
   function callHome(squad) {
     const hall = [...Realm.sites.values()].find(s => s.owner === 0 && s.structure === "HERO_HALL" && s.built === 1);
     if (hall) order("move", hall.x + 1.5, hall.y + 4.5, squad.units.join(","));
-  }
-
-  function nextIdle() {
-    const idle = [...Realm.units.values()].filter(u => u.owner === 0 && u.kind === "VILLAGER" && u.task === "IDLE").sort((a, b) => a.id - b.id);
-    const unit = idle.find(u => u.id > lastIdle) ?? idle[0];
-    if (!unit) return;
-    lastIdle = unit.id; choose([unit.id]); MapView.look(unit.x, unit.y);
   }
 
   /** Sends the nearest free soldier on foot to a tower. */
@@ -456,13 +455,13 @@ const Main = (() => {
     }
     if (e.ctrlKey || e.altKey) return;
     if (e.key.startsWith("Arrow")) { keys.add(e.key); e.preventDefault(); return; }
-    if (e.key === "Escape") { if (!Dock.back() && !back()) Panel.menu(true); return; }
+    if (e.key === "Escape") { if (!Topbar.back() && !Dock.back() && !back()) Panel.menu(true); return; }
     if (e.key === "Delete" || e.key === "Backspace") { remove(); return; }
     if (e.key === "+" || e.key === "=") MapView.zoom(1.15);
     else if (e.key === "-") MapView.zoom(1 / 1.15);
-    else if (e.key === ".") nextIdle();
+    else if (e.key === ".") Idlers.next();
     else if (e.repeat) return;
-    else if (e.key.toLowerCase() === "p") order("speed", Realm.state.speed ? 0 : 1);
+    else if (e.key.toLowerCase() === "p") Topbar.pause();
     else if (e.key.toLowerCase() === "k") Sound.toggle();
     else if (wish) { if (Realm.state.towns.length || wish !== Arena && wish !== Council) wish.open(); }
     else if (e.key.toLowerCase() === "h") { const site = home(); if (site) choose([site.id]); }
@@ -504,5 +503,5 @@ const Main = (() => {
   }
 
   MapView.resize(); poll(); requestAnimationFrame(frame);
-  return { click, direct, moveGhost, build, endLine, march, back, /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, nextIdle, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
+  return { click, direct, moveGhost, build, endLine, march, back, /** Why the game refused the last order. */ get refusal() { return notices.findLast(n => n.tone === "REFUSED")?.text; }, order, refuse, choose, explore, chosenUnits, chosenSite, command, train, remove, place, aim, isSoldier, canJoin, toHero, repeat, toSquad, form, callHome, isChosen, sendGuard, toBoss, toTown };
 })();

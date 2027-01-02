@@ -178,9 +178,10 @@ public enum Structure {
         return compareTo(WELL) >= 0 && compareTo(UNIVERSITY) <= 0;
     }
 
-    /** A town can have so many of them, or 0 if there is no limit. */
+    /** The town of the player can have so many of them, or 0 if there is no limit. */
     int most() {
         return switch (this) {
+            case TOWN_CENTER, CASTLE, MONUMENT -> 1;
             case WELL -> 4;
             case LIGHTHOUSE, BEACON -> 2;
             default -> isForPlayer() ? 1 : 0;

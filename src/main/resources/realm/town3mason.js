@@ -2,7 +2,9 @@
 /* The tools to make buildings in 3D: boards, beams, roofs and stones. One building is one list of points, in metres, and its middle is on the ground. */
 {
   /** The pictures of `war3/town.webp`, from the top to the bottom, and how many metres one of them shows. */
-  const SKINS = ["PLASTER", "PLANKS", "LOGS", "BEAM", "THATCH", "SHINGLES", "SLATE", "STONE", "RUBBLE", "SOIL"], METRES = { PLASTER: 3, PLANKS: 2, LOGS: 1.7, BEAM: 1.2, THATCH: 2.2, SHINGLES: 3.2, SLATE: 3, STONE: 3, RUBBLE: 2.3, SOIL: 3, SMOOTH: 3 };
+  const SKINS = ["PLASTER", "PLANKS", "LOGS", "BEAM", "THATCH", "SHINGLES", "SLATE", "STONE", "RUBBLE", "SOIL"], METRES = { PLASTER: 3, PLANKS: 2, LOGS: 1.7, BEAM: 1.2, THATCH: 2.2, SHINGLES: 3.2, SLATE: 3, STONE: 3, RUBBLE: 2.3, SOIL: 3, ROCK: 3, SMOOTH: 3 };
+  /** The skins that have no picture of their own, with the number that the paint knows. */
+  const PLAIN = { SMOOTH: 4, ROCK: -1 }, pictureOf = skin => Math.max(0, SKINS.indexOf(skin === "ROCK" ? "SOIL" : skin));
   const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
   const mix = (a, b, t) => a + (b - a) * t;
   /** The matrix that turns something around the middle and then moves it. */
@@ -27,10 +29,10 @@
     /** Smoke comes out here, or flames if {@code kind} is 1. */
     vent(x, y, z, size = 1, kind = 0) { const p = V(x, y, z).applyMatrix4(this.frame); this.vents.push([p.x, p.y, p.z, size, kind].map((c, i) => i < 3 ? c * War3.METRE : c)); return this; }
 
-    /** The skin "SMOOTH" has no picture: metal, wax, paint and things that grow. */
+    /** The skin "SMOOTH" has no picture: metal, wax, paint and things that grow. "ROCK" is the picture of the soil in grey. */
     point(p, n, u, v, skin, colour) {
       const q = p.clone().applyMatrix4(this.frame), m = n.clone().transformDirection(this.frame);
-      this.at.push(q.x, q.y, q.z); this.normal.push(m.x, m.y, m.z); this.uv.push(u, v); this.skin.push(Math.max(0, SKINS.indexOf(skin)), skin === "SMOOTH" && !this.cloth ? 4 : this.cloth); this.tint.push(...colour);
+      this.at.push(q.x, q.y, q.z); this.normal.push(m.x, m.y, m.z); this.uv.push(u, v); this.skin.push(pictureOf(skin), this.cloth || (PLAIN[skin] ?? 0)); this.tint.push(...colour);
       return this.at.length / 3 - 1;
     }
     /** A flat piece with the corners a, b, c, d, seen against the clock. {@code dark} is the light at the lower and at the upper edge, and {@code size} how many metres one picture shows. */

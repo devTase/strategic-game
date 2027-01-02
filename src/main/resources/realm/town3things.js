@@ -11,7 +11,7 @@
   // --- Forms of the land
 
   const FORMS = {
-    STONE(m) { for (let i = 0; i < 9; i++) { const k = .8 + m.random() * .4; m.dye(.85 * k, 1.2 * k, 1.75 * k).rock((m.random() - .5) * 1.6, .25 + (i > 5 ? .5 : 0), (m.random() - .5) * 1.6, .4 + m.random() * .35, "SOIL", .85); }; },
+    STONE(m) { for (let i = 0; i < 9; i++) { const k = .8 + m.random() * .4; m.dye(.95 * k, k, 1.06 * k).rock((m.random() - .5) * 1.6, .25 + (i > 5 ? .5 : 0), (m.random() - .5) * 1.6, .4 + m.random() * .35, "ROCK", .85); } },
     GOLD(m) { for (let i = 0; i < 6; i++) m.dye(.62, .58, .55).rock((m.random() - .5) * 1.4, .25 + (i > 3 ? .5 : 0), (m.random() - .5) * 1.4, .5 + m.random() * .32, "RUBBLE", .85); for (let i = 0; i < 16; i++) { const a = m.random() * 6.3; m.dye(1.9, 1.25, .36).rock(Math.cos(a) * (.5 + m.random() * .6), .25 + m.random() * .75, Math.sin(a) * (.5 + m.random() * .6), .09 + m.random() * .08, "PLASTER", .8); } },
     BERRIES(m) { leaves(m, 150, .95, .75, [.2, .29, .12]); for (let i = 0; i < 26; i++) { const a = m.random() * 6.3, b = m.random() * 1.3; m.dye(.5, .05, .06).rock(Math.cos(a) * Math.cos(b) * .86, .55 + Math.sin(b) * .62, Math.sin(a) * Math.cos(b) * .86, .055, "PLASTER", 1); } },
     CHEST(m) { m.dye(.8, .62, .44).box(-.5, 0, -.32, .5, .45, .32, "PLANKS", { dark: [.6, 1] }); m.turn(90); m.lathe(0, 0, [[.01, -.5], [.32, -.5], [.32, .5], [.01, .5]], 10, "PLANKS"); m.turn(0); m.dye(.3, .28, .25); for (const x of [-.38, 0, .38]) m.box(x - .05, 0, -.34, x + .05, .52, .34, "LOGS"); m.dye(1.6, 1.15, .4).box(-.08, .3, .32, .08, .48, .37, "PLASTER"); },

@@ -39,21 +39,31 @@ const Topbar = {};
     const at = SPEEDS.findIndex(([speed]) => speed === s.speed), [, sign, label] = SPEEDS[at], [next] = SPEEDS[(at + 1) % SPEEDS.length];
     return h("button", { class: "turn", key: "turn", "aria-label": `Speed: ${label ?? sign}`, onclick: () => Main.order("speed", next) }, sign);
   }
-  function allSpeeds(s) {
-    return h("div", { class: "pace", key: "pace", role: "group", "aria-label": "Speed" }, SPEEDS.map(([speed, sign, label]) =>
-      h("button", { title: label && `${label} (P)`, "aria-label": label ?? sign, "aria-pressed": String(s.speed === speed), onclick: () => Main.order("speed", speed) }, sign)));
+  /** The speed of the game when it does not wait, and whether the list of the other speeds is open. */
+  let pace = 1, isPicking = false;
+  function pick(isOpen) { isPicking = isOpen; Topbar.draw(); }
+  const pause = () => Main.order("speed", Realm.state.speed ? 0 : pace);
+  /** One button for the pause, and one that shows the speed. A click on the speed opens the others below it. */
+  function speeds(s) {
+    if (s.speed) pace = s.speed; const signOf = speed => SPEEDS.find(([x]) => x === speed)[1], others = [1, 2, 4].filter(x => x !== pace);
+    return [h("button", { key: "pause", title: "Pause (P)", "aria-label": "Pause", "aria-pressed": String(!s.speed), onclick: pause }, SPEEDS[0][1]),
+      h("div", { class: "pace", key: "pace" }, h("button", { class: "now", title: "Speed", "aria-label": `Speed: ${signOf(pace)}`, "aria-expanded": String(isPicking), onclick: () => pick(!isPicking) }, signOf(pace)),
+        isPicking && h("div", { class: "others", role: "group", "aria-label": "Speed" }, others.map(x => h("button", { key: x, onclick: () => { pace = x; pick(false); Main.order("speed", x); } }, signOf(x)))))];
   }
+  document.addEventListener("pointerdown", e => { if (isPicking && !e.target.closest?.(".pace")) pick(false); }, true);
   function time(s) {
     const idle = s.workers[4];
     return h("div", { class: "plate time", key: "time" },
-      idle > 0 && h("button", { class: "idle", key: "idle", title: "Next villager without work (.)", "aria-label": `Next villager without work, ${idle}`, onclick: () => Main.nextIdle() }, pic("unit:VILLAGER"), h("b", {}, idle)),
-      phone.matches ? oneSpeed(s) : allSpeeds(s),
+      idle > 0 && h("button", { class: "idle", key: "idle", title: "Select all villagers without work", "aria-label": `Select all villagers without work, ${idle}`, onclick: () => Idlers.choose() }, pic("unit:VILLAGER"), h("b", {}, idle)),
+      phone.matches ? oneSpeed(s) : speeds(s),
       !phone.matches && Town3.button(),
       h("button", { class: "menu", key: "menu", title: "Menu (Escape)", "aria-label": "Menu", onclick: () => Panel.menu(true) }, "☰"));
   }
 
+  /** The way out for a player who looks at the map after the end. */
+  const lost = box => { box.style.setProperty("--done", "0%"); patch(box, h("div", { class: "lost", key: "lost" }, "Your town has fallen", h("button", { class: "main", onclick: Panel.ask }, "New game"))); };
   function goal(s) {
-    const box = $("goal"); box.hidden = !s.goal || Boolean(s.lords[0][2]); if (box.hidden) return;
+    const box = $("goal"), hasFallen = Boolean(s.lords[0][2]); box.hidden = !s.goal && !hasFallen; if (box.hidden) return; if (hasFallen) { lost(box); return; }
     const { done, amount } = s.goal, percent = amount > 1 ? Math.min(100, done / amount * 100) : 0;
     patch(box, Story.goal(s.goal)); box.style.setProperty("--done", `${percent}%`);
   }
@@ -66,6 +76,9 @@ const Topbar = {};
     patch($("helps"), !s.lords[0][2] && [wares, masons, titans]);
   }
 
+  Topbar.pause = pause;
+  /** For Escape: closes the list of the speeds, or returns false. */
+  Topbar.back = () => { if (!isPicking) return false; pick(false); return true; };
   Object.defineProperty(Topbar, "isPhone", { get: () => phone.matches });
   Topbar.draw = () => {
     const s = Realm.state; count(s);
